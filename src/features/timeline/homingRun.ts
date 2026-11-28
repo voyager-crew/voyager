@@ -327,8 +327,17 @@ function align(stay: Stay<Aligning, HomingEvent>, host: HomingHost, budget: RunB
       // while steps of under a view keep it mounted all the way.
       host.holdActive();
       stepFrom = offset;
+      // The target may remain mounted beyond another very tall reply. Cross the
+      // measured part of that reply without walking through it a screen at a time.
+      const line = offset + viewportHeight * host.anchor;
+      let distance = step;
+      if (host.boundsAt) {
+        const edge = mountedReplyEdge(host, host.mounted(), line, step);
+        if (edge !== undefined && Math.sign(edge - line) === Math.sign(off))
+          distance = Math.min(Math.abs(off), Math.abs(edge - line));
+      }
       return awaitAnswer(stay, host, ANSWER_CAP_MS, check, () => {
-        host.jumpTo(offset + viewportHeight * host.anchor + Math.sign(off) * step);
+        host.jumpTo(line + Math.sign(off) * distance);
       });
     }
     aims += 1;
