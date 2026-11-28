@@ -1,3 +1,7 @@
+import {
+  isDeepResearchReportMenuPanel,
+  isDeepResearchReportOpen,
+} from '@/core/gemini/deepResearch/reportSurface';
 import packaged from '@/features/plugins/catalog/sites/gemini/selector-data/menu-packaged.json';
 
 import {
@@ -34,6 +38,12 @@ export type ResponseMenuContext = {
 
 const MENU_BUTTON_CLASS = 'gv-export-conversation-menu-btn';
 const RESPONSE_MENU_BUTTON_CLASS = 'gv-export-response-menu-btn';
+const REPORT_MENU_BUTTON_CLASS = 'gv-export-report-menu-btn';
+const EXPORT_MENU_ITEMS = [MENU_BUTTON_CLASS, RESPONSE_MENU_BUTTON_CLASS, REPORT_MENU_BUTTON_CLASS]
+  .map((className) => `.${className}`)
+  .join(', ');
+/** The report's own items, added by Deep Research export (`deepResearch/menuButton.ts`). */
+const DEEP_RESEARCH_MENU_ITEMS = '.gv-deep-research-download, .gv-deep-research-save-report';
 const MOVE_TO_FOLDER_BUTTON_CLASS = 'gv-move-to-folder-btn';
 const SIDEBAR_CONTAINER_SELECTOR = packaged['menu.sidebar'];
 const EXPANDED_MENU_TRIGGER_SELECTOR = packaged['menu.expandedTrigger'];
@@ -261,10 +271,70 @@ export function injectConversationMenuExportButton(
 
 /** Remove every export item injected into a menu that is still open. */
 export function removeExportMenuItems(root: ParentNode = document): void {
-  retireOnlineMenuActions(`.${MENU_BUTTON_CLASS}, .${RESPONSE_MENU_BUTTON_CLASS}`, root);
-  root
-    .querySelectorAll(`.${MENU_BUTTON_CLASS}, .${RESPONSE_MENU_BUTTON_CLASS}`)
-    .forEach((item) => item.remove());
+  retireOnlineMenuActions(EXPORT_MENU_ITEMS, root);
+  root.querySelectorAll(EXPORT_MENU_ITEMS).forEach((item) => item.remove());
+}
+
+/**
+ * The Share & Export menu of an open Deep Research report. While the report is
+ * open, conversation export lives here instead of in the floating toolbar.
+ */
+export function isReportMenuPanel(menuPanel: HTMLElement): boolean {
+  if (!isMenuPanel(menuPanel) || !isDeepResearchReportOpen(menuPanel.ownerDocument)) return false;
+  // A conversation menu that also exports to Docs keeps its own item.
+  if (isConversationMenuPanel(menuPanel)) return false;
+  return isDeepResearchReportMenuPanel(menuPanel);
+}
+
+/** Adds conversation export to a report's Share & Export menu, ahead of the report's own items. */
+export function injectReportMenuExportButton(
+  menuPanel: HTMLElement,
+  options: ConversationMenuExportOptions,
+): HTMLElement | null {
+  if (!isReportMenuPanel(menuPanel)) return null;
+  const menuContent = findMenuContent(menuPanel);
+  if (!menuContent) return null;
+
+  const existing = menuContent.querySelector<HTMLElement>(`.${REPORT_MENU_BUTTON_CLASS}`);
+  if (existing) {
+    updateButtonLabelAndTooltip(existing, options.label, options.tooltip);
+    return existing;
+  }
+
+  const button = createMenuItemFromNativeTemplate({
+    menuContent,
+    injectedClassName: REPORT_MENU_BUTTON_CLASS,
+    iconName: 'download',
+    label: options.label,
+    tooltip: options.tooltip,
+    // Share opens a submenu; the report's own items carry their own labels.
+    excludedClassNames: [
+      'share-button',
+      MENU_BUTTON_CLASS,
+      RESPONSE_MENU_BUTTON_CLASS,
+      'gv-deep-research-download',
+      'gv-deep-research-save-report',
+    ],
+  });
+  if (!button) return null;
+  // No conversation or reply trigger opens this menu, so the online trigger
+  // check the other items use cannot pass here. The item only has to still be
+  // in the open menu.
+  button.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!menuPanel.isConnected || !menuPanel.contains(button)) return;
+    options.onClick();
+    closeMenuOverlay(menuPanel);
+  });
+  // The report's items append themselves, so they always follow this one.
+  const reportItem = menuContent.querySelector(DEEP_RESEARCH_MENU_ITEMS);
+  if (reportItem?.parentElement === menuContent) {
+    menuContent.insertBefore(button, reportItem);
+  } else {
+    menuContent.appendChild(button);
+  }
+  return button;
 }
 
 export function injectConversationMenuMoveToFolderButton(

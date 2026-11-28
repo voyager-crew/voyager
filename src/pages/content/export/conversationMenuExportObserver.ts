@@ -1,6 +1,7 @@
 /**
  * Adds an "Export" item to Gemini's conversation (top bar / sidebar) and
- * response "⋮" menus whenever one opens.
+ * response "⋮" menus, and to an open Deep Research report's Share & Export
+ * menu, whenever one opens.
  *
  * Gemini renders menu panels asynchronously and recycles them, so a panel is
  * retried a few times until its items exist, both from DOM mutations and from
@@ -10,7 +11,9 @@ import {
   getConversationMenuContext,
   getResponseMenuContext,
   injectConversationMenuExportButton,
+  injectReportMenuExportButton,
   injectResponseMenuExportButton,
+  isReportMenuPanel,
   removeExportMenuItems,
 } from './conversationMenuInjection';
 import { createMenuTaskQueue } from './menuLifetime';
@@ -25,7 +28,8 @@ const MENU_INJECTION_RETRY_LIMIT = 8;
 const MENU_INJECTION_RETRY_DELAY_MS = 80;
 
 export type ConversationMenuExportRequest = {
-  menuType: 'top' | 'sidebar' | 'message';
+  /** `report`: a Deep Research report's Share & Export menu; it exports the whole conversation. */
+  menuType: 'top' | 'sidebar' | 'message' | 'report';
   trigger: HTMLElement | null;
 };
 
@@ -94,6 +98,18 @@ export function watchConversationMenusForExport(
             menuType: 'message',
             trigger: responseMenuContext.trigger,
           }),
+      });
+      if (!injected && retriesLeft > 0) {
+        later(() => tryInjectOnPanel(menuPanel, retriesLeft - 1), MENU_INJECTION_RETRY_DELAY_MS);
+      }
+      return;
+    }
+
+    if (isReportMenuPanel(menuPanel)) {
+      const injected = injectReportMenuExportButton(menuPanel, {
+        label,
+        tooltip,
+        onClick: () => onExport({ menuType: 'report', trigger: null }),
       });
       if (!injected && retriesLeft > 0) {
         later(() => tryInjectOnPanel(menuPanel, retriesLeft - 1), MENU_INJECTION_RETRY_DELAY_MS);

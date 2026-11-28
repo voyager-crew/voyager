@@ -13,6 +13,7 @@ import {
 } from './backgroundSettings';
 import { startBridgeOwner } from './bridge/bridgeOwnerStart';
 import { createCloudSyncMessageHandler } from './cloudSyncMessages';
+import { createDeepResearchFigureFrames } from './deepResearchFigureFrames';
 import { startDevAutoReload } from './devAutoReload';
 import { guardDriveWithoutSignIn } from './driveDeviceGuard';
 import { createForkMessagesOwner } from './forkMessages';
@@ -69,6 +70,7 @@ responseNotifications.registerClickListener();
 const siteAccess = createSiteAccessRegistration();
 const mainWorld = createMainWorldRegistration();
 const generatedUiCapture = createGeneratedUiCapture(siteAccess);
+const deepResearchFigureFrames = createDeepResearchFigureFrames();
 
 // Initial sync for persisted permissions
 void disableRetiredTabTitleUpdateSetting();
@@ -106,7 +108,9 @@ registerBackgroundRuntimeMessages({
       syncContentScripts: siteAccess.syncPlugins,
       refreshCatalog: (host, force) => hostCatalogRefresher.refresh(host, { force }),
     }),
-  handleGeneratedUiMessage: generatedUiCapture.handle,
+  // Generated UI capture may prompt for access, so it stays ahead of any await in the dispatch.
+  handleGeneratedUiMessage: (message, sender) =>
+    generatedUiCapture.handle(message, sender) ?? deepResearchFigureFrames.handle(message, sender),
   handleNotificationMessage: (message, sender) =>
     notificationEnablement?.handle(message, sender) ??
     responseNotifications.handle(message, sender),

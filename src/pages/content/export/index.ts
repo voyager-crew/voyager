@@ -30,6 +30,7 @@ import type { ExportEntryPoints, ExportSite } from './exportSite';
 import { ensureGeneratedUiScreenshotPermission } from './generatedUiScreenshots';
 import { type LogoExportButton, mountLogoExportButton } from './logoExportButton';
 import { mountPersistentExportToolbar } from './persistentExportToolbar';
+import { watchDeepResearchReport } from './reportOpenWatch';
 import { startResponseCopyImageActions } from './responseCopyImageAction';
 import { openSidebarConversationForExport } from './sidebarConversationNavigation';
 
@@ -223,16 +224,22 @@ export function createExportEntrypoint(exportSite: ExportSite) {
     // persistent top-right toolbar so users still have an always-visible
     // export entry point. Menu injection (conversation ⋮ / response ⋮) still
     // runs in parallel via the observers above.
+    let stopReportWatch: (() => void) | null = null;
     const ensureToolbarVisibility = (enabled: boolean) => {
       if (enabled && !toolbarHandle) {
         const [label, tooltip] = entryPointTexts(dict, lang);
-        toolbarHandle = mountPersistentExportToolbar({
+        const handle = mountPersistentExportToolbar({
           label,
           tooltip,
           onClick: () => void openDialog(),
           siteId: exportSite.id,
         });
+        toolbarHandle = handle;
+        // An open Deep Research report's Share & Export menu carries this export meanwhile.
+        stopReportWatch = watchDeepResearchReport((open) => handle.setYielded(open));
       } else if (!enabled && toolbarHandle) {
+        stopReportWatch?.();
+        stopReportWatch = null;
         toolbarHandle.remove();
         toolbarHandle = null;
       }

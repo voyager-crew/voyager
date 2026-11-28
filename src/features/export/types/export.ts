@@ -138,6 +138,13 @@ export interface ExportFormatInfo {
   recommended?: boolean;
 }
 
+/** A text file packaged beside the Markdown, such as a Deep Research figure's HTML. */
+export interface MarkdownArchiveFile {
+  /** Archive-relative path, the same one the Markdown links to (`assets/…`). */
+  path: string;
+  content: string;
+}
+
 /**
  * Export options
  */
@@ -163,6 +170,8 @@ export interface ExportOptions {
   usePromptAsTurnHeading?: boolean;
   /** Leave image embeds out of Markdown, so it downloads as a single .md file and not a zip. */
   markdownTextOnly?: boolean;
+  /** Document Markdown only: files the Markdown links to; they make the export a zip. */
+  markdownFiles?: readonly MarkdownArchiveFile[];
   /** Human-readable labels used by conversation exports; ignored by JSON and document layouts. */
   speakerLabels?: ExportSpeakerLabels;
 }

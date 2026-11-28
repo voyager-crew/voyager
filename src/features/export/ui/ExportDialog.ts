@@ -217,6 +217,7 @@ export class ExportDialog {
     dialog.appendChild(formatsList);
     dialog.appendChild(promptHeadingSection);
     dialog.appendChild(textOnlySection);
+    options.markdownSections?.forEach((section) => dialog.appendChild(section));
     if (speakerNamesSection) {
       dialog.appendChild(speakerNamesSection);
     }

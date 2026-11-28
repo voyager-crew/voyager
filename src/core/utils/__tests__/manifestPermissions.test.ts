@@ -87,6 +87,13 @@ describe('manifest permissions', () => {
     expect(manifestDev.optional_host_permissions).toEqual(manifestChrome.optional_host_permissions);
   });
 
+  it('reads Deep Research figures from Gemini’s sandbox without asking at export', () => {
+    // Deliberate addition: report export reads the figures Gemini draws there.
+    for (const manifest of [manifestChrome, manifestDev]) {
+      expect(manifest.host_permissions).toContain('https://*.scf.usercontent.goog/*');
+    }
+  });
+
   it('keeps loopback access opt-in', () => {
     expect(manifestChrome.host_permissions).not.toContain('http://127.0.0.1/*');
     expect(firefoxManifest.optional_host_permissions).toContain('http://127.0.0.1/*');

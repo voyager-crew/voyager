@@ -73,6 +73,7 @@
     "https://*.googleapis.com/*",
     "https://accounts.google.com/*",
     "https://*.googleusercontent.com/*",
+    "https://*.scf.usercontent.goog/*",
     "https://lh3.google.com/*",
     "https://*.ggpht.com/*",
     "https://claude.ai/*",

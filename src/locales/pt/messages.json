@@ -2249,6 +2249,22 @@
     "message": "Sites pesquisados",
     "description": "Cabeçalho de secção de sites pesquisados de Deep Research"
   },
+  "deepResearch_embedFigures": {
+    "message": "Incorporar figuras interativas",
+    "description": "Interruptor da exportação Markdown do Deep Research que grava o HTML de cada figura interativa na nota"
+  },
+  "deepResearch_embedFiguresHint": {
+    "message": "Grava o HTML de cada figura no próprio .md em vez de salvá-lo como um arquivo .html separado.",
+    "description": "Dica do interruptor de figuras: desligado, cada figura vai para o zip como um arquivo .html próprio"
+  },
+  "deepResearch_figureLink": {
+    "message": "Figura interativa {number}",
+    "description": "Texto do link, numa nota exportada do Deep Research, para uma figura salva como arquivo .html próprio; {number} é a posição da figura no relatório"
+  },
+  "deepResearch_figureNotIncluded": {
+    "message": "A figura interativa {number} não foi incluída: o Voyager não conseguiu lê-la do ambiente isolado do Gemini.",
+    "description": "Escrito numa nota exportada do Deep Research no lugar de uma figura que o Voyager não consegue ler; {number} é a posição da figura no relatório"
+  },
   "visualEffect": {
     "message": "Efeitos visuais",
     "description": "Visual effect selector label"

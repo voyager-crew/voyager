@@ -284,6 +284,10 @@ export function createContentExtractor(dialect: ExportContentDialect): ContentEx
         continue;
       }
 
+      if (dialect.extractEmbeddedFrame?.(child, htmlParts, textParts)) {
+        continue;
+      }
+
       // Canvas Export Section (Injected Canvas document content)
       if (child.classList.contains('gv-canvas-export-section')) {
         const headingEl = child.querySelector('h3');

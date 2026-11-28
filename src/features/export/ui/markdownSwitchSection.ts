@@ -1,4 +1,4 @@
-/** The export dialog's Markdown-only on/off rows: prompt heading and text only. */
+/** The export dialog's Markdown-only on/off rows: prompt heading, text only and caller rows. */
 
 /** A Markdown-only on/off option, shown while Markdown is selected when `enabled`. */
 export function createMarkdownSwitchSection(

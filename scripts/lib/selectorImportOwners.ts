@@ -86,6 +86,7 @@ const SITE_MODULES: Readonly<Record<string, string>> = {
   'src/pages/content/deepResearch/menuButton.ts': 'gemini',
   'src/pages/content/deepResearch/pluginHandler.ts': 'gemini',
   'src/pages/content/deepResearch/reportExtractor.ts': 'gemini',
+  'src/pages/content/deepResearch/reportFigures.ts': 'gemini',
   'src/pages/content/draftSave/geminiDraftPolicy.ts': 'gemini',
   'src/pages/content/export/adapter/chatgptExportData.ts': 'chatgpt',
   'src/pages/content/export/adapter/platform/geminiImageRead.ts': 'gemini',

@@ -2249,6 +2249,22 @@
     "message": "조사한 웹사이트",
     "description": "Deep Research 조사한 웹사이트 섹션 헤더"
   },
+  "deepResearch_embedFigures": {
+    "message": "인터랙티브 그림을 노트에 포함",
+    "description": "Deep Research Markdown 내보내기에서 각 인터랙티브 그림의 HTML을 노트에 넣는 스위치"
+  },
+  "deepResearch_embedFiguresHint": {
+    "message": "각 그림의 HTML을 별도 .html 파일로 저장하지 않고 .md에 직접 넣습니다.",
+    "description": "그림 포함 스위치 설명: 끄면 각 그림이 별도 .html 파일로 zip에 들어감"
+  },
+  "deepResearch_figureLink": {
+    "message": "인터랙티브 그림 {number}",
+    "description": "Deep Research에서 내보낸 노트에서 별도 .html 파일로 저장된 그림을 가리키는 링크 텍스트. {number}는 보고서 안에서의 그림 번호"
+  },
+  "deepResearch_figureNotIncluded": {
+    "message": "인터랙티브 그림 {number}은(는) 포함되지 않았습니다: Voyager가 Gemini 샌드박스에서 읽지 못했습니다.",
+    "description": "Deep Research에서 내보낸 노트에서 읽을 수 없는 그림 대신 들어가는 안내. {number}는 보고서 안에서의 그림 번호"
+  },
   "visualEffect": {
     "message": "시각 효과",
     "description": "Visual effect selector label"

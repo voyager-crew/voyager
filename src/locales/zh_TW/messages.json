@@ -2249,6 +2249,22 @@
     "message": "研究網站",
     "description": "深度研究已研究網站章節標題"
   },
+  "deepResearch_embedFigures": {
+    "message": "將互動式圖表嵌入筆記",
+    "description": "Deep Research Markdown 匯出中把每張互動式圖表的 HTML 寫進筆記的開關"
+  },
+  "deepResearch_embedFiguresHint": {
+    "message": "把每張圖表的 HTML 直接寫進 .md，而不是另存成獨立的 .html 檔案。",
+    "description": "嵌入圖表開關的說明：關閉時每張圖表都會以獨立的 .html 檔案放進 zip"
+  },
+  "deepResearch_figureLink": {
+    "message": "互動式圖表 {number}",
+    "description": "Deep Research 匯出的筆記中，指向獨立 .html 圖表檔案的連結文字；{number} 是圖表在報告中的序號"
+  },
+  "deepResearch_figureNotIncluded": {
+    "message": "互動式圖表 {number} 未能匯出：Voyager 沒能從 Gemini 的沙盒頁面讀到它。",
+    "description": "Deep Research 匯出的筆記中，取代無法讀取之圖表所寫入的說明；{number} 是圖表在報告中的序號"
+  },
   "visualEffect": {
     "message": "視覺特效",
     "description": "Visual effect selector label"

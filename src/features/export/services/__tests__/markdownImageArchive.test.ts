@@ -99,6 +99,29 @@ describe('packageMarkdownImages', () => {
     expect([...mapping.keys()]).toEqual(['https://example.com/0.png', 'https://example.com/2.png']);
   });
 
+  it('writes the files the markdown links to beside it, unchanged', async () => {
+    const download = vi.fn<(blob: Blob, filename: string) => void>();
+    const html = '<!DOCTYPE html><p>图 1 · ![not an image](https://example.com/x.png)</p>';
+
+    const archived = await packageMarkdownImages({
+      markdown: '# Report\n\n[Interactive figure 1](assets/figure-001.html)',
+      normalizedFilename: 'report.md',
+      markdownEntryName: 'report.md',
+      files: [{ path: 'assets/figure-001.html', content: html }],
+      download,
+      toOriginalSizeUrl: (url) => url,
+      pickExtension: () => 'png',
+      fetchImage: async () => null,
+    });
+
+    expect(archived).toEqual({ filename: 'report.zip', omittedImageCount: 0 });
+    const zip = await JSZip.loadAsync(download.mock.calls[0]![0]);
+    expect(await zip.file('assets/figure-001.html')?.async('string')).toBe(html);
+    expect(await zip.file('report.md')?.async('string')).toBe(
+      '# Report\n\n[Interactive figure 1](assets/figure-001.html)',
+    );
+  });
+
   it('downloads nothing when the export is cancelled mid-archive', async () => {
     const controller = new AbortController();
     const download = vi.fn();

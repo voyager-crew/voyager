@@ -163,6 +163,7 @@
     "deep-research-packaged.json/deepResearch.menuExport",
     "[data-test-id=\"export-to-docs-button\"], [data-test-id=\"copy-button\"]"
   ],
+  ["deep-research-packaged.json/deepResearch.figures", "web-preview"],
   ["export-entry-packaged.json/exportEntry.logo", ["[data-test-id=\"logo\"]", ".logo"]],
   [
     "export-entry-packaged.json/exportToolbar.broadControls",

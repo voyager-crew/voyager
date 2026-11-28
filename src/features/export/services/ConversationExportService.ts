@@ -12,6 +12,7 @@ import type {
   ExportLayout,
   ExportOptions,
   ExportResult,
+  MarkdownArchiveFile,
 } from '../types/export';
 import { DeepResearchPDFPrintService } from './DeepResearchPDFPrintService';
 import { ImageExportService } from './ImageExportService';
@@ -292,6 +293,7 @@ export class ConversationExportService {
       mdEntryName,
       options.signal,
       options.markdownTextOnly,
+      options.markdownFiles,
     );
     return {
       success: true,
@@ -425,14 +427,16 @@ export class ConversationExportService {
     markdownEntryName: string,
     signal?: AbortSignal,
     textOnly = false,
+    files: readonly MarkdownArchiveFile[] = [],
   ): Promise<{ filename: string; omittedImageCount: number }> {
     this.assertNotAborted(signal);
     const normalizedFilename = filename.toLowerCase().endsWith('.md') ? filename : `${filename}.md`;
+    // Text only is one .md file; callers that honour it link no files.
     if (textOnly) {
       MarkdownFormatter.download(stripMarkdownImages(markdown), normalizedFilename);
       return { filename: normalizedFilename, omittedImageCount: 0 };
     }
-    if (MarkdownFormatter.extractImageUrls(markdown).length === 0) {
+    if (files.length === 0 && MarkdownFormatter.extractImageUrls(markdown).length === 0) {
       MarkdownFormatter.download(markdown, normalizedFilename);
       return { filename: normalizedFilename, omittedImageCount: 0 };
     }
@@ -442,6 +446,7 @@ export class ConversationExportService {
       normalizedFilename,
       markdownEntryName,
       signal,
+      files,
       fetchImage: (url, budget, fetchSignal) =>
         this.fetchImageForMarkdownPackaging(url, budget, fetchSignal),
       toOriginalSizeUrl: (url) => this.toOriginalSizeUrl(url),
