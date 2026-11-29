@@ -75,6 +75,17 @@
       "matches": ["https://gemini.google.com/*", "https://business.gemini.google/*"],
       "js": ["src/pages/content/usageObserverLoader.ts"],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://*.scf.usercontent.goog/*",
+        "https://gemini.google.com/*",
+        "https://business.gemini.google/*"
+      ],
+      "js": ["src/pages/content/figureFrameResponderEntry.ts"],
+      "all_frames": true,
+      "match_origin_as_fallback": true,
+      "run_at": "document_start"
     }
   ],
   "web_accessible_resources": [

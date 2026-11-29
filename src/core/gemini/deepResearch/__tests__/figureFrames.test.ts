@@ -1,27 +1,72 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
   hasSandboxedFigures,
   readSandboxedFigures,
   requestFigureHtml,
 } from '@/pages/content/deepResearch/figureFrames';
-import { installFigureResponder, restoreFigureMessaging } from '@/tests/figureFrameHarness';
+import {
+  deliverToFrame,
+  installFigureKeeper,
+  installFigureResponder,
+  restoreFigureMessaging,
+} from '@/tests/figureFrameHarness';
 
 const CHART = '<!DOCTYPE html><html><body><canvas></canvas><script>draw()</script></body></html>';
+const GEMINI = 'https://gemini.google.com';
+/** Gemini's sandbox page, named after its figure and told which page delivers it. */
+const SHIM_URL = `https://figure-h1.scf.usercontent.goog/gemini-code-immersive/shim.html?origin=${encodeURIComponent(GEMINI)}&cache=1`;
 
-/** A figure whose sandbox frame runs the responder, as the background injects it. */
-function sandboxedFigure(fill: (frameDocument: Document) => void): HTMLElement {
+/** A figure whose sandbox frame runs the responder, as the manifest injects it. */
+function sandboxedFigure(
+  fill: (frameDocument: Document) => void,
+  options?: { url?: string },
+): HTMLElement {
   const figure = document.createElement('web-preview');
   const frame = document.createElement('iframe');
   figure.append(frame);
   document.body.append(figure);
-  installFigureResponder(frame, fill);
+  installFigureResponder(frame, fill, options);
   return figure;
 }
 
+beforeAll(installFigureKeeper);
 afterEach(() => {
   restoreFigureMessaging();
   document.body.replaceChildren();
+});
+
+describe('keeping the figure Gemini delivers to its sandbox page', () => {
+  it('keeps it, scripts and all, after the sandbox has drawn it over its page', async () => {
+    const figure = sandboxedFigure(() => {}, { url: SHIM_URL });
+    const frame = figure.querySelector('iframe')!;
+
+    deliverToFrame(frame, { body: CHART, mimeType: 'text/html' }, GEMINI);
+    // What the sandbox then draws no longer holds the figure's scripts.
+    frame.contentDocument!.body.innerHTML = '<p>Drawn chart</p>';
+
+    await vi.waitFor(async () =>
+      expect((await readSandboxedFigures([figure], false)).get(figure)).toBe(CHART),
+    );
+    expect(await requestFigureHtml(frame)).toBe(CHART);
+  });
+
+  it('takes no delivery from a page the sandbox does not draw for', async () => {
+    const figure = sandboxedFigure(
+      (frameDocument) => {
+        frameDocument.body.innerHTML = '<p>Drawn chart</p>';
+      },
+      { url: SHIM_URL },
+    );
+    const frame = figure.querySelector('iframe')!;
+
+    deliverToFrame(frame, { body: CHART, mimeType: 'text/html' }, 'https://example.com');
+
+    const html = await requestFigureHtml(frame);
+    expect(html).toContain('Drawn chart');
+    expect(html).not.toContain('<script');
+    expect((await readSandboxedFigures([figure], false)).size).toBe(0);
+  });
 });
 
 describe('reading a figure Gemini draws in its sandbox', () => {

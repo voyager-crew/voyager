@@ -1,18 +1,31 @@
 /**
  * Lets a Deep Research report export read the figures Gemini draws in its
- * sandbox: runs the figure responder in the report tab's frames
- * (`@/core/gemini/deepResearch/figureFrames`). The sandbox is a required host
- * permission, so an export never stops to ask.
+ * sandbox (`@/core/gemini/deepResearch/figureFrames`). The manifest already runs
+ * the figure responder in every sandbox frame; at export this runs it again in
+ * the report tab's frames, for a page whose listeners `document.write` dropped.
+ * The sandbox is a required host permission, so an export never stops to ask.
+ * Nothing here imports the responder: its entry stays one self-contained script.
  */
 import browser from 'webextension-polyfill';
 
 import {
   FIGURE_FRAME_ORIGINS,
   PREPARE_FIGURE_FRAMES_MESSAGE,
-  installFigureFrameResponder,
 } from '@/core/gemini/deepResearch/figureFrames';
 
 const REPORT_HOSTS = new Set(['gemini.google.com', 'business.gemini.google']);
+
+/** The emitted file name keeps the entry's name; see `selfContainedContentScripts`. */
+const RESPONDER_ENTRY_NAME = 'figureFrameResponderEntry';
+
+/** The responder's script files in the built manifest, or `null` if it ships none. */
+export function findFigureResponderScript(manifest: chrome.runtime.Manifest): string[] | null {
+  for (const script of manifest.content_scripts ?? []) {
+    const js = script.js ?? [];
+    if (js.length === 1 && js[0].includes(RESPONDER_ENTRY_NAME)) return js;
+  }
+  return null;
+}
 
 /** Voyager's own script in the top frame of a Gemini page: the only page that exports reports. */
 function isReportPage(sender: chrome.runtime.MessageSender): boolean {
@@ -45,16 +58,16 @@ export function createDeepResearchFigureFrames() {
     const tabId = sender.tab!.id!;
     return (async () => {
       if (!(await holdsSandbox())) return { ok: false, error: 'sandbox_not_allowed' };
+      const files = findFigureResponderScript(chrome.runtime.getManifest());
       try {
         // Frames this extension may not read are skipped; the responder ignores non-sandbox frames.
-        await chrome.scripting.executeScript({
-          target: { tabId, allFrames: true },
-          func: installFigureFrameResponder,
-        });
-        return { ok: true };
+        if (files)
+          await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files });
       } catch (error) {
-        return { ok: false, error: error instanceof Error ? error.message : String(error) };
+        // The manifest's responders still answer; only a page rewritten since stays silent.
+        console.warn('[Background] Could not rerun the Deep Research figure responder:', error);
       }
+      return { ok: true };
     })();
   }
 

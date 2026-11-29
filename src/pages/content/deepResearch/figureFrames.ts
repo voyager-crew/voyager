@@ -1,9 +1,10 @@
 /**
- * Reads the Deep Research figures Gemini draws in its sandbox, through the
- * responders the background puts in their frames
- * (`@/core/gemini/deepResearch/figureFrames`).
+ * Reads the Deep Research figures Gemini draws in its sandbox, from the figure
+ * responders in their frames (`@/core/gemini/deepResearch/figureFrames`): first
+ * what a responder reported Gemini delivered, then what it answers at export.
  */
 import {
+  DELIVERED_FIGURES_KEY,
   FIGURE_HTML_REQUEST,
   FIGURE_HTML_RESPONSE,
   PREPARE_FIGURE_FRAMES_MESSAGE,
@@ -12,6 +13,14 @@ import { logger } from '@/core/services/LoggerService';
 
 /** A frame silent this long counts as unreadable; its responder waits 1.5 s on a child. */
 const FIGURE_HTML_TIMEOUT_MS = 2500;
+
+/** The HTML Gemini delivered to this frame, as the responders kept it; by export the frame may show none of it. */
+function deliveredFigure(frame: HTMLIFrameElement): string | undefined {
+  const kept: unknown = Reflect.get(window, DELIVERED_FIGURES_KEY);
+  if (!(kept instanceof WeakMap) || !frame.contentWindow) return undefined;
+  const html: unknown = kept.get(frame.contentWindow);
+  return typeof html === 'string' ? html : undefined;
+}
 
 /** The figure's frame when the page does not hold its HTML (no `srcdoc`). */
 function sandboxedFrame(figure: Element): HTMLIFrameElement | null {
@@ -23,7 +32,7 @@ export function hasSandboxedFigures(figures: readonly Element[]): boolean {
   return figures.some((figure) => sandboxedFrame(figure) !== null);
 }
 
-/** Puts the responders in the sandbox's frames. Never rejects; false when that failed. */
+/** Runs the responders again in the sandbox's frames. Never rejects; false when the sandbox is out of reach. */
 export async function prepareFigureFrames(): Promise<boolean> {
   let error: unknown = 'no_response';
   try {
@@ -67,15 +76,25 @@ export function requestFigureHtml(
   });
 }
 
-/** The HTML of each sandboxed figure whose frame answered. */
+/**
+ * The HTML of each sandboxed figure: what Gemini delivered to its frame, or what
+ * the frame answers; `askFrames` false asks none, when the sandbox is out of reach.
+ */
 export async function readSandboxedFigures(
   figures: readonly Element[],
+  askFrames = true,
 ): Promise<Map<Element, string>> {
   const read = new Map<Element, string>();
   await Promise.all(
     figures.map(async (figure, index) => {
       const frame = sandboxedFrame(figure);
       if (!frame) return;
+      const kept = deliveredFigure(frame);
+      if (kept) {
+        read.set(figure, kept);
+        return;
+      }
+      if (!askFrames) return;
       const html = await requestFigureHtml(frame);
       if (html) read.set(figure, html);
       else

@@ -280,7 +280,7 @@ function handleSaveReport(messages: Translation): void {
       ) => {
         // Text-only files mode leaves figures out; otherwise Markdown keeps them.
         const keepsFigures = format === 'markdown' && (embedFigures || textOnly !== true);
-        // Started at once, so the sandbox responders are ready while the export begins.
+        // Started at once: the responders' rerun overlaps the start of the export.
         const sandboxReady =
           keepsFigures && hasSandboxedFigures(figureElements) ? prepareFigureFrames() : null;
         const progress = showExportProgress(exportingProgressText(t));
@@ -288,10 +288,10 @@ function handleSaveReport(messages: Translation): void {
           if (format === 'image') {
             await saveImageExportWidth(imageWidth);
           }
-          const frameHtml =
-            sandboxReady && (await sandboxReady)
-              ? await readSandboxedFigures(figureElements)
-              : undefined;
+          // What the sandbox delivered is kept either way; its frames are asked only within reach.
+          const frameHtml = sandboxReady
+            ? await readSandboxedFigures(figureElements, await sandboxReady)
+            : undefined;
           const filename = buildReportFilename(format, reportTitle);
           // Deep Research is a Gemini-only surface; the Gemini dialect renders its $$ formulas.
           const adapter = resolveExportAdapter();

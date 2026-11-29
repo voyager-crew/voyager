@@ -117,7 +117,7 @@ export function createSiteAccessRegistration() {
       .filter((d): d is string => !!d)
       // The Local Bridge pairing grants http://127.0.0.1/*; loopback is never a prompt site.
       .filter((d) => !LOOPBACK_HOSTS.has(d))
-      // Report export reads Gemini's figure sandbox; Voyager's own scripts never run there.
+      // Gemini's figure sandbox runs only the figure responder, never the custom-website scripts.
       .filter((d) => d !== FIGURE_FRAME_DOMAIN)
       .filter((d) => !MANIFEST_DEFAULT_DOMAINS.has(d))
       .filter((d) => !pluginSiteDomains.has(d));

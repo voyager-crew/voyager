@@ -91,6 +91,17 @@ describe('manifest permissions', () => {
     // Deliberate addition: report export reads the figures Gemini draws there.
     for (const manifest of [manifestChrome, manifestDev]) {
       expect(manifest.host_permissions).toContain('https://*.scf.usercontent.goog/*');
+      // The sandbox draws a figure in a `blob:` document only a fallback match reaches,
+      // and takes it as a message only a listener there from the start sees.
+      expect(manifest.content_scripts).toContainEqual(
+        expect.objectContaining({
+          matches: expect.arrayContaining(['https://*.scf.usercontent.goog/*']),
+          js: ['src/pages/content/figureFrameResponderEntry.ts'],
+          all_frames: true,
+          match_origin_as_fallback: true,
+          run_at: 'document_start',
+        }),
+      );
     }
   });
 
