@@ -11,6 +11,9 @@ import * as translations from '@/utils/translations';
 import { activateGeminiDeepResearchExport } from '../pluginHandler';
 import { createDeepResearchReportMenuPanel, createNativeMenuButton } from './reportMenuFixture';
 
+// Some tests stand in a storage-only `chrome`; every test starts from the setup's full one.
+const setupChrome = globalThis.chrome;
+
 let scope: PluginScope;
 beforeEach(async () => {
   scope = new PluginScope();
@@ -19,6 +22,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await scope.dispose();
   document.body.replaceChildren();
+  globalThis.chrome = setupChrome;
 });
 
 async function injectDownloadButton(panel: HTMLElement): Promise<void> {
@@ -322,6 +326,45 @@ describe('downloading Deep Research thinking content', () => {
   );
 });
 
+describe('a report menu left behind after Voyager reloaded', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    vi.restoreAllMocks();
+  });
+
+  it('asks for a refresh instead of saving a report it can no longer finish', async () => {
+    vi.spyOn(chrome.storage.sync, 'get').mockImplementation(
+      (_keys: unknown, callback?: (result: Record<string, unknown>) => void) => {
+        callback?.({});
+        return Promise.resolve({});
+      },
+    );
+    const panel = createDeepResearchReportMenuPanel();
+    await injectDownloadButton(panel);
+    const exportReport = vi.spyOn(ConversationExportService, 'export');
+    const runtime = chrome.runtime;
+    // The reloaded extension leaves this tab's old script without a runtime.
+    (chrome as { runtime?: typeof chrome.runtime }).runtime = undefined;
+    try {
+      panel.querySelector<HTMLElement>('.gv-deep-research-save-report')!.click();
+      await vi.waitFor(() =>
+        expect(toastDriver.all()).toMatchObject([
+          {
+            message:
+              'Voyager updated: Refresh this page to use the new version here. Until then, some Voyager features in this tab may not work.',
+            tone: 'warning',
+          },
+        ]),
+      );
+    } finally {
+      chrome.runtime = runtime;
+    }
+    expect(document.querySelector('.gv-export-dialog')).toBeNull();
+    expect(exportReport).not.toHaveBeenCalled();
+    toastDriver.press(toastDriver.all()[0], 'Close');
+  });
+});
+
 describe('saving a Deep Research report', () => {
   const SAFARI_UA =
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
@@ -332,9 +375,12 @@ describe('saving a Deep Research report', () => {
   });
 
   async function exportReportAs(format: string): Promise<void> {
-    (window as unknown as { chrome: unknown }).chrome = {
-      storage: { sync: { get: (_key: string, cb: (result: object) => void) => cb({}) } },
-    };
+    vi.spyOn(chrome.storage.sync, 'get').mockImplementation(
+      (_keys: unknown, callback?: (result: Record<string, unknown>) => void) => {
+        callback?.({});
+        return Promise.resolve({});
+      },
+    );
     document.body.innerHTML = `
       <deep-research-immersive-panel>
         <div class="markdown"><h1>Solar report</h1><p>Findings</p></div>

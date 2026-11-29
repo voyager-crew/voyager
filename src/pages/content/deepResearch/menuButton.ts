@@ -4,6 +4,7 @@
 
 import { isDeepResearchReportMenuPanel } from '@/core/gemini/deepResearch/reportSurface';
 import { logger } from '@/core/services/LoggerService';
+import { hasValidExtensionContext } from '@/core/utils/extensionContext';
 import { ConversationExportService } from '@/features/export/services/ConversationExportService';
 import {
   createContentExtractor,
@@ -218,6 +219,13 @@ function buildReportFilename(format: ExportFormat, title: string): string {
 
 function handleSaveReport(messages: Translation): void {
   void (async () => {
+    // A tab still running a copy from before Voyager reloaded reaches neither the
+    // background nor the figure sandbox: ask for a refresh instead of a report with holes.
+    if (!hasValidExtensionContext()) {
+      const t = (key: TranslationKey): string => messages[key] ?? key;
+      showExportAlert(`${t('update_refresh_title')}: ${t('update_refresh_body')}`, t, 'warning');
+      return;
+    }
     const reportRoot = findDeepResearchReportRoot();
     if (!reportRoot) {
       console.warn('[Gemini Voyager] Report content root not found');
