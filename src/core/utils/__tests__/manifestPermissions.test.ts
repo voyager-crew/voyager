@@ -78,24 +78,26 @@ describe('manifest permissions', () => {
   it('keeps all-site access optional', () => {
     expect(manifestChrome.host_permissions).not.toContain('<all_urls>');
     // Deliberate addition: the local bridge reaches `voyager serve` on 127.0.0.1,
-    // granted only from its pairing gesture (approved by the maintainer).
+    // granted only from its pairing gesture (approved by the maintainer). Gemini's
+    // figure sandbox is asked for by the first report export that needs it.
     expect(manifestChrome.optional_host_permissions).toEqual([
       'https://chatgpt.com/*',
+      'https://*.scf.usercontent.goog/*',
       'http://127.0.0.1/*',
       '<all_urls>',
     ]);
     expect(manifestDev.optional_host_permissions).toEqual(manifestChrome.optional_host_permissions);
   });
 
-  it('reads Deep Research figures from Gemini’s sandbox without asking at export', () => {
-    // Deliberate addition: report export reads the figures Gemini draws there.
+  it('asks for Gemini’s figure sandbox only when a report export needs it', () => {
+    // A required grant would make an update stop Voyager until everyone approves it.
     for (const manifest of [manifestChrome, manifestDev]) {
-      expect(manifest.host_permissions).toContain('https://*.scf.usercontent.goog/*');
-      // The sandbox draws a figure in a `blob:` document only a fallback match reaches,
-      // and takes it as a message only a listener there from the start sees.
+      expect(manifest.host_permissions).not.toContain('https://*.scf.usercontent.goog/*');
+      // The background registers the sandbox's responder after the grant; the manifest
+      // keeps it in Gemini's own frames, where the top frame collects what it hands over.
       expect(manifest.content_scripts).toContainEqual(
         expect.objectContaining({
-          matches: expect.arrayContaining(['https://*.scf.usercontent.goog/*']),
+          matches: ['https://gemini.google.com/*', 'https://business.gemini.google/*'],
           js: ['src/pages/content/figureFrameResponderEntry.ts'],
           all_frames: true,
           match_origin_as_fallback: true,

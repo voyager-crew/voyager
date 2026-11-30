@@ -71,6 +71,7 @@ const siteAccess = createSiteAccessRegistration();
 const mainWorld = createMainWorldRegistration();
 const generatedUiCapture = createGeneratedUiCapture(siteAccess);
 const deepResearchFigureFrames = createDeepResearchFigureFrames();
+deepResearchFigureFrames.start();
 
 // Initial sync for persisted permissions
 void disableRetiredTabTitleUpdateSetting();

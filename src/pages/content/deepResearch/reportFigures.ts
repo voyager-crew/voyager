@@ -5,7 +5,7 @@
  * Gemini draws each figure (`web-preview`) in a sandboxed frame. When the frame
  * carries its document in `srcdoc`, that HTML is the figure, scripts included.
  * A frame loaded from Gemini's sandbox origin is read through the figure
- * responder the manifest runs there (`figureFrames.ts`); a figure still unread
+ * responder registered there (`figureFrames.ts`); a figure still unread
  * leaves a short note where it stood.
  */
 import type { ExportContentDialect } from '@/features/export/services/exportContentDialect';

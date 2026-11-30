@@ -1,7 +1,8 @@
 /**
  * Answers a report page's requests for the figure in this frame. Runs in Gemini's
  * figure sandbox (`*.scf.usercontent.goog`) through `figureFrameResponderEntry.ts`,
- * which the manifest puts in every sandbox frame at document_start, including the
+ * which the background registers in every sandbox frame at document_start once the
+ * user grants the sandbox, including the
  * `blob:` document the sandbox navigates its frame to; the background runs it
  * again at export, for a page whose listeners `document.write` dropped. It
  * imports and exports nothing else, so the entry builds as one self-contained

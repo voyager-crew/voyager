@@ -1,11 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createDeepResearchFigureFrames } from '../deepResearchFigureFrames';
+import {
+  FIGURE_RESPONDER_SCRIPT_ID,
+  createDeepResearchFigureFrames,
+} from '../deepResearchFigureFrames';
 
 const permissions = vi.hoisted(() => ({ contains: vi.fn(), request: vi.fn() }));
 vi.mock('webextension-polyfill', () => ({ default: { permissions } }));
 
 const executeScript = vi.fn(async (): Promise<unknown[]> => []);
+const registerContentScripts = vi.fn(async () => {});
+const unregisterContentScripts = vi.fn(async () => {});
+const getRegisteredContentScripts = vi.fn(
+  async (): Promise<chrome.scripting.RegisteredContentScript[]> => [],
+);
 const message = { type: 'gv.deepResearch.prepareFigureFrames' };
 const SANDBOX = { origins: ['https://*.scf.usercontent.goog/*'] };
 const RESPONDER = 'assets/figureFrameResponderEntry.ts-AbC123.js';
@@ -13,7 +21,7 @@ const RESPONDER = 'assets/figureFrameResponderEntry.ts-AbC123.js';
 const MANIFEST = {
   content_scripts: [
     { matches: ['https://gemini.google.com/*'], js: ['assets/index.tsx-loader-x.js'] },
-    { matches: ['https://*.scf.usercontent.goog/*'], js: [RESPONDER], all_frames: true },
+    { matches: ['https://gemini.google.com/*'], js: [RESPONDER], all_frames: true },
   ],
 } as unknown as chrome.runtime.Manifest;
 
@@ -32,17 +40,24 @@ beforeEach(() => {
   vi.stubGlobal('chrome', {
     ...chrome,
     runtime: { ...chrome.runtime, getManifest: () => MANIFEST },
-    scripting: { executeScript },
+    scripting: {
+      executeScript,
+      registerContentScripts,
+      unregisterContentScripts,
+      getRegisteredContentScripts,
+    },
   });
 });
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Deep Research figure frames', () => {
-  it('runs the manifest’s responder again in every frame of the report tab', async () => {
-    permissions.contains.mockResolvedValue(true);
+  it('asks for the sandbox before any await, then reruns the responder in the report tab', async () => {
+    permissions.request.mockResolvedValue(true);
 
-    expect(await createDeepResearchFigureFrames().handle(message, sender())).toEqual({ ok: true });
-    expect(permissions.contains).toHaveBeenCalledWith(SANDBOX);
+    const answer = createDeepResearchFigureFrames().handle(message, sender());
+    // The export click's user gesture reaches only a request made synchronously.
+    expect(permissions.request).toHaveBeenCalledWith(SANDBOX);
+    expect(await answer).toEqual({ ok: true });
     expect(executeScript).toHaveBeenCalledWith({
       target: { tabId: 7, allFrames: true },
       files: [RESPONDER],
@@ -50,22 +65,60 @@ describe('Deep Research figure frames', () => {
   });
 
   it('still lets the export read the sandbox when the rerun fails', async () => {
-    permissions.contains.mockResolvedValue(true);
+    permissions.request.mockResolvedValue(true);
     executeScript.mockRejectedValueOnce(new Error('Frame with ID 4 was removed.'));
     vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     expect(await createDeepResearchFigureFrames().handle(message, sender())).toEqual({ ok: true });
   });
 
-  it('never stops the export to ask for the sandbox', async () => {
+  it('exports without the sandbox when the user declines', async () => {
+    permissions.request.mockResolvedValue(false);
     permissions.contains.mockResolvedValue(false);
 
     expect(await createDeepResearchFigureFrames().handle(message, sender())).toEqual({
       ok: false,
       error: 'sandbox_not_allowed',
     });
-    expect(permissions.request).not.toHaveBeenCalled();
     expect(executeScript).not.toHaveBeenCalled();
+  });
+
+  it('uses a standing grant when the browser refuses to prompt', async () => {
+    permissions.request.mockRejectedValue(new Error('must be called during a user gesture'));
+    permissions.contains.mockResolvedValue(true);
+
+    expect(await createDeepResearchFigureFrames().handle(message, sender())).toEqual({ ok: true });
+  });
+
+  it('registers the responder in the sandbox while the grant holds', async () => {
+    permissions.contains.mockResolvedValue(true);
+
+    await createDeepResearchFigureFrames().sync();
+    expect(registerContentScripts).toHaveBeenCalledWith([
+      expect.objectContaining({
+        id: FIGURE_RESPONDER_SCRIPT_ID,
+        js: [RESPONDER],
+        matches: SANDBOX.origins,
+        allFrames: true,
+        matchOriginAsFallback: true,
+        runAt: 'document_start',
+      }),
+    ]);
+  });
+
+  it('keeps a current registration and removes it when the grant goes', async () => {
+    getRegisteredContentScripts.mockResolvedValue([
+      { id: FIGURE_RESPONDER_SCRIPT_ID, js: [RESPONDER] },
+    ]);
+    permissions.contains.mockResolvedValue(true);
+    await createDeepResearchFigureFrames().sync();
+    expect(registerContentScripts).not.toHaveBeenCalled();
+    expect(unregisterContentScripts).not.toHaveBeenCalled();
+
+    permissions.contains.mockResolvedValue(false);
+    await createDeepResearchFigureFrames().sync();
+    expect(unregisterContentScripts).toHaveBeenCalledWith({ ids: [FIGURE_RESPONDER_SCRIPT_ID] });
+    expect(registerContentScripts).not.toHaveBeenCalled();
   });
 
   it.each([

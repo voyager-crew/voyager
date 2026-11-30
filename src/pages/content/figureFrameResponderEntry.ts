@@ -1,8 +1,9 @@
 /**
  * Deep Research figure responder — a content script at document_start in every
- * frame of Gemini's figure sandbox (`*.scf.usercontent.goog`) and of Gemini,
+ * frame of Gemini (manifest) and, once the user grants it, of Gemini's figure
+ * sandbox (`*.scf.usercontent.goog`, registered by the background),
  * including the `blob:` and `about:` documents they make
- * (`match_origin_as_fallback` in the manifest). It does nothing in the top frame
+ * (both match by origin as a fallback). It does nothing in the top frame
  * or outside those documents.
  *
  * Document_start, so its listener is in place before Gemini hands the sandbox
