@@ -83,6 +83,22 @@ describe('Local Bridge turns.waitReply', () => {
     });
   });
 
+  it('finishes on a reply that is only a generated image once its turn completes (#1128)', async () => {
+    bridge.start('turns.waitReply', WAIT);
+    const image = { messageId: 'a-image', src: 'blob:https://chatgpt.com/6591a690' } as const;
+    // Measured: the image shows ~5 s before the turn completes, and no stop control ever does.
+    page.setImageReply('turn-1', { ...image, turnState: 'in_progress', actions: true });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(bridge.outcome()).toBeUndefined();
+
+    page.setImageReply('turn-1', { ...image, turnState: 'complete', actions: true });
+    await vi.advanceTimersByTimeAsync((BAR_CONFIRM_CYCLES + 2) * 1_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { assistantTurnKey: 'a-image', status: 'complete' },
+    });
+  });
+
   it('does not take an action row that flashes on a quiet, unfinished reply as the end', async () => {
     bridge.start('turns.waitReply', WAIT);
     page.setReply('turn-1', { text: 'Let me think.', replyId: 'r-1' });

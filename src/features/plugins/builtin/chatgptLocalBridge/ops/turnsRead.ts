@@ -12,9 +12,15 @@
  *
  * `files` lists the sandbox files the turn links (`sandboxFiles.ts`), from
  * ChatGPT's own conversation answer; a turn that answer did not include (one
- * the page has not fetched since it was written) lists none.
+ * the page has not fetched since it was written) lists none. It also lists
+ * the turn's generated images the page shows (`generatedImages.ts`).
  */
-import type { FileCandidate, TurnsReadParams, TurnsReadResult } from '@/features/bridge/protocol';
+import {
+  type FileCandidate,
+  MAX_FILE_CANDIDATES,
+  type TurnsReadParams,
+  type TurnsReadResult,
+} from '@/features/bridge/protocol';
 import { createContentExtractor } from '@/features/export/services/DOMContentExtractor';
 import { resolveChatgptReplyContent } from '@/features/plugins/builtin/chatgptReplyContent';
 import { hasReplyActions } from '@/features/plugins/builtin/chatgptResponseNotification/page';
@@ -24,6 +30,7 @@ import { buildChatGptAdapter } from '@/pages/content/export/adapter/platform/cha
 
 import { GRANT_MARGIN_MS, type OpContext } from '../opContext';
 import type { PageData } from '../pageData/store';
+import { generatedImageCandidates } from './generatedImages';
 import { requirePageObserver } from './pageObserver';
 import {
   conversationItems,
@@ -31,13 +38,14 @@ import {
   findReplyByKey,
   hasStopControl,
   hasThinkingSignal,
-  isCompleteTurnState,
+  isImageOnlyReply,
   readTurnKey,
   replyIdOf,
   replyTextOf,
   settledConversationId,
   sha256Hex,
   siteOf,
+  turnStateAllowsFinish,
   turnStateOf,
 } from './pageReaders';
 import { interruptionNotice } from './replyEvidence';
@@ -75,6 +83,27 @@ function hasRenderedBody(reply: HTMLElement): boolean {
 }
 
 /**
+ * Whether the item's reply is where the conversation ends. An image-only reply
+ * has no message id of its own: it counts when the turn ChatGPT's answer ends
+ * on follows the item's prompt (an item's key is its prompt's message id).
+ */
+function endsOnItem(
+  pageData: PageData,
+  conversationId: string,
+  currentNode: string,
+  item: HTMLElement,
+  reply: HTMLElement,
+): boolean {
+  if (replyIdOf(reply) === currentNode) return true;
+  if (!isImageOnlyReply(item)) return false;
+  const messages = pageData.messages(conversationId);
+  const turn = messages ? turnMessages(messages, currentNode) : null;
+  if (!messages || !turn) return false;
+  const start = messages.indexOf(turn[0]);
+  return start > 0 && messages[start - 1].id === readTurnKey(item);
+}
+
+/**
  * The last mounted turn, once its reply is the message the conversation ends on
  * and its body has rendered. A reply that never renders a body is still returned
  * when the wait runs out, so the read can name it as empty.
@@ -95,7 +124,12 @@ async function currentLastItem(
       const currentNode = pageData.currentNode(conversationId);
       const last = conversationItems().at(-1);
       const reply = last ? findReply(last) : null;
-      if (!currentNode || !reply || replyIdOf(reply) !== currentNode) {
+      if (
+        !currentNode ||
+        !last ||
+        !reply ||
+        !endsOnItem(pageData, conversationId, currentNode, last, reply)
+      ) {
         bodiless = null;
         return null;
       }
@@ -133,7 +167,7 @@ async function findLatestReply(
   const state = turnStateOf(item);
   const unfinished =
     !reply ||
-    (state !== null && !isCompleteTurnState(state)) ||
+    !turnStateAllowsFinish(item, state) ||
     hasStopControl(adapter) ||
     hasThinkingSignal(item) ||
     !hasReplyActions(reply);
@@ -173,7 +207,7 @@ async function findKeyedReply(
   if (!found) ctx.fail('selector-missing', 'The reply is not on the page.');
   refuseInterrupted(ctx, found.item);
   const state = turnStateOf(found.item);
-  if ((state !== null && !isCompleteTurnState(state)) || hasStopControl(adapter)) {
+  if (!turnStateAllowsFinish(found.item, state) || hasStopControl(adapter)) {
     ctx.fail('unverified', 'The reply is still being written.', { reason: 'still-generating' });
   }
   return { ...found, turnKey: key };
@@ -212,7 +246,10 @@ export async function runTurnsRead(
   );
   const markdown = content.text.trim().replace(HEADING_LINE, '').trim();
   const messageId = replyIdOf(found.reply);
-  const files = turnFiles(pageData, params.conversationId, messageId ?? found.turnKey);
+  const files = [
+    ...turnFiles(pageData, params.conversationId, messageId ?? found.turnKey),
+    ...generatedImageCandidates(found.item),
+  ].slice(0, MAX_FILE_CANDIDATES);
   if (!markdown && files.length === 0) {
     ctx.fail('unverified', 'The reply rendered with no extractable content.', {
       reason: 'empty-reply',

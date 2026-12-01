@@ -35,6 +35,16 @@ export interface ReplyState {
   readonly replyId?: string;
 }
 
+/** A reply that is only a generated image, as measured live in December 2026. */
+export interface ImageReplyState {
+  /** `data-talvt-turn-state`: `in_progress` while generating, `complete` once done. */
+  readonly turnState: string;
+  readonly messageId: string;
+  readonly src: string;
+  /** The action row ("Copy image", "Share", "More actions") under the response body. */
+  readonly actions?: boolean;
+}
+
 export interface FixtureTurn {
   readonly key: string;
   readonly user: string;
@@ -110,6 +120,7 @@ export interface ChatGptPageFixture {
   setDraft(text: string): void;
   addTurn(turn: FixtureTurn): HTMLElement;
   setReply(key: string, reply: ReplyState): void;
+  setImageReply(key: string, reply: ImageReplyState): void;
   showStopControl(shown: boolean): void;
   mode(): FixtureMode;
   sendBehavior: SendBehavior;
@@ -137,6 +148,37 @@ function renderReply(item: HTMLElement, reply: ReplyState): void {
     const row = document.createElement('div');
     row.innerHTML =
       '<button aria-label="复制"></button><button aria-label="重新生成回复"></button>';
+    wrap.appendChild(row);
+  }
+  item.appendChild(wrap);
+}
+
+/**
+ * No text reply element: a `[data-response-body]` holds the gallery, whose
+ * image (a `blob:` URL) shows while the turn is still `in_progress`; the
+ * action row and the image's Edit button follow only once it is `complete`.
+ */
+function renderImageReply(item: HTMLElement, reply: ImageReplyState): void {
+  item.querySelector('[data-gv-fixture-reply]')?.remove();
+  const wrap = document.createElement('div');
+  wrap.setAttribute('data-gv-fixture-reply', '');
+  wrap.setAttribute('data-talvt-turn-state', reply.turnState);
+  wrap.innerHTML = `
+    <h4 data-conversation-role="assistant">ChatGPT said:</h4>
+    <div data-response-body="${reply.messageId}" data-chatgpt-search-message-ids="${reply.messageId}">
+      <div data-testid="generated-image-gallery" class="group/generated-image-gallery-controls">
+        <div class="group/generated-image-preview" data-web-image-tile="true">
+          <button type="button" data-testid="generated-image-preview" aria-label="Generated image 1">
+            <img alt="Generated image 1" referrerpolicy="no-referrer" />
+          </button>
+        </div>
+      </div>
+    </div>`;
+  wrap.querySelector('img')!.setAttribute('src', reply.src);
+  if (reply.actions) {
+    const row = document.createElement('div');
+    row.innerHTML =
+      '<button aria-label="Copy image"></button><button aria-label="Share"></button><button aria-label="More actions"></button>';
     wrap.appendChild(row);
   }
   item.appendChild(wrap);
@@ -277,6 +319,10 @@ export function mountChatGptPage(options: PageOptions = {}): ChatGptPageFixture 
     setReply(key, reply) {
       const item = list.querySelector<HTMLElement>(`[data-turn-key="${key}"]`);
       if (item) renderReply(item, reply);
+    },
+    setImageReply(key, reply) {
+      const item = list.querySelector<HTMLElement>(`[data-turn-key="${key}"]`);
+      if (item) renderImageReply(item, reply);
     },
     showStopControl(shown) {
       const slot = form.querySelector('[data-gv-fixture-voice]')!;

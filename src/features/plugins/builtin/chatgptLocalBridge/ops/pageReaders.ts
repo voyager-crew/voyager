@@ -26,6 +26,7 @@ import {
 } from '@/features/plugins/builtin/chatgptTemporaryHandoff/selectors';
 import { chatgptAdapter } from '@/features/plugins/sites/adapters/chatgpt';
 import type { SiteAdapter } from '@/features/plugins/types';
+import { chatgptExportData } from '@/pages/content/export/adapter/chatgptExportData';
 import {
   findAssistantReply,
   findUserBubble,
@@ -51,6 +52,17 @@ const ASSISTANT_HEADING_SELECTOR = chatgptPageData.assistantHeading;
 const TURN_STATE_ATTRIBUTE = chatgptPageData.turnStateAttribute;
 const TURN_STATE_COMPLETE = chatgptPageData.turnStateComplete;
 const SUBMIT_SELECTOR = chatgptPageData.submit;
+/**
+ * A generated image, measured live in December 2026: an image-only reply is a
+ * `[data-response-body="<message id>"]` holding a `generated-image-gallery` of
+ * `button[data-testid="generated-image-preview"] > img[src^="blob:"]`, with no
+ * text reply element. The export's earlier imagegen card stays as a fallback.
+ */
+const GENERATED_IMAGE_SELECTOR = [
+  '[data-testid="generated-image-preview"] img',
+  `${chatgptExportData['export.imageGeneration']} img`,
+].join(', ');
+const RESPONSE_BODY_SELECTOR = '[data-response-body]';
 
 export function siteOf(adapter: SiteAdapter | null): SiteAdapter {
   return withPageSemanticSelectors(adapter ?? chatgptAdapter, [
@@ -157,11 +169,49 @@ export function userTextOf(item: HTMLElement): string | null {
   return bubble ? normalizeForCompare(bubble.textContent ?? '') : null;
 }
 
-/** The reply element of an item: the selection target, else its `:assistant` unit. */
-export function findReply(item: HTMLElement): HTMLElement | null {
+function textReplyOf(item: HTMLElement): HTMLElement | null {
   const reply =
     findAssistantReply(item) ?? item.querySelector<HTMLElement>(ASSISTANT_UNIT_SELECTOR);
   return reply && isRendered(reply) ? reply : null;
+}
+
+function hasImageSource(image: HTMLImageElement): boolean {
+  const src = image.getAttribute('src')?.trim() ?? '';
+  return src.length > 0 && src !== 'about:blank';
+}
+
+/** The generated images the scope shows with a source, in page order. */
+export function generatedImagesOf(scope: Element): HTMLImageElement[] {
+  return queryAll<HTMLImageElement>(scope, GENERATED_IMAGE_SELECTOR).filter(
+    (image) => isRendered(image) && hasImageSource(image),
+  );
+}
+
+/** The response body that holds the item's generated images, else the smallest element holding them. */
+function imageReplyOf(item: HTMLElement): HTMLElement | null {
+  const images = generatedImagesOf(item);
+  if (images.length === 0) return null;
+  const body = images[0].closest<HTMLElement>(RESPONSE_BODY_SELECTOR);
+  let node: HTMLElement | null = body && item.contains(body) ? body : images[0].parentElement;
+  while (node && node !== item && !images.every((image) => node?.contains(image))) {
+    node = node.parentElement;
+  }
+  return node && node !== item && item.contains(node) ? node : null;
+}
+
+/**
+ * The reply element of an item: the selection target, else its `:assistant`
+ * unit. A reply that is only a generated image renders neither (#1128): its
+ * response body stands in for it. Its turn must also read `complete`: the
+ * image shows while the turn is still `in_progress` (see the ops' turn-state checks).
+ */
+export function findReply(item: HTMLElement): HTMLElement | null {
+  return textReplyOf(item) ?? imageReplyOf(item);
+}
+
+/** Whether the item's reply is generated images only, with no text reply element. */
+export function isImageOnlyReply(item: HTMLElement): boolean {
+  return textReplyOf(item) === null && imageReplyOf(item) !== null;
 }
 
 /** The reply's message id, from the selection target or its unit's message ids. */
@@ -205,6 +255,15 @@ export function turnStateOf(item: HTMLElement): string | null {
 
 export function isCompleteTurnState(state: string | null): boolean {
   return state === TURN_STATE_COMPLETE;
+}
+
+/**
+ * Whether the item's turn state allows its reply to count as finished: a turn
+ * without one passes, except an image-only reply, whose image shows while the
+ * turn is still `in_progress` and no stop control appears (measured December 2026).
+ */
+export function turnStateAllowsFinish(item: HTMLElement, state: string | null): boolean {
+  return state === null ? !isImageOnlyReply(item) : isCompleteTurnState(state);
 }
 
 export function hasThinkingSignal(item: HTMLElement): boolean {

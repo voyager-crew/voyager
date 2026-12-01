@@ -186,6 +186,48 @@ describe('Local Bridge turns.read latest', () => {
     expect(errorCode(bridge.outcome())).toBe('unverified');
   });
 
+  describe('a reply that is only a generated image', () => {
+    const IMAGE = { messageId: 'a-image', src: 'blob:https://chatgpt.com/6591a690' } as const;
+
+    beforeEach(() => {
+      // ChatGPT's answer: the prompt, the image tool's call and output, then the image reply.
+      feed.conversation('conv-1', 'a-image', [
+        { id: 'turn-0', role: 'user', links: [] },
+        { id: 'turn-0-r', role: 'assistant', links: [] },
+        { id: 'turn-1', role: 'user', links: [] },
+        { id: 'a-call', role: 'assistant', links: [] },
+        { id: 't-image', role: 'tool', links: [] },
+        { id: 'a-image', role: 'assistant', links: [] },
+      ]);
+    });
+
+    it('reads a finished image-only reply and lists its image as a file (#1128)', async () => {
+      page.setImageReply('turn-1', { ...IMAGE, turnState: 'complete', actions: true });
+      bridge.start('turns.read', LATEST);
+      await vi.advanceTimersByTimeAsync(2_000);
+      const outcome = await readOutcome();
+      expect(outcome).toMatchObject({
+        ok: true,
+        data: {
+          turnKey: 'a-image',
+          files: [{ kind: 'estuary', href: IMAGE.src, label: 'generated-image-1.png' }],
+        },
+      });
+    });
+
+    it('refuses an image that already shows while the turn is still in progress', async () => {
+      page.setImageReply('turn-1', { ...IMAGE, turnState: 'in_progress' });
+      bridge.start('turns.read', LATEST);
+      await vi.advanceTimersByTimeAsync(2_000);
+      const outcome = bridge.outcome();
+      expect(errorCode(outcome)).toBe('unverified');
+      expect(outcome?.ok === false && outcome.error.details).toMatchObject({
+        reason: 'still-generating',
+        turnState: 'in_progress',
+      });
+    });
+  });
+
   it('refuses a reply that has text but no action row yet', async () => {
     page.setReply('turn-1', { text: 'almost', replyId: 'r-1' });
     feed.conversation('conv-1', 'r-1');

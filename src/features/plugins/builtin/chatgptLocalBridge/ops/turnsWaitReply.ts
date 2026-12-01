@@ -8,10 +8,12 @@
  * - the reply's action row has rendered and held for {@link BAR_CONFIRM_CYCLES}
  *   unchanged looks, each at least {@link CYCLE_MS} after the last one counted
  *   — the row can flash mid-thinking, so one sighting is not enough;
- * - the reply's text has not changed for `stableMs`, and is not empty;
+ * - the reply's text and generated images have not changed for `stableMs`,
+ *   and it shows text or a generated image (an image-only reply has no text);
  * - no stop control in the composer, no thinking or streaming marker in the turn;
  * - the turn's `data-talvt-turn-state` reads `complete` when the turn carries
- *   one (its generating value was never observed, so any other value vetoes).
+ *   one (any other value, such as `in_progress`, vetoes); an image-only reply
+ *   must carry one, since its image shows while the turn is `in_progress`.
  *
  * There is no fixed time limit while ChatGPT works on the reply: a stop
  * control, a thinking marker or changing text counts as activity. Only
@@ -56,14 +58,15 @@ import {
   conversationItems,
   findComposerField,
   findReply,
+  generatedImagesOf,
   hashText,
   hasStopControl,
   hasThinkingSignal,
-  isCompleteTurnState,
   readTurnKey,
   replyIdOf,
   replyTextOf,
   settledConversationId,
+  turnStateAllowsFinish,
   turnStateOf,
   userTextOf,
 } from './pageReaders';
@@ -207,9 +210,15 @@ export async function runTurnsWaitReply(
     const thinking = target ? hasThinkingSignal(target.item) : false;
     const turnState = target ? turnStateOf(target.item) : null;
     const bar = reply ? hasReplyActions(reply) : false;
-    const contentKey = reply ? `${replyIdOf(reply) ?? ''}|${hashText(text)}` : '';
+    const images = target && reply ? generatedImagesOf(target.item).map((image) => image.src) : [];
+    // An image-only reply (#1128) has no text: its images are its body.
+    const hasBody = text.length > 0 || images.length > 0;
+    const contentKey = reply
+      ? `${replyIdOf(reply) ?? ''}|${hashText([text, ...images].join('\n'))}`
+      : '';
     const changed = contentKey !== gate.contentKey;
-    const quiet = !stop && !thinking && (turnState === null || isCompleteTurnState(turnState));
+    const quiet =
+      !stop && !thinking && (target ? turnStateAllowsFinish(target.item, turnState) : true);
     // Cut short: its retry button would pass for the action row, and its partial text for the reply.
     const interrupted = target ? interruptionNotice(target.item) !== null : false;
     // A wake can come any time: a cycle counts only a full cycle after the last one.
@@ -227,7 +236,7 @@ export async function runTurnsWaitReply(
     if (
       target &&
       reply &&
-      text.length > 0 &&
+      hasBody &&
       quiet &&
       bar &&
       !interrupted &&
@@ -250,12 +259,7 @@ export async function runTurnsWaitReply(
       };
     }
 
-    phase =
-      !reply || text.length === 0 || thinking
-        ? 'thinking'
-        : bar && quiet
-          ? 'finalizing'
-          : 'streaming';
+    phase = !reply || !hasBody || thinking ? 'thinking' : bar && quiet ? 'finalizing' : 'streaming';
     if (now - lastProgressAt >= PROGRESS_EVERY_MS) {
       lastProgressAt = now;
       ctx.progress({ phase, textLength, elapsedMs: now - startedAt });

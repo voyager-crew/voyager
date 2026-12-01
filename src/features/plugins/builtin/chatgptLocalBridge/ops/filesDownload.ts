@@ -1,6 +1,7 @@
 /**
  * `files.download` (passive; no page event): fetch one sandbox file a reply
- * links and hand it to `voyager serve` as a blob. It runs only when the CLI
+ * links and hand it to `voyager serve` as a blob. A generated image
+ * (`estuary`) is read from the page instead (`generatedImages.ts`). It runs only when the CLI
  * asks: no polling, no prefetch.
  *
  * The page-world observer makes the requests ChatGPT's own page makes, with
@@ -22,6 +23,7 @@ import type { PageDownloadReply, PageDownloader } from '../pageData/download';
 import type { PageData } from '../pageData/store';
 import { sha256OfBytes } from './blobBytes';
 import { type BlobWriter, uploadBlob } from './blobUpload';
+import { runImageDownload } from './generatedImages';
 import { requirePageObserver } from './pageObserver';
 import { findReplyByKey, replyIdOf, settledConversationId } from './pageReaders';
 import { downloadFileName, sandboxPathOf, turnMessages } from './sandboxFiles';
@@ -81,6 +83,7 @@ export async function runFilesDownload(
   writer: BlobWriter,
 ): Promise<FilesDownloadResult> {
   const { conversationId, assistantTurnKey, candidate } = params;
+  if (candidate.kind === 'estuary') return runImageDownload(ctx, params, writer);
   const sandboxPath = sandboxPathOf(candidate);
   if (!sandboxPath) {
     ctx.fail('bad-request', 'The candidate is not a file in the sandbox (sandbox:/mnt/data/…).', {
