@@ -89,9 +89,8 @@ Rule of thumb: if a user couldn't see or feel the change, skip it.
 Every release note opens with one quote; `src/pages/content/changelog/__tests__/changelog.test.ts` fails a note from 2.1.1 on without it. It is required, and it is chosen, not filled in: a line that merely occupies the slot is worse than taking longer to find the right one.
 
 1. **Ask the maintainer first whether they already have a line in mind.** They often do, and their pick fits the release better than anything a search surfaces.
-2. If not, **collect 3–5 fresh candidates, mainly from films and anime.** A line the maintainer would recognize from a film or anime beats a philosopher, proverb or book. Fresh means neither in a shipped note nor in [quote-candidates.md](quote-candidates.md), the lines already offered and passed over; read it before you search.
+2. If not, run `bun run changelog:quotes` (every shipped quote by version), then **collect 3–5 candidates, mainly from films and anime,** from works those quotes have not used. A line the maintainer would recognize from a film or anime beats a philosopher, proverb or book.
 3. Check each against the bar below, verify it, and **give the maintainer the candidates with one line on how each fits.** The maintainer picks; the note does not ship without a pick.
-4. After the pick, append the candidates they passed over to [quote-candidates.md](quote-candidates.md).
 
 The bar:
 
@@ -121,7 +120,7 @@ Before saving it:
 
 - Verify it with WebSearch or another reliable source. Do not rely on memory, fan quote lists alone, or aggregator paraphrases.
 - Use the film's or anime's official title and translation in each locale where one exists.
-- Confirm it has not been used before with `grep -rh '^>' src/pages/content/changelog/notes/`.
+- Confirm it has not been used before with `bun run changelog:quotes`.
 - Use one line across all 10 locales. Use official/known translations where they exist; otherwise translate naturally.
 - Renders fine in the viewer: `blockquote` and `em` are on the sanitizer allow-list in `src/pages/content/changelog/index.ts` — don't introduce other raw HTML.
 - The line opens each locale's body; the site's changelog pages list releases one after another, so a quote at the bottom reads as the start of the next release.
