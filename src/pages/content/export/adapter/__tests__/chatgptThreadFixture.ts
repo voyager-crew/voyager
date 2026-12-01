@@ -18,6 +18,8 @@ export interface FixtureTurn {
   readonly assistant?: string;
   /** The reply's message id; `<key>-a` by default. */
   readonly replyId?: string;
+  /** `src` of an image ChatGPT generated for the reply, shown after any text. */
+  readonly generatedImage?: string;
 }
 
 export interface ThreadFixtureOptions {
@@ -123,7 +125,36 @@ function renderItem(turn: FixtureTurn): HTMLElement {
     );
     item.querySelector('p')!.textContent = turn.assistant;
   }
+  if (turn.generatedImage !== undefined) renderGeneratedImage(item, turn);
   return item;
+}
+
+/**
+ * A generated image as measured live (December 2026): a response body holds
+ * the gallery, whose preview button wraps a `blob:` image and sits beside its
+ * Edit/Share controls. An image-only reply has no selection-target text unit.
+ */
+function renderGeneratedImage(item: HTMLElement, turn: FixtureTurn): void {
+  const id = turn.replyId ?? `${turn.key}-a`;
+  item.insertAdjacentHTML(
+    'beforeend',
+    `<h4 data-conversation-role="assistant">ChatGPT said:</h4>
+     <div data-response-body="${id}" data-chatgpt-search-message-ids="${id}">
+       <div>
+         <div data-testid="generated-image-gallery" class="group/generated-image-gallery-controls">
+           <div class="group/generated-image-preview" data-web-image-tile="true">
+             <button type="button" data-testid="generated-image-preview" aria-label="Generated image 1">
+               <img alt="Generated image 1" referrerpolicy="no-referrer" />
+             </button>
+             <div><button type="button" aria-label="Edit generated image 1">Edit</button></div>
+           </div>
+         </div>
+       </div>
+     </div>`,
+  );
+  item
+    .querySelector('[data-testid="generated-image-preview"] img')!
+    .setAttribute('src', turn.generatedImage ?? '');
 }
 
 function renderCachedPage(turns: readonly FixtureTurn[]): HTMLElement {

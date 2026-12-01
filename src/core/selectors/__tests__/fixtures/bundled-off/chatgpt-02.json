@@ -95,6 +95,11 @@
   ["export-packaged.json/export.userUnit", "[data-chatgpt-search-unit-key]"],
   ["export-packaged.json/export.roots", ["main", "[role=\"main\"]"]],
   ["export-packaged.json/export.imageGeneration", "[class*=\"group/imagegen-image\"]"],
+  [
+    "export-packaged.json/export.generatedImagePreview",
+    "[data-testid=\"generated-image-preview\"]"
+  ],
+  ["export-packaged.json/export.responseBody", "[data-response-body]"],
   ["export-packaged.json/export.legacyContainer", "[data-turn-id-container]"],
   ["export-packaged.json/export.legacyFrame", "[data-turn]"],
   ["export-packaged.json/export.legacyUser", "[data-message-author-role=\"user\"]"],

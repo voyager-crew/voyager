@@ -17,7 +17,7 @@ import { apiTurnMessages, chatGptHistory } from './chatgptHistoryApi';
 import { assertActive } from './chatgptShared';
 import {
   type ChatGptThreadMessage,
-  findAssistantReply,
+  findReplyHost,
   findUserBubble,
   isChatGptThreadGenerating,
   mountedTurnItems,
@@ -113,7 +113,7 @@ async function readFromEndpoint(options: ChatGptCrawlOptions): Promise<ChatGptTh
     const fingerprint = readTurnFingerprint(item);
     const read = messages.find((message) => message.turnKey === key);
     if (!read) {
-      if (findUserBubble(item) || findAssistantReply(item)) {
+      if (findUserBubble(item) || findReplyHost(item)) {
         throw new Error('chatgpt_export_history_mismatch');
       }
       continue;

@@ -44,10 +44,18 @@ export const TURN_VERSION_ATTRIBUTES: readonly string[] = [
 ];
 const ROOT_CANDIDATES = chatgptExportData['export.roots'];
 
-// Unverified on the live DOM: no generated image, upload or streaming reply was
-// on screen when the selectors above were measured. These are the earlier
-// DOM's selectors, kept so those cases still export if ChatGPT kept them.
+// Unverified on the live DOM: no upload or streaming reply was on screen when
+// the selectors above were measured. These are the earlier DOM's selectors,
+// kept so those cases still export if ChatGPT kept them.
 const IMAGEGEN_SELECTOR = chatgptExportData['export.imageGeneration'];
+/**
+ * A generated image as measured live (December 2026): the reply's
+ * `[data-response-body="<message id>"]` holds a `generated-image-gallery` of
+ * `button[data-testid="generated-image-preview"] > img[src^="blob:"]`. A reply
+ * that is only an image renders no `[data-chatgpt-selection-message-id]` text.
+ */
+const GENERATED_IMAGE_SELECTOR = `${chatgptExportData['export.generatedImagePreview']} img`;
+const RESPONSE_BODY_SELECTOR = chatgptExportData['export.responseBody'];
 const STOP_GENERATING_SELECTOR = [
   '[data-testid="stop-button"]',
   'button[aria-label*="stop generating" i]',
@@ -225,6 +233,32 @@ export function findAssistantReply(item: Element): HTMLElement | null {
   return item.querySelector<HTMLElement>(chatgptTurnSelector('assistantTurn'));
 }
 
+function generatedImagesOf(item: Element): HTMLImageElement[] {
+  return Array.from(item.querySelectorAll<HTMLImageElement>(GENERATED_IMAGE_SELECTOR)).filter(
+    usableImageSource,
+  );
+}
+
+/**
+ * A reply that is only generated images (#1128): the response body that holds
+ * them, else the smallest element inside the item that holds them all.
+ */
+function findImageOnlyReply(item: Element): HTMLElement | null {
+  const images = generatedImagesOf(item);
+  if (images.length === 0) return null;
+  const body = images[0].closest<HTMLElement>(RESPONSE_BODY_SELECTOR);
+  let node: HTMLElement | null = body && item.contains(body) ? body : images[0].parentElement;
+  while (node && node !== item && !images.every((image) => node?.contains(image))) {
+    node = node.parentElement;
+  }
+  return node && node !== item && item.contains(node) ? node : null;
+}
+
+/** The element that carries the item's reply: its text reply, else its generated images. */
+export function findReplyHost(item: Element): HTMLElement | null {
+  return findAssistantReply(item) ?? findImageOnlyReply(item);
+}
+
 /** Where a prompt's selection checkbox goes: its whole block, not just the bubble. */
 export function userSelectionHost(item: Element, bubble: HTMLElement): HTMLElement {
   const unit = bubble.closest<HTMLElement>(USER_UNIT_SELECTOR);
@@ -288,6 +322,8 @@ export function extractUserMessage(
  * Extract a reply. Generated-image cards rendered beside the reply inside the
  * item are appended as cloned images only, so their Edit/Share controls never
  * leak into the export (the earlier DOM did this; unverified on the current one).
+ * The bridge's `turns.read` reads replies here too and lists generated images
+ * as files instead; the export adds them with {@link extractExportedReply}.
  */
 export function extractAssistantMessage(
   item: Element,
@@ -302,6 +338,27 @@ export function extractAssistantMessage(
 
   const imageRoot = document.createElement('div');
   siblingImages.forEach((image) => imageRoot.appendChild(image.cloneNode(true)));
+  return mergeExtractedContent(content, extractor.extractAssistantContent(imageRoot));
+}
+
+/**
+ * Extract a reply for export, with the images ChatGPT generated for it. The
+ * gallery's images sit inside preview buttons, which extraction skips, so they
+ * are appended as cloned images; a `blob:` source is read locally on export.
+ */
+export function extractExportedReply(
+  item: Element,
+  reply: HTMLElement,
+  extractor: ContentExtractor,
+): ExtractedContent {
+  const images = generatedImagesOf(item).filter((image) => !image.closest(IMAGEGEN_SELECTOR));
+  const imageRoot = document.createElement('div');
+  images.forEach((image) => imageRoot.appendChild(image.cloneNode(true)));
+  // An image-only reply's body holds just the gallery and its Edit/Share controls.
+  if (reply !== findAssistantReply(item)) return extractor.extractAssistantContent(imageRoot);
+
+  const content = extractAssistantMessage(item, reply, extractor);
+  if (images.length === 0) return content;
   return mergeExtractedContent(content, extractor.extractAssistantContent(imageRoot));
 }
 

@@ -6,9 +6,11 @@ import {
 } from '@/features/export/services/DOMContentExtractor';
 import type { ExportContentDialect } from '@/features/export/services/exportContentDialect';
 import { normalizeText } from '@/features/export/services/exportDomPolicy';
+import { chatgptAdapter } from '@/features/plugins/sites/adapters/chatgpt';
 
 import { type ChatGptCrawlTiming, crawlChatGptThread } from '../chatgptCrawl';
 import { ChatGptHistoryReader } from '../chatgptHistoryApi';
+import { buildChatGptAdapter } from '../platform/chatgpt';
 import { conversationTree, stubConversationEndpoint } from './chatgptConversationTree';
 import { type FixtureTurn, makeTurns, mountThreadFixture } from './chatgptThreadFixture';
 
@@ -166,6 +168,44 @@ describe('crawlChatGptThread', () => {
 
     expect(messages.at(-1)).toMatchObject({ id: 'turn-03:u', role: 'user' });
     expect(messages.map((message) => message.id)).not.toContain('turn-03:a');
+  });
+
+  it('exports the images ChatGPT generated, including a reply that is only an image', async () => {
+    const turns: FixtureTurn[] = [
+      {
+        key: 'turn-01',
+        height: 400,
+        user: 'Draw a banana',
+        generatedImage: 'blob:https://chatgpt.com/banana',
+      },
+      {
+        key: 'turn-02',
+        height: 400,
+        user: 'Draw an apple and describe it',
+        assistant: 'A red apple.',
+        generatedImage: 'blob:https://chatgpt.com/apple',
+      },
+    ];
+    mountThreadFixture({ turns });
+
+    const messages = await crawlChatGptThread({
+      extractor: createContentExtractor(buildChatGptAdapter(chatgptAdapter)),
+      timing: FAST,
+    });
+
+    expect(messages.map((message) => message.id)).toEqual([
+      'turn-01:u',
+      'turn-01:a',
+      'turn-02:u',
+      'turn-02:a',
+    ]);
+    const [, imageOnly, , withText] = messages;
+    expect(imageOnly?.role).toBe('assistant');
+    expect(imageOnly?.host.getAttribute('data-response-body')).toBe('turn-01-a');
+    expect(imageOnly?.content.text).toContain('blob:https://chatgpt.com/banana');
+    expect(imageOnly?.content.text).not.toContain('Edit');
+    expect(withText?.content.text).toContain('A red apple.');
+    expect(withText?.content.text).toContain('blob:https://chatgpt.com/apple');
   });
 
   it('reads the turns ChatGPT will not load from its conversation endpoint', async () => {

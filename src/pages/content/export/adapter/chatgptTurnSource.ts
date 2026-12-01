@@ -18,7 +18,7 @@ import { type ChatGptThreadKind, readChatGptThreadKind } from './chatgptLoggedOu
 import { assertActive, normalizedConversationUrl } from './chatgptShared';
 import {
   type ChatGptThreadMessage,
-  findAssistantReply,
+  findReplyHost,
   findUserBubble,
   hasRenderedThread,
   mountedTurnItems,
@@ -279,7 +279,7 @@ function liveHosts(): Map<string, HTMLElement> {
   for (const item of mountedTurnItems(resolveVisibleConversationRoot(document))) {
     const key = readTurnKey(item);
     const bubble = findUserBubble(item);
-    const reply = findAssistantReply(item);
+    const reply = findReplyHost(item);
     if (bubble) hosts.set(`${key}:u`, userSelectionHost(item, bubble));
     if (reply) hosts.set(`${key}:a`, reply);
   }

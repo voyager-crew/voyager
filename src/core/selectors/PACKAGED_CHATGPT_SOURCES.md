@@ -6,6 +6,7 @@ Parts: [1](PACKAGED_CHATGPT.md), [2](PACKAGED_CHATGPT_SOURCES.md), [3](PACKAGED_
 
 | Key                              | Tier / delivery | Reason                                                                                                                       |
 | -------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `export.generatedImagePreview`   | A / packaged    | The native generated-image test id identifies generated provenance; an image alone also matches uploads and avatars.         |
 | `export.historyPending`          | A / online      | Decides export readiness; aria-busy/status must identify pending history.                                                    |
 | `export.imageGeneration`         | A / packaged    | Only the native imagegen class identifies generated provenance; language-* describes code, and URLs/role also match uploads. |
 | `export.legacyAssistant`         | A / packaged    | Legacy assistant-role grammar defines export identity; arbitrary text proves no role.                                        |
@@ -17,6 +18,7 @@ Parts: [1](PACKAGED_CHATGPT.md), [2](PACKAGED_CHATGPT_SOURCES.md), [3](PACKAGED_
 | `export.loggedOutStreaming`      | A / online      | Decides logged-out export readiness; native reply state must agree.                                                          |
 | `export.loggedOutThread`         | A / online      | Scopes exported turns; must contain the complete native conversation.                                                        |
 | `export.mermaidPreview`          | A / packaged    | Fixed preview-source exclusion prevents a rendered image replacing exported diagram source.                                  |
+| `export.responseBody`            | A / packaged    | Native message-id body binds an image-only reply to its turn; a gallery wrapper alone proves no message.                     |
 | `export.roots`                   | A / packaged    | Native main landmark scopes export; no independent identity admits another outer shell.                                      |
 | `export.streaming`               | A / online      | Decides export readiness for the current reply; native streaming state must agree.                                           |
 | `export.threadList`              | A / online      | Scopes history export; must contain every native conversation-turn-ID node.                                                  |

@@ -3,6 +3,8 @@
   "export.userUnit": "[data-chatgpt-search-unit-key]",
   "export.roots": ["main", "[role=\"main\"]"],
   "export.imageGeneration": "[class*=\"group/imagegen-image\"]",
+  "export.generatedImagePreview": "[data-testid=\"generated-image-preview\"]",
+  "export.responseBody": "[data-response-body]",
   "export.legacyContainer": "[data-turn-id-container]",
   "export.legacyFrame": "[data-turn]",
   "export.legacyUser": "[data-message-author-role=\"user\"]",

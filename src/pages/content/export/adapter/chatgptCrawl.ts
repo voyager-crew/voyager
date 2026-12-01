@@ -12,9 +12,9 @@ import { assertActive, wait } from './chatgptShared';
 import {
   type ChatGptThreadMessage,
   assistantMessageId,
-  extractAssistantMessage,
+  extractExportedReply,
   extractUserMessage,
-  findAssistantReply,
+  findReplyHost,
   findMountedTurnItem,
   findThreadExtent,
   findUserBubble,
@@ -299,7 +299,7 @@ async function captureItem(context: CrawlContext, key: string): Promise<Captured
     if (isItemGenerating(root, item)) throw new Error('chatgpt_export_response_still_generating');
 
     const bubble = findUserBubble(item);
-    const reply = findAssistantReply(item);
+    const reply = findReplyHost(item);
     const ready =
       (bubble !== null || reply !== null) &&
       (!bubble || hasRenderedContent(bubble)) &&
@@ -330,7 +330,7 @@ async function captureItem(context: CrawlContext, key: string): Promise<Captured
         }
       }
       if (reply && hasRenderedContent(reply)) {
-        const content = extractAssistantMessage(item, reply, options.extractor);
+        const content = extractExportedReply(item, reply, options.extractor);
         if (!isEmptyContent(content)) {
           messages.push({
             id: assistantMessageId(key),
