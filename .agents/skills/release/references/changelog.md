@@ -89,8 +89,9 @@ Rule of thumb: if a user couldn't see or feel the change, skip it.
 Every release note opens with one quote; `src/pages/content/changelog/__tests__/changelog.test.ts` fails a note from 2.1.1 on without it. It is required, and it is chosen, not filled in: a line that merely occupies the slot is worse than taking longer to find the right one.
 
 1. **Ask the maintainer first whether they already have a line in mind.** They often do, and their pick fits the release better than anything a search surfaces.
-2. If not, **collect 3–5 candidates, mainly from films and anime.** A line the maintainer would recognize from a film or anime beats a philosopher, proverb or book.
+2. If not, **collect 3–5 fresh candidates, mainly from films and anime.** A line the maintainer would recognize from a film or anime beats a philosopher, proverb or book. Fresh means neither in a shipped note nor in [quote-candidates.md](quote-candidates.md), the lines already offered and passed over; read it before you search.
 3. Check each against the bar below, verify it, and **give the maintainer the candidates with one line on how each fits.** The maintainer picks; the note does not ship without a pick.
+4. After the pick, append the candidates they passed over to [quote-candidates.md](quote-candidates.md).
 
 The bar:
 
