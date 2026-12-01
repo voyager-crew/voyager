@@ -22,7 +22,7 @@ import { sha256OfBytes } from './blobBytes';
 import { type BlobWriter, uploadBlob } from './blobUpload';
 import { findReplyByKey, generatedImagesOf, settledConversationId } from './pageReaders';
 
-const FALLBACK_STEM = 'generated-image';
+const FALLBACK_STEM = 'chatgpt-image';
 const MAX_STEM = 200;
 const PNG_MIME = 'image/png';
 const BLOB_SCHEME = 'blob:';

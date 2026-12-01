@@ -210,7 +210,7 @@ describe('Local Bridge turns.read latest', () => {
         ok: true,
         data: {
           turnKey: 'a-image',
-          files: [{ kind: 'estuary', href: IMAGE.src, label: 'generated-image-1.png' }],
+          files: [{ kind: 'estuary', href: IMAGE.src, label: 'chatgpt-image-1.png' }],
         },
       });
     });
