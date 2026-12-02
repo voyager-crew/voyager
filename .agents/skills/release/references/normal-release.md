@@ -33,6 +33,16 @@ gh issue list --state open --limit 100 \
 
 Show the user the possible blockers before changing the version.
 
+### Previous release in every store
+
+Before bumping, check that each store serves the last tag's version to users:
+
+```bash
+bun run release:stores
+```
+
+A store still on an older version is reviewing, rejected or failed the last submission; Chrome and Edge refuse a new upload while one is in review. Tell the user which store lags and recover it ([store-recovery.md](store-recovery.md)) or wait, instead of submitting over it.
+
 ### Secret-name preflight
 
 Check secret names only; never print, download, or commit their values:

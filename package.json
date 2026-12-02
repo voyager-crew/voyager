@@ -35,6 +35,7 @@
     "clean:build": "find .build -mindepth 1 -maxdepth 1 ! -name sparkle-source-packages -exec rm -rf {} + && echo 'Cleared Xcode derived data (kept .build/sparkle-source-packages).'",
     "i18n:check": "node scripts/check-locale-keys.mjs",
     "changelog:quotes": "bun scripts/changelog-quotes.ts",
+    "release:stores": "bun scripts/store-versions.ts",
     "bench:folders": "bun bench/folders/run.ts",
     "bench:check": "tsc -p bench/folders --noEmit && bun bench/folders/check.ts",
     "filesize:check": "node scripts/check-file-size.mjs",
