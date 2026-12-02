@@ -11,6 +11,7 @@ import {
   type HighlightUpdatePatch,
   normalizeHighlightColorPalette,
 } from '@/core/types/highlight';
+import { DARK_READER_SKIP_CLASS } from '@/core/ui/darkReader';
 import { buildConversationIdFromUrl } from '@/core/utils/conversationIdentity';
 
 import {
@@ -39,6 +40,7 @@ function injectStyles(): void {
   if (document.getElementById(STYLE_ID)) return;
   const style = document.createElement('style');
   style.id = STYLE_ID;
+  style.classList.add(DARK_READER_SKIP_CLASS);
   style.textContent = highlightStyles;
   document.head.appendChild(style);
 }

@@ -1,3 +1,5 @@
+import { DARK_READER_SKIP_CLASS } from '@/core/ui/darkReader';
+
 /**
  * Adds a shared folder sheet to the page once, as `<style class="…">`. Gemini's
  * folder UI is page DOM, so it loads the same sheets a shadow-rooted site puts
@@ -14,6 +16,7 @@ export function ensurePageSheet(className: string, css: string, doc: Document = 
   if (doc.head.querySelector(`style.${className}`)) return;
   const style = doc.createElement('style');
   style.className = className;
+  style.classList.add(DARK_READER_SKIP_CLASS);
   style.textContent = css;
   doc.head.appendChild(style);
 }

@@ -1,4 +1,5 @@
 import { findComposer, insertIntoComposer, readComposer } from '@/core/services/composer';
+import { DARK_READER_SKIP_CLASS } from '@/core/ui/darkReader';
 import { LAYER_ATTR, isVoyagerLayerEvent } from '@/core/ui/layer';
 import { createToaster } from '@/core/ui/toast/toaster';
 import { formatQuotedText } from '@/core/utils/quotedText';
@@ -70,6 +71,7 @@ export const quoteReplyPrimitive: Primitive<QuoteReplyParams> = {
     scope.effect(() => {
       const style = doc.createElement('style');
       style.setAttribute('data-gv-plugin-scope', 'quoteReply');
+      style.classList.add(DARK_READER_SKIP_CLASS);
       style.textContent = CSS;
       doc.head.append(style);
       const button = doc.createElement('button');

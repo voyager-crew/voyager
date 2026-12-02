@@ -24,6 +24,7 @@
  * `exportImage` lets export read the drawn diagram (`diagramExportRegistry.ts`)
  * instead of the block's source in PNG and PDF.
  */
+import { DARK_READER_SKIP_CLASS } from '@/core/ui/darkReader';
 import {
   type DiagramKind,
   type DiagramToolbarIcon,
@@ -244,6 +245,8 @@ export function activateCodeBlockDiagram(
     host.dataset.gvDiagram = diagram.name;
     const root = host.attachShadow({ mode: 'open' });
     const style = doc.createElement('style');
+    // Reads the --gv-diagram-* vars PAGE_CSS declares, in a sheet Dark Reader skips.
+    style.classList.add(DARK_READER_SKIP_CLASS);
     style.textContent = SHADOW_CSS + (diagram.css ?? '');
     const toolbar = doc.createElement('div');
     toolbar.className = 'toolbar';

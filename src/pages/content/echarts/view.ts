@@ -1,3 +1,4 @@
+import { DARK_READER_SKIP_CLASS } from '@/core/ui/darkReader';
 import { DIAGRAM_TOOLBAR_BUTTON_CSS } from '@/core/ui/diagramToolbar';
 
 import { CHART_HEIGHT, PANEL_BG } from './renderer';
@@ -12,6 +13,7 @@ export function createEChartsView() {
 
     const style = document.createElement('style');
     style.id = STYLES_ID;
+    style.classList.add(DARK_READER_SKIP_CLASS);
     style.textContent = `
     .gv-echarts-wrapper {
       position: relative;

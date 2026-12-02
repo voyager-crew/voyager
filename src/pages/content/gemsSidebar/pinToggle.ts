@@ -12,6 +12,7 @@
  * cycle is triggered after each scrape.
  */
 import { StorageKeys } from '@/core/types/common';
+import { DARK_READER_SKIP_CLASS } from '@/core/ui/darkReader';
 import { getTranslationSync } from '@/utils/i18n';
 
 import { readPinsForPage } from './pinRead';
@@ -38,6 +39,7 @@ export function createGemsPinControls(signal: AbortSignal) {
     if (styledInjected) return;
     const style = document.createElement('style');
     style.id = PIN_STYLE_ID;
+    style.classList.add(DARK_READER_SKIP_CLASS);
     style.textContent = `
     .${PIN_BTN_CLASS} {
       --gv-gem-pin-ink: oklch(0.14 0.004 285 / 0.62);

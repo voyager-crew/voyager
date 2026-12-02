@@ -1,4 +1,5 @@
 import { type TimelineStyle } from '@/core/types/common';
+import { DARK_READER_SKIP_CLASS } from '@/core/ui/darkReader';
 import { applyRTLClass } from '@/core/utils/rtl';
 
 import { TimelineAnnotationLayer } from './TimelineAnnotationLayer';
@@ -167,6 +168,8 @@ export class TimelineView {
     for (const stale of document.querySelectorAll(TIMELINE_PAGE_NODES)) stale.remove();
     this.styleElement = document.createElement('style');
     this.styleElement.dataset.gvTimeline = '';
+    // Dark Reader skips `.stylus` sheets; the vars these rules read live in contentStyle.css, which it can't see.
+    this.styleElement.classList.add(DARK_READER_SKIP_CLASS);
     this.styleElement.textContent = [
       timelineStyles,
       contextMenuStyles,

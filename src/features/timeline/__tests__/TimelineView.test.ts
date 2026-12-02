@@ -108,6 +108,13 @@ describe('TimelineView', () => {
     expect(anchor.children).toHaveLength(0);
   });
 
+  it('marks its stylesheet so Dark Reader cannot blank the rail and dots (#1132)', () => {
+    const { view } = fixture(2);
+    // Dark Reader's shouldManageStyle skips `.stylus` sheets by that literal name.
+    expect(document.head.querySelector('style[data-gv-timeline]')?.classList).toContain('stylus');
+    view.destroy();
+  });
+
   it('persists plugin placement without changing Gemini placement keys', () => {
     const { view, bar } = fixture(2, { storagePrefix: 'claudeTimeline' });
     bar.dispatchEvent(pointer('pointerdown', 110));

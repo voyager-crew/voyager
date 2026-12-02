@@ -23,6 +23,7 @@
  *    and effects cannot be registered once disposal has begun.
  */
 import { logger } from '@/core/services/LoggerService';
+import { DARK_READER_SKIP_CLASS } from '@/core/ui/darkReader';
 import {
   hasValidExtensionContext,
   isExtensionContextInvalidatedError,
@@ -185,11 +186,15 @@ export class PluginScope {
     }, `mount(<${el.tagName.toLowerCase()}>)`);
   }
 
-  /** Inject a <style> element (gv- prefixed CSS) with automatic removal. */
+  /**
+   * Inject a <style> element (gv- prefixed CSS) with automatic removal. Its rules
+   * read Voyager's contentStyle.css tokens, so Dark Reader is told to skip it.
+   */
   style(css: string, doc: Document = document): Dispose {
     return this.effect(() => {
       const el = doc.createElement('style');
       el.setAttribute('data-gv-plugin-scope', '');
+      el.classList.add(DARK_READER_SKIP_CLASS);
       el.textContent = css;
       doc.head.appendChild(el);
       return () => el.remove();
