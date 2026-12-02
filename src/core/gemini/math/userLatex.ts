@@ -9,8 +9,9 @@ import {
 } from '../selectors';
 import { GEMINI_USER_TURN_HOSTS } from '../turnOwners';
 
-const NON_MESSAGE_CONTENT =
-  'button, textarea, input, code, pre, script, style, [contenteditable]:not([contenteditable="false"]), [aria-hidden="true"], .cdk-visually-hidden, user-query-file-preview';
+const NON_MESSAGE_FRAMES =
+  'button, textarea, input, code, pre, script, style, [contenteditable]:not([contenteditable="false"]), .cdk-visually-hidden, user-query-file-preview';
+const NON_MESSAGE_CONTENT = `${NON_MESSAGE_FRAMES}, [aria-hidden="true"]`;
 
 const SOURCE_PROTOCOL =
   'math, .katex, .katex-display, .math-inline, .math-block, .math-display, [data-math], [data-math-source], [data-user-latex-original]';
@@ -31,20 +32,33 @@ function preservesLineContent(line: HTMLElement): boolean {
   });
 }
 
+/**
+ * Gemini marks each sent line aria-hidden and reads a visually hidden copy instead (#1130), so
+ * aria-hidden excludes content only around or inside a line, never on the line itself.
+ */
+function outsideMessage(element: Element, line: Element | null): boolean {
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    if (node.matches(node === line ? NON_MESSAGE_FRAMES : NON_MESSAGE_CONTENT)) return true;
+  }
+  return false;
+}
+
 /** Native paragraphs prove line boundaries independently of the online class name. */
 function nativeLines(doc: Document): HTMLElement[] | null {
   const lines: HTMLElement[] = [];
   for (const host of doc.querySelectorAll(GEMINI_USER_TURN_HOSTS)) {
     const paragraphs = Array.from(host.querySelectorAll<HTMLElement>('p')).filter(
-      (line) => !line.closest(NON_MESSAGE_CONTENT),
+      (line) => !outsideMessage(line, line),
     );
     // A repaired whole-line renderer must not flatten a code/link/math frame into plain text.
     if (!paragraphs.every(preservesLineContent)) return null;
     const paragraphSet = new Set(paragraphs);
     const walker = doc.createTreeWalker(host, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (!node.textContent?.trim() || node.parentElement?.closest(NON_MESSAGE_CONTENT)) continue;
-      const paragraph = node.parentElement?.closest('p');
+      const parent = node.parentElement;
+      if (!parent || !node.textContent?.trim()) continue;
+      const paragraph = parent.closest('p');
+      if (outsideMessage(parent, paragraph)) continue;
       // A fragment that omits a line or bare text must never become a complete message read.
       if (!paragraph || !paragraphSet.has(paragraph)) return null;
     }

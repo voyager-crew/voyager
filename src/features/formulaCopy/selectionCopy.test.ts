@@ -217,6 +217,27 @@ describe('Formula selection copy', () => {
     getSelection.mockRestore();
   });
 
+  it('copies across Gemini user lines it hides from screen readers', () => {
+    // Gemini's Angular bubble (#1130) with Voyager's rendered user LaTeX in the first line.
+    document.body.innerHTML =
+      '<user-query><div class="query-text">' +
+      '<h5 class="cdk-visually-hidden">You said 公式 $Wx$ next</h5>' +
+      '<p id="one" class="query-text-line" aria-hidden="true" data-user-latex-original="公式 $Wx$"><span class="gv-user-latex-inline"><span class="katex"><span class="katex-mathml"><math><semantics><annotation encoding="application/x-tex">Wx</annotation></semantics></math></span><span class="katex-html" aria-hidden="true">Wx</span></span></span></p>' +
+      '<p id="two" class="query-text-line" aria-hidden="true"><span>next</span></p>' +
+      '</div></user-query>';
+    const range = document.createRange();
+    range.setStart(document.getElementById('one')!, 0);
+    range.setEnd(document.querySelector('#two span')!.firstChild!, 4);
+    document.getSelection()?.removeAllRanges();
+    document.getSelection()?.addRange(range);
+    context.service.initialize();
+
+    const { event, setData } = dispatchCopy(document.getElementById('one')!);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(setData).toHaveBeenCalledWith('text/plain', '$Wx$\nnext');
+  });
+
   it('falls back to the browser when the selection has a formula but no LaTeX source', () => {
     document.body.innerHTML =
       '<p id="blank"><span class="katex"><span class="katex-html" aria-hidden="true">x</span></span></p>';

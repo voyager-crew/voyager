@@ -105,6 +105,34 @@ describe('online Gemini user LaTeX', () => {
     expect(textWithLatexSource(line)).toBe('> later $y$');
   });
 
+  it('repairs renamed lines Gemini hides from screen readers behind a visually hidden copy', async () => {
+    // Gemini's Angular bubble as measured live (#1130), its line class renamed.
+    const host = install(
+      '<h5 class="cdk-visually-hidden screen-reader-user-query-label">You said first $x$ second $y$</h5>' +
+        '<p dir="auto" class="line" aria-hidden="true"><span>first $x$</span></p>' +
+        '<p dir="auto" class="line" aria-hidden="true"><span>second $y$</span></p>',
+    );
+    await patch();
+    const count = start();
+    await vi.waitFor(() => expect(rendered()).toBe(2));
+    expect(count()).toBe(2);
+    expect(
+      Array.from(host.querySelectorAll('p'), (line) => line.dataset.userLatexOriginal),
+    ).toEqual(['first $x$', 'second $y$']);
+    expect(host.querySelector('h5')!.textContent).toBe('You said first $x$ second $y$');
+  });
+
+  it('rejects a renamed line inside an aria-hidden part of the turn', async () => {
+    const host = install(
+      '<div aria-hidden="true"><p class="line"><span>hidden $x$</span></p></div>',
+    );
+    const before = host.innerHTML;
+    await patch();
+    const count = start();
+    expect(count()).toBe(0);
+    expect(host.innerHTML).toBe(before);
+  });
+
   it('renders both bundled lines when an online list omits the second one', async () => {
     install(
       '<p class="query-text-line line">first $x$</p><p class="query-text-line">second $y$</p>',

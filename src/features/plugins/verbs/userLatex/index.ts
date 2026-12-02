@@ -55,10 +55,14 @@ const SKIP_SELECTOR = [
   'code',
   'pre',
   '[contenteditable]:not([contenteditable="false"])',
-  '[aria-hidden="true"]',
   '[data-user-latex-original]',
   '.katex',
 ].join(', ');
+/**
+ * Hidden from screen readers, skipped too, except on the message itself: Gemini marks each sent
+ * line aria-hidden and reads a visually hidden copy instead (#1130).
+ */
+const HIDDEN_SELECTOR = '[aria-hidden="true"]';
 /** Voyager's own UI, skipped too, except on a whole turn rendered as one unit. */
 const VOYAGER_SELECTOR = '[class^="gv-"], [class*=" gv-"]';
 /** Checked on every ancestor, page included: nothing inside an editor is ever rendered. */
@@ -125,6 +129,7 @@ export const userLatexPrimitive: Primitive<UserLatexParams> = {
       // Only up to the message: Voyager stamps gv- classes on the page (body.gv-rtl) around every message.
       for (let node: Element | null = element; node; node = node.parentElement) {
         if (node.matches(SKIP_SELECTOR)) return true;
+        if (node !== message && node.matches(HIDDEN_SELECTOR)) return true;
         // The turn is host content even under a gv- marker another plugin put on it (collapse's
         // instance class), which would otherwise leave its math raw whenever that plugin mounted first.
         if (node !== message && node.matches(VOYAGER_SELECTOR)) return true;
