@@ -88,25 +88,20 @@ Voyager's own features are built the same way. The timeline, formula copy, quote
 
 ## What you get
 
-● on from the start · ○ off until you turn it on in the popup
-
-- **Other sites wait for your permission.** Installing Voyager lets it read only Gemini and AI Studio. Elsewhere your browser asks the first time you turn something on, and Voyager reads nothing there until you agree.
-- **Changes to how a site types or looks are your call.** Reading width, Vim keys, the send key, draft auto-save and visual effects start off everywhere.
-
 | Feature                                                        | Gemini | AI Studio | ChatGPT | Claude | DeepSeek | Kimi |
 | -------------------------------------------------------------- | :----: | :-------: | :-----: | :----: | :------: | :--: |
-| [Folders](https://voyager.nagi.fun/en/guide/folders)           |   ●    |     ●     |    ●    |   ○    |    ○     |  ○   |
-| [Timeline](https://voyager.nagi.fun/en/guide/timeline)         |   ●    |           |    ○    |   ○    |    ○     |      |
-| [Export](https://voyager.nagi.fun/en/guide/export)             |   ●    |           |    ○    |   ○    |    ○     |  ○   |
-| [Formula copy](https://voyager.nagi.fun/en/guide/formula-copy) |   ●    |     ●     |    ○    |   ○    |    ○     |      |
-| [Quote reply](https://voyager.nagi.fun/en/guide/quote-reply)   |   ●    |           |    ○    |   ○    |    ○     |  ○   |
-| [Diagrams](https://voyager.nagi.fun/en/guide/mermaid)          |   ●    |           |    ○    |        |          |      |
-| Reading width and typography                                   |   ○    |           |    ○    |   ○    |    ○     |  ○   |
-| Vim keys in the input box                                      |   ○    |           |    ○    |   ○    |    ○     |      |
-| [Send key](https://voyager.nagi.fun/en/guide/send-behavior)    |   ○    |     ○     |    ○    |   ○    |    ○     |  ○   |
-| Draft auto-save                                                |   ○    |           |         |   ○    |    ○     |  ○   |
-| [Batch delete](https://voyager.nagi.fun/en/guide/batch-delete) |   ●    |     ●     |         |        |          |      |
-| Visual effects (snow, rain, sakura)                            |   ○    |     ○     |    ○    |   ○    |    ○     |  ○   |
+| [Folders](https://voyager.nagi.fun/en/guide/folders)           |   ✓    |     ✓     |    ✓    |   ✓    |    ✓     |  ✓   |
+| [Send key](https://voyager.nagi.fun/en/guide/send-behavior)    |   ✓    |     ✓     |    ✓    |   ✓    |    ✓     |  ✓   |
+| Visual effects (snow, rain, sakura)                            |   ✓    |     ✓     |    ✓    |   ✓    |    ✓     |  ✓   |
+| [Export](https://voyager.nagi.fun/en/guide/export)             |   ✓    |           |    ✓    |   ✓    |    ✓     |  ✓   |
+| [Quote reply](https://voyager.nagi.fun/en/guide/quote-reply)   |   ✓    |           |    ✓    |   ✓    |    ✓     |  ✓   |
+| Reading width and typography                                   |   ✓    |           |    ✓    |   ✓    |    ✓     |  ✓   |
+| [Formula copy](https://voyager.nagi.fun/en/guide/formula-copy) |   ✓    |     ✓     |    ✓    |   ✓    |    ✓     |      |
+| [Timeline](https://voyager.nagi.fun/en/guide/timeline)         |   ✓    |           |    ✓    |   ✓    |    ✓     |      |
+| Vim keys in the input box                                      |   ✓    |           |    ✓    |   ✓    |    ✓     |      |
+| Draft auto-save                                                |   ✓    |           |         |   ✓    |    ✓     |  ✓   |
+| [Diagrams](https://voyager.nagi.fun/en/guide/mermaid)          |   ✓    |           |    ✓    |        |          |      |
+| [Batch delete](https://voyager.nagi.fun/en/guide/batch-delete) |   ✓    |     ✓     |         |        |          |      |
 
 On every site, and on any other site you add, `localhost` included:
 
