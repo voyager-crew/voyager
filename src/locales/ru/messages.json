@@ -2249,6 +2249,22 @@
     "message": "Исследованные сайты",
     "description": "Заголовок раздела исследованных сайтов Deep Research"
   },
+  "deepResearch_embedFigures": {
+    "message": "Встроить интерактивные рисунки",
+    "description": "Переключатель экспорта Deep Research в Markdown, записывающий HTML каждого интерактивного рисунка в заметку"
+  },
+  "deepResearch_embedFiguresHint": {
+    "message": "Записывать HTML каждого рисунка прямо в .md, а не в отдельный файл .html.",
+    "description": "Подсказка переключателя рисунков: если он выключен, каждый рисунок сохраняется в zip отдельным файлом .html"
+  },
+  "deepResearch_figureLink": {
+    "message": "Интерактивный рисунок {number}",
+    "description": "Текст ссылки в экспортированной заметке Deep Research на рисунок, сохранённый отдельным файлом .html; {number} — номер рисунка в отчёте"
+  },
+  "deepResearch_figureNotIncluded": {
+    "message": "Интерактивный рисунок {number} не включён: Voyager не смог прочитать его из песочницы Gemini.",
+    "description": "Пишется в экспортированную заметку Deep Research вместо рисунка, который Voyager не может прочитать; {number} — номер рисунка в отчёте"
+  },
   "visualEffect": {
     "message": "Визуальные эффекты",
     "description": "Visual effect selector label"

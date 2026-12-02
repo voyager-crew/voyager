@@ -65,4 +65,13 @@ export interface ExportContentDialect {
     htmlParts: string[],
     textParts: string[],
   ) => boolean | undefined;
+  /**
+   * A frame-backed block whose content the caller read before the walk (a Deep
+   * Research figure); writing it here keeps it in DOM order.
+   */
+  extractEmbeddedFrame?: (
+    child: Element,
+    htmlParts: string[],
+    textParts: string[],
+  ) => boolean | undefined;
 }

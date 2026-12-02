@@ -6,6 +6,7 @@
  * Page-origin temp files expose conversations to page scripts and other accounts;
  * larger exports need extension-owned packaging with download completion tracking.
  */
+import type { MarkdownArchiveFile } from '../types/export';
 import { MarkdownFormatter } from './MarkdownFormatter';
 import {
   EXPORT_IMAGE_FETCH_CONCURRENCY,
@@ -33,6 +34,8 @@ export interface PackageMarkdownImagesOptions {
   pickExtension: (contentType: string | null, url: string) => string;
   /** Total image bytes to keep. Defaults to `MAX_MARKDOWN_ARCHIVE_IMAGE_BYTES`. */
   imageByteBudget?: number;
+  /** Text files the markdown already links to; written as they are, outside the image budget. */
+  files?: readonly MarkdownArchiveFile[];
   download?: (blob: Blob, filename: string) => void;
 }
 
@@ -162,8 +165,12 @@ export async function packageMarkdownImages(
   );
 
   assertNotAborted(options.signal);
+  const encoder = new TextEncoder();
+  for (const file of options.files ?? []) {
+    await writer.addStored(file.path, encoder.encode(file.content));
+  }
   const packagedMarkdown = MarkdownFormatter.rewriteImageUrls(options.markdown, mapping);
-  await writer.addStored(options.markdownEntryName, new TextEncoder().encode(packagedMarkdown));
+  await writer.addStored(options.markdownEntryName, encoder.encode(packagedMarkdown));
   await writer.finish();
   const filename = options.normalizedFilename.replace(/\.md$/i, '.zip');
   (options.download ?? downloadBlob)(sink.toBlob(), filename);

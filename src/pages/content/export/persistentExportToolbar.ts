@@ -37,6 +37,8 @@ const LABEL_CLASS = 'gv-persistent-export-label';
 const PLACING_CLASS = 'gv-persistent-export-toolbar--placing';
 /** Storage or a header that never settles must not keep the only export entry hidden. */
 const PLACING_TIMEOUT_MS = 2500;
+/** Hidden while another entry on the page carries the same export (a report's own menu). */
+const YIELDED_CLASS = 'gv-persistent-export-toolbar--yielded';
 
 type OwnedToolbarRoot = HTMLDivElement & { _gvOwner?: symbol; _gvRevealTimer?: number };
 type ToolbarButton = HTMLButtonElement & { _gvOnClick?: () => void };
@@ -126,6 +128,8 @@ export type PersistentExportToolbarHandle = {
   root: HTMLDivElement;
   button: HTMLButtonElement;
   setText(label: string, tooltip: string): void;
+  /** Hides the toolbar while another entry on the page carries the same export. */
+  setYielded(yielded: boolean): void;
   remove(): void;
 };
 
@@ -151,6 +155,9 @@ export function mountPersistentExportToolbar(
         button.title = tooltip;
         button.setAttribute('aria-label', tooltip);
         if (labelEl) labelEl.textContent = label;
+      },
+      setYielded(yielded) {
+        if (existing._gvOwner === owner) existing.classList.toggle(YIELDED_CLASS, yielded);
       },
       remove() {
         if (existing._gvOwner === owner) removeToolbarRoot(existing);
@@ -193,6 +200,9 @@ export function mountPersistentExportToolbar(
       button.title = tooltip;
       button.setAttribute('aria-label', tooltip);
       labelEl.textContent = label;
+    },
+    setYielded(yielded) {
+      if (root._gvOwner === owner) root.classList.toggle(YIELDED_CLASS, yielded);
     },
     remove() {
       if (root._gvOwner === owner) removeToolbarRoot(root);

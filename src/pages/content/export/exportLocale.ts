@@ -1,4 +1,5 @@
 import { StorageKeys } from '@/core/types/common';
+import { getCachedLanguage } from '@/utils/i18n';
 import { type AppLanguage, normalizeLanguage } from '@/utils/language';
 import { createLanguageLoader } from '@/utils/languageLoad';
 import { type TranslationKey, getLoadedTranslations, loadTranslations } from '@/utils/translations';
@@ -52,9 +53,11 @@ function extensionGlobal() {
 }
 
 /**
- * Read the user's language from sync storage (Chrome or Firefox API), falling
- * back to the browser language. Gives up on storage after 1 s so a hung
- * Firefox call cannot block the export UI. Never rejects.
+ * Read the user's language from sync storage (Chrome or Firefox API). Without a
+ * stored choice, the export speaks the language the rest of Voyager on this page
+ * shows (the browser UI language), not the page's preferred language, which
+ * can differ. Gives up on storage after 1 s so a hung Firefox call cannot block
+ * the export UI. Never rejects.
  */
 export async function readExportLanguage(): Promise<AppLanguage> {
   try {
@@ -84,7 +87,7 @@ export async function readExportLanguage(): Promise<AppLanguage> {
       typeof rec[StorageKeys.LANGUAGE] === 'string'
         ? (rec[StorageKeys.LANGUAGE] as string)
         : undefined;
-    return normalizeLanguage(v || navigator.language || 'en');
+    return normalizeLanguage(v || getCachedLanguage() || navigator.language || 'en');
   } catch {
     return 'en';
   }

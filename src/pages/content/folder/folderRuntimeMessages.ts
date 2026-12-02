@@ -1,6 +1,7 @@
 import browser, { type Runtime } from 'webextension-polyfill';
 
 import type { AccountScope } from '@/core/services/AccountIsolationService';
+import { hasValidExtensionContext } from '@/core/utils/extensionContext';
 
 import { folderDebug, folderDebugWarn } from './folderManagerDebug';
 import { type NativeSidebarReadContext, collectAllSidebarConversations } from './nativeSidebarDom';
@@ -79,5 +80,8 @@ export function listenForFolderRuntimeMessages(options: FolderRuntimeMessageOpti
   // closes it for unknown ones.
   const callback = listener as Runtime.OnMessageListenerCallback;
   browser.runtime.onMessage.addListener(callback);
-  return () => browser.runtime.onMessage.removeListener(callback);
+  return () => {
+    // An extension reload leaves this page's script without a runtime, and the listener gone.
+    if (hasValidExtensionContext()) browser.runtime.onMessage.removeListener(callback);
+  };
 }

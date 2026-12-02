@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { StorageKeys } from '@/core/types/common';
+import { setCachedLanguage } from '@/utils/i18n';
 
 import { readExportLanguage, watchExportLanguage } from '../exportLocale';
 
@@ -73,5 +74,24 @@ describe('export language on Firefox', () => {
     stubFirefoxPageWindow();
 
     await expect(readExportLanguage()).resolves.toBe('ja');
+  });
+});
+
+describe('export language without a stored choice', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  it('matches the rest of Voyager on the page, not the page language', async () => {
+    vi.mocked(chrome.storage.sync.get).mockImplementation(((
+      _keys: unknown,
+      callback: (items: Record<string, unknown>) => void,
+    ) => callback({})) as unknown as typeof chrome.storage.sync.get);
+    // Gemini shown in English, while Voyager follows a Chinese browser UI.
+    vi.stubGlobal('navigator', { language: 'en-US' });
+    await setCachedLanguage('zh');
+
+    await expect(readExportLanguage()).resolves.toBe('zh');
   });
 });

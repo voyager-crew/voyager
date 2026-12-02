@@ -44,4 +44,13 @@ describe('permission grants and the Prompt Manager custom websites', () => {
 
     expect(syncStore.gvPromptCustomWebsites).toEqual(['example.com']);
   });
+
+  it('keeps Voyager out of the Gemini figure sandbox that report export reads', async () => {
+    const { createSiteAccessRegistration } = await import('../siteAccessRegistration');
+    const registration = createSiteAccessRegistration();
+
+    await registration.permissionAdded(['https://*.scf.usercontent.goog/*']);
+
+    expect(syncStore.gvPromptCustomWebsites).toBeUndefined();
+  });
 });

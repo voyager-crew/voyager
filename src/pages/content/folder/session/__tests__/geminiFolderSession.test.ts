@@ -130,4 +130,19 @@ describe("Gemini's folder session with the folders off", () => {
     expect(chrome.runtime.onMessage.removeListener).toHaveBeenCalledWith(listener);
     expect(memory.writes.filter((write) => write.key === KEY)).toEqual([]);
   });
+
+  it('lets go of the page after the extension reloads under it', async () => {
+    const page = open();
+    await page.ready;
+    const runtime = chrome.runtime;
+    // A reloaded extension leaves the page's old script without a runtime.
+    (chrome as { runtime?: typeof chrome.runtime }).runtime = undefined;
+    try {
+      await expect(page.release()).resolves.toBeUndefined();
+    } finally {
+      chrome.runtime = runtime;
+    }
+    expect(geminiFolderLeases()).toBe(0);
+    expect(chrome.runtime.onMessage.removeListener).not.toHaveBeenCalled();
+  });
 });

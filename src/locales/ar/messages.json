@@ -2249,6 +2249,22 @@
     "message": "المواقع المبحوثة",
     "description": "عنوان قسم المواقع المبحوثة في Deep Research"
   },
+  "deepResearch_embedFigures": {
+    "message": "تضمين الأشكال التفاعلية",
+    "description": "مفتاح في تصدير Deep Research بصيغة Markdown يكتب HTML كل شكل تفاعلي داخل الملاحظة"
+  },
+  "deepResearch_embedFiguresHint": {
+    "message": "يكتب HTML كل شكل داخل ملف .md نفسه بدلًا من حفظه في ملف .html منفصل.",
+    "description": "تلميح مفتاح الأشكال: عند إيقافه يُحفظ كل شكل في ملف zip كملف .html مستقل"
+  },
+  "deepResearch_figureLink": {
+    "message": "الشكل التفاعلي {number}",
+    "description": "نص الرابط في ملاحظة Deep Research المُصدَّرة إلى شكل محفوظ كملف .html مستقل؛ {number} هو ترتيب الشكل في التقرير"
+  },
+  "deepResearch_figureNotIncluded": {
+    "message": "لم يُضمَّن الشكل التفاعلي {number}: لم يتمكن Voyager من قراءته من بيئة Gemini المعزولة.",
+    "description": "يُكتب في ملاحظة Deep Research المُصدَّرة مكان شكل لا يستطيع Voyager قراءته؛ {number} هو ترتيب الشكل في التقرير"
+  },
   "visualEffect": {
     "message": "المؤثرات البصرية",
     "description": "Visual effect selector label"

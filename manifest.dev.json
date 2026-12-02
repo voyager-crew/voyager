@@ -63,6 +63,13 @@
       "matches": ["https://gemini.google.com/*", "https://business.gemini.google/*"],
       "js": ["src/pages/content/usageObserverLoader.ts"],
       "run_at": "document_start"
+    },
+    {
+      "matches": ["https://gemini.google.com/*", "https://business.gemini.google/*"],
+      "js": ["src/pages/content/figureFrameResponderEntry.ts"],
+      "all_frames": true,
+      "match_origin_as_fallback": true,
+      "run_at": "document_start"
     }
   ],
   "host_permissions": [
@@ -81,7 +88,12 @@
     "https://www.kimi.com/*",
     "https://grok.com/*"
   ],
-  "optional_host_permissions": ["https://chatgpt.com/*", "http://127.0.0.1/*", "<all_urls>"],
+  "optional_host_permissions": [
+    "https://chatgpt.com/*",
+    "https://*.scf.usercontent.goog/*",
+    "http://127.0.0.1/*",
+    "<all_urls>"
+  ],
   "background": {
     "service_worker": "src/pages/background/index.ts",
     "type": "module"

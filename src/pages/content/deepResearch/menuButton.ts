@@ -2,7 +2,9 @@
  * Menu button injection module for Deep Research export
  */
 
+import { isDeepResearchReportMenuPanel } from '@/core/gemini/deepResearch/reportSurface';
 import { logger } from '@/core/services/LoggerService';
+import { hasValidExtensionContext } from '@/core/utils/extensionContext';
 import { ConversationExportService } from '@/features/export/services/ConversationExportService';
 import {
   createContentExtractor,
@@ -25,6 +27,7 @@ import {
   showExportAlert,
   showExportProgress,
 } from '@/features/export/ui/exportToasts';
+import { createMarkdownSwitchSection } from '@/features/export/ui/markdownSwitchSection';
 import packaged from '@/features/plugins/catalog/sites/gemini/selector-data/deep-research-packaged.json';
 import type { Dispose, PluginScope } from '@/features/plugins/runtime/pluginScope';
 import { getTranslationSync } from '@/utils/i18n';
@@ -43,13 +46,22 @@ import {
 } from '../shared/nativeMenuItemTemplate';
 import { downloadMarkdown } from './download';
 import { extractThinkingPanels } from './extractor';
+import { hasSandboxedFigures, prepareFigureFrames, readSandboxedFigures } from './figureFrames';
 import { formatToMarkdown } from './formatter';
 import { extractDeepResearchReportTitle, findDeepResearchReportRoot } from './reportExtractor';
+import { buildReportFigures, findReportFigures, withReportFigures } from './reportFigures';
 
 const DOWNLOAD_BUTTON_CLASS = 'gv-deep-research-download';
 const SAVE_REPORT_BUTTON_CLASS = 'gv-deep-research-save-report';
 const INJECTED_BUTTON_CLASSES = [DOWNLOAD_BUTTON_CLASS, SAVE_REPORT_BUTTON_CLASS];
-const TEMPLATE_EXCLUDED_CLASS_NAMES = [...INJECTED_BUTTON_CLASSES, 'share-button'];
+/** Conversation export's item in the same menu (`export/conversationMenuInjection.ts`). */
+const CONVERSATION_EXPORT_ITEM_CLASS = 'gv-export-report-menu-btn';
+// Gemini wraps its own items, so an injected direct child would otherwise be cloned first.
+const TEMPLATE_EXCLUDED_CLASS_NAMES = [
+  ...INJECTED_BUTTON_CLASSES,
+  CONVERSATION_EXPORT_ITEM_CLASS,
+  'share-button',
+];
 
 export interface DeepResearchMenuEntry {
   button: HTMLElement;
@@ -207,6 +219,13 @@ function buildReportFilename(format: ExportFormat, title: string): string {
 
 function handleSaveReport(messages: Translation): void {
   void (async () => {
+    // A tab still running a copy from before Voyager reloaded reaches neither the
+    // background nor the figure sandbox: ask for a refresh instead of a report with holes.
+    if (!hasValidExtensionContext()) {
+      const t = (key: TranslationKey): string => messages[key] ?? key;
+      showExportAlert(`${t('update_refresh_title')}: ${t('update_refresh_body')}`, t, 'warning');
+      return;
+    }
     const reportRoot = findDeepResearchReportRoot();
     if (!reportRoot) {
       console.warn('[Gemini Voyager] Report content root not found');
@@ -231,6 +250,23 @@ function handleSaveReport(messages: Translation): void {
 
     const initialImageWidth = await getSavedImageExportWidth();
     const t = (key: TranslationKey): string => messages[key] ?? key;
+    const figureText = (key: TranslationKey) => (number: number) =>
+      t(key).replace('{number}', String(number));
+    const figureElements = findReportFigures(reportRoot);
+    let embedFigures = false;
+    const figureSections = figureElements.length
+      ? [
+          createMarkdownSwitchSection(
+            'gv-export-figures-section',
+            true,
+            t('deepResearch_embedFigures'),
+            t('deepResearch_embedFiguresHint'),
+            (checked) => {
+              embedFigures = checked;
+            },
+          ),
+        ]
+      : [];
     const dialog = new ExportDialog();
     dialog.show({
       onExport: async (
@@ -242,16 +278,40 @@ function handleSaveReport(messages: Translation): void {
         _overrides,
         textOnly,
       ) => {
+        // Text-only files mode leaves figures out; otherwise Markdown keeps them.
+        const keepsFigures = format === 'markdown' && (embedFigures || textOnly !== true);
+        // Started at once: the responders' rerun overlaps the start of the export.
+        const sandboxReady =
+          keepsFigures && hasSandboxedFigures(figureElements) ? prepareFigureFrames() : null;
         const progress = showExportProgress(exportingProgressText(t));
         try {
           if (format === 'image') {
             await saveImageExportWidth(imageWidth);
           }
+          // What the sandbox delivered is kept either way; its frames are asked only within reach.
+          const frameHtml = sandboxReady
+            ? await readSandboxedFigures(figureElements, await sandboxReady)
+            : undefined;
           const filename = buildReportFilename(format, reportTitle);
           // Deep Research is a Gemini-only surface; the Gemini dialect renders its $$ formulas.
-          const turns = [
-            extractTurnContent(reportTurn, createContentExtractor(resolveExportAdapter())),
-          ];
+          const adapter = resolveExportAdapter();
+          // Only Markdown carries the figures; the other formats read the report as before.
+          const figures =
+            format === 'markdown'
+              ? buildReportFigures(figureElements, {
+                  mode: embedFigures ? 'inline' : 'files',
+                  textOnly: textOnly === true,
+                  text: {
+                    link: figureText('deepResearch_figureLink'),
+                    notIncluded: figureText('deepResearch_figureNotIncluded'),
+                  },
+                  frameHtml,
+                })
+              : null;
+          const extractor = createContentExtractor(
+            figures ? withReportFigures(adapter, figures) : adapter,
+          );
+          const turns = [extractTurnContent(reportTurn, extractor)];
           const resultPromise = ConversationExportService.export(turns, metadata, {
             format,
             filename,
@@ -259,6 +319,7 @@ function handleSaveReport(messages: Translation): void {
             fontSize,
             imageWidth,
             markdownTextOnly: textOnly,
+            markdownFiles: figures?.files,
           });
           const minVisiblePromise = new Promise((resolve) => setTimeout(resolve, 420));
           const [result] = await Promise.all([resultPromise, minVisiblePromise]);
@@ -278,6 +339,7 @@ function handleSaveReport(messages: Translation): void {
       initialImageWidth,
       speakerLabelsEnabled: false,
       showTextOnlyOption: true,
+      markdownSections: figureSections,
       translations: {
         title: t('deepResearchSaveReport'),
         selectFormat: t('export_dialog_select'),
@@ -308,21 +370,6 @@ function handleSaveReport(messages: Translation): void {
   })().catch((error: unknown) => {
     console.error('[Gemini Voyager] Failed to open report export dialog:', error);
   });
-}
-
-export function isDeepResearchReportMenuPanel(menuPanel: HTMLElement): boolean {
-  if (!menuPanel.matches(packaged['deepResearch.menuPanel'])) return false;
-  const menuContent = menuPanel.querySelector(packaged['deepResearch.menuContent']);
-  if (!(menuContent instanceof HTMLElement)) return false;
-
-  const hasReportShareActions = Boolean(
-    menuContent.querySelector(packaged['deepResearch.menuShare']),
-  );
-  const hasReportExportActions = Boolean(
-    menuContent.querySelector(packaged['deepResearch.menuExport']),
-  );
-
-  return hasReportShareActions && hasReportExportActions;
 }
 
 /** Synchronous labels and DOM; native export work begins only after a live click. */

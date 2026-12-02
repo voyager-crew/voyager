@@ -300,6 +300,12 @@
   visibility: hidden;
 }
 
+/* Gone while another entry carries the same export: on Gemini, an open Deep
+ * Research report's Share & Export menu. */
+.gv-persistent-export-toolbar--yielded {
+  display: none;
+}
+
 /* Keep the fallback export entry in the top-right control area even in RTL.
  * Gemini's left rail is already occupied by navigation icons. */
 body.gv-rtl .gv-persistent-export-toolbar {

@@ -92,8 +92,11 @@ export default defineConfig({
     localeMessages(),
     crxI18n({ localize, src: './src/locales', stripDescriptions: !isDev }),
     contentStyleAsset(__dirname),
-    // Must install its window listener synchronously at document_start.
-    selfContainedContentScripts(['src/pages/content/shadowKeyGuardEntry.ts']),
+    // Must install their window listeners synchronously at document_start.
+    selfContainedContentScripts([
+      'src/pages/content/shadowKeyGuardEntry.ts',
+      'src/pages/content/figureFrameResponderEntry.ts',
+    ]),
   ],
   build: {
     rollupOptions: {

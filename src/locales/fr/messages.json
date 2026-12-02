@@ -2249,6 +2249,22 @@
     "message": "Sites web consultés",
     "description": "En-tête de section des sites web recherchés de Deep Research"
   },
+  "deepResearch_embedFigures": {
+    "message": "Intégrer les figures interactives",
+    "description": "Interrupteur de l’export Markdown Deep Research qui écrit le HTML de chaque figure interactive dans la note"
+  },
+  "deepResearch_embedFiguresHint": {
+    "message": "Écrit le HTML de chaque figure directement dans le .md au lieu d’un fichier .html séparé.",
+    "description": "Aide de l’interrupteur des figures : désactivé, chaque figure est enregistrée dans le zip comme un fichier .html distinct"
+  },
+  "deepResearch_figureLink": {
+    "message": "Figure interactive {number}",
+    "description": "Texte du lien, dans une note Deep Research exportée, vers une figure enregistrée comme fichier .html distinct ; {number} est le rang de la figure dans le rapport"
+  },
+  "deepResearch_figureNotIncluded": {
+    "message": "La figure interactive {number} n’est pas incluse : Voyager n’a pas pu la lire dans le bac à sable de Gemini.",
+    "description": "Écrit dans une note Deep Research exportée à la place d’une figure que Voyager ne peut pas lire ; {number} est le rang de la figure dans le rapport"
+  },
   "visualEffect": {
     "message": "Effets visuels",
     "description": "Visual effect selector label"

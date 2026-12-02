@@ -24,6 +24,7 @@ import { StorageKeys } from '@/core/types/common';
 import type { PromptItem } from '@/core/types/sync';
 import { createToaster } from '@/core/ui/toast/toaster';
 import type { ToastTone } from '@/core/ui/toast/types';
+import { hasValidExtensionContext } from '@/core/utils/extensionContext';
 import { type FolderCommands, failed, isSaved } from '@/features/folder/commands/folderCommands';
 import { createTranslator, initI18n } from '@/utils/i18n';
 
@@ -306,6 +307,8 @@ export class AIStudioFolderSession {
     // The polyfill's typing cannot express "respond to some messages, ignore the rest".
     browser.runtime.onMessage.addListener(syncListener as Runtime.OnMessageListenerCallback);
     this.stopListening = () => {
+      // An extension reload leaves this page's script without a runtime, and the listeners gone.
+      if (!hasValidExtensionContext()) return;
       browser.storage.onChanged.removeListener(onStorage);
       browser.runtime.onMessage.removeListener(syncListener as Runtime.OnMessageListenerCallback);
     };

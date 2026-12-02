@@ -2249,6 +2249,22 @@
     "message": "調査済みサイト",
     "description": "深層研究の調査済みウェブサイトセクションヘッダー"
   },
+  "deepResearch_embedFigures": {
+    "message": "インタラクティブな図をノートに埋め込む",
+    "description": "Deep Research の Markdown エクスポートで、各インタラクティブ図の HTML をノートに書き込むスイッチ"
+  },
+  "deepResearch_embedFiguresHint": {
+    "message": "各図の HTML を別の .html ファイルにせず、.md に直接書き込みます。",
+    "description": "図の埋め込みスイッチの説明：オフのときは各図が個別の .html ファイルとして zip に入る"
+  },
+  "deepResearch_figureLink": {
+    "message": "インタラクティブな図 {number}",
+    "description": "Deep Research からエクスポートしたノートで、個別の .html ファイルとして保存した図へのリンクテキスト。{number} はレポート内での図の番号"
+  },
+  "deepResearch_figureNotIncluded": {
+    "message": "インタラクティブな図 {number} は含まれていません：Voyager が Gemini のサンドボックスから読み取れませんでした。",
+    "description": "Deep Research からエクスポートしたノートで、読み取れない図の代わりに書き込まれる注記。{number} はレポート内での図の番号"
+  },
   "visualEffect": {
     "message": "視覚効果",
     "description": "Visual effect selector label"

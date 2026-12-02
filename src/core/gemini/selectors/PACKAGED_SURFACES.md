@@ -12,6 +12,7 @@ Parts: [1](PACKAGED_DATA.md), [2](PACKAGED_SURFACES.md), [3](PACKAGED_CONTENT.md
 | `deepResearch.browseList`        | A / packaged    | Exported browse ordering uses native source grammar; another list proves no provenance.                                |
 | `deepResearch.browseTitle`       | A / packaged    | Exported citation title uses native source grammar; arbitrary text proves no citation attribution.                     |
 | `deepResearch.documentTitle`     | A / packaged    | Exported filename/title has no independent canonical title witness outside the native source.                          |
+| `deepResearch.figures`           | A / packaged    | Exported figure HTML comes from the native preview frame; an arbitrary frame proves no report figure.                  |
 | `deepResearch.items`             | A / online      | Exports research items; native browse links and current-reply ownership prove each item.                               |
 | `deepResearch.menuContent`       | §6 / packaged   | Native menu-content grammar supplies independent action association.                                                   |
 | `deepResearch.menuExport`        | §6 / packaged   | Native export action identity is fixed interaction protocol.                                                           |

@@ -15,5 +15,6 @@
   "deepResearch.menuPanel": ".mat-mdc-menu-panel[role=\"menu\"]",
   "deepResearch.menuContent": ".mat-mdc-menu-content",
   "deepResearch.menuShare": "[data-test-id=\"share-button-tooltip-container\"], [data-test-id=\"share-drive-button\"], [data-test-id=\"share-classroom-button\"]",
-  "deepResearch.menuExport": "[data-test-id=\"export-to-docs-button\"], [data-test-id=\"copy-button\"]"
+  "deepResearch.menuExport": "[data-test-id=\"export-to-docs-button\"], [data-test-id=\"copy-button\"]",
+  "deepResearch.figures": "web-preview"
 }

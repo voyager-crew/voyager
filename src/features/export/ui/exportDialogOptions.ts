@@ -22,6 +22,8 @@ export interface ExportDialogOptions {
   showPromptHeadingOption?: boolean;
   /** Offer the Markdown "text only" switch; only where the export honours `markdownTextOnly`. */
   showTextOnlyOption?: boolean;
+  /** Caller-owned rows from `createMarkdownSwitchSection`, shown below the built-in ones. */
+  markdownSections?: readonly HTMLElement[];
   initialSpeakerLabelOverrides?: ExportSpeakerLabelOverrides;
   speakerLabelsEnabled?: boolean;
   speakerNames?: {

@@ -100,6 +100,39 @@ describe('text-only Markdown export', () => {
   });
 });
 
+describe('document Markdown with linked files', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.mocked(packageMarkdownImages).mockClear();
+  });
+
+  it('is packaged as a zip with its files even when it has no images', async () => {
+    const download = vi.spyOn(MarkdownFormatter, 'download').mockImplementation(() => {});
+    const files = [{ path: 'assets/figure-001.html', content: '<!DOCTYPE html><p>chart</p>' }];
+    const report: ChatTurn = {
+      user: '',
+      assistant: '# Report\n\n[Interactive figure 1](assets/figure-001.html)',
+      starred: false,
+      omitEmptySections: true,
+    };
+
+    const result = await ConversationExportService.export([report], metadata, {
+      format: ExportFormat.MARKDOWN,
+      layout: 'document',
+      markdownFiles: files,
+    });
+
+    expect(result).toMatchObject({ success: true, filename: 'chat.zip' });
+    expect(download).not.toHaveBeenCalled();
+    expect(packageMarkdownImages).toHaveBeenCalledWith(
+      expect.objectContaining({
+        files,
+        markdown: expect.stringContaining('[Interactive figure 1](assets/figure-001.html)'),
+      }),
+    );
+  });
+});
+
 describe('stripMarkdownImages', () => {
   it('drops image-only lines without piling up blank lines', () => {
     expect(

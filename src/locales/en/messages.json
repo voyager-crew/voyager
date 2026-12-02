@@ -2249,6 +2249,22 @@
     "message": "Researched Websites",
     "description": "Deep Research researched websites section header"
   },
+  "deepResearch_embedFigures": {
+    "message": "Embed interactive figures",
+    "description": "Label for the Deep Research Markdown export switch that writes each interactive figure's HTML into the note"
+  },
+  "deepResearch_embedFiguresHint": {
+    "message": "Write each figure's HTML into the .md instead of saving it as a separate .html file.",
+    "description": "Hint for the Deep Research embed figures switch: off saves every figure as its own .html file in the zip"
+  },
+  "deepResearch_figureLink": {
+    "message": "Interactive figure {number}",
+    "description": "Link text in an exported Deep Research note pointing to a figure saved as its own .html file; {number} is the figure's place in the report"
+  },
+  "deepResearch_figureNotIncluded": {
+    "message": "Interactive figure {number} is not included: Voyager could not read it from Gemini's sandbox.",
+    "description": "Written into an exported Deep Research note where a figure Voyager cannot read stood; {number} is the figure's place in the report"
+  },
   "visualEffect": {
     "message": "Visual effects",
     "description": "Visual effect selector label"

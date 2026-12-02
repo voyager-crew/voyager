@@ -42,6 +42,22 @@ function openMenu(
   return { panel, trigger };
 }
 
+/** An open Deep Research report's Share & Export menu, with the report's own Save Report item. */
+function openReportMenu(): HTMLElement {
+  const panel = document.createElement('div');
+  panel.className = 'mat-mdc-menu-panel';
+  panel.setAttribute('role', 'menu');
+  panel.innerHTML = `
+    <div class="mat-mdc-menu-content">
+      <div data-test-id="share-button-tooltip-container"></div>
+      <export-to-docs-button data-test-id="export-to-docs-button"></export-to-docs-button>
+      <button class="mat-mdc-menu-item gv-deep-research-save-report" role="menuitem">Save Report</button>
+    </div>`;
+  panel.querySelector('export-to-docs-button')!.append(menuButton(null, 'Export to Docs', 'docs'));
+  document.body.appendChild(panel);
+  return panel;
+}
+
 describe('watchConversationMenusForExport', () => {
   let stop: () => void = () => {};
 
@@ -83,6 +99,30 @@ describe('watchConversationMenusForExport', () => {
 
     panel.querySelector<HTMLElement>('.gv-export-response-menu-btn')?.click();
     expect(onExport).toHaveBeenCalledWith({ menuType: 'message', trigger });
+  });
+
+  it("adds conversation export to an open report's menu, ahead of the report's own items", async () => {
+    const onExport = vi.fn();
+    stop = watchConversationMenusForExport({ label: () => 'Export conversation', onExport });
+    document.body.appendChild(document.createElement('deep-research-immersive-panel'));
+
+    const panel = openReportMenu();
+    await vi.advanceTimersByTimeAsync(40);
+
+    const item = panel.querySelector<HTMLElement>('.gv-export-report-menu-btn');
+    expect(item?.textContent).toContain('Export conversation');
+    expect(item?.nextElementSibling?.classList.contains('gv-deep-research-save-report')).toBe(true);
+    item?.click();
+    expect(onExport).toHaveBeenCalledWith({ menuType: 'report', trigger: null });
+  });
+
+  it('leaves a Share & Export menu alone while no report is open', async () => {
+    stop = watchConversationMenusForExport({ label: () => 'Export', onExport: vi.fn() });
+
+    const panel = openReportMenu();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(panel.querySelector('[class*="gv-export-"]')).toBeNull();
   });
 
   it('reads the label again for each menu so language changes apply', async () => {

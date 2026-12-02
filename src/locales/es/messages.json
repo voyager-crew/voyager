@@ -2249,6 +2249,22 @@
     "message": "Sitios web investigados",
     "description": "Encabezado de sección de sitios web investigados de Deep Research"
   },
+  "deepResearch_embedFigures": {
+    "message": "Incrustar las figuras interactivas",
+    "description": "Interruptor de la exportación Markdown de Deep Research que escribe el HTML de cada figura interactiva en la nota"
+  },
+  "deepResearch_embedFiguresHint": {
+    "message": "Escribe el HTML de cada figura en el propio .md en lugar de guardarlo como un archivo .html aparte.",
+    "description": "Ayuda del interruptor de figuras: desactivado, cada figura se guarda en el zip como un archivo .html propio"
+  },
+  "deepResearch_figureLink": {
+    "message": "Figura interactiva {number}",
+    "description": "Texto del enlace, en una nota exportada de Deep Research, a una figura guardada como archivo .html propio; {number} es la posición de la figura en el informe"
+  },
+  "deepResearch_figureNotIncluded": {
+    "message": "La figura interactiva {number} no se incluye: Voyager no pudo leerla del entorno aislado de Gemini.",
+    "description": "Se escribe en una nota exportada de Deep Research en lugar de una figura que Voyager no puede leer; {number} es la posición de la figura en el informe"
+  },
   "visualEffect": {
     "message": "Efectos visuales",
     "description": "Visual effect selector label"

@@ -16,6 +16,8 @@ const SWITCH = StorageKeys.GEMINI_EXPORT_ENABLED;
 const TOOLBAR = '[data-gv-component="persistent-export-toolbar"]';
 const MENU_ITEM = '.gv-export-conversation-menu-btn';
 const COPY_IMAGE = '[data-test-id="gv-copy-image-button"]';
+const REPORT_MENU_ITEM = '.gv-export-report-menu-btn';
+const TOOLBAR_YIELDED = 'gv-persistent-export-toolbar--yielded';
 
 let harness: LifecycleHarness;
 let cleanupManager: CleanupManager;
@@ -104,6 +106,22 @@ function openConversationMenu(): HTMLElement {
   panel.setAttribute('role', 'menu');
   panel.innerHTML = `<div class="mat-mdc-menu-content"><button class="mat-mdc-menu-item" role="menuitem" data-test-id="pin-button">Pin</button></div>`;
   document.body.append(trigger, panel);
+  return panel;
+}
+
+/** A Deep Research report's Share & Export menu, opened from its panel. */
+function openReportMenu(): HTMLElement {
+  const panel = document.createElement('div');
+  panel.className = 'mat-mdc-menu-panel';
+  panel.setAttribute('role', 'menu');
+  panel.innerHTML = `
+    <div class="mat-mdc-menu-content">
+      <div data-test-id="share-button-tooltip-container"></div>
+      <export-to-docs-button data-test-id="export-to-docs-button">
+        <button class="mat-mdc-menu-item" role="menuitem">Export to Docs</button>
+      </export-to-docs-button>
+    </div>`;
+  document.body.appendChild(panel);
   return panel;
 }
 
@@ -276,6 +294,31 @@ describe('Gemini conversation export through its official plugin', () => {
 
     await expectEntryPoints(false);
     expect(sessionStorage.getItem(PENDING_EXPORT_SESSION_KEY)).toBe(pending);
+  });
+});
+
+describe('Gemini conversation export beside a Deep Research report', () => {
+  it("moves from the floating toolbar into the report's Share & Export menu while it is open", async () => {
+    await start();
+    await vi.waitFor(() => expect(count(TOOLBAR)).toBe(1));
+    const toolbar = document.querySelector(TOOLBAR)!;
+    expect(toolbar.classList.contains(TOOLBAR_YIELDED)).toBe(false);
+
+    const report = document.createElement('deep-research-immersive-panel');
+    document.body.appendChild(report);
+    const menu = openReportMenu();
+    await vi.waitFor(() => {
+      expect(toolbar.classList.contains(TOOLBAR_YIELDED)).toBe(true);
+      expect(menu.querySelector(REPORT_MENU_ITEM)?.textContent).toContain(
+        'Export conversation history',
+      );
+    });
+
+    menu.querySelector<HTMLElement>(REPORT_MENU_ITEM)!.click();
+    await vi.waitFor(() => expect(count('.gv-export-dialog')).toBe(1));
+
+    report.remove();
+    await vi.waitFor(() => expect(toolbar.classList.contains(TOOLBAR_YIELDED)).toBe(false));
   });
 });
 

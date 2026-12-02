@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { isDeepResearchReportMenuPanel } from '@/core/gemini/deepResearch/reportSurface';
 import { StorageKeys } from '@/core/types/common';
 import { ConversationExportService } from '@/features/export/services/ConversationExportService';
 import { PluginScope } from '@/features/plugins/runtime/pluginScope';
@@ -7,8 +8,11 @@ import { toastDriver } from '@/tests/toastDriver';
 import { setCachedLanguage } from '@/utils/i18n';
 import * as translations from '@/utils/translations';
 
-import { isDeepResearchReportMenuPanel } from '../menuButton';
 import { activateGeminiDeepResearchExport } from '../pluginHandler';
+import { createDeepResearchReportMenuPanel, createNativeMenuButton } from './reportMenuFixture';
+
+// Some tests stand in a storage-only `chrome`; every test starts from the setup's full one.
+const setupChrome = globalThis.chrome;
 
 let scope: PluginScope;
 beforeEach(async () => {
@@ -18,6 +22,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await scope.dispose();
   document.body.replaceChildren();
+  globalThis.chrome = setupChrome;
 });
 
 async function injectDownloadButton(panel: HTMLElement): Promise<void> {
@@ -34,102 +39,6 @@ vi.mock('@/features/export/services/ImageExportPreferenceService', () => ({
   getSavedImageExportWidth: async () => 800,
   saveImageExportWidth: async () => {},
 }));
-
-function createNativeMenuButton({
-  testId,
-  label,
-  iconName,
-  buttonClassName,
-  iconClassName,
-}: {
-  testId: string;
-  label: string;
-  iconName: string;
-  buttonClassName: string;
-  iconClassName: string;
-}): HTMLButtonElement {
-  const button = document.createElement('button');
-  button.className = buttonClassName;
-  button.setAttribute('role', 'menuitem');
-  button.setAttribute('tabindex', '0');
-  button.setAttribute('data-test-id', testId);
-
-  const icon = document.createElement('mat-icon');
-  icon.className = iconClassName;
-  icon.setAttribute('fonticon', iconName);
-  icon.setAttribute('aria-hidden', 'true');
-  icon.textContent = '';
-
-  const text = document.createElement('span');
-  text.className = 'mat-mdc-menu-item-text';
-  text.textContent = label;
-
-  const ripple = document.createElement('div');
-  ripple.className = 'mat-ripple mat-mdc-menu-ripple';
-  ripple.setAttribute('matripple', '');
-
-  button.appendChild(icon);
-  button.appendChild(text);
-  button.appendChild(ripple);
-  return button;
-}
-
-function createDeepResearchReportMenuPanel(
-  shareMarker = 'share-button-tooltip-container',
-): HTMLElement {
-  const panel = document.createElement('div');
-  panel.className = 'mat-mdc-menu-panel';
-  panel.setAttribute('role', 'menu');
-
-  const content = document.createElement('div');
-  content.className = 'mat-mdc-menu-content';
-
-  const shareContainer = document.createElement('div');
-  shareContainer.setAttribute('data-test-id', shareMarker);
-  const shareButtonWrapper = document.createElement('share-button');
-  const shareButton = createNativeMenuButton({
-    testId: 'share-button',
-    label: 'Share',
-    iconName: 'share',
-    buttonClassName:
-      'mat-mdc-menu-item mat-focus-indicator share-button menu-item-button ng-star-inserted',
-    iconClassName:
-      'mat-icon notranslate gds-icon-l google-symbols mat-ligature-font mat-icon-no-color',
-  });
-  shareButtonWrapper.appendChild(shareButton);
-  shareContainer.appendChild(shareButtonWrapper);
-  content.appendChild(shareContainer);
-
-  const exportToDocs = document.createElement('export-to-docs-button');
-  exportToDocs.setAttribute('data-test-id', 'export-to-docs-button');
-  const docsButton = createNativeMenuButton({
-    testId: 'export-to-docs-button',
-    label: 'Export to Docs',
-    iconName: 'docs',
-    buttonClassName: 'mat-mdc-menu-item mat-focus-indicator menu-item-button ng-star-inserted',
-    iconClassName:
-      'mat-icon notranslate google-symbols mat-ligature-font mat-icon-no-color ng-star-inserted',
-  });
-  exportToDocs.appendChild(docsButton);
-  content.appendChild(exportToDocs);
-
-  const copyButton = document.createElement('copy-button');
-  copyButton.setAttribute('data-test-id', 'copy-button');
-  const nativeCopyButton = createNativeMenuButton({
-    testId: 'copy-button',
-    label: 'Copy contents',
-    iconName: 'content_copy',
-    buttonClassName:
-      'mat-mdc-menu-item mat-focus-indicator copy-button menu-item-button ng-star-inserted',
-    iconClassName: 'mat-icon notranslate google-symbols mat-ligature-font mat-icon-no-color',
-  });
-  copyButton.appendChild(nativeCopyButton);
-  content.appendChild(copyButton);
-
-  panel.appendChild(content);
-  document.body.appendChild(panel);
-  return panel;
-}
 
 describe('Deep Research export menu handler', () => {
   it('identifies deep research report share/export menu panel', () => {
@@ -326,6 +235,32 @@ describe('Deep Research export menu handler', () => {
     expect(panel.querySelector('.gv-deep-research-download')).toBeTruthy();
     expect(panel.querySelector('.gv-deep-research-save-report')).toBeTruthy();
   });
+
+  it("copies Gemini's own item, not conversation export's item already in the menu", async () => {
+    const panel = createDeepResearchReportMenuPanel();
+    // Conversation export adds its item as a direct child; Gemini wraps its own.
+    const conversationExport = createNativeMenuButton({
+      testId: 'unused',
+      label: 'Export conversation history',
+      iconName: 'download',
+      buttonClassName: 'mat-mdc-menu-item gv-export-report-menu-btn',
+      iconClassName: 'mat-icon google-symbols',
+    });
+    conversationExport.removeAttribute('data-test-id');
+    panel.querySelector('.mat-mdc-menu-content')!.append(conversationExport);
+
+    await injectDownloadButton(panel);
+
+    const reportItems = panel.querySelectorAll(
+      '.gv-deep-research-download, .gv-deep-research-save-report',
+    );
+    expect(reportItems).toHaveLength(2);
+    reportItems.forEach((item) => {
+      expect(item.classList.contains('gv-export-report-menu-btn')).toBe(false);
+      expect(item.classList.contains('menu-item-button')).toBe(true);
+    });
+    expect(panel.querySelectorAll('.gv-export-report-menu-btn')).toHaveLength(1);
+  });
 });
 
 describe('downloading Deep Research thinking content', () => {
@@ -391,6 +326,45 @@ describe('downloading Deep Research thinking content', () => {
   );
 });
 
+describe('a report menu left behind after Voyager reloaded', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    vi.restoreAllMocks();
+  });
+
+  it('asks for a refresh instead of saving a report it can no longer finish', async () => {
+    vi.spyOn(chrome.storage.sync, 'get').mockImplementation(
+      (_keys: unknown, callback?: (result: Record<string, unknown>) => void) => {
+        callback?.({});
+        return Promise.resolve({});
+      },
+    );
+    const panel = createDeepResearchReportMenuPanel();
+    await injectDownloadButton(panel);
+    const exportReport = vi.spyOn(ConversationExportService, 'export');
+    const runtime = chrome.runtime;
+    // The reloaded extension leaves this tab's old script without a runtime.
+    (chrome as { runtime?: typeof chrome.runtime }).runtime = undefined;
+    try {
+      panel.querySelector<HTMLElement>('.gv-deep-research-save-report')!.click();
+      await vi.waitFor(() =>
+        expect(toastDriver.all()).toMatchObject([
+          {
+            message:
+              'Voyager updated: Refresh this page to use the new version here. Until then, some Voyager features in this tab may not work.',
+            tone: 'warning',
+          },
+        ]),
+      );
+    } finally {
+      chrome.runtime = runtime;
+    }
+    expect(document.querySelector('.gv-export-dialog')).toBeNull();
+    expect(exportReport).not.toHaveBeenCalled();
+    toastDriver.press(toastDriver.all()[0], 'Close');
+  });
+});
+
 describe('saving a Deep Research report', () => {
   const SAFARI_UA =
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
@@ -401,9 +375,12 @@ describe('saving a Deep Research report', () => {
   });
 
   async function exportReportAs(format: string): Promise<void> {
-    (window as unknown as { chrome: unknown }).chrome = {
-      storage: { sync: { get: (_key: string, cb: (result: object) => void) => cb({}) } },
-    };
+    vi.spyOn(chrome.storage.sync, 'get').mockImplementation(
+      (_keys: unknown, callback?: (result: Record<string, unknown>) => void) => {
+        callback?.({});
+        return Promise.resolve({});
+      },
+    );
     document.body.innerHTML = `
       <deep-research-immersive-panel>
         <div class="markdown"><h1>Solar report</h1><p>Findings</p></div>
