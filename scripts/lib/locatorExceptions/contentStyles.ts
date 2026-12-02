@@ -20,6 +20,9 @@ export const CONTENT_STYLES_LITERAL_EXCEPTIONS: readonly LocatorLiteralException
       'input-container': 1,
       'input-area-v2': 1,
       '.user-query-bubble-with-background': 1,
+      '[data-chat-scrollport]': 1,
+      'section[data-test-id="user-query"]': 1,
+      'section[data-test-id="model-response"]': 1,
     },
     reason:
       'Complete packaged CSS sink (chat/edit width, fork controls, dormant Gems hider, auto-hide, sidebar width). Remote locator data is not allowed to rewrite CSS.',

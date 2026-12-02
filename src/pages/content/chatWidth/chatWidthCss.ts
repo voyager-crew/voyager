@@ -7,6 +7,18 @@ import { normalizeChatWidthPercent } from '@/core/utils/chatAppearanceValues';
 
 const FALLBACK_SCREEN_WIDTH_PX = 1920;
 
+/** The React interface's turn sections; the packaged width lists size them. */
+const REACT_TURN_SECTIONS = [
+  'section[data-test-id="user-query"]',
+  'section[data-test-id="model-response"]',
+] as const;
+const REACT_TURNS = REACT_TURN_SECTIONS.join(', ');
+/** Their content and toolbar wrappers, like the Angular hosts' `> *` and `> * > *`. */
+const REACT_TURN_CHILDREN = REACT_TURN_SECTIONS.flatMap((turn) => [
+  `${turn} > *`,
+  `${turn} > * > *`,
+]).join(',\n    ');
+
 function getTableSelectors(): string[] {
   return [
     'table-block',
@@ -126,6 +138,23 @@ export function buildChatWidthCss(widthPx: number): string {
     main > div:has(.conversation-container) {
       max-width: none !important;
       width: 100% !important;
+    }
+
+    /* Gemini's React interface (#1113): the turn sections sit in an article inside
+       the chat scrollport, a few wrappers deep. Lift the caps of the article and of
+       the wrappers that hold a turn, so the turn rules below decide the width. */
+    [data-chat-scrollport] > [role="presentation"] {
+      max-width: none !important;
+    }
+
+    [data-chat-scrollport] article:has(${REACT_TURNS}),
+    [data-chat-scrollport] article div:has(${REACT_TURNS}) {
+      max-width: none !important;
+      width: 100% !important;
+    }
+
+    ${REACT_TURN_CHILDREN} {
+      max-width: ${widthValue} !important;
     }
 
     /* Fallback for browsers without :has() support */

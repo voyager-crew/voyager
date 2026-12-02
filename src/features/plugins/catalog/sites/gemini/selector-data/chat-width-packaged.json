@@ -6,7 +6,8 @@
     "user-query",
     "div[aria-label=\"User message\"]",
     "article[data-author=\"user\"]",
-    "[data-message-author-role=\"user\"]"
+    "[data-message-author-role=\"user\"]",
+    "section[data-test-id=\"user-query\"]"
   ],
   "chatWidth.assistantTurn": [
     "model-response",
@@ -17,6 +18,7 @@
     "[aria-label=\"Gemini response\"]",
     "[data-message-author-role=\"assistant\"]",
     "[data-message-author-role=\"model\"]",
-    "article[data-author=\"assistant\"]"
+    "article[data-author=\"assistant\"]",
+    "section[data-test-id=\"model-response\"]"
   ]
 }

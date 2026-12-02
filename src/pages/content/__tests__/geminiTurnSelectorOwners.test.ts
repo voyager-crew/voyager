@@ -309,8 +309,11 @@ describe('Gemini turn selector owners', () => {
     it('widens user containers but leaves the bubble, data-turn and listitem shapes alone', () => {
       mountAllShapes();
       expect(matchedShapes(ALL_USER, ruleSelector('User query containers'))).toEqual(
-        without(ALL_USER, ['u.bubble', 'u.articleTurn', 'u.listitem', 'u.reactSection']),
+        without(ALL_USER, ['u.bubble', 'u.articleTurn', 'u.listitem']),
       );
+      // The React section is widened, its fit-content prompt bubble is not.
+      const reactBubble = document.querySelector('[data-v="u.reactSection.inner"]') as HTMLElement;
+      expect(reactBubble.matches(ruleSelector('User query containers'))).toBe(false);
       // The bubble inside `user-query-content` must not be widened either.
       const inner = document.querySelector('[data-v="u.contentBubble.inner"]') as HTMLElement;
       expect(inner.matches(ruleSelector('User query containers'))).toBe(false);
@@ -319,12 +322,7 @@ describe('Gemini turn selector owners', () => {
     it('widens response containers but leaves data-turn articles and listitems alone', () => {
       mountAllShapes();
       expect(matchedShapes(ALL_ASSISTANT, ruleSelector('Model response containers'))).toEqual(
-        without(ALL_ASSISTANT, [
-          'a.articleTurnAssistant',
-          'a.articleTurnModel',
-          'a.listitem',
-          'a.reactSection',
-        ]),
+        without(ALL_ASSISTANT, ['a.articleTurnAssistant', 'a.articleTurnModel', 'a.listitem']),
       );
       expect(matchedShapes(ALL_USER, ruleSelector('Model response containers'))).toEqual([]);
     });

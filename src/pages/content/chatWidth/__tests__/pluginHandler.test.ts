@@ -117,6 +117,41 @@ describe('Gemini chat width plugin handler', () => {
     expect(elementValue(document.getElementById('canvas-text')!, 'max-width')).toBeNull();
   });
 
+  it('widens the React interface turns and lifts the wrappers around them (#1113)', () => {
+    // The chain from the reporter's picks: scrollport > presentation > article > wrappers > turns.
+    document.body.innerHTML = `<div data-chat-scrollport>
+      <div id="presentation" role="presentation">
+        <article id="article"><div id="outer"><div id="exchange" data-testid="latest-turn-exchange">
+          <section id="user" data-test-id="user-query">
+            <div id="bubble" data-testid="user-prompt-bubble"><div data-testid="user-prompt-content"><p>Hi</p></div></div>
+          </section>
+          <section id="reply" data-test-id="model-response">
+            <div id="reply-host" data-model-response-turn-id><div><div data-inline-copy-host><p>Hello</p></div></div></div>
+            <div id="toolbar" role="toolbar" data-testid="chat-response-action-bar"></div>
+          </section>
+        </div></div></article>
+      </div>
+    </div>`;
+    activateGeminiChatWidth(scope, { widthPercent: 100 });
+    const byId = (id: string) => document.getElementById(id)!;
+
+    expect(elementValue(byId('presentation'), 'max-width')).toBe('none');
+    for (const id of ['article', 'outer', 'exchange']) {
+      expect(elementValue(byId(id), 'max-width')).toBe('none');
+      expect(elementValue(byId(id), 'width')).toBe('100%');
+    }
+    for (const id of ['user', 'reply']) {
+      expect(elementValue(byId(id), 'max-width')).toBe(`${px(100)}px`);
+      // jsdom drops min() widths, so the centering stands in for the width rule.
+      expect(elementValue(byId(id), 'margin-left')).toBe('auto');
+    }
+    for (const id of ['bubble', 'reply-host', 'toolbar']) {
+      expect(elementValue(byId(id), 'max-width')).toBe(`${px(100)}px`);
+    }
+    // The prompt bubble keeps its own fit-content width.
+    expect(elementValue(byId('bubble'), 'width')).toBeNull();
+  });
+
   it('applies widescreen rules to Gemini table blocks and moves them with the width in place', () => {
     activateGeminiChatWidth(scope, { widthPercent: 85 });
     const style = document.getElementById(STYLE_ID);
