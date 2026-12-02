@@ -88,7 +88,10 @@ Voyager's own features are built the same way. The timeline, formula copy, quote
 
 ## What you get
 
-● works once installed · ○ one switch in the popup
+● on from the start · ○ off until you turn it on in the popup
+
+- **Other sites wait for your permission.** Installing Voyager lets it read only Gemini and AI Studio. Elsewhere your browser asks the first time you turn something on, and Voyager reads nothing there until you agree.
+- **Changes to how a site types or looks are your call.** Reading width, Vim keys, the send key, draft auto-save and visual effects start off everywhere.
 
 | Feature                                                        | Gemini | AI Studio | ChatGPT | Claude | DeepSeek | Kimi |
 | -------------------------------------------------------------- | :----: | :-------: | :-----: | :----: | :------: | :--: |
@@ -126,6 +129,16 @@ A plugin you write lives only in your browser and needs no pull request.
 A plugin cannot run scripts, load anything from the network or read what your messages say. [What a plugin can do](https://voyager.nagi.fun/en/guide/write-a-plugin#what-a-plugin-can-do)
 
 ---
+
+## Privacy
+
+No server receives your chats, and there are no analytics. The requests Voyager makes on its own:
+
+- **Online updates**: page-matching data for the current site from `voyager.nagi.fun`, sent without cookies, account or page content. Has its own switch in the popup.
+- **Remote announcements**: public notices from this repository on GitHub, with their own switch.
+- **Tools you turn on**: cloud sync talks to your own Google Drive or iCloud; Context Sync and the CLI bridge talk only to `127.0.0.1`, your own computer.
+
+The [privacy policy](https://voyager.nagi.fun/en/privacy) lists each request in full.
 
 ## Install
 
