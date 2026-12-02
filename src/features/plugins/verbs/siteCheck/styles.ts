@@ -42,7 +42,15 @@ ${BUTTON}
   border-radius: 999px; box-shadow: var(--gv-ui-shadow); opacity: 0.88;
 }
 .gv-sc-launcher:hover, .gv-sc-launcher:focus-visible { opacity: 1; }
-.gv-sc-dot { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--gv-ui-primary); }
+/* Neutral ring until a check runs; then the last check's outcome. */
+.gv-sc-dot {
+  box-sizing: border-box; inline-size: 8px; block-size: 8px; border-radius: 50%;
+  border: 1.5px solid var(--gv-ui-text-muted); background: transparent;
+}
+.gv-sc-dot[data-state] { border: 0; }
+.gv-sc-dot[data-state='ok'] { background: var(--gv-ui-primary); }
+.gv-sc-dot[data-state='broken'] { background: var(--gv-ui-danger); }
+.gv-sc-dot[data-state='unknown'] { background: var(--gv-ui-info); }
 `;
 
 export const PANEL_CSS = `

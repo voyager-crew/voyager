@@ -185,6 +185,24 @@ export function reportProblems(report: SiteCheckReport): string[] {
     .map((row) => `${row.source} · ${row.name} (${row.verdict})`);
 }
 
+/**
+ * Whether the page let the check judge any conversation selector: false when
+ * every conversation-scoped row came back `not-here` (an unknown route, or no
+ * messages on screen), so their zero counts say nothing either way.
+ */
+export function conversationChecksSkipped(report: SiteCheckReport): boolean {
+  const rows = report.selectors.filter((row) => row.expect === 'conversation');
+  return rows.length > 0 && rows.every((row) => row.verdict === 'not-here');
+}
+
+/** What the launcher's dot shows after a check. */
+export type SiteCheckOutcome = 'ok' | 'broken' | 'unknown';
+
+export function siteCheckOutcome(report: SiteCheckReport): SiteCheckOutcome {
+  if (reportProblems(report).length > 0) return 'broken';
+  return conversationChecksSkipped(report) ? 'unknown' : 'ok';
+}
+
 const cell = (value: string): string => value.replace(/\|/g, '\\|').replace(/`/g, "'");
 const code = (value: string): string => `\`${cell(value)}\``;
 

@@ -17,6 +17,7 @@ import {
   formatSiteCheckMarkdown,
   pluginIds,
   serializeSiteCheckReport,
+  siteCheckOutcome,
 } from './report';
 import { redactRoute } from './route';
 import { LAUNCHER_CSS, PANEL_CSS } from './styles';
@@ -125,6 +126,8 @@ export const siteCheckPrimitive: Primitive<SiteCheckParams> = {
       const render = (): void => {
         if (!panelLayer || !current) return;
         const report = current.report;
+        // The dot tells the last check's outcome; before one it stays neutral (#1113).
+        dot.dataset.state = siteCheckOutcome(report);
         const panel = renderPanel(panelLayer.root, doc, report, {
           rerun: () => {
             current = checkPage(context, picked);

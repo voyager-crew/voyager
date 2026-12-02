@@ -19,6 +19,10 @@
     "message": "已檢查 {checked} 個選擇器 · 此頁應有的元素都已找到",
     "description": "Summary line when nothing looks broken; {checked} is a number and must stay as written"
   },
+  "siteCheckConversationSkipped": {
+    "message": "這個頁面無法檢查對話相關的選擇器。請開啟一個看得到訊息的對話，再檢查一次。",
+    "description": "Note under the summary when no conversation selector could be checked, because the page is not a recognized chat or shows no messages"
+  },
   "siteCheckRerun": {
     "message": "重新檢查",
     "description": "Button that runs the site check again on the current page"

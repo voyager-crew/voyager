@@ -19,6 +19,10 @@
     "message": "{checked} 個のセレクターを確認 · このページで必要な要素はすべて見つかりました",
     "description": "Summary line when nothing looks broken; {checked} is a number and must stay as written"
   },
+  "siteCheckConversationSkipped": {
+    "message": "このページでは会話のチェックを実行できませんでした。メッセージが表示されているチャットを開いて、もう一度チェックしてください。",
+    "description": "Note under the summary when no conversation selector could be checked, because the page is not a recognized chat or shows no messages"
+  },
   "siteCheckRerun": {
     "message": "もう一度チェック",
     "description": "Button that runs the site check again on the current page"

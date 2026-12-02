@@ -19,6 +19,10 @@
     "message": "{checked} selectors checked · everything expected here was found",
     "description": "Summary line when nothing looks broken; {checked} is a number and must stay as written"
   },
+  "siteCheckConversationSkipped": {
+    "message": "Conversation checks could not run on this page. Open a chat where messages are visible and check again.",
+    "description": "Note under the summary when no conversation selector could be checked, because the page is not a recognized chat or shows no messages"
+  },
   "siteCheckRerun": {
     "message": "Check again",
     "description": "Button that runs the site check again on the current page"

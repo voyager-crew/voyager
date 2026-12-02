@@ -7,7 +7,7 @@ import { getTranslationSync } from '@/utils/i18n';
 import type { TranslationKey } from '@/utils/translations';
 
 import type { ProbeVerdict } from './probes';
-import { type SiteCheckReport, formatSiteCheckMarkdown } from './report';
+import { type SiteCheckReport, conversationChecksSkipped, formatSiteCheckMarkdown } from './report';
 
 export interface PanelActions {
   rerun(): void;
@@ -144,6 +144,14 @@ export function renderPanel(
     el(doc, 'div', { className: 'gv-sc-body' }, [
       el(doc, 'p', { className: 'gv-sc-note', text: getTranslationSync('siteCheckPrivacy') }),
       summary(doc, report),
+      ...(conversationChecksSkipped(report)
+        ? [
+            el(doc, 'p', {
+              className: 'gv-sc-note gv-sc-skipped',
+              text: getTranslationSync('siteCheckConversationSkipped'),
+            }),
+          ]
+        : []),
       el(doc, 'div', { className: 'gv-sc-row' }, [
         button(doc, 'siteCheckRerun', actions.rerun),
         button(doc, 'siteCheckPick', actions.pick),

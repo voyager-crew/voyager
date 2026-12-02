@@ -197,6 +197,52 @@ describe('site check primitive', () => {
     expect(panel()).toBeUndefined();
   });
 
+  describe('launcher dot and summary reflect the last check (#1113)', () => {
+    const dotState = () =>
+      document
+        .querySelector('.gv-site-check-launcher')
+        ?.shadowRoot?.querySelector('.gv-sc-dot')
+        ?.getAttribute('data-state');
+    const skippedNote = () => panel()?.querySelector('.gv-sc-skipped');
+
+    it('stays neutral until a check runs, then shows ok on a conversation that matches', () => {
+      activate(claude, { statuses: [], manifests: [] });
+      expect(dotState()).toBeNull();
+      launcher()!.click();
+      expect(dotState()).toBe('ok');
+      expect(skippedNote()).toBeNull();
+    });
+
+    it("says it can't tell when no conversation selector could be judged", () => {
+      // The chat list and composer are here, but no message is on screen.
+      document.querySelector('[data-autoscroll-container]')!.remove();
+      activate(claude, { statuses: [], manifests: [] });
+      launcher()!.click();
+      expect(dotState()).toBe('unknown');
+      expect(skippedNote()?.textContent).toMatch(/could not run on this page/);
+    });
+
+    it('shows broken when an expected element is missing, even with conversation checks skipped', () => {
+      document.querySelector('[data-autoscroll-container]')!.remove();
+      document.querySelector('[data-composer-card-holder]')!.remove();
+      activate(claude, { statuses: [], manifests: [] });
+      launcher()!.click();
+      expect(dotState()).toBe('broken');
+      expect(panel()!.querySelector('.gv-sc-summary')?.getAttribute('data-state')).toBe('broken');
+      expect(skippedNote()).not.toBeNull();
+
+      // Check again after the composer comes back: the dot follows the latest check.
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div data-composer-card-holder><div><div data-testid="chat-input" contenteditable="true"></div></div></div>',
+      );
+      [...panel()!.querySelectorAll('button')]
+        .find((button) => button.textContent === 'Check again')!
+        .click();
+      expect(dotState()).toBe('unknown');
+    });
+  });
+
   it('adds the picked element to the report and removes everything when the plugin stops', async () => {
     activate(claude);
     launcher()!.click();
