@@ -78,6 +78,10 @@ export const APP_STORAGE_KEYS = {
   GV_POPUP_SETTINGS_SEARCH_QUERY: 'gvPopupSettingsSearchQuery',
   // Per-site panel viewport coordinates on this device; never synced or backed up.
   PANEL_POSITIONS: 'gvPanelPositions',
+  // chrome.storage.local key PREFIX for the panel Create tab's unsent request:
+  // `gvPanelCreateDraft:<siteId>` or `gvPanelCreateDraft:<siteId>:<accountSlot>`.
+  // Device-local; never synced or backed up.
+  PANEL_CREATE_DRAFT_PREFIX: 'gvPanelCreateDraft:',
 
   // Context sync
   CONTEXT_SYNC_ENABLED: 'contextSyncEnabled',

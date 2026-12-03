@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 
 import { MAX_PLUGIN_REQUEST_CHARS } from '@/features/plugins/local/authoringSites';
 import type { TranslationKey } from '@/utils/translations';
@@ -59,6 +59,19 @@ export function CreateView({
   const copyLabel =
     outcome?.kind === 'copied' ? t('localPluginDescribeCopied') : t('createModeCopyForAgent');
 
+  // A restored draft, or the text kept from before the tab switch, continues where it ends.
+  const field = useRef<HTMLTextAreaElement | null>(null);
+  const sheetRef = useCallback((element: HTMLTextAreaElement | null) => {
+    field.current = element;
+    fit(element);
+  }, []);
+  useEffect(() => {
+    const element = field.current;
+    if (!element) return;
+    fit(element);
+    element.setSelectionRange(element.value.length, element.value.length);
+  }, [handoff.restored]);
+
   // Read the page's model as the tab opens, and again when the user comes back from the page.
   useEffect(() => {
     if (!site) return;
@@ -95,7 +108,7 @@ export function CreateView({
           />
         )}
         <textarea
-          ref={fit}
+          ref={sheetRef}
           id={CREATE_REQUEST_ID}
           className="create-sheet"
           value={handoff.request}
@@ -108,6 +121,7 @@ export function CreateView({
             handoff.setRequest(event.target.value);
             fit(event.target);
           }}
+          onBlur={handoff.flushDraft}
         />
         {site && handoff.requestTab && (
           <PageStructure

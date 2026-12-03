@@ -244,6 +244,16 @@ export async function mount(
   await act(flush);
 }
 
+/** Closes the panel: its frame goes away, as when the user clicks outside it. */
+export async function close(): Promise<void> {
+  await act(async () => {
+    window.dispatchEvent(new Event('pagehide'));
+    root.unmount();
+    await flush();
+  });
+  root = createRoot(container);
+}
+
 export const query = <T extends Element = HTMLElement>(selector: string) =>
   container.querySelector<T>(selector);
 export const byId = (id: string) => document.getElementById(id);

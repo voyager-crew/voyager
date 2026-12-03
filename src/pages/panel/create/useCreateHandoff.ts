@@ -13,6 +13,8 @@ import { buildAgentHandoff } from '@/features/plugins/local/creationMessage';
 import type { TabRequester } from '@/pages/popup/hooks/currentTab';
 import type { TranslationKey } from '@/utils/translations';
 
+import { createDraftKey, useCreateDraft } from './useCreateDraft';
+
 /** The last exit taken: refused by the page (or no answer), or a copy for a local agent. */
 export type CreateHandoffOutcome =
   | { readonly kind: 'refused'; readonly reason: CreateStartRefusal | 'unavailable' }
@@ -29,6 +31,8 @@ const sameWarning = (a: CreateModelWarning | null, b: CreateModelWarning | null)
  * `warning` names the page's chat model when it usually cannot write a
  * creation; it never blocks a send the user makes with the warning in view.
  * `structure` says whether the page adds its outline to that message.
+ * The sentence is kept as a draft for this site and account until it is sent,
+ * so a panel closed by accident gives it back; `restored` counts the restores.
  */
 export function useCreateHandoff({
   context,
@@ -50,11 +54,6 @@ export function useCreateHandoff({
   const [warning, setWarning] = useState<CreateModelWarning | null>(null);
   const ready = site !== null && request.trim() !== '';
 
-  const setRequest = (value: string): void => {
-    setRequestText(value);
-    setOutcome(null);
-  };
-
   /** The page's answer; a page that cannot tell, or does not answer, warns about nothing. */
   const readWarning = useCallback(async (): Promise<CreateModelWarning | null> => {
     if (!site || !requestTab) return null;
@@ -68,6 +67,17 @@ export function useCreateHandoff({
   const checkModel = useCallback(async (): Promise<void> => {
     setWarning(await readWarning());
   }, [readWarning]);
+
+  const draftKey = site
+    ? createDraftKey({ siteId: site.id, accountSlot: context.accountSlot })
+    : null;
+  const draft = useCreateDraft(draftKey, setRequestText);
+
+  const setRequest = (value: string): void => {
+    setRequestText(value);
+    setOutcome(null);
+    draft.save(value);
+  };
 
   const createOnPage = async (): Promise<void> => {
     if (!ready || !requestTab || sending) return;
@@ -91,6 +101,7 @@ export function useCreateHandoff({
     setSending(false);
     if (reply?.ok) {
       setRequestText('');
+      draft.clear();
       close();
       return;
     }
@@ -112,6 +123,8 @@ export function useCreateHandoff({
     site,
     request,
     setRequest,
+    flushDraft: draft.flush,
+    restored: draft.restored,
     structure,
     setStructure,
     pageUrl: context.pageUrl,
