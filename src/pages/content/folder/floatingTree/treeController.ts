@@ -189,7 +189,10 @@ export function mountFolderTree({
     }
     render();
     if (change.contextMenu?.fromKeyboard) {
-      (layer?.container ?? body).querySelector<HTMLElement>(`.${cls('menu-item')}`)?.focus();
+      // The first item that acts: a done item stays reachable by Tab, but is not where a menu starts.
+      (layer?.container ?? body)
+        .querySelector<HTMLElement>(`.${cls('menu-item')}:not([aria-disabled="true"])`)
+        ?.focus();
     } else if (closing && isFolderMenu(closing) && closing.fromKeyboard && focusIsLost()) {
       focusMenuButton(closing.folderId);
     }

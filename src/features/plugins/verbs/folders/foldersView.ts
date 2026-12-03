@@ -9,6 +9,7 @@ import type { ConversationReference } from '@/core/types/folder';
 import { createToaster } from '@/core/ui/toast/toaster';
 import type { ToastTone } from '@/core/ui/toast/types';
 import type { FolderCommands } from '@/features/folder/commands/folderCommands';
+import { ownBucket } from '@/features/folder/model/folderData';
 import type { AddVia } from '@/features/folder/owner/folderOwnerPolicy';
 import { FolderImportExportService } from '@/features/folder/services/FolderImportExportService';
 import type { PluginScope } from '@/features/plugins/runtime/pluginScope';
@@ -23,7 +24,7 @@ import { createCommandTreeActions } from '@/pages/content/folder/commandTreeActi
 import { type FloatingFabHandle, createFloatingFab } from '@/pages/content/folder/floatingModeFab';
 import { type FloatingPanelHandle, mountFloatingPanel } from '@/pages/content/folder/floatingPanel';
 import type { FolderDropTarget } from '@/pages/content/folder/floatingTree/dropTargets';
-import type { TreeActions } from '@/pages/content/folder/floatingTree/shared';
+import type { AddCurrentState, TreeActions } from '@/pages/content/folder/floatingTree/shared';
 import { createFolderDialogs } from '@/pages/content/folder/folderDialogs';
 import { readCloudTooltip, readSyncTooltip } from '@/pages/content/folder/syncTooltip';
 import { getTranslationSyncUnsafe as t } from '@/utils/i18n';
@@ -334,6 +335,7 @@ export class SiteFoldersView {
         confirmFolderRemoval: this.dialogs.confirmFolderRemoval,
         confirmConversationRemoval: this.dialogs.confirmConversationRemoval,
         onAddCurrentConversation: (folderId) => this.addCurrent(folderId),
+        addCurrentConversationState: (folderId) => this.addCurrentState(folderId),
         folderMenuItems: this.folderMenuItems,
       },
       this.site.section.tree,
@@ -354,6 +356,22 @@ export class SiteFoldersView {
     }
     if (!this.store.ready) return;
     this.file(folderId, conversation);
+  }
+
+  /**
+   * Done when the folder already holds the open conversation under any key the
+   * site matches it by. Otherwise offered, even with no conversation open:
+   * `addCurrent` then says why it filed nothing.
+   */
+  private addCurrentState(folderId: string): AddCurrentState {
+    const conversation = this.site.page.current(t(this.site.messages.untitled));
+    if (!conversation || !this.store.ready) return 'add';
+    const { keysOf } = this.site.policy;
+    const keys = new Set(keysOf(conversation));
+    const filed = ownBucket(this.store.data.folderContents, folderId)?.some((stored) =>
+      keysOf(stored).some((key) => keys.has(key)),
+    );
+    return filed ? 'already' : 'add';
   }
 
   private exportFolders(): void {

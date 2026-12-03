@@ -2642,8 +2642,12 @@
     "description": "Floating folder panel hint explaining folder gestures and context menu actions"
   },
   "floatingPanelAddCurrentHere": {
-    "message": "Añadir la conversación actual aquí",
-    "description": "Floating folder panel folder menu item that files the open conversation into that folder"
+    "message": "Añadir conversación actual",
+    "description": "Folder menu item that files the open conversation into this folder"
+  },
+  "floatingPanelAlreadyInFolder": {
+    "message": "Ya está en esta carpeta",
+    "description": "Disabled folder menu item, shown in place of the add-current item when the open conversation is already in this folder"
   },
   "chatgptFoldersHint": {
     "message": "Para archivar una conversación: ábrela y pulsa el botón de marcador o haz clic derecho en una carpeta.",
@@ -2690,7 +2694,7 @@
     "description": "Body of the one-time guide pointing at the folder section in the DeepSeek sidebar"
   },
   "folder_new_chat_in_folder": {
-    "message": "Nuevo chat en esta carpeta",
+    "message": "Nueva conversación",
     "description": "Folder context menu item to create a new chat and auto-assign it to this folder"
   },
   "folder_new_chat_unavailable": {

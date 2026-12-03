@@ -1,5 +1,5 @@
 /** @jsxImportSource preact */
-import { render } from 'preact';
+import { type ComponentChildren, Fragment, render } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 
 import { canCreateFolderUnder } from '@/features/folder/model/folderDepth';
@@ -15,6 +15,7 @@ import {
   isFolderMenu,
   t,
 } from './shared';
+import { CHECK, LineIcon } from './treeIcons';
 
 type MenuButtonProps = {
   labelKey: string;
@@ -25,8 +26,29 @@ type MenuButtonProps = {
 function MenuButton({ labelKey, extraClass, onClick }: MenuButtonProps) {
   const classes = extraClass ? `${cls('menu-item')} ${extraClass}` : cls('menu-item');
   return (
-    <button type="button" class={classes} onClick={onClick}>
+    <button type="button" role="menuitem" class={classes} onClick={onClick}>
       {t(labelKey)}
+    </button>
+  );
+}
+
+/**
+ * A done action, such as adding a conversation the folder already holds: it
+ * stays focusable so a screen reader announces it, and a press does nothing.
+ */
+function DoneMenuItem({ labelKey }: { labelKey: string }) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      aria-disabled="true"
+      class={`${cls('menu-item')} ${cls('menu-item--done')}`}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <span class={cls('menu-item-label')}>{t(labelKey)}</span>
+      <span class={cls('menu-item-check')}>
+        <LineIcon node={CHECK} />
+      </span>
     </button>
   );
 }
@@ -34,8 +56,10 @@ function MenuButton({ labelKey, extraClass, onClick }: MenuButtonProps) {
 const DANGER = cls('menu-item--danger');
 
 /**
- * Right-click menu for one folder (pin, subfolder, rename, color, delete), or
- * for a filed conversation (rename).
+ * Right-click menu for one folder, or for a filed conversation (rename). The
+ * folder menu's groups, each left out when it has nothing to offer: the open
+ * and new conversation; rename, pin, subfolder and the site's own actions;
+ * color; delete.
  */
 export function ContextMenu(tree: TreeProps) {
   const { contextMenu, data } = tree;
@@ -70,6 +94,21 @@ function ConversationMenu({ tree, menu }: { tree: TreeProps; menu: ConversationM
 
 type FolderMenuProps = { tree: TreeProps; menu: FolderMenuState; folder: Folder };
 
+/** The groups in order, a divider between each two that are shown. */
+function Groups({ groups }: { groups: ComponentChildren[][] }) {
+  const shown = groups.filter((group) => group.length > 0);
+  return (
+    <>
+      {shown.map((group, index) => (
+        <Fragment key={index}>
+          {index > 0 && <div class={cls('menu-divider')} />}
+          {group}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
 function FolderMenu({ tree, menu: contextMenu, folder }: FolderMenuProps) {
   const { data, actions, apply, folderHeader } = tree;
   const confirmRemoval = actions.confirmFolderRemoval;
@@ -84,47 +123,82 @@ function FolderMenu({ tree, menu: contextMenu, folder }: FolderMenuProps) {
 
   const dark = isDarkMode();
   const activeColor = folder.color ?? 'default';
+  const siteItems = actions.folderMenuItems?.(folder) ?? [];
+  const siteButtons = (group: 'conversation' | undefined) =>
+    siteItems
+      .filter((item) => item.group === group)
+      .map((item) => (
+        <MenuButton
+          key={item.labelKey}
+          labelKey={item.labelKey}
+          onClick={(e) => {
+            e.stopPropagation();
+            apply({ contextMenu: null }, item.run);
+          }}
+        />
+      ));
 
-  return (
-    <div ref={ref} class={cls('context-menu')} style={position} role="menu">
-      {actions.onAddCurrentConversation && (actions.canAddCurrentConversation?.() ?? true) && (
-        <MenuButton
-          labelKey="floatingPanelAddCurrentHere"
-          onClick={(e) => {
-            e.stopPropagation();
-            apply({ contextMenu: null }, () => actions.onAddCurrentConversation?.(folder.id));
-          }}
-        />
-      )}
+  const conversationGroup: ComponentChildren[] = [];
+  const addCurrent = actions.onAddCurrentConversation
+    ? (actions.addCurrentConversationState?.(folder.id) ?? 'add')
+    : 'unavailable';
+  if (addCurrent === 'already') {
+    conversationGroup.push(
+      <DoneMenuItem key="add-current" labelKey="floatingPanelAlreadyInFolder" />,
+    );
+  } else if (addCurrent === 'add') {
+    conversationGroup.push(
       <MenuButton
-        labelKey={folder.pinned ? 'floatingPanelUnpinFolder' : 'floatingPanelPinFolder'}
+        key="add-current"
+        labelKey="floatingPanelAddCurrentHere"
         onClick={(e) => {
           e.stopPropagation();
-          apply({ contextMenu: null }, () => actions.onToggleFolderPinned?.(folder.id));
+          apply({ contextMenu: null }, () => actions.onAddCurrentConversation?.(folder.id));
         }}
-      />
-      {canCreateFolderUnder(data, folder.id) && (
-        <MenuButton
-          labelKey="floatingPanelCreateSubfolder"
-          onClick={(e) => {
-            e.stopPropagation();
-            apply({
-              expand: { folderId: folder.id, expanded: true },
-              contextMenu: null,
-              inlineEditor: { mode: 'create', parentId: folder.id },
-            });
-          }}
-        />
-      )}
+      />,
+    );
+  }
+  conversationGroup.push(...siteButtons('conversation'));
+
+  const folderGroup: ComponentChildren[] = [
+    <MenuButton
+      key="rename"
+      labelKey="floatingPanelRenameFolder"
+      onClick={(e) => {
+        e.stopPropagation();
+        apply({ contextMenu: null, inlineEditor: { mode: 'rename', folderId: folder.id } });
+      }}
+    />,
+    <MenuButton
+      key="pin"
+      labelKey={folder.pinned ? 'floatingPanelUnpinFolder' : 'floatingPanelPinFolder'}
+      onClick={(e) => {
+        e.stopPropagation();
+        apply({ contextMenu: null }, () => actions.onToggleFolderPinned?.(folder.id));
+      }}
+    />,
+  ];
+  if (canCreateFolderUnder(data, folder.id)) {
+    folderGroup.push(
       <MenuButton
-        labelKey="floatingPanelRenameFolder"
+        key="subfolder"
+        labelKey="floatingPanelCreateSubfolder"
         onClick={(e) => {
           e.stopPropagation();
-          apply({ contextMenu: null, inlineEditor: { mode: 'rename', folderId: folder.id } });
+          apply({
+            expand: { folderId: folder.id, expanded: true },
+            contextMenu: null,
+            inlineEditor: { mode: 'create', parentId: folder.id },
+          });
         }}
-      />
-      {actions.onSetFolderColor && (
-        <div class={cls('color-section')}>
+      />,
+    );
+  }
+  folderGroup.push(...siteButtons(undefined));
+
+  const colorGroup: ComponentChildren[] = actions.onSetFolderColor
+    ? [
+        <div key="color" class={cls('color-section')}>
           <div class={cls('color-title')}>{t('floatingPanelColor')}</div>
           <div class={cls('color-swatches')}>
             {FOLDER_COLORS.map((color) => (
@@ -148,35 +222,31 @@ function FolderMenu({ tree, menu: contextMenu, folder }: FolderMenuProps) {
               />
             ))}
           </div>
-        </div>
-      )}
-      {actions.folderMenuItems?.(folder).map((item) => (
+        </div>,
+      ]
+    : [];
+
+  const deleteGroup: ComponentChildren[] = confirmRemoval
+    ? [
         <MenuButton
-          key={item.labelKey}
-          labelKey={item.labelKey}
+          key="delete"
+          labelKey="floatingPanelDeleteFolder"
+          extraClass={DANGER}
           onClick={(e) => {
             e.stopPropagation();
-            apply({ contextMenu: null }, item.run);
+            // Not this item: a confirm closes once its anchor leaves the page, as the menu is about to.
+            const anchor = folderHeader(folder.id);
+            apply({ contextMenu: null }, () => {
+              if (anchor) confirmRemoval(anchor, () => actions.onDeleteFolder?.(folder.id));
+            });
           }}
-        />
-      ))}
-      {confirmRemoval && (
-        <>
-          <div class={cls('menu-divider')} />
-          <MenuButton
-            labelKey="floatingPanelDeleteFolder"
-            extraClass={DANGER}
-            onClick={(e) => {
-              e.stopPropagation();
-              // Not this item: a confirm closes once its anchor leaves the page, as the menu is about to.
-              const anchor = folderHeader(folder.id);
-              apply({ contextMenu: null }, () => {
-                if (anchor) confirmRemoval(anchor, () => actions.onDeleteFolder?.(folder.id));
-              });
-            }}
-          />
-        </>
-      )}
+        />,
+      ]
+    : [];
+
+  return (
+    <div ref={ref} class={cls('context-menu')} style={position} role="menu">
+      <Groups groups={[conversationGroup, folderGroup, colorGroup, deleteGroup]} />
     </div>
   );
 }

@@ -75,8 +75,19 @@ export type DropPlacement =
       position: 'before' | 'after';
     };
 
-/** An entry a site adds to the folder menu, above Delete. */
-export type FolderMenuItem = { labelKey: string; run: () => void };
+/**
+ * An entry a site adds to the folder menu. `conversation` puts it beside "Add
+ * current conversation" at the top, as a new chat in the folder is; by default
+ * it follows the folder's own actions (rename, pin, subfolder).
+ */
+export type FolderMenuItem = { labelKey: string; run: () => void; group?: 'conversation' };
+
+/**
+ * The folder menu's "Add current conversation" for one folder: left out (no
+ * conversation is open to add), offered, or shown done and disabled because
+ * the folder already holds it.
+ */
+export type AddCurrentState = 'unavailable' | 'add' | 'already';
 
 /** What a site's filter shows; everything else is left out of the projection. */
 export type TreeFilter = {
@@ -110,8 +121,8 @@ export type TreeActions = {
   onSetFolderColor?: (folderId: string, color: string) => void;
   /** Files the open conversation into a folder; the folder menu offers it only when set. */
   onAddCurrentConversation?: (folderId: string) => void;
-  /** With `onAddCurrentConversation`: whether a conversation is open to add, read as the menu opens. */
-  canAddCurrentConversation?: () => boolean;
+  /** With `onAddCurrentConversation`: its state for a folder, read as the menu opens. Default: `add`. */
+  addCurrentConversationState?: (folderId: string) => AddCurrentState;
   /**
    * Takes every drop on a folder or root drop target in place of the tree's own
    * move, including drags the tree's payload check refuses, such as a native

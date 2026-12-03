@@ -95,6 +95,7 @@ function projectMenuItems(options: SidebarTreeOptions, folder: Folder): FolderMe
   const newChat: FolderMenuItem = {
     labelKey: 'folder_new_chat_in_folder',
     run: () => navigation.createNewChatInFolder(folder.id),
+    group: 'conversation',
   };
   if (!options.view().projectEnabled) return [newChat];
   return [

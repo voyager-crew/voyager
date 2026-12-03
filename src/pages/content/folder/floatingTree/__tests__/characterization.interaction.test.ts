@@ -6,14 +6,14 @@
  *
  * Today's keyboard support is native buttons plus Enter/Escape in the name
  * field, Escape on the menu, and focus into and back out of a menu opened from
- * the keyboard (AI Studio's menu button). There are no arrow keys and no
- * menu item roles; the cases below pin only what exists.
+ * the keyboard (AI Studio's menu button). Labelled menu actions carry the
+ * menuitem role, but there are no arrow keys; the cases below pin only what exists.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { FolderData } from '../../types';
 import { MAX_FOLDER_NAME_LENGTH } from '../shared';
-import { CONSUMERS, type ConsumerId, destroyMountedTrees, mountConsumer } from './treeConsumers';
+import { mount } from './interactionSetup';
+import { CONSUMERS, destroyMountedTrees } from './treeConsumers';
 import {
   deepActiveElement,
   label,
@@ -27,7 +27,7 @@ import {
   topLevelHost,
   treeDriver,
 } from './treeDriver';
-import { calledSpies, conv, folder, sharedFixture, spyActions } from './treeFixtures';
+import { calledSpies, conv, folder } from './treeFixtures';
 
 vi.mock('webextension-polyfill', () => ({ default: chrome }));
 
@@ -36,24 +36,6 @@ afterEach(() => {
   document.body.innerHTML = '';
   vi.restoreAllMocks();
 });
-
-const rootOf = (consumer: ConsumerId) =>
-  consumer === 'aistudio' ? '__uncategorized__' : '__root_conversations__';
-
-/** Alpha (Shared, Solo) and Beta (Shared) at the root; Alpha › Inner; Shared also at the root. */
-function data(rootBucketId: string): FolderData {
-  const shared = sharedFixture(rootBucketId);
-  shared.folders.push(folder('i', 'Inner', { parentId: 'a', sortIndex: 0, createdAt: 3 }));
-  shared.folderContents.i = [];
-  return shared;
-}
-
-function mount(consumer: ConsumerId, extra: Parameters<typeof mountConsumer>[2] = {}) {
-  const actions = spyActions();
-  const stored = data(rootOf(consumer));
-  const tree = mountConsumer(consumer, structuredClone(stored), { ...actions, ...extra });
-  return { tree, view: treeDriver(tree), actions, stored };
-}
 
 describe.each(CONSUMERS)('$name: chats', ({ consumer }) => {
   it('opens a chat through onNavigate with its stored record, without leaving the page', () => {
@@ -259,91 +241,6 @@ describe.each(CONSUMERS)('$name: deleting a folder', ({ consumer }) => {
   });
 });
 
-describe.each(CONSUMERS)('$name: the folder menu', ({ consumer }) => {
-  it('lists its actions in order and runs each on the chosen folder, then closes', () => {
-    const { view, actions } = mount(consumer);
-    view.openMenuByRightClick('Beta');
-    expect(menuItemLabels()).toEqual([
-      label('floatingPanelAddCurrentHere'),
-      label('floatingPanelPinFolder'),
-      label('floatingPanelCreateSubfolder'),
-      label('floatingPanelRenameFolder'),
-      label('floatingPanelDeleteFolder'),
-    ]);
-
-    menuItem(label('floatingPanelPinFolder')).click();
-    expect(actions.onToggleFolderPinned.mock.calls).toEqual([['b']]);
-    expect(openMenu()).toBeNull();
-
-    view.openMenuByRightClick('Beta');
-    menuItem(label('floatingPanelAddCurrentHere')).click();
-    expect(actions.onAddCurrentConversation.mock.calls).toEqual([['b']]);
-
-    view.openMenuByRightClick('Beta');
-    const swatch = menuItems().find((item) => item.getAttribute('aria-label'))!;
-    swatch.click();
-    expect(actions.onSetFolderColor).toHaveBeenCalledTimes(1);
-    expect(actions.onSetFolderColor.mock.calls[0][0]).toBe('b');
-    expect(openMenu()).toBeNull();
-  });
-
-  it('offers Unpin on a pinned folder, and no color without a color callback', () => {
-    const { onSetFolderColor: _color, ...actions } = spyActions();
-    const pinned = data(rootOf(consumer));
-    pinned.folders.find((f) => f.id === 'b')!.pinned = true;
-    const view = treeDriver(mountConsumer(consumer, pinned, actions));
-
-    view.openMenuByRightClick('Beta');
-    expect(menuItemLabels()).toContain(label('floatingPanelUnpinFolder'));
-    expect(menuItems().filter((item) => !item.textContent?.trim())).toEqual([]);
-  });
-
-  it('makes every menu action a focusable button, in order, for Tab', () => {
-    const { view } = mount(consumer);
-    view.openMenuByRightClick('Beta');
-    const items = menuItems();
-    expect(items.length).toBeGreaterThan(0);
-    for (const item of items) {
-      expect(item.tagName).toBe('BUTTON');
-      expect(item.tabIndex).toBeGreaterThanOrEqual(0);
-      expect((item as HTMLButtonElement).disabled).toBe(false);
-    }
-  });
-
-  it('closes on a press outside, and stays open for a press elsewhere in the tree or menu', () => {
-    const { view } = mount(consumer);
-    view.openMenuByRightClick('Beta');
-
-    press(openMenu()!);
-    expect(openMenu()).not.toBeNull();
-    press(view.folderRow('Alpha').parentElement!);
-    expect(openMenu()).not.toBeNull();
-
-    const outside = document.createElement('button');
-    document.body.appendChild(outside);
-    press(outside);
-    expect(openMenu()).toBeNull();
-  });
-
-  it('shows one menu at a time, for the folder last asked', () => {
-    const { view, actions } = mount(consumer);
-    view.openMenuByRightClick('Alpha');
-    view.openMenuByRightClick('Beta');
-    menuItem(label('floatingPanelPinFolder')).click();
-    expect(actions.onToggleFolderPinned.mock.calls).toEqual([['b']]);
-  });
-
-  it('closes when the host pushes data without its folder', () => {
-    const { tree, view, stored } = mount(consumer);
-    view.openMenuByRightClick('Beta');
-    tree.update({
-      ...structuredClone(stored),
-      folders: stored.folders.filter((f) => f.id !== 'b'),
-    });
-    expect(openMenu()).toBeNull();
-  });
-});
-
 describe('where the folder menu renders', () => {
   it('the floating panel keeps it inside its own shadow root', () => {
     const { tree, view } = mount('panel');
@@ -408,6 +305,17 @@ describe('Escape and focus on the folder menu', () => {
       pressEscape();
       expect(openMenu()).toBeNull();
       expect(deepActiveElement()).toBe(button);
+    },
+  );
+
+  it.each(['aistudio', 'chatgpt'] as const)(
+    '%s starts a keyboard-opened menu on its first item that acts, past a done one',
+    (consumer) => {
+      const { view } = mount(consumer, { addCurrentConversationState: () => 'already' });
+      view.menuButton('Beta')!.focus();
+      view.openMenuByButton('Beta', true);
+
+      expect(deepActiveElement()).toBe(menuItem(label('floatingPanelRenameFolder')));
     },
   );
 

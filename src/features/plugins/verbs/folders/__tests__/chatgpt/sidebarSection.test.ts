@@ -286,7 +286,7 @@ describe('ChatGPT folder section in the sidebar', () => {
     expect(section().shadowRoot?.textContent).toContain('Ideas');
   });
 
-  it('confirms "Add current conversation here" in the section while the panel is closed', async () => {
+  it('confirms "Add current conversation" in the section while the panel is closed', async () => {
     await activate();
     const root = section().shadowRoot!;
     const addCurrentHere = async (): Promise<void> => {
@@ -295,7 +295,7 @@ describe('ChatGPT folder section in the sidebar', () => {
         .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
       await settle(5);
       [...openMenu()!.querySelectorAll<HTMLElement>('button')]
-        .find((button) => button.textContent?.includes('Add current conversation here'))!
+        .find((button) => button.textContent?.includes('Add current conversation'))!
         .click();
       await settle(20);
     };
@@ -309,6 +309,19 @@ describe('ChatGPT folder section in the sidebar', () => {
       expect(saved.folderContents.f1.map((c) => c.conversationId)).toContain(
         `chatgpt:conv:${ROWS[2].id}`,
       );
+
+      // Filed now: the folder's menu says so, and its done item adds nothing.
+      root
+        .querySelector('[data-folder-id="f1"]')!
+        .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      await settle(5);
+      const first = openMenu()!.querySelector<HTMLElement>('[role="menuitem"]')!;
+      expect(first.textContent).toBe('Already in this folder');
+      expect(first.getAttribute('aria-disabled')).toBe('true');
+      first.click();
+      await settle(20);
+      expect(openMenu()).not.toBeNull();
+      expect(toastDriver.messages()).toEqual(['Added to folder.']);
     } finally {
       history.pushState(null, '', '/');
     }

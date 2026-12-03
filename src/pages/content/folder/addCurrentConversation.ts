@@ -1,5 +1,5 @@
 /**
- * "Add current conversation here" in a Gemini folder's menu. It reads the open
+ * "Add current conversation" in a Gemini folder's menu. It reads the open
  * chat from the page route and title alone, so it files a chat where Voyager
  * cannot read Gemini's sidebar, such as the floating fallback (#1135). The
  * record is the one the top-bar ⋮ "Move to folder" stores.
@@ -10,7 +10,7 @@ import type { ConversationSeed } from '@/features/folder/owner/folderOps';
 import { getTranslationSyncUnsafe as t } from '@/utils/i18n';
 
 import type { FolderFeedback } from './FolderFeedback';
-import type { TreeActions } from './floatingTree/shared';
+import type { AddCurrentState, TreeActions } from './floatingTree/shared';
 import { isSameConversation } from './folderConversationIdentity';
 import { buildConversationUrlFromId } from './nativeConversationIds';
 import { extractConversationInfoFromPage } from './nativeConversationTitles';
@@ -39,15 +39,33 @@ type AddCurrentOptions = {
   feedback: Pick<FolderFeedback, 'showNotification'>;
 };
 
-/** The folder menu's add-current item, offered only while a conversation is open. */
+/** Whether `folderId` already holds the conversation `conversationId` names. */
+function isFiledIn(store: GeminiFolderReads, folderId: string, conversationId: string): boolean {
+  return (
+    ownBucket(store.data.folderContents, folderId)?.some((conversation) =>
+      isSameConversation(conversationId, conversation),
+    ) ?? false
+  );
+}
+
+/**
+ * The folder menu's add-current item, offered only while a conversation is
+ * open, and shown done on a folder that already holds it.
+ */
 export function addCurrentConversationActions({
   store,
   commands,
   feedback,
-}: AddCurrentOptions): Pick<TreeActions, 'onAddCurrentConversation' | 'canAddCurrentConversation'> {
+}: AddCurrentOptions): Pick<
+  TreeActions,
+  'onAddCurrentConversation' | 'addCurrentConversationState'
+> {
   return {
-    canAddCurrentConversation: () =>
-      readCurrentConversation(store.accountIsolationEnabled) !== null,
+    addCurrentConversationState: (folderId): AddCurrentState => {
+      const seed = readCurrentConversation(store.accountIsolationEnabled);
+      if (!seed) return 'unavailable';
+      return isFiledIn(store, folderId, seed.conversationId) ? 'already' : 'add';
+    },
     onAddCurrentConversation: (folderId) => {
       const seed = readCurrentConversation(store.accountIsolationEnabled);
       if (!seed) {
@@ -56,10 +74,7 @@ export function addCurrentConversationActions({
       }
       if (!store.canEdit) return;
       // The store saves a repeat add without change, so the folder is checked first.
-      const filed = ownBucket(store.data.folderContents, folderId)?.some((conversation) =>
-        isSameConversation(seed.conversationId, conversation),
-      );
-      if (filed) {
+      if (isFiledIn(store, folderId, seed.conversationId)) {
         feedback.showNotification(t('chatgptFoldersAlreadyFiled'), 'info');
         return;
       }

@@ -2546,7 +2546,7 @@
     "description": "Aria-label for the collapse button (screen readers)"
   },
   "folder_new_chat_in_folder": {
-    "message": "在此文件夹新建对话",
+    "message": "新建对话",
     "description": "Folder context menu item to create a new chat and auto-assign it to this folder"
   },
   "folder_new_chat_unavailable": {
@@ -2650,8 +2650,12 @@
     "description": "Floating folder panel hint explaining folder gestures and context menu actions"
   },
   "floatingPanelAddCurrentHere": {
-    "message": "将当前对话添加到此处",
-    "description": "Floating folder panel folder menu item that files the open conversation into that folder"
+    "message": "添加当前对话",
+    "description": "Folder menu item that files the open conversation into this folder"
+  },
+  "floatingPanelAlreadyInFolder": {
+    "message": "已在此文件夹",
+    "description": "Disabled folder menu item, shown in place of the add-current item when the open conversation is already in this folder"
   },
   "chatgptFoldersHint": {
     "message": "归档对话：先打开对话，再点击书签按钮，或右键点击文件夹。",

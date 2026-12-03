@@ -368,10 +368,8 @@
   color: #f87171;
 }
 
+/* The menu's dividers set the color row apart; it draws no rules of its own. */
 .gv-floating-folder-panel__color-section {
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  margin: 4px 0;
   padding: 7px 8px;
 }
 
@@ -435,10 +433,6 @@
 :host([data-gv-scheme='light']) .gv-floating-folder-panel__menu-item:hover,
 :host([data-gv-scheme='light']) .gv-floating-folder-panel__menu-item:focus-visible {
   background: rgba(15, 23, 42, 0.06);
-}
-
-:host([data-gv-scheme='light']) .gv-floating-folder-panel__color-section {
-  border-color: rgba(15, 23, 42, 0.08);
 }
 
 :host([data-gv-scheme='light']) .gv-floating-folder-panel__color-swatch:hover,

@@ -142,13 +142,13 @@ function press(element: Element, key: string): void {
   element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 }
 
-/** "Add current conversation here" from a folder's menu in the panel. */
+/** "Add current conversation" from a folder's menu in the panel. */
 function addCurrentHere(folderId: string): void {
   shadow()
     .querySelector(`[data-folder-id="${folderId}"]`)!
     .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
   [...openMenu()!.querySelectorAll<HTMLElement>('button')]
-    .find((button) => button.textContent?.includes('Add current conversation here'))!
+    .find((button) => button.textContent?.includes('Add current conversation'))!
     .click();
 }
 

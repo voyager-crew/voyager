@@ -155,37 +155,6 @@ describe('mountFloatingPanel', () => {
     expect(onRenameFolder).toHaveBeenCalledWith('folder-a', 'Renamed');
   });
 
-  it('fires context-menu pin and delete callbacks without mutating data directly', () => {
-    const onToggleFolderPinned = vi.fn();
-    const onDeleteFolder = vi.fn();
-    const confirmFolderRemoval = vi.fn<(anchor: HTMLElement, onConfirm: () => void) => void>();
-    const handle = mountPanel({ onToggleFolderPinned, onDeleteFolder, confirmFolderRemoval });
-
-    contextMenu(folderHeader(panelRoot(handle), 'folder-a'));
-    const pinButton = requireElement<HTMLButtonElement>(
-      panelRoot(handle),
-      `.${FLOATING_PANEL_CLASS}__menu-item`,
-    );
-    click(pinButton);
-    expect(onToggleFolderPinned).toHaveBeenCalledWith('folder-a');
-
-    contextMenu(folderHeader(panelRoot(handle), 'folder-a'));
-    const deleteButton = requireElement<HTMLButtonElement>(
-      panelRoot(handle),
-      `.${FLOATING_PANEL_CLASS}__menu-item--danger`,
-    );
-    click(deleteButton);
-
-    // The host asks beside the folder's row; nothing is deleted until it answers.
-    const [anchor, onConfirm] = confirmFolderRemoval.mock.calls[0];
-    expect(anchor).toBe(folderHeader(panelRoot(handle), 'folder-a'));
-    expect(onDeleteFolder).not.toHaveBeenCalled();
-    onConfirm();
-
-    expect(onDeleteFolder).toHaveBeenCalledWith('folder-a');
-    expect(panelRoot(handle).textContent).toContain('Alpha');
-  });
-
   it('fires conversation star and remove callbacks from row action buttons', () => {
     const onToggleStar = vi.fn();
     const onRemoveConversation = vi.fn();
@@ -299,20 +268,6 @@ describe('mountFloatingPanel', () => {
     document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
     expect(panelRoot(handle).querySelector(`.${FLOATING_PANEL_CLASS}__inline-input`)).toBeNull();
     expect(onRenameFolder).not.toHaveBeenCalled();
-  });
-
-  it('fires onSetFolderColor from the context-menu color swatches', () => {
-    const onSetFolderColor = vi.fn();
-    const handle = mountPanel({ onSetFolderColor });
-
-    contextMenu(folderHeader(panelRoot(handle), 'folder-a'));
-    const redSwatch = requireElement<HTMLButtonElement>(
-      panelRoot(handle),
-      `.${FLOATING_PANEL_CLASS}__color-swatch[aria-label="folder_color_red"]`,
-    );
-    click(redSwatch);
-
-    expect(onSetFolderColor).toHaveBeenCalledWith('folder-a', 'red');
   });
 
   it('renders cloud buttons, fires callbacks, and updates dynamic tooltips', async () => {

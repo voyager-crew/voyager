@@ -2642,8 +2642,12 @@
     "description": "Floating folder panel hint explaining folder gestures and context menu actions"
   },
   "floatingPanelAddCurrentHere": {
-    "message": "將目前對話加入此處",
-    "description": "Floating folder panel folder menu item that files the open conversation into that folder"
+    "message": "加入目前對話",
+    "description": "Folder menu item that files the open conversation into this folder"
+  },
+  "floatingPanelAlreadyInFolder": {
+    "message": "已在此資料夾",
+    "description": "Disabled folder menu item, shown in place of the add-current item when the open conversation is already in this folder"
   },
   "chatgptFoldersHint": {
     "message": "歸檔對話：先開啟對話，再點擊書籤按鈕，或在資料夾上按右鍵。",
@@ -2690,7 +2694,7 @@
     "description": "Body of the one-time guide pointing at the folder section in the DeepSeek sidebar"
   },
   "folder_new_chat_in_folder": {
-    "message": "在此資料夾新增對話",
+    "message": "新增對話",
     "description": "Folder context menu item to create a new chat and auto-assign it to this folder"
   },
   "folder_new_chat_unavailable": {

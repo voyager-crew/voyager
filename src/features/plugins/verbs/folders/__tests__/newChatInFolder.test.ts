@@ -146,9 +146,9 @@ function chooseNewChatIn(site: SiteCase): void {
   header.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 40, clientY: 40 }));
   const layer = document.querySelector('.gv-folder-tree-popover-layer')!.shadowRoot!;
   const item = [...layer.querySelectorAll<HTMLButtonElement>('button')].find(
-    (button) => button.textContent === 'New chat in this folder',
+    (button) => button.textContent === 'New conversation',
   );
-  if (!item) throw new Error('no "New chat in this folder" item');
+  if (!item) throw new Error('no "New conversation" item');
   item.click();
 }
 

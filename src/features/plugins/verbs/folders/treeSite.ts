@@ -31,6 +31,7 @@ const ACTION_EDITS: Readonly<Partial<Record<keyof TreeActions, FolderEditKind>>>
   onMoveConversation: 'moveConversations',
   onSetFolderColor: 'setFolderColor',
   onAddCurrentConversation: 'addConversations',
+  addCurrentConversationState: 'addConversations',
 };
 
 /** `actions` without the controls whose edits `tree` refuses. */

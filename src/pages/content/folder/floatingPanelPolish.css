@@ -454,10 +454,35 @@
 }
 
 .gv-floating-folder-panel__color-section {
-  margin: 4px 0;
   padding: 7px 8px 8px;
-  border-top: 1px solid var(--gv-floating-folder-panel__outline-subtle);
-  border-bottom: 1px solid var(--gv-floating-folder-panel__outline-subtle);
+}
+
+/* An action already done, such as adding a chat the folder holds: muted, inert, with a check. */
+.gv-floating-folder-panel__menu-item--done {
+  gap: 8px;
+  color: var(--gv-floating-folder-panel__text-muted);
+  cursor: default;
+}
+
+.gv-floating-folder-panel__menu-item--done:hover {
+  background: transparent;
+}
+
+.gv-floating-folder-panel__menu-item-label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.gv-floating-folder-panel__menu-item-check {
+  display: inline-flex;
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.gv-floating-folder-panel__menu-item-check svg {
+  width: 16px;
+  height: 16px;
+  display: block;
 }
 
 .gv-floating-folder-panel__color-title {

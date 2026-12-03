@@ -250,7 +250,7 @@ describe('AI Studio folders as an official plugin', () => {
       treeDriver({ root: treeRoot(), rootBucketId: AISTUDIO_ROOT_BUCKET_ID }).openMenuByButton(
         'Thesis',
       );
-      menuItem('New chat in this folder').click();
+      menuItem('New conversation').click();
       expect(location.pathname).toBe('/prompts/new_chat');
       await poll();
       document.querySelector('textarea')!.value = 'Hello';

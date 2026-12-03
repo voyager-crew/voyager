@@ -218,7 +218,11 @@ export function startNewChatFiling(scope: PluginScope, port: NewChatPort): NewCh
 
   return {
     menuItems: (folder) => [
-      { labelKey: 'folder_new_chat_in_folder', run: () => request(folder.id) },
+      {
+        labelKey: 'folder_new_chat_in_folder',
+        run: () => request(folder.id),
+        group: 'conversation',
+      },
     ],
   };
 }

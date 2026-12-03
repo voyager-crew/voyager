@@ -2546,7 +2546,7 @@
     "description": "Aria-label for the collapse button (screen readers)"
   },
   "folder_new_chat_in_folder": {
-    "message": "New chat in this folder",
+    "message": "New conversation",
     "description": "Folder context menu item to create a new chat and auto-assign it to this folder"
   },
   "folder_new_chat_unavailable": {
@@ -2650,8 +2650,12 @@
     "description": "Floating folder panel hint explaining folder gestures and context menu actions"
   },
   "floatingPanelAddCurrentHere": {
-    "message": "Add current conversation here",
-    "description": "Floating folder panel folder menu item that files the open conversation into that folder"
+    "message": "Add current conversation",
+    "description": "Folder menu item that files the open conversation into this folder"
+  },
+  "floatingPanelAlreadyInFolder": {
+    "message": "Already in this folder",
+    "description": "Disabled folder menu item, shown in place of the add-current item when the open conversation is already in this folder"
   },
   "chatgptFoldersHint": {
     "message": "To file a conversation: open it, then click the bookmark button or right-click a folder.",

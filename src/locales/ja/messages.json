@@ -2642,8 +2642,12 @@
     "description": "Floating folder panel hint explaining folder gestures and context menu actions"
   },
   "floatingPanelAddCurrentHere": {
-    "message": "現在の会話をここに追加",
-    "description": "Floating folder panel folder menu item that files the open conversation into that folder"
+    "message": "現在の会話を追加",
+    "description": "Folder menu item that files the open conversation into this folder"
+  },
+  "floatingPanelAlreadyInFolder": {
+    "message": "このフォルダに追加済み",
+    "description": "Disabled folder menu item, shown in place of the add-current item when the open conversation is already in this folder"
   },
   "chatgptFoldersHint": {
     "message": "会話を整理するには：会話を開き、ブックマークボタンを押すか、フォルダを右クリックします。",
@@ -2690,7 +2694,7 @@
     "description": "Body of the one-time guide pointing at the folder section in the DeepSeek sidebar"
   },
   "folder_new_chat_in_folder": {
-    "message": "このフォルダで新規チャット",
+    "message": "新しい会話",
     "description": "Folder context menu item to create a new chat and auto-assign it to this folder"
   },
   "folder_new_chat_unavailable": {

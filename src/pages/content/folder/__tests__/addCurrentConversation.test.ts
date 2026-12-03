@@ -1,5 +1,5 @@
 /**
- * A folder's "Add current conversation here" files the open Gemini chat from
+ * A folder's "Add current conversation" files the open Gemini chat from
  * the page route and title alone, so it works where Voyager cannot read
  * Gemini's sidebar and the folders fall back to the floating panel (#1135).
  */
@@ -33,6 +33,7 @@ vi.mock('@/utils/i18n', () => ({
 
 const PANEL = 'gv-floating-folder-panel';
 const ADD_CURRENT = 'floatingPanelAddCurrentHere';
+const ALREADY = 'floatingPanelAlreadyInFolder';
 const HEX = 'abcdef0123456789';
 
 function storedData(): FolderData {
@@ -138,10 +139,16 @@ describe('adding the open Gemini conversation from a folder menu', () => {
       ]);
       expect(toastDriver.find('chatgptFoldersAdded')?.tone).toBe('success');
 
-      await addCurrentTo(tree, 'Work');
+      // Filed now: the item shows done, and a press on it adds nothing.
+      tree.openMenuByRightClick('Work');
+      expect(menuItemLabels()).not.toContain(ADD_CURRENT);
+      const done = menuItem(ALREADY);
+      expect(done.getAttribute('aria-disabled')).toBe('true');
+      done.click();
+      await vi.advanceTimersByTimeAsync(0);
 
       expect(saved()?.work).toHaveLength(1);
-      expect(toastDriver.find('chatgptFoldersAlreadyFiled')).toBeDefined();
+      expect(toastDriver.find('chatgptFoldersAlreadyFiled')).toBeUndefined();
     },
   );
 
