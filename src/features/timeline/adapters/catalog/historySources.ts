@@ -23,7 +23,9 @@ export function chatGptHistoryTurns(turns: readonly ChatGptApiTurn[]): HistoryTu
     .map((turn) => {
       const raw = collapse(turn.user);
       // ChatGPT hides this attached browser metadata before rendering its prompt bubble.
-      const summary = collapse(chatGptPromptPreview(turn.user));
+      const text = collapse(chatGptPromptPreview(turn.user));
+      // A prompt sent as only an image or file is listed by its names, as export lists them (#1120).
+      const summary = text || turn.attachments.map(({ name }) => `📎 ${name}`).join(' ');
       return {
         key: turn.key,
         summary,
