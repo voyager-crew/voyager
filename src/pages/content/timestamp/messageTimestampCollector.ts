@@ -1,7 +1,13 @@
+import { GEMINI_REACT_EXCHANGE_OWNER } from '@/core/gemini/turnOwners';
 import { extractConversationIdFromUrl } from '@/core/utils/conversationIdentity';
 import type { TimelineMarker } from '@/features/timeline/types';
 
-import { getLegacyTurnIndex, readReactTurnKey } from '../fork/turnId';
+import {
+  getLegacyTurnIndex,
+  makeStableTurnId,
+  REACT_TURN_ID_ATTRIBUTE,
+  readReactTurnKey,
+} from '../fork/turnId';
 import { GeminiTimelineTurnSource } from '../timeline/GeminiTimelineTurnSource';
 import { MessageTimestamps } from './MessageTimestamps';
 import type { TimestampService } from './TimestampService';
@@ -79,7 +85,13 @@ export class MessageTimestampCollector {
       )
         this.scheduleScan();
     });
-    this.observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    // A React reply can get its turn id after it mounts, with no text change to follow (#1113).
+    this.observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributeFilter: [REACT_TURN_ID_ATTRIBUTE],
+    });
     this.scan();
   }
 
@@ -104,18 +116,20 @@ export class MessageTimestampCollector {
       ? this.source.read(this.sourceMarkers).markers
       : [];
     this.reactKeys = new Set();
-    this.markers = this.sourceMarkers.map((marker) => this.keyForTimestamps(marker));
+    this.markers = this.sourceMarkers.map((marker, index) => this.keyForTimestamps(marker, index));
     this.timestamps.update(previous, this.markers);
   }
 
   /**
-   * A positional marker cannot carry a time (its index may shift); a React-frontend turn instead
-   * takes the key of its exchange (#1113), and a turn without one stays positional and unlabelled.
+   * A positional marker cannot carry a time (its index may shift). A React-frontend prompt is
+   * chosen by where it sits, not by its id: the turn source keeps any `data-turn-id` already on the
+   * section (its own `u-N`, or a value Gemini might add), so it takes the key of its exchange
+   * (#1113), and without one a positional id that is never recorded or labelled.
    */
-  private keyForTimestamps(marker: TimelineMarker): TimelineMarker {
-    if (getLegacyTurnIndex(marker.id) === null) return marker;
+  private keyForTimestamps(marker: TimelineMarker, index: number): TimelineMarker {
+    if (!marker.element.closest(GEMINI_REACT_EXCHANGE_OWNER)) return marker;
     const key = readReactTurnKey(marker.element);
-    if (!key) return marker;
+    if (!key) return { ...marker, id: makeStableTurnId(index) };
     this.reactKeys.add(key);
     return { ...marker, id: key };
   }

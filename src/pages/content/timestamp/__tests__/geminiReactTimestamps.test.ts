@@ -2,9 +2,11 @@
 /**
  * Message times on the React frontend some accounts get (#1113). The fixture keeps the structure
  * and data attributes of the reporter's Site check picks: each exchange is an `article` in
- * `[data-chat-scrollport]`, the prompt a `section[data-test-id="user-query"]` with no id of its
- * own, and the reply's inner node carries `data-model-response-turn-id` (its value was redacted
- * in the reports, so these values are made up).
+ * `[data-chat-scrollport]`, the prompt a `section[data-test-id="user-query"]`, and the reply's
+ * inner node carries `data-model-response-turn-id`. The later picks also show a `data-turn-id` on
+ * the prompt section, which Voyager's own turn source writes (the earlier picks, taken before
+ * Voyager knew this UI, lack it). Values were redacted in the reports, so these are made up; the
+ * default prompt id is not positional, as a native one would be.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -27,10 +29,15 @@ let ext: ExtensionFake;
 let stopTimestamps: () => void;
 let stopHistory: () => void;
 
-function exchange(prompt: string, turnId: string | null): string {
-  const id = turnId === null ? '' : ` data-model-response-turn-id="${turnId}"`;
+function exchange(
+  prompt: string,
+  replyId: string | null,
+  promptTurnId: string | null = `native-${prompt.toLowerCase().replace(/\W+/g, '-')}`,
+): string {
+  const id = replyId === null ? '' : ` data-model-response-turn-id="${replyId}"`;
+  const turnId = promptTurnId === null ? '' : ` data-turn-id="${promptTurnId}"`;
   return `<article><div><div>
-    <section data-test-id="user-query">
+    <section data-test-id="user-query"${turnId}>
       <div data-testid="user-prompt-bubble"><div data-testid="user-prompt-content"><p>${prompt}</p></div></div>
     </section>
     <section data-test-id="model-response" data-turn-status>
@@ -153,15 +160,22 @@ describe('message timestamps on the Gemini React frontend', () => {
     );
   });
 
-  it('gives no send time to an older prompt that loads above the conversation', async () => {
-    const list = mountConversation(exchange('Recent prompt', 'turn-b'));
-    await startTimestamps();
-    await settle(801);
-    list.insertAdjacentHTML('afterbegin', exchange('Older prompt', 'turn-a'));
-    await settle(201);
-    expect(saved()).toBeUndefined();
-    expect(document.querySelector('.gv-timestamp')).toBeNull();
-  });
+  it.each([
+    ['no prompt id', null],
+    ["Voyager's positional id", 'u-0'],
+    ['a native prompt id', 'native-older'],
+  ])(
+    'gives no send time to an older prompt that loads above the conversation, with %s',
+    async (_, promptTurnId) => {
+      const list = mountConversation(exchange('Recent prompt', 'turn-b'));
+      await startTimestamps();
+      await settle(801);
+      list.insertAdjacentHTML('afterbegin', exchange('Older prompt', 'turn-a', promptTurnId));
+      await settle(201);
+      expect(saved()).toBeUndefined();
+      expect(document.querySelector('.gv-timestamp')).toBeNull();
+    },
+  );
 
   it('records nothing for a prompt whose exchange has no reply id yet', async () => {
     const list = mountConversation(exchange('Earlier prompt', 'turn-a'));
@@ -171,6 +185,24 @@ describe('message timestamps on the Gemini React frontend', () => {
     await settle(201);
     expect(saved()).toBeUndefined();
     expect(document.querySelector('.gv-timestamp')).toBeNull();
+  });
+
+  it('records a new prompt once its reply id arrives on a still page', async () => {
+    const list = mountConversation(exchange('Earlier prompt', 'turn-a'));
+    await startTimestamps();
+    await settle(801);
+    list.insertAdjacentHTML('beforeend', exchange('Pending prompt', null));
+    await settle(201);
+    expect(saved()).toBeUndefined();
+
+    const reply = promptSection('Pending prompt').nextElementSibling!.firstElementChild!;
+    reply.setAttribute('data-model-response-turn-id', 'turn-b');
+    await settle(201);
+
+    expect(saved()?.['rt-turn-b']).toBe(Date.now() - 1);
+    expect(promptSection('Pending prompt').previousElementSibling?.textContent).toContain(
+      '2026-09-05',
+    );
   });
 
   it('gives no key when an exchange cannot name a single turn', () => {

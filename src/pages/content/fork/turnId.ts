@@ -5,7 +5,7 @@ const SERVER_RESPONSE_ID_RE = /^r_([0-9a-f]{8,})$/i;
 const SERVER_CONTAINER_ID_RE = /^[0-9a-f]{8,}$/i;
 const SERVER_TURN_ID_RE = /^s-([0-9a-f]{8,})$/i;
 /** Gemini's own id for a React-frontend reply, set on a node inside its `model-response` (#1113). */
-const REACT_TURN_ID_ATTRIBUTE = 'data-model-response-turn-id';
+export const REACT_TURN_ID_ATTRIBUTE = 'data-model-response-turn-id';
 
 export function makeStableTurnId(index: number): string {
   return `u-${Math.max(0, index)}`;
