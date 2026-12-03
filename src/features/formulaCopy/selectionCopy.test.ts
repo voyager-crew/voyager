@@ -238,6 +238,26 @@ describe('Formula selection copy', () => {
     expect(setData).toHaveBeenCalledWith('text/plain', '$Wx$\nnext');
   });
 
+  it('leaves out an aria-hidden block outside a Gemini user line', () => {
+    document.body.innerHTML =
+      '<div class="markdown"><p id="one"><span class="katex"><span class="katex-mathml"><math><semantics><annotation encoding="application/x-tex">Wx</annotation></semantics></math></span><span class="katex-html" aria-hidden="true">Wx</span></span></p>' +
+      '<div aria-hidden="true" style="display:none">hidden note</div>' +
+      '<p id="two">after</p></div>';
+    const range = document.createRange();
+    range.setStart(document.getElementById('one')!, 0);
+    range.setEnd(document.getElementById('two')!.firstChild!, 5);
+    document.getSelection()?.removeAllRanges();
+    document.getSelection()?.addRange(range);
+    context.service.initialize();
+
+    const { setData } = dispatchCopy(document.getElementById('one')!);
+    const copied = String(setData.mock.calls.find(([type]) => type === 'text/plain')?.[1]);
+
+    expect(copied).toContain('$Wx$');
+    expect(copied).toContain('after');
+    expect(copied).not.toContain('hidden note');
+  });
+
   it('falls back to the browser when the selection has a formula but no LaTeX source', () => {
     document.body.innerHTML =
       '<p id="blank"><span class="katex"><span class="katex-html" aria-hidden="true">x</span></span></p>';
