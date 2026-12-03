@@ -10,6 +10,7 @@ import {
   isNestedThinkingItem,
   readModelId,
 } from './modelPickerMetadata';
+import { findReactModelMenu, reactModelItems, readReactItemLabel } from './modelPickerReact';
 import {
   assertPickerLabel,
   belongsToPickerItem,
@@ -37,6 +38,26 @@ export class ModelPickerDom {
     return hasRemotePickerProfile(this.view);
   }
 
+  /**
+   * The menu the React interface's trigger has open (#1113, unverified; see
+   * modelPickerReact). Packaged selectors only: a remote profile cannot widen it.
+   */
+  public findReactMenu(): HTMLElement | null {
+    const bundled = getBundledGeminiSelectorView();
+    return findReactModelMenu(
+      firstPickerMatch(document, bundled, 'modelPicker.trigger'),
+      pickerSelector(bundled, 'modelPicker.container'),
+    );
+  }
+
+  /** The rows a menu offers; a React menu offers its model rows only. */
+  private menuItems(panel: HTMLElement): HTMLElement[] {
+    if (panel === this.findReactMenu()) {
+      return reactModelItems(panel, this.selector('modelPicker.items'));
+    }
+    return Array.from(panel.querySelectorAll<HTMLElement>(this.selector('modelPicker.items')));
+  }
+
   public describeItem(item: HTMLElement) {
     if (this.remote && !(item instanceof HTMLElement)) throw new Error('Non-HTML model row');
     const kind = this.isInlineExtendedThinkingToggle(item)
@@ -49,6 +70,7 @@ export class ModelPickerDom {
       id: this.getModelIdFromItem(item),
       name: this.getModelNameFromItem(item),
       thinkingLabel: this.getThinkingLevelLabel(item),
+      react: this.findReactMenu()?.contains(item) ?? false,
     };
   }
 
@@ -57,9 +79,7 @@ export class ModelPickerDom {
       throw new Error('Unrelated model panel');
     }
     // Table menus share generic labels; require model-specific evidence before adding stars.
-    const items = Array.from(
-      panel.querySelectorAll<HTMLElement>(this.selector('modelPicker.items')),
-    );
+    const items = this.menuItems(panel);
     if (this.remote) {
       const bundled = getBundledGeminiSelectorView();
       const nativeItems = Array.from(
@@ -89,7 +109,9 @@ export class ModelPickerDom {
       (panel.matches(this.selector('modelPicker.overlayPane')) &&
         this.isThinkingLevelSubmenuPane(panel))
         ? 'thinking'
-        : panel.querySelector(this.selector('modelPicker.modelEvidence'))
+        : panel.querySelector(this.selector('modelPicker.modelEvidence')) ||
+            // The React menu has no known model evidence; its trigger vouches for it.
+            panel === this.findReactMenu()
           ? 'model'
           : 'other';
     const thinkingRow = this.findThinkingLevelTriggerRow();
@@ -113,9 +135,7 @@ export class ModelPickerDom {
   public findTargetModel(panel: HTMLElement, target: DefaultModelSetting): HTMLElement | null {
     const normalize = (value: string) => value.toLowerCase().trim();
     const name = normalize(target.name);
-    const items = Array.from(
-      panel.querySelectorAll<HTMLElement>(this.selector('modelPicker.items')),
-    ).filter(
+    const items = this.menuItems(panel).filter(
       (item) =>
         !this.isInlineExtendedThinkingToggle(item) &&
         (!this.remote ||
@@ -193,7 +213,20 @@ export class ModelPickerDom {
 
   /** The menu that contains this row. */
   public menuOf(item: HTMLElement): HTMLElement | null {
-    return item.closest<HTMLElement>(this.selector('modelPicker.container'));
+    const angular = item.closest<HTMLElement>(this.selector('modelPicker.container'));
+    if (angular) return angular;
+    const react = this.findReactMenu();
+    return react?.contains(item) ? react : null;
+  }
+
+  /** The React menu a trigger's aria-expanded change opened, when that trigger is the picker's. */
+  public resolveExpandedMenu(target: Node): HTMLElement | null {
+    const trigger = firstPickerMatch(
+      document,
+      getBundledGeminiSelectorView(),
+      'modelPicker.trigger',
+    );
+    return target === trigger ? this.findReactMenu() : null;
   }
 
   public getModeSwitchMenuPanel(): HTMLElement | null {
@@ -209,7 +242,10 @@ export class ModelPickerDom {
       if (pane) return pane;
     }
 
-    return document.querySelector<HTMLElement>(this.selector('modelPicker.panelFallback'));
+    return (
+      document.querySelector<HTMLElement>(this.selector('modelPicker.panelFallback')) ??
+      this.findReactMenu()
+    );
   }
 
   private isNestedThinkingLevelItem(item: HTMLElement): boolean {
@@ -253,6 +289,7 @@ export class ModelPickerDom {
     if (this.remote && titleEl instanceof HTMLElement) {
       assertPickerLabel(item, titleEl, 'model', this.view);
     }
+    if (!titleEl && this.findReactMenu()?.contains(item)) return readReactItemLabel(item);
     return titleEl?.textContent?.trim() || '';
   }
 

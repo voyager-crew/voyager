@@ -56,6 +56,10 @@ export class DefaultStars {
     // querying the entire document on every mutation can cause severe jank/crashes.
     this.observer = new MutationObserver((mutations) => {
       for (const mutation of mutations) {
+        if (mutation.type === 'attributes') {
+          this.handleTriggerExpanded(mutation.target);
+          continue;
+        }
         for (const node of Array.from(mutation.addedNodes)) {
           if (!(node instanceof HTMLElement)) continue;
           const menuPanel = this.picker.resolveAddedMenu(node);
@@ -67,7 +71,26 @@ export class DefaultStars {
       }
     });
 
-    this.observer.observe(document.body, { childList: true, subtree: true });
+    // Gemini's React interface (#1113) portals its model menu with no Angular
+    // container to recognise, so the trigger opening it is the signal.
+    this.observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['aria-expanded'],
+    });
+  }
+
+  /** The React picker trigger opened its menu: star it once it has rendered. */
+  private handleTriggerExpanded(target: Node): void {
+    if (!(target instanceof HTMLElement) || target.getAttribute('aria-expanded') !== 'true') return;
+    const timer = window.setTimeout(() => {
+      this.timers.delete(timer);
+      if (!this.started) return;
+      const menu = this.picker.resolveExpandedMenu(target);
+      if (menu) this.scheduleMenuPanelInjection(menu);
+    }, MENU_RENDER_DELAY_MS);
+    this.timers.add(timer);
   }
 
   private scheduleMenuPanelInjection(menuPanel: HTMLElement) {
@@ -174,9 +197,10 @@ export class DefaultStars {
     // Skip submenu triggers (e.g. "Thinking level" → Standard/Extended in the 2026 redesign).
     // Real model rows always resolve to a stable model id; submenu rows do not.
     if (item.getAttribute('aria-haspopup') === 'true') return;
-    if (item.getAttribute('role') === 'menuitem' && !description.id) {
+    if (item.getAttribute('role') === 'menuitem' && !description.id && !description.react) {
       // role=menuitem without any resolvable id is either a submenu opener or a non-model entry.
       // role=menuitemradio (legacy variant) may legitimately lack data-mode-id, so we keep it.
+      // A React row carries no id at all; its menu already dropped submenu openers.
       return;
     }
 

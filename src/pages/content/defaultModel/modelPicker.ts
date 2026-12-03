@@ -1,6 +1,10 @@
 // Model-menu locking adapts interaction ideas from Gemini Helper by urzeye
 // (https://greasyfork.org/scripts/558318-gemini-helper, https://github.com/urzeye/tampermonkey-scripts).
-import { getGeminiSelectorView, type GeminiSelectorView } from '@/core/gemini/selectors';
+import {
+  getBundledGeminiSelectorView,
+  getGeminiSelectorView,
+  type GeminiSelectorView,
+} from '@/core/gemini/selectors';
 import { logger } from '@/core/services/LoggerService';
 
 import { ModelPickerDom } from './modelPickerDom';
@@ -12,7 +16,8 @@ import {
   readNestedThinkingChoice,
   readThinkingChoice,
 } from './modelPickerOperations';
-import { readPickerPill } from './modelPickerSelectors';
+import { closeReactModelMenu } from './modelPickerReact';
+import { pickerSelector, readPickerPill } from './modelPickerSelectors';
 import { DefaultModelPreferences } from './preferences';
 import type { DefaultModelSetting, DefaultThinkingLevel } from './preferences';
 
@@ -82,7 +87,7 @@ export class ModelPicker {
         !choice.panel.isConnected ||
         !choice.panel.contains(choice.item)
       ) {
-        document.body.click();
+        this.closeMenu(trigger);
         interaction.failed();
         return 'failed';
       }
@@ -91,7 +96,7 @@ export class ModelPicker {
         interaction.focusInput();
         return 'switched';
       }
-      document.body.click();
+      this.closeMenu(trigger);
       interaction.stop();
       await this.preferences.rememberTriggerPillLabel(targetModel, {
         name: choice.description.name,
@@ -132,7 +137,7 @@ export class ModelPicker {
       if (!interaction.isCurrent()) return 'cancelled';
       const choice = accepted ? readThinkingChoice(accepted.view, trigger).value : null;
       if (!choice?.panel.isConnected) {
-        document.body.click();
+        this.closeMenu(trigger);
         interaction.failed();
         return 'unchanged';
       }
@@ -143,20 +148,20 @@ export class ModelPicker {
             : this.preferences.resolveThinkingRowIndex(choice.labels, target);
         const item = choice.items[index];
         if (!item || !choice.panel.contains(item)) {
-          document.body.click();
+          this.closeMenu(trigger);
           interaction.failed();
           return 'unchanged';
         }
-        return this.applyThinkingItem(item, choice.selected[index], interaction);
+        return this.applyThinkingItem(trigger, item, choice.selected[index], interaction);
       }
       const row = choice.row;
       if (!row) {
-        document.body.click();
+        this.closeMenu(trigger);
         interaction.stop();
         return 'unchanged';
       }
       if (!row.isConnected) {
-        document.body.click();
+        this.closeMenu(trigger);
         return 'unchanged';
       }
       this.openThinkingLevelSubmenu(row, choice.content);
@@ -171,23 +176,23 @@ export class ModelPicker {
         ? readNestedThinkingChoice(acceptedNested.view, trigger, row).value
         : null;
       if (!nested?.pane.isConnected) {
-        document.body.click();
+        this.closeMenu(trigger);
         interaction.failed();
         return 'unchanged';
       }
       // A submenu that mounted without levels is not a failed open.
       if (!nested.items.length) {
-        document.body.click();
+        this.closeMenu(trigger);
         return 'unchanged';
       }
       const index = this.preferences.resolveThinkingRowIndex(nested.labels, target);
       const item = nested.items[index];
       if (!item || !nested.pane.contains(item)) {
-        document.body.click();
+        this.closeMenu(trigger);
         interaction.failed();
         return 'unchanged';
       }
-      return this.applyThinkingItem(item, nested.selected[index], interaction);
+      return this.applyThinkingItem(trigger, item, nested.selected[index], interaction);
     } catch (error) {
       logger.warn('Auto thinking-level lock failed', { error: String(error) });
       return 'unchanged';
@@ -197,18 +202,19 @@ export class ModelPicker {
   }
 
   private applyThinkingItem(
+    trigger: HTMLElement,
     item: HTMLElement,
     selected: boolean,
     interaction: PickerInteraction,
   ): 'switched' | 'unchanged' {
     if (!selected) {
       item.click();
-      document.body.click();
+      this.closeMenu(trigger);
       interaction.focusInput();
       interaction.resetFailures();
       return 'switched';
     }
-    document.body.click();
+    this.closeMenu(trigger);
     interaction.resetFailures();
     interaction.stop();
     return 'unchanged';
@@ -281,6 +287,18 @@ export class ModelPicker {
     thinkingRow.click();
   }
 
+  /**
+   * Close the picker's menu. Angular closes on the body click; the React
+   * interface's menu ignores it, so it also gets Escape (a no-op off React).
+   */
+  private closeMenu(trigger: HTMLElement): void {
+    document.body.click();
+    closeReactModelMenu(
+      trigger,
+      pickerSelector(getBundledGeminiSelectorView(), 'modelPicker.container'),
+    );
+  }
+
   private readTrigger() {
     return readModelTrigger(this.readView());
   }
@@ -311,6 +329,15 @@ export class ModelPicker {
         return panel;
       },
       (panel) => panel !== null,
+    ).value;
+  }
+
+  /** The React menu a trigger's aria-expanded change opened (#1113, unverified). */
+  public resolveExpandedMenu(target: Node): HTMLElement | null {
+    return readModelPicker(
+      this.readView(),
+      (dom) => dom.resolveExpandedMenu(target),
+      (menu) => menu !== null,
     ).value;
   }
 
