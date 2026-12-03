@@ -69,6 +69,26 @@ function messageFixture(): void {
   </main>`;
 }
 
+/** Gemini's React interface, per the reporter's picks in #1113 (hashed classes left out). */
+function reactMessageFixture(): void {
+  document.body.innerHTML = `<div data-chat-scrollport><div role="presentation"><article><div><div data-testid="latest-turn-exchange">
+    <section data-test-id="user-query"><div data-testid="user-prompt-bubble"><div data-testid="user-prompt-content">
+      <p id="user-p">Hi</p>
+    </div></div></section>
+    <section data-test-id="model-response">
+      <div data-model-response-turn-id data-inline-copy-host><div><div data-inline-copy-host><div>
+        <h2 id="reply-heading"><span id="reply-heading-span">Title</span></h2>
+        <p id="reply-p"><span id="reply-span">Hello</span> <code id="reply-code"><span id="reply-code-span">x</span></code></p>
+        <ul id="reply-ul"><li id="reply-li">Item <code><span id="reply-li-code-span">y</span></code></li></ul>
+        <pre id="reply-pre"><code>z</code></pre>
+        <table id="reply-table"><tbody><tr><td id="reply-td"><span id="reply-td-span">Cell</span></td></tr></tbody></table>
+      </div></div></div></div>
+      <div role="toolbar" data-testid="chat-response-action-bar"><span id="toolbar-span">Copy</span></div>
+    </section>
+  </div></div></article></div></div>
+  <div data-chat-composer-dock><form><div role="textbox" data-test-id="prompt-input" data-lexical-editor="true"><p id="composer-p"><br></p></div></form></div>`;
+}
+
 let fontSize: PluginManifest;
 let spacing: PluginManifest;
 
@@ -125,6 +145,61 @@ describe('Gemini typography plugins', () => {
         expect(elementValue(target, 'margin-bottom')).toBe(`${paragraphSpacing}px`);
       }
     }
+  });
+
+  it('sizes and spaces the React interface turns without compounding nested spans (#1113)', () => {
+    reactMessageFixture();
+    const byId = (id: string) => document.getElementById(id)!;
+    for (const size of [80, 100, 150]) {
+      document.head.innerHTML = '';
+      inject(rendered(fontSize, { fontSize: size }));
+      // 1rem × the size, as the CSS engine resolves it.
+      const expected = `calc(${size / 100}rem)`;
+      // The user paragraph, and the reply paragraph, list, cell and the text spans inside them.
+      for (const id of [
+        'user-p',
+        'reply-p',
+        'reply-span',
+        'reply-li',
+        'reply-td',
+        'reply-td-span',
+      ]) {
+        expect(elementValue(byId(id), 'font-size'), id).toBe(expected);
+        expect(elementValue(byId(id), 'line-height'), id).toBe('1.6');
+      }
+      // Code, including a highlighting span inside a list item, keeps the code size.
+      for (const id of ['reply-code', 'reply-code-span', 'reply-li-code-span']) {
+        expect(elementValue(byId(id), 'font-size'), id).toBe(`calc(${(size * 0.875) / 100}rem)`);
+      }
+      // Headings, the action bar and the composer keep Gemini's sizes.
+      for (const id of ['reply-heading', 'reply-heading-span', 'toolbar-span', 'composer-p']) {
+        expect(elementValue(byId(id), 'font-size'), id).toBeNull();
+      }
+    }
+
+    document.head.innerHTML = '';
+    inject(
+      rendered(spacing, { lineHeight: 185, paragraphSpacing: 12 }).replaceAll(
+        `calc(var(--gv-chat-line-height) / 100)`,
+        '1.85',
+      ),
+    );
+    for (const id of [
+      'user-p',
+      'reply-p',
+      'reply-span',
+      'reply-li',
+      'reply-td-span',
+      'reply-code',
+    ]) {
+      expect(elementValue(byId(id), 'line-height'), id).toBe('1.85');
+    }
+    for (const id of ['reply-p', 'reply-ul', 'reply-pre', 'reply-table']) {
+      expect(elementValue(byId(id), 'margin-top'), id).toBe('12px');
+      expect(elementValue(byId(id), 'margin-bottom'), id).toBe('12px');
+    }
+    expect(elementValue(byId('toolbar-span'), 'line-height')).toBeNull();
+    expect(elementValue(byId('composer-p'), 'line-height')).toBeNull();
   });
 
   it('lets the spacing line height win over the font size line height whichever mounts first', () => {

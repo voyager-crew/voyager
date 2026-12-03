@@ -179,3 +179,34 @@ body
   margin-top: var(--gv-chat-paragraph-spacing) !important;
   margin-bottom: var(--gv-chat-paragraph-spacing) !important;
 }
+
+/* Gemini's React interface (#1113): the same elements the font size plugin
+ * sizes there, under `body` so this line height wins. Its text spans carry
+ * their own line heights, so they are set too. None of these selectors match
+ * the Angular page. */
+body section[data-test-id='user-query'] [data-testid='user-prompt-content'] p,
+body section[data-test-id='user-query'] [data-testid='user-prompt-content'] li,
+body section[data-test-id='user-query'] [data-testid='user-prompt-content'] p span,
+body section[data-test-id='user-query'] [data-testid='user-prompt-content'] li span,
+body section[data-test-id='model-response'] [data-model-response-turn-id] p,
+body section[data-test-id='model-response'] [data-model-response-turn-id] li,
+body section[data-test-id='model-response'] [data-model-response-turn-id] td,
+body section[data-test-id='model-response'] [data-model-response-turn-id] th,
+body section[data-test-id='model-response'] [data-model-response-turn-id] p span,
+body section[data-test-id='model-response'] [data-model-response-turn-id] li span,
+body section[data-test-id='model-response'] [data-model-response-turn-id] td span,
+body section[data-test-id='model-response'] [data-model-response-turn-id] th span,
+body section[data-test-id='model-response'] [data-model-response-turn-id] pre,
+body section[data-test-id='model-response'] [data-model-response-turn-id] code,
+body section[data-test-id='model-response'] [data-model-response-turn-id] pre span,
+body section[data-test-id='model-response'] [data-model-response-turn-id] code span {
+  line-height: calc(var(--gv-chat-line-height) / 100) !important;
+}
+
+body
+  section[data-test-id='model-response']
+  [data-model-response-turn-id]
+  :is(p, ul, ol, pre, table, blockquote) {
+  margin-top: var(--gv-chat-paragraph-spacing) !important;
+  margin-bottom: var(--gv-chat-paragraph-spacing) !important;
+}

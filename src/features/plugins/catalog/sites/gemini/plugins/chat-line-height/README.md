@@ -17,6 +17,10 @@ plugin runs, rewrites it in place when a value changes, and removes it on
 unmount. There are no DOM ops, so the plugin adds no class, observer or health
 tracking to the page. The rules do not depend on the light or dark theme.
 
+On Gemini's React interface (#1113) the line height goes on the same
+paragraphs, list items, cells, code and text spans the chat font size plugin
+sizes there, and the paragraph spacing on the reply's blocks.
+
 ## Delivery and control
 
 - Ships inside the extension and updates only with a Voyager release. It is

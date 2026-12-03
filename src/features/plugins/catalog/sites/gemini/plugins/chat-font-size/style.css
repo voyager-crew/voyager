@@ -10,6 +10,7 @@
  * plugin runs. Theme-independent. */
 :root {
   --gv-chat-font-size: {{fontSize}}%;
+  --gv-chat-font-size-rem: calc(1rem * {{fontSize}} / 100);
 }
 
 /* User message inner text elements (Gemini sets font-size on these directly) */
@@ -71,5 +72,38 @@ message-content pre,
 .formatted-code-block-internal-container pre,
 .formatted-code-block-internal-container code {
   font-size: calc(var(--gv-chat-font-size) * 0.875) !important;
+  line-height: 1.5 !important;
+}
+
+/* Gemini's React interface (#1113): turns are section[data-test-id] blocks with
+ * hashed classes, and the text sits a few spans deep, each carrying its own
+ * size. A percentage there would compound once per level, so these rules size
+ * the paragraph, list and table text and the spans inside them against the
+ * root size instead (Gemini's body text is 1rem). Headings keep their sizes.
+ * None of these selectors match the Angular page. */
+section[data-test-id='user-query'] [data-testid='user-prompt-content'] p,
+section[data-test-id='user-query'] [data-testid='user-prompt-content'] li,
+section[data-test-id='user-query'] [data-testid='user-prompt-content'] p span,
+section[data-test-id='user-query'] [data-testid='user-prompt-content'] li span,
+section[data-test-id='model-response'] [data-model-response-turn-id] p,
+section[data-test-id='model-response'] [data-model-response-turn-id] li,
+section[data-test-id='model-response'] [data-model-response-turn-id] td,
+section[data-test-id='model-response'] [data-model-response-turn-id] th,
+section[data-test-id='model-response'] [data-model-response-turn-id] p span,
+section[data-test-id='model-response'] [data-model-response-turn-id] li span,
+section[data-test-id='model-response'] [data-model-response-turn-id] td span,
+section[data-test-id='model-response'] [data-model-response-turn-id] th span {
+  font-size: var(--gv-chat-font-size-rem) !important;
+  line-height: 1.6 !important;
+}
+
+/* React code, inline and in blocks, with its highlighting spans. Same
+ * specificity as the span rules above and later, so code inside a list item
+ * keeps the code size. */
+section[data-test-id='model-response'] [data-model-response-turn-id] pre,
+section[data-test-id='model-response'] [data-model-response-turn-id] code,
+section[data-test-id='model-response'] [data-model-response-turn-id] pre span,
+section[data-test-id='model-response'] [data-model-response-turn-id] code span {
+  font-size: calc(var(--gv-chat-font-size-rem) * 0.875) !important;
   line-height: 1.5 !important;
 }

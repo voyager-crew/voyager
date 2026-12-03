@@ -16,6 +16,12 @@ removes it on unmount. There are no DOM ops, so the plugin adds no class,
 observer or health tracking to the page. The rules do not depend on the light
 or dark theme.
 
+Gemini's React interface (rolling out to some accounts, #1113) has its own
+rules, keyed to `section[data-test-id="user-query"|"model-response"]`: the
+paragraphs, list items, table cells and the text spans inside them take the
+size as a share of the root size (`1rem`), because each of those levels sets
+its own size and a percentage would compound. Headings keep Gemini's sizes.
+
 ## Delivery and control
 
 - Ships inside the extension and updates only with a Voyager release. It is
