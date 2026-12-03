@@ -4,21 +4,6 @@ import { isGenericLanguageLabel } from '../../codeBlock';
 import { isMermaidCode, normalizeMermaidCode, normalizeWhitespace } from '../source';
 
 describe('Mermaid source compatibility', () => {
-  describe('Firefox Mermaid compatibility', () => {
-    it('parses representative model output with Mermaid 9.2.2 in strict mode', async () => {
-      const mermaidLegacy = (await import('mermaid-legacy')).default;
-      mermaidLegacy.initialize({ startOnLoad: false, securityLevel: 'strict' });
-
-      const source = normalizeMermaidCode(`sequenceDiagram
-        participant 用户
-        participant 系统
-        用户->>系统: SSH 登录并检查日志
-        系统-->>用户: 服务恢复正常`);
-
-      expect(mermaidLegacy.parse(source)).toBe(true);
-    });
-  });
-
   describe('isMermaidCode', () => {
     it('should detect flowchart syntax', () => {
       const code = `flowchart TD
@@ -337,14 +322,12 @@ describe('Mermaid source compatibility', () => {
   });
 
   describe('normalizeMermaidCode', () => {
-    it('converts simple HTML emphasis to Markdown for sanitized SVG labels', () => {
+    it('keeps HTML emphasis, which the renderer draws as bold and italic', () => {
       const input = `flowchart TD
         A[<b>Prepare</b><br/>Dry portafilter]
         A --> B[<em>Dose &amp; extract</em>]`;
 
-      expect(normalizeMermaidCode(input)).toBe(`flowchart TD
-        A[**Prepare**<br/>Dry portafilter]
-        A --> B[_Dose &amp; extract_]`);
+      expect(normalizeMermaidCode(input)).toBe(input);
     });
 
     it('moves a trailing comment after linkStyle onto its own line', () => {

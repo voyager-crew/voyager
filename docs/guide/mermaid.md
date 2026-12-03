@@ -37,7 +37,6 @@ Mermaid 渲染在 Gemini 上默认开启。如需关闭，请打开 Voyager 弹�
 
 ::: warning 说明
 
-- **Firefox 限制**：由于环境限制，Firefox 使用 Mermaid 9.2.2 版本，暂不支持 **Timeline**、**Sankey** 等新特性。
 - **语法错误**：渲染失败通常是因为 Gemini 生成的代码有语法错误。我们正在收集 Bad Case，后续将通过补丁自动修复常见的生成错误。
   :::
 

@@ -33,8 +33,8 @@ import { mermaidPrimitive } from './mermaid/index';
 import type { Primitive, PrimitiveContext } from './types';
 import { wavedromPrimitive } from './wavedrom/index';
 
-const mermaidLibrary = vi.hoisted(() => ({ initialize: vi.fn(), render: vi.fn() }));
-vi.mock('mermaid', () => ({ default: mermaidLibrary }));
+const mermaidLibrary = vi.hoisted(() => ({ render: vi.fn() }));
+vi.mock('pele/lazy', () => ({ renderAsync: mermaidLibrary.render }));
 vi.mock('@/pages/content/mermaid/isolatedRender', async () => ({
   renderInIsolatedDocument: async (
     request: import('@/pages/mermaidRenderer/protocol').MermaidRenderRequest,
@@ -56,13 +56,13 @@ vi.mock('@/pages/content/echarts/runtime', () => ({ init: echartsLibrary.init })
 
 const FLOWCHART = 'flowchart TD\n  Start --> Middle\n  Middle --> Finish';
 const OTHER_FLOWCHART = 'flowchart LR\n  Left --> Right';
+/** The background the renderer pins on a light-theme SVG. */
+const LIGHT_BACKGROUND = '#ffffff';
 const BAR_OPTION = `{
   "xAxis": { "type": "category", "data": ["A", "B"] },
   "yAxis": { "type": "value" },
   "series": [{ "type": "bar", "data": [1, 2] }]
 }`;
-/** Mermaid's light-theme directive: the renderer appends it to draw the export copy. */
-const LIGHT_DIRECTIVE = '%%{init: {"theme":"default"}}%%';
 
 const geminiSite = requireBundledSiteAdapter('gemini');
 /** Gemini as the official plugins see it once its site.json names `code-block` (stage 3D). */
@@ -110,10 +110,9 @@ const exportGemini = (reply: HTMLElement) =>
   createContentExtractor(buildGeminiAdapter(gemini)).extractAssistantContent(reply);
 
 beforeEach(() => {
-  mermaidLibrary.initialize.mockReset();
   mermaidLibrary.render.mockReset();
-  mermaidLibrary.render.mockImplementation(async (_id: string, code: string) => ({
-    svg: `<svg viewBox="0 0 10 10"><text>${code.includes(LIGHT_DIRECTIVE) ? 'Light' : code.includes('Left') ? 'Other' : 'Diagram'}</text></svg>`,
+  mermaidLibrary.render.mockImplementation(async (code: string) => ({
+    svg: `<svg viewBox="0 0 10 10"><text>${code.includes('Left') ? 'Other' : 'Diagram'}</text></svg>`,
   }));
   echartsLibrary.init.mockClear();
   document.head.replaceChildren();
@@ -165,14 +164,19 @@ describe('Gemini diagram export', () => {
     const reply = geminiReply(geminiCodeBlock(FLOWCHART, 'Mermaid'));
     activate(mermaidPrimitive, gemini, geminiMermaidParams);
     await vi.waitFor(() => expect(drawn(reply)).toBe('Diagram'));
-    expect(mermaidLibrary.render).toHaveBeenCalledTimes(2);
+    // One draw: the light copy is the same SVG with the light palette pinned.
+    expect(mermaidLibrary.render).toHaveBeenCalledTimes(1);
+    const page = panelOf(reply)?.shadowRoot?.querySelector<SVGSVGElement>('.diagram svg');
+    expect(page?.style.getPropertyValue('--pele-bg')).not.toBe(LIGHT_BACKGROUND);
 
     const html = document.createElement('div');
     html.innerHTML = exportGemini(reply).html;
 
-    expect(
-      html.querySelector('.gv-export-mermaid[data-gv-mermaid-theme="light"]')?.textContent,
-    ).toBe('Light');
+    const light = html.querySelector<SVGSVGElement>(
+      '.gv-export-mermaid[data-gv-mermaid-theme="light"] svg',
+    );
+    expect(light?.textContent).toBe('Diagram');
+    expect(light?.style.getPropertyValue('--pele-bg')).toBe(LIGHT_BACKGROUND);
   });
 
   it('maps live plugin diagrams to their clones when serializing a list', async () => {
@@ -367,7 +371,7 @@ describe('diagram toolbar copy', () => {
     expect(toolbarButtons(asked)).toHaveLength(3);
     const askedExport = exportChatGpt(asked);
     expect(askedExport.html).toContain('gv-export-mermaid');
-    expect(askedExport.html).toContain('Light');
+    expect(askedExport.html).toContain(`--pele-bg: ${LIGHT_BACKGROUND}`);
     expect(askedExport.text).toContain(fenced('mermaid', OTHER_FLOWCHART));
   });
 });

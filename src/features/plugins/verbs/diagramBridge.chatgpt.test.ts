@@ -16,8 +16,8 @@ import {
 import { mermaidPrimitive } from './mermaid/index';
 import type { Primitive, PrimitiveContext } from './types';
 
-const mermaidLibrary = vi.hoisted(() => ({ initialize: vi.fn(), render: vi.fn() }));
-vi.mock('mermaid', () => ({ default: mermaidLibrary }));
+const mermaidLibrary = vi.hoisted(() => ({ render: vi.fn() }));
+vi.mock('pele/lazy', () => ({ renderAsync: mermaidLibrary.render }));
 vi.mock('@/pages/content/mermaid/isolatedRender', async () => ({
   renderInIsolatedDocument: async (
     request: import('@/pages/mermaidRenderer/protocol').MermaidRenderRequest,
@@ -28,7 +28,6 @@ vi.mock('@/pages/content/mermaid/isolatedRender', async () => ({
 }));
 
 const FLOWCHART = 'flowchart TD\n  Start --> Middle\n  Middle --> Finish';
-const LIGHT_DIRECTIVE = '%%{init: {"theme":"default"}}%%';
 const chatgpt = requireBundledSiteAdapter('chatgpt');
 
 const scopes: PluginScope[] = [];
@@ -54,10 +53,9 @@ const exportChatGpt = (reply: HTMLElement) =>
   createContentExtractor(buildChatGptAdapter(chatgpt)).extractAssistantContent(reply);
 
 beforeEach(() => {
-  mermaidLibrary.initialize.mockReset();
   mermaidLibrary.render.mockReset();
-  mermaidLibrary.render.mockImplementation(async (_id: string, code: string) => ({
-    svg: `<svg viewBox="0 0 10 10"><text>${code.includes(LIGHT_DIRECTIVE) ? 'Light' : code.includes('Left') ? 'Other' : 'Diagram'}</text></svg>`,
+  mermaidLibrary.render.mockImplementation(async (code: string) => ({
+    svg: `<svg viewBox="0 0 10 10"><text>${code.includes('Left') ? 'Other' : 'Diagram'}</text></svg>`,
   }));
   document.head.replaceChildren();
   document.body.innerHTML = '<main></main>';
@@ -83,7 +81,9 @@ describe('ChatGPT diagram export when the plugin asks for the image', () => {
 
     const html = document.createElement('div');
     html.innerHTML = exported.html;
-    expect(html.querySelector('.gv-export-mermaid svg')?.textContent).toBe('Light');
+    const light = html.querySelector<SVGSVGElement>('.gv-export-mermaid svg');
+    expect(light?.textContent).toBe('Diagram');
+    expect(light?.style.getPropertyValue('--pele-bg')).toBe('#ffffff');
     expect(html.querySelector('pre')).toBeNull();
     expect(exported.text).toContain('Here it is:');
     expect(count(exported.text, fenced('mermaid', FLOWCHART))).toBe(1);
@@ -118,7 +118,7 @@ describe('ChatGPT diagram export when the plugin asks for the image', () => {
     const exported = exportChatGpt(reply);
 
     expect(exported.html).toContain('gv-export-mermaid');
-    expect(exported.html).toContain('Light');
+    expect(exported.html).toContain('--pele-bg: #ffffff');
     expect(exported.text).toContain('mermaid');
   });
 

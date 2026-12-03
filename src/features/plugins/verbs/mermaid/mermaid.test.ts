@@ -12,8 +12,8 @@ import { getPrimitive } from '../registry';
 import type { PrimitiveContext } from '../types';
 import { mermaidPrimitive } from './index';
 
-const library = vi.hoisted(() => ({ initialize: vi.fn(), render: vi.fn() }));
-vi.mock('mermaid', () => ({ default: library }));
+const library = vi.hoisted(() => ({ render: vi.fn() }));
+vi.mock('pele/lazy', () => ({ renderAsync: library.render }));
 vi.mock('@/pages/content/mermaid/isolatedRender', async () => ({
   renderInIsolatedDocument: async (
     request: import('@/pages/mermaidRenderer/protocol').MermaidRenderRequest,
@@ -82,9 +82,13 @@ function activate(adapter: SiteAdapter, params = { codeBlock: 'pre' }) {
 const panelOf = (reply: Element) => reply.querySelector<HTMLElement>('.gv-diagram-panel');
 const drawn = (reply: Element) =>
   panelOf(reply)?.shadowRoot?.querySelector('.diagram')?.textContent ?? null;
+/** The diagram background the drawn SVG pins for its theme. */
+const background = (reply: Element) =>
+  panelOf(reply)
+    ?.shadowRoot?.querySelector<SVGSVGElement>('.diagram svg')
+    ?.style.getPropertyValue('--pele-bg');
 
 beforeEach(() => {
-  library.initialize.mockReset();
   library.render.mockReset();
   library.render.mockResolvedValue({ svg: '<svg><text>Diagram</text></svg>' });
   document.head.replaceChildren();
@@ -116,8 +120,8 @@ describe('mermaid primitive', () => {
     const pre = reply.querySelector('pre')!;
     expect(panelOf(reply)!.nextElementSibling).toBe(pre);
     expect(pre.hasAttribute('data-gv-diagram-hidden')).toBe(true);
-    expect(library.render).toHaveBeenCalledWith(expect.any(String), FLOWCHART);
-    // Plugin sites export the code, so no second light-theme render.
+    expect(library.render).toHaveBeenCalledWith(FLOWCHART, expect.any(Object));
+    // Plugin sites export the code, so no light copy and a single draw.
     expect(library.render).toHaveBeenCalledTimes(1);
     expect(count()).toBe(1);
   });
@@ -275,15 +279,13 @@ describe('mermaid primitive', () => {
     const reply = chatgptReply(FLOWCHART);
     activate(chatgpt.adapter);
     await vi.waitFor(() => expect(drawn(reply)).toBe('Diagram'));
-    expect(library.initialize).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'dark' }));
+    expect(background(reply)).toBe('#1e1f20');
 
     library.render.mockResolvedValue({ svg: '<svg><text>Light</text></svg>' });
     document.documentElement.setAttribute('data-gv-scheme', 'light');
 
     await vi.waitFor(() => expect(drawn(reply)).toBe('Light'));
-    expect(library.initialize).toHaveBeenLastCalledWith(
-      expect.objectContaining({ theme: 'default' }),
-    );
+    expect(background(reply)).toBe('#ffffff');
   });
 
   it("ChatGPT's diagram plugin leaves Mermaid to ChatGPT's own preview", async () => {
@@ -317,6 +319,6 @@ describe('mermaid primitive', () => {
     activate(chatgpt.adapter);
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(library.initialize).not.toHaveBeenCalled();
+    expect(library.render).not.toHaveBeenCalled();
   });
 });

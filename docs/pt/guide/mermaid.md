@@ -37,7 +37,6 @@ A renderização do Mermaid já vem ativada no Gemini. Para desativar, abra o po
 
 ::: warning Nota
 
-- **Limitação do Firefox**: Devido a restrições do ambiente, o Firefox traz o Mermaid 9.2.2 e não suporta novos recursos como **Timeline** ou **Sankey**.
 - **Erros de sintaxe**: Falhas de renderização geralmente ocorrem devido a erros de sintaxe na saída do Gemini. Estamos coletando "bad cases" para implementar correções automáticas em atualizações futuras.
   :::
 

@@ -69,7 +69,7 @@ describe('SVG returned from the isolated Mermaid document', () => {
         div.mermaidTooltip { position: absolute; z-index: 100; }
         #chart text { font-family: system-ui, sans-serif; font-size: 16px; }
       </style>
-      <g class="node"><rect width="50" height="20"/><text><tspan>Dosing &amp;amp; Distribution</tspan></text></g>
+      <g class="node"><rect width="50" height="20"/><text><tspan>Dosing &amp; Distribution</tspan></text></g>
     </svg>`);
     const style = template.content.querySelector('style')?.textContent;
 

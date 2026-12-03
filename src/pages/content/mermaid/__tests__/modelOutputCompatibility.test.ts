@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { renderMermaidDocument } from '@/pages/mermaidRenderer/render';
+
 import { normalizeMermaidCode } from '../source';
 
 describe('model-output Mermaid compatibility', () => {
@@ -18,10 +20,20 @@ describe('model-output Mermaid compatibility', () => {
       subgraph 数据与存储 (万无一失)
         DNS --> DB[(分布式数据库 - 三地五中心)]
       end`,
-  ])('normalizes into syntax accepted by Mermaid', async (code) => {
-    const mermaid = (await import('mermaid')).default;
-    mermaid.initialize({ startOnLoad: false, securityLevel: 'loose' });
+    `sequenceDiagram
+      participant 用户
+      participant 系统
+      用户->>系统: SSH 登录并检查日志
+      系统-->>用户: 服务恢复正常`,
+  ])('normalizes into a diagram the renderer draws', async (code) => {
+    const result = await renderMermaidDocument({
+      id: 'mermaid-model-output',
+      code: normalizeMermaidCode(code),
+      theme: 'light',
+      lightExport: false,
+    });
 
-    await expect(mermaid.parse(normalizeMermaidCode(code))).resolves.toBeTruthy();
+    expect(result.errorMessage).toBeNull();
+    expect(result.svg).toMatch(/^<svg[\s>]/);
   });
 });

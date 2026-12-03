@@ -1,58 +1,47 @@
-import mermaid from 'mermaid';
+import { renderAsync } from 'pele/lazy';
 
-import { installMermaidImageFallback } from './imageFallback';
 import type { MermaidRenderRequest, MermaidRenderResult } from './protocol';
 import { MERMAID_FONT_FAMILY, sanitizeMermaidSvg } from './sanitize';
+import { applyPeleTheme } from './theme';
 
-const MERMAID_LIGHT_THEME_DIRECTIVE = '%%{init: {"theme":"default"}}%%';
+const MAX_ERROR_LENGTH = 100;
 
 /** Runs only in the extension renderer document, never against the host DOM or its fonts. */
 export async function renderMermaidDocument(
   request: MermaidRenderRequest,
 ): Promise<MermaidRenderResult> {
-  installMermaidImageFallback(document, chrome.runtime.getURL(''));
-  mermaid.initialize({
-    startOnLoad: false,
-    theme: request.theme === 'dark' ? 'dark' : 'default',
-    // SVG labels preserve text across sanitization in both Mermaid versions.
-    htmlLabels: false,
-    flowchart: { htmlLabels: false },
-    securityLevel: 'strict',
-    fontFamily: MERMAID_FONT_FAMILY,
-    logLevel: 5,
-  });
-
-  const draw = async (id: string, source: string): Promise<string> => {
-    // Firefox bundles v9; Chrome and Safari bundle v11.
-    const output = await mermaid.render(id, source);
-    return sanitizeMermaidSvg(typeof output === 'string' ? output : output.svg);
-  };
-
-  let svg: string;
+  let sanitized: string;
   try {
-    svg = await draw(request.id, request.code);
+    // Pele loads only this diagram type's module and measures text in the
+    // same generic font the sanitizer pins, so labels fit their shapes.
+    const { svg } = await renderAsync(request.code, {
+      idPrefix: request.id,
+      fontFamily: MERMAID_FONT_FAMILY,
+      // Model output may not navigate the page or make it fetch an image.
+      links: false,
+      images: false,
+    });
+    sanitized = await sanitizeMermaidSvg(svg);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     return {
       id: request.id,
       svg: '',
       lightExportSvg: null,
-      errorMessage: message.length > 100 ? message.slice(0, 100) + '...' : message,
+      errorMessage:
+        message.length > MAX_ERROR_LENGTH ? message.slice(0, MAX_ERROR_LENGTH) + '...' : message,
       theme: request.theme,
     };
   }
 
-  let lightExportSvg: string | null = null;
-  if (request.lightExport && request.theme === 'dark') {
-    try {
-      lightExportSvg = await draw(
-        `${request.id}-export`,
-        `${request.code}\n${MERMAID_LIGHT_THEME_DIRECTIVE}`,
-      );
-    } catch {
-      // A missing light copy must not hide a successful page diagram.
-    }
-  }
-
-  return { id: request.id, svg, lightExportSvg, errorMessage: null, theme: request.theme };
+  // Colors are variables, so the light export copy is the same drawing with another palette.
+  const lightExportSvg =
+    request.lightExport && request.theme === 'dark' ? applyPeleTheme(sanitized, 'light') : null;
+  return {
+    id: request.id,
+    svg: applyPeleTheme(sanitized, request.theme),
+    lightExportSvg,
+    errorMessage: null,
+    theme: request.theme,
+  };
 }

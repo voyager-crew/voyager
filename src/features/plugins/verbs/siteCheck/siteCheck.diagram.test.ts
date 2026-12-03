@@ -14,8 +14,6 @@ import {
   serializeSiteCheckReport,
 } from './report';
 
-const library = vi.hoisted(() => ({ initialize: vi.fn(), render: vi.fn() }));
-vi.mock('mermaid', () => ({ default: library }));
 vi.mock('@/pages/content/mermaid/isolatedRender', async () => ({
   renderInIsolatedDocument: async (
     request: import('@/pages/mermaidRenderer/protocol').MermaidRenderRequest,
@@ -26,21 +24,10 @@ vi.mock('@/pages/content/mermaid/isolatedRender', async () => ({
 }));
 
 const SECRET = 'Alice-Private-Plan';
-/** What Mermaid draws for `class Alice Alice-Private-Plan`: the author's class lands on the node. */
-const DRAWN = `<svg id="mermaid-1" class="flowchart" aria-roledescription="flowchart-v2">
-  <g class="root"><g class="nodes">
-    <g class="node default ${SECRET}" id="flowchart-Alice-0">
-      <rect class="basic label-container ${SECRET}"></rect><g class="label"><text>Alice</text></g>
-    </g>
-  </g></g></svg>`;
-
 const claude = requireBundledSiteAdapter('claude');
 let scope: PluginScope;
 
 beforeEach(() => {
-  library.initialize.mockReset();
-  library.render.mockReset();
-  library.render.mockResolvedValue({ svg: DRAWN });
   document.body.innerHTML = `<main><div data-testid="assistant-message">
     <div class="font-claude-message">
       <p class="${SECRET}-para">See the plan.</p>
@@ -85,7 +72,7 @@ describe('site check picks inside message content', () => {
       },
     );
     const panel = () => document.querySelector<HTMLElement>('.gv-diagram-panel');
-    const node = () => panel()?.shadowRoot?.querySelector('g.node');
+    const node = () => panel()?.shadowRoot?.querySelector('g.pele-node');
     await vi.waitFor(() => expect(node()).toBeTruthy(), { timeout: 3000 });
     // The real renderer path keeps the author's class on the node.
     expect(node()!.classList.contains(SECRET)).toBe(true);

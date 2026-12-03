@@ -97,14 +97,6 @@ export async function sanitizeMermaidSvg(svg: string): Promise<string> {
       element.style.setProperty('font-family', MERMAID_FONT_FAMILY, 'important');
     }
   });
-  // Mermaid double-escapes ampersands; decode only sanitized SVG text, never markup.
-  template.content.querySelectorAll('text, tspan').forEach((element) => {
-    element.childNodes.forEach((node) => {
-      if (node.nodeType === 3 && node.textContent?.includes('&amp;')) {
-        node.textContent = node.textContent.replace(/&amp;/gi, '&');
-      }
-    });
-  });
 
   return template.innerHTML;
 }

@@ -1,3 +1,4 @@
+import { renderAsync } from 'pele/lazy';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { sanitizeMermaidSvg } from '@/pages/mermaidRenderer/sanitize';
@@ -6,14 +7,12 @@ import { createMermaidErrorCard } from '../codeBlock';
 import { openFullscreen } from '../fullscreen';
 import { MermaidRenderer, resolveMermaidTheme } from '../renderer';
 
-// jsdom cannot load extension documents; mock only that browser transport.
-vi.mock('mermaid', () => ({
-  default: {
-    initialize: vi.fn(),
-    render: vi.fn(),
-  },
-}));
+vi.mock('pele/lazy', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('pele/lazy')>();
+  return { ...actual, renderAsync: vi.fn(actual.renderAsync) };
+});
 
+// jsdom cannot load extension documents; mock only that browser transport.
 vi.mock('../isolatedRender', async () => ({
   renderInIsolatedDocument: async (
     request: import('@/pages/mermaidRenderer/protocol').MermaidRenderRequest,
@@ -25,7 +24,6 @@ vi.mock('../isolatedRender', async () => ({
 
 describe('Mermaid rendering', () => {
   let renderer: MermaidRenderer;
-  const getLibrary = async () => (await import('mermaid')).default;
   beforeEach(() => {
     renderer = new MermaidRenderer();
     vi.clearAllMocks();
@@ -36,26 +34,6 @@ describe('Mermaid rendering', () => {
   describe('initialization', () => {
     it('loads the library successfully', async () => {
       await expect(renderer.initialize()).resolves.toBe(true);
-    });
-
-    it('initializes Mermaid in strict mode for untrusted model output', async () => {
-      await renderer.initialize();
-      await renderer.render('flowchart TD\nA --> B', { lightExport: false });
-
-      const mermaid = await getLibrary();
-      expect(mermaid.initialize).toHaveBeenCalledWith(
-        expect.objectContaining({ securityLevel: 'strict' }),
-      );
-    });
-
-    it('uses SVG flowchart labels so sanitization preserves visible text', async () => {
-      await renderer.initialize();
-      await renderer.render('flowchart TD\nA --> B', { lightExport: false });
-
-      const mermaid = await getLibrary();
-      expect(mermaid.initialize).toHaveBeenCalledWith(
-        expect.objectContaining({ htmlLabels: false, flowchart: { htmlLabels: false } }),
-      );
     });
   });
 
@@ -141,25 +119,10 @@ describe('Mermaid rendering', () => {
   });
 
   describe('renderer output', () => {
-    it('keeps the page diagram when the light export render fails', async () => {
-      document.body.className = 'dark-theme';
-      await renderer.initialize();
-      const mermaid = await getLibrary();
-      (mermaid.render as unknown as ReturnType<typeof vi.fn>)
-        .mockResolvedValueOnce({ svg: '<svg data-page-theme="dark"></svg>' })
-        .mockRejectedValueOnce(new Error('light export failed'));
-
-      const diagram = await renderer.render('flowchart TD\nA --> B\nB --> C');
-
-      expect(diagram).toMatchObject({ theme: 'dark', errorMessage: null, lightExportSvg: null });
-      expect(diagram?.svg).toContain('data-page-theme="dark"');
-    });
-
     it('caps a syntax error, preserves unrelated host nodes, and shows the error as text', async () => {
       document.body.innerHTML =
         '<div id="document-content">Keep me</div><div id="d-host-node">Syntax error in the host</div>';
-      const mermaid = await getLibrary();
-      vi.mocked(mermaid.render).mockRejectedValueOnce(
+      vi.mocked(renderAsync).mockRejectedValueOnce(
         new Error(`<b id="gv-proof">proof</b>${'x'.repeat(120)}`),
       );
 
@@ -189,25 +152,6 @@ describe('Mermaid rendering', () => {
       expect(html).not.toContain('position:fixed');
       expect(html).not.toContain('onload');
       expect(diagram.textContent).toContain('Safe label');
-    });
-
-    it('preserves Mermaid theme CSS when its contained tooltip uses z-index', async () => {
-      const diagram = document.createElement('div');
-      diagram.innerHTML = await sanitizeMermaidSvg(`<svg viewBox="0 0 100 50">
-          <style>
-            #chart .node rect { fill: #ececff; stroke: #9370db; }
-            div.mermaidTooltip { position: absolute; z-index: 100; }
-          </style>
-          <g id="chart" class="node">
-            <rect width="50" height="20"></rect>
-            <text><tspan>Dosing &amp;amp; Distribution</tspan></text>
-          </g>
-        </svg>`);
-
-      const style = diagram.querySelector('style');
-      expect(style?.textContent).toContain('fill: #ececff');
-      expect(style?.textContent).toContain('z-index: 100');
-      expect(diagram.querySelector('tspan')?.textContent).toBe('Dosing & Distribution');
     });
   });
 });

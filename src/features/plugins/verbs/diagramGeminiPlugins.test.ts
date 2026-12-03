@@ -23,8 +23,8 @@ import { mermaidPrimitive } from './mermaid/index';
 import type { Primitive, PrimitiveContext } from './types';
 import { wavedromPrimitive } from './wavedrom/index';
 
-const mermaidLibrary = vi.hoisted(() => ({ initialize: vi.fn(), render: vi.fn() }));
-vi.mock('mermaid', () => ({ default: mermaidLibrary }));
+const mermaidLibrary = vi.hoisted(() => ({ render: vi.fn() }));
+vi.mock('pele/lazy', () => ({ renderAsync: mermaidLibrary.render }));
 vi.mock('@/pages/content/mermaid/isolatedRender', async () => ({
   renderInIsolatedDocument: async (
     request: import('@/pages/mermaidRenderer/protocol').MermaidRenderRequest,
@@ -143,9 +143,8 @@ const targetOf = (reply: Element) =>
   panelOf(reply)?.shadowRoot?.querySelector<HTMLElement>('.diagram') ?? null;
 
 beforeEach(() => {
-  mermaidLibrary.initialize.mockReset();
   mermaidLibrary.render.mockReset();
-  mermaidLibrary.render.mockImplementation(async (_id: string, code: string) => ({
+  mermaidLibrary.render.mockImplementation(async (code: string) => ({
     svg: `<svg><text>${code.split('\n').length} lines</text></svg>`,
   }));
   echartsLibrary.init.mockClear();
@@ -235,7 +234,7 @@ describe('Gemini diagram plugins while a reply streams', () => {
     await vi.waitFor(() => expect(targetOf(reply)?.textContent).toBe('3 lines'), {
       timeout: 3000,
     });
-    expect(mermaidLibrary.render).toHaveBeenLastCalledWith(expect.any(String), FLOWCHART);
+    expect(mermaidLibrary.render).toHaveBeenLastCalledWith(FLOWCHART, expect.any(Object));
   });
 
   it('redraws a rendered mermaid diagram when the page scheme flips mid-render', async () => {
@@ -258,9 +257,9 @@ describe('Gemini diagram plugins while a reply streams', () => {
     finish();
 
     await vi.waitFor(() => expect(targetOf(reply)?.textContent).toBe('Dark'), { timeout: 3000 });
-    expect(mermaidLibrary.initialize).toHaveBeenLastCalledWith(
-      expect.objectContaining({ theme: 'dark' }),
-    );
+    expect(
+      targetOf(reply)?.querySelector<SVGSVGElement>('svg')?.style.getPropertyValue('--pele-bg'),
+    ).toBe('#1e1f20');
   }, 10_000);
 
   it('redraws a rendered echarts chart in the new theme when the page scheme flips', async () => {

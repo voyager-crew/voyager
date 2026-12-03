@@ -113,13 +113,8 @@ export const normalizeWhitespace = (code: string): string => {
  * models. Keep these rules narrow so valid diagram text is not rewritten.
  */
 export const normalizeMermaidCode = (code: string): string => {
-  // Convert simple emphasis to Mermaid Markdown because HTML labels are disabled.
-  const lines = normalizeWhitespace(code)
-    .replace(/<\s*(?:b|strong)\s*>/gi, '**')
-    .replace(/<\s*\/\s*(?:b|strong)\s*>/gi, '**')
-    .replace(/<\s*(?:i|em)\s*>/gi, '_')
-    .replace(/<\s*\/\s*(?:i|em)\s*>/gi, '_')
-    .split('\n');
+  // Pele draws <b>, <strong>, <i> and <em> in labels itself, so emphasis tags stay as written.
+  const lines = normalizeWhitespace(code).split('\n');
   const hasActivationParticipant = lines.some((line) =>
     /^\s*(?:actor|participant)\s+激活(?:\s+as\b|\s*$)/i.test(line),
   );
