@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StorageKeys } from '@/core/types/common';
 import { PluginScope } from '@/features/plugins/runtime/pluginScope';
+import { elementValue } from '@/tests/pseudoElementPaint';
 
 import {
   EDIT_INPUT_WIDTH_STYLE_ID,
@@ -143,6 +144,37 @@ describe('Gemini edit input width plugin handler', () => {
     expect(matches.map((el) => el.getAttribute('data-filedrop-id'))).toEqual([
       'chat-window-input-container',
     ]);
+  });
+
+  it('sizes the React interface composer and lifts the wrappers around it (#1113)', () => {
+    // The chain from the reporter's picks: chat container > dock > div > div > form > prompt input.
+    document.body.innerHTML = `<main><div data-chat-container>
+      <div id="dock" data-chat-composer-dock data-composer-backing>
+        <div id="outer"><div id="inner">
+          <form id="composer">
+            <div id="field" data-ve-uid><div id="editor-row">
+              <div role="textbox" data-test-id="prompt-input" data-lexical-editor="true"><p><br></p></div>
+            </div></div>
+          </form>
+        </div></div>
+      </div>
+      <form id="other-form"><input></form>
+    </div></main>`;
+    activate(70);
+    const byId = (id: string) => document.getElementById(id)!;
+
+    for (const id of ['outer', 'inner']) {
+      expect(elementValue(byId(id), 'max-width')).toBe('none');
+      expect(elementValue(byId(id), 'width')).toBe('100%');
+    }
+    expect(elementValue(byId('composer'), 'max-width')).toBe('70vw');
+    expect(elementValue(byId('composer'), 'margin-left')).toBe('auto');
+    expect(elementValue(byId('composer'), 'margin-right')).toBe('auto');
+    // The dock, the wrappers inside the form and any other form keep Gemini's layout.
+    for (const id of ['dock', 'field', 'editor-row', 'other-form']) {
+      expect(elementValue(byId(id), 'max-width')).toBeNull();
+      expect(elementValue(byId(id), 'width')).toBeNull();
+    }
   });
 
   it('sizes only the outermost edit container so the actions stay under the box', () => {

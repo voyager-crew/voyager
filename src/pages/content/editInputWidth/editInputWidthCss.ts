@@ -7,6 +7,8 @@
 /** Gemini's edit-mode containers, from the most specific shape to the broadest fallback. */
 const EDIT_MODE_SELECTORS = ['.query-content.edit-mode', 'div.edit-mode', '[class*="edit-mode"]'];
 const EDIT_MODE_RULES = EDIT_MODE_SELECTORS.join(',\n    ');
+/** The React interface's Lexical prompt input; the form holding it is the main composer. */
+const REACT_PROMPT_INPUT = '[data-test-id="prompt-input"][data-lexical-editor="true"]';
 
 /** The rules for an already-normalized width, in percent of the viewport width. */
 export function buildEditInputWidthCss(widthPercent: number): string {
@@ -135,6 +137,28 @@ export function buildEditInputWidthCss(widthPercent: number): string {
       width: min(100%, ${widthValue}) !important;
       margin-left: auto !important;
       margin-right: auto !important;
+    }
+
+    /* ===== Gemini's React interface (#1113) ===== */
+    /* The composer is a form holding the Lexical prompt input, a few wrappers
+       inside [data-chat-composer-dock]; classes are hashed. Which wrapper
+       carries Gemini's cap is not known, so both wrappers between the dock
+       and the form (dock > div > div > form in the reporter's picks) are
+       lifted and the form takes the width, centred like input-container
+       above. :has() cannot nest, so the wrappers name the form by descent.
+       None of these selectors match the Angular page. */
+    [data-chat-composer-dock] > div:has(form ${REACT_PROMPT_INPUT}),
+    [data-chat-composer-dock] > div > div:has(form ${REACT_PROMPT_INPUT}) {
+      max-width: none !important;
+      width: 100% !important;
+    }
+
+    [data-chat-composer-dock] form:has(${REACT_PROMPT_INPUT}) {
+      max-width: ${widthValue} !important;
+      width: min(100%, ${widthValue}) !important;
+      margin-left: auto !important;
+      margin-right: auto !important;
+      box-sizing: border-box !important;
     }
 
     /* Fallback for browsers without :has() support */
