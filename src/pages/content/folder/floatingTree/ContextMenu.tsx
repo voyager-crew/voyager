@@ -87,7 +87,7 @@ function FolderMenu({ tree, menu: contextMenu, folder }: FolderMenuProps) {
 
   return (
     <div ref={ref} class={cls('context-menu')} style={position} role="menu">
-      {actions.onAddCurrentConversation && (
+      {actions.onAddCurrentConversation && (actions.canAddCurrentConversation?.() ?? true) && (
         <MenuButton
           labelKey="floatingPanelAddCurrentHere"
           onClick={(e) => {

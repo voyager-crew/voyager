@@ -7,6 +7,7 @@ import { getTranslationSyncUnsafe as t } from '@/utils/i18n';
 import type { FolderFeedback } from './FolderFeedback';
 import type { FolderNavigation } from './FolderNavigation';
 import type { FolderSelection } from './FolderSelection';
+import { addCurrentConversationActions } from './addCurrentConversation';
 import { createFloatingTreeStoreActions } from './floatingPanelActions';
 import { FLOATING_PANEL_CSS as panelCss } from './floatingPanelCss';
 import {
@@ -122,12 +123,14 @@ function projectMenuItems(options: SidebarTreeOptions, folder: Folder): FolderMe
 }
 
 function createActions(options: SidebarTreeOptions): TreeActions {
-  const { store, dialogs, navigation, selection, drops, onRenameNative } = options;
+  const { store, commands, dialogs, feedback, navigation, selection, drops, onRenameNative } =
+    options;
   // The row clicked last, for a record replaced in storage since the tree drew it.
   let clicked: { conversation: ConversationReference; bucketId: string } | null = null;
   const selecting = selection.treeActions();
   return {
-    ...createFloatingTreeStoreActions(options.commands, dialogs),
+    ...createFloatingTreeStoreActions(commands, dialogs),
+    ...addCurrentConversationActions({ store, commands, feedback }),
     // Opens the folder's latest stored record, so the route uses current data.
     onNavigate: (conversation) => {
       const bucketId =

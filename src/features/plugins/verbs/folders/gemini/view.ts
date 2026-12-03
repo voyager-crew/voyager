@@ -101,6 +101,7 @@ export class GeminiFoldersView extends GeminiFolderSessionView {
     dialogs: this.dialogs,
     transfer: this.transfer,
     navigation: this.navigation,
+    feedback: this.feedback,
     isActive: () => !this.isDestroyed,
     isFloatingMode: () => this.sidebarRuntime.isFloatingMode,
     getSortMode: () => this.treeView.sortMode,

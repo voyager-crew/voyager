@@ -7,7 +7,8 @@ This folder contains the implementation of the conversation folder management fe
 The folder manager allows users to:
 
 - Create and manage folders and subfolders (up to 3 levels)
-- Drag and drop conversations from the sidebar into folders
+- Drag and drop conversations from the sidebar into folders, or file the open conversation from a
+  folder's menu ([`addCurrentConversation.ts`](addCurrentConversation.ts)), which needs no sidebar
 - Move conversations between folders
 - Display Gem-specific icons for different conversation types
 - Navigate to conversations without page reload (SPA-style)

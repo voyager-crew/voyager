@@ -110,6 +110,8 @@ export type TreeActions = {
   onSetFolderColor?: (folderId: string, color: string) => void;
   /** Files the open conversation into a folder; the folder menu offers it only when set. */
   onAddCurrentConversation?: (folderId: string) => void;
+  /** With `onAddCurrentConversation`: whether a conversation is open to add, read as the menu opens. */
+  canAddCurrentConversation?: () => boolean;
   /**
    * Takes every drop on a folder or root drop target in place of the tree's own
    * move, including drags the tree's payload check refuses, such as a native

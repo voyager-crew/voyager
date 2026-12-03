@@ -322,12 +322,12 @@ function readTopBarTitle(): string | null {
   return null;
 }
 
-// Gemini sets document.title in the "Title - Gemini" format.
+// Gemini sets document.title as "Title - Gemini" or "Title - Google Gemini".
 function readDocumentTitle(): string | null {
   try {
     const docTitle = document.title?.trim();
     if (!docTitle) return null;
-    const cleaned = docTitle.replace(/\s*[-–—]\s*Gemini\s*$/i, '').trim();
+    const cleaned = docTitle.replace(/\s*[-–—|]\s*(?:Google\s+)?Gemini\s*$/i, '').trim();
     return cleaned && !DISALLOWED_PAGE_TITLES.has(cleaned) ? cleaned : null;
   } catch {
     return null;

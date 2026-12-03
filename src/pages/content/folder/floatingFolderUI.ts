@@ -7,8 +7,10 @@ import type { ConversationSortMode } from '@/features/folder/model/folderData';
 import { FOLDER_SITE_POLICIES } from '@/features/folder/owner/folderOwnerPolicy';
 import { getTranslationSyncUnsafe } from '@/utils/i18n';
 
+import type { FolderFeedback } from './FolderFeedback';
 import type { FolderNavigation } from './FolderNavigation';
 import type { FolderTransferController } from './FolderTransferController';
+import { addCurrentConversationActions } from './addCurrentConversation';
 import { type FloatingFabPos, mountFloatingFab, unmountFloatingFab } from './floatingModeFab';
 import {
   type FloatingPanelHandle,
@@ -27,6 +29,7 @@ type FloatingFolderUIOptions = {
   dialogs: FolderDialogs;
   transfer: FolderTransferController;
   navigation: FolderNavigation;
+  feedback: FolderFeedback;
   /** False once the manager is destroyed or the folder feature is off. */
   isActive(): boolean;
   /** True only in explicit floating mode, not in the sidebar's recovery fallback. */
@@ -157,7 +160,7 @@ export class FloatingFolderUI {
   }
 
   private mountPanel(geometry: StoredGeometry): FloatingPanelHandle {
-    const { store, dialogs, navigation } = this.options;
+    const { store, commands, dialogs, navigation, feedback } = this.options;
     return mountFloatingPanel({
       data: store.data,
       policy: FOLDER_SITE_POLICIES.gemini,
@@ -191,7 +194,8 @@ export class FloatingFolderUI {
       onNavigate: (conv) => {
         if (conv.url) navigation.navigate(conv);
       },
-      ...createFloatingTreeStoreActions(this.options.commands, dialogs),
+      ...createFloatingTreeStoreActions(commands, dialogs),
+      ...addCurrentConversationActions({ store, commands, feedback }),
       ...this.cloudActions(),
     });
   }

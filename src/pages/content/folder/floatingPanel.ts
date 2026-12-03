@@ -227,6 +227,7 @@ export function mountFloatingPanel({
   onMoveConversation,
   onSetFolderColor,
   onAddCurrentConversation,
+  canAddCurrentConversation,
   folderMenuItems,
   onDrop,
   onCloudUpload,
@@ -422,6 +423,7 @@ export function mountFloatingPanel({
     onMoveConversation,
     onSetFolderColor,
     onAddCurrentConversation,
+    canAddCurrentConversation,
     folderMenuItems,
     onDrop,
   };

@@ -12,7 +12,8 @@ import type { FolderDialogs } from './folderDialogs';
  *
  * Intra-panel conversation moves only: a cross-document drag (native Gemini row
  * → panel) is intentionally not wired, as that path proved unreliable; the user
- * files new conversations via the native ⋮ → "Move to folder" menu instead.
+ * files new conversations via the native ⋮ → "Move to folder" menu, or the
+ * folder menu's "Add current conversation here", instead.
  */
 export function createFloatingTreeStoreActions(
   commands: FolderCommands,
