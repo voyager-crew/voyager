@@ -84,12 +84,21 @@ const results = await Promise.all(
   }),
 );
 
+/** AMO also counts a Firefox-only hotfix of that version (`2.3.8.1`, release-firefox-hotfix.yml). */
+function servesVersion(store: string, version: string, expected: string): boolean {
+  if (version === expected) return true;
+  return (
+    store === 'Firefox' &&
+    new RegExp(`^${expected.replaceAll('.', '\\.')}\\.[1-9]\\d*$`).test(version)
+  );
+}
+
 let behind = 0;
 for (const result of results) {
   if ('error' in result) {
     behind += 1;
     console.log(`✗ ${result.name.padEnd(8)} could not read: ${result.error}`);
-  } else if (result.version !== expected) {
+  } else if (!servesVersion(result.name, result.version, expected)) {
     behind += 1;
     console.log(`✗ ${result.name.padEnd(8)} ${result.version} (expected ${expected})`);
   } else {
