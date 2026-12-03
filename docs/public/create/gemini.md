@@ -25,6 +25,7 @@ Gemini does not declare thinkingBlock, sidePanel, headerActions: a plugin that r
 No "theme" on Gemini.
 
 - The `sidebar` anchor also matches Voyager’s own folder panel (`.gv-folder-container`). To change only Gemini’s navigation rail, target `bard-sidenav` with a CSS selector.
+- Voyager’s saved highlights are `mark.gv-highlight-mark` elements, one per text node they cover. Every mark of a highlight with a note also has `gv-highlight-mark--annotated` (underlined by default), and each sets `--gv-highlight-color` to the highlight’s colour. A plugin styles these Voyager classes directly, with !important: `.gv-highlight-mark--annotated { text-decoration-style: wavy !important; }`.
 
 ## Manifest contract
 

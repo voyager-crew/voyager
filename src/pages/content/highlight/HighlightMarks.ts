@@ -34,16 +34,44 @@ function highlightColorBackground(color: HighlightColor, alpha = 0.3): string {
   return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
 }
 
+/**
+ * On every mark of a highlight whose note has text. A stable, documented hook: custom plugins
+ * style it (see `siteFacts.ts`), so renaming it breaks their CSS.
+ */
+export const HIGHLIGHT_ANNOTATED_CLASS = 'gv-highlight-mark--annotated';
+/** The highlight's solid colour on each mark, which the annotated underline derives from. */
+const HIGHLIGHT_COLOR_PROPERTY = '--gv-highlight-color';
+const NOTE_PREVIEW_MAX_CHARS = 280;
+
+type MarkState = Pick<HighlightRecordV1, 'color' | 'note'>;
+
 function applyMarkColor(element: HTMLElement, color: HighlightColor): void {
   HIGHLIGHT_COLORS.forEach((candidate) =>
     element.classList.remove(`gv-highlight-mark-${candidate}`),
   );
   element.style.removeProperty('background-color');
+  element.style.setProperty(HIGHLIGHT_COLOR_PROPERTY, getHighlightColorHex(color));
   if (isHighlightPresetColor(color)) {
     element.classList.add(`gv-highlight-mark-${color}`);
   } else {
     element.style.backgroundColor = highlightColorBackground(color);
   }
+}
+
+function notePreview(note: string): string {
+  const chars = Array.from(note);
+  return chars.length > NOTE_PREVIEW_MAX_CHARS
+    ? `${chars.slice(0, NOTE_PREVIEW_MAX_CHARS).join('')}…`
+    : note;
+}
+
+/** Colour plus the note cue: the annotated class and a hover preview that is also the description. */
+function applyMarkState(element: HTMLElement, state: MarkState): void {
+  applyMarkColor(element, state.color);
+  const note = state.note?.trim() ?? '';
+  element.classList.toggle(HIGHLIGHT_ANNOTATED_CLASS, note.length > 0);
+  if (note) element.title = notePreview(note);
+  else element.removeAttribute('title');
 }
 
 function getRangeTextNodes(range: Range): Text[] {
@@ -66,15 +94,17 @@ function getRangeTextNodes(range: Range): Text[] {
 function wrapHighlightRange(
   range: Range,
   id: string,
-  color: HighlightColor,
+  state: MarkState,
   ariaLabel: string,
 ): HTMLElement[] {
   const textNodes = getRangeTextNodes(range);
   const marks: HTMLElement[] = [];
+  // Read the boundaries once: wrapping moves nodes, and a live range follows them.
+  const { startContainer, startOffset, endContainer, endOffset } = range;
 
   for (const node of [...textNodes].reverse()) {
-    const start = node === range.startContainer ? range.startOffset : 0;
-    const end = node === range.endContainer ? range.endOffset : node.data.length;
+    const start = node === startContainer ? startOffset : 0;
+    const end = node === endContainer ? endOffset : node.data.length;
     if (end <= start) continue;
 
     let selected = node;
@@ -83,7 +113,7 @@ function wrapHighlightRange(
 
     const mark = document.createElement('mark');
     mark.className = 'gv-highlight-mark';
-    applyMarkColor(mark, color);
+    applyMarkState(mark, state);
     mark.dataset.gvHighlightId = id;
     mark.setAttribute('role', 'button');
     mark.setAttribute('aria-label', ariaLabel);
@@ -97,8 +127,8 @@ function wrapHighlightRange(
   return marks;
 }
 
-function setRecordColor(elements: HTMLElement[], color: HighlightColor): void {
-  elements.forEach((element) => applyMarkColor(element, color));
+function setRecordState(elements: readonly HTMLElement[], state: MarkState): void {
+  elements.forEach((element) => applyMarkState(element, state));
 }
 
 /** Owns reversible text marks; records and observer suppression stay with the manager. */
@@ -125,7 +155,7 @@ export class HighlightMarks {
       const existingText = existing.map((mark) => mark.textContent ?? '').join('');
       if (existing.length > 0 && existingText === record.anchor.quote.exact) {
         this.marks.set(id, existing);
-        setRecordColor(existing, record.color);
+        setRecordState(existing, record);
         continue;
       }
 
@@ -141,7 +171,7 @@ export class HighlightMarks {
       const label = translateWith('highlightAriaLabel', 'Highlight: {text}', {
         text: record.anchor.quote.exact.slice(0, 120),
       });
-      const rendered = wrapHighlightRange(range, id, record.color, label);
+      const rendered = wrapHighlightRange(range, id, record, label);
       if (rendered.length > 0) this.marks.set(id, rendered);
     }
 
@@ -152,8 +182,9 @@ export class HighlightMarks {
     }
   }
 
-  updateColor(id: string, color: HighlightColor): void {
-    setRecordColor(this.marks.get(id) ?? [], color);
+  /** Restyle every mark of a saved highlight: its colour and whether it carries a note. */
+  update(record: HighlightRecordV1): void {
+    setRecordState(this.marks.get(record.id) ?? [], record);
   }
 
   remove(id: string): void {

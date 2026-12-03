@@ -100,7 +100,10 @@ left untouched and are never read or imported.
 
 [`../highlight/manager.ts`](../highlight/manager.ts) owns account/route loading, records, text anchors
 and mutations. [`HighlightEditor`](../highlight/HighlightEditor.ts) owns the annotation popover and
-focus/listener cleanup. [`HighlightTimelineAnnotations`](../highlight/highlightTimelineAnnotations.ts)
+focus/listener cleanup. [`HighlightMarks`](../highlight/HighlightMarks.ts) owns the `<mark>`
+wrappers and their state: the colour, and `gv-highlight-mark--annotated` plus a note `title` on
+every mark of a highlight whose note has text. Custom plugins style that class, so it is a public
+name. [`HighlightTimelineAnnotations`](../highlight/highlightTimelineAnnotations.ts)
 publishes each visible highlight to the page-wide
 [`timelineAnnotations`](../../../features/timeline/timelineAnnotations.ts) registry as plain data:
 its turn's marker id (from `readServerTurnId`), how far down that turn the mark sits, a tick colour

@@ -33,6 +33,24 @@
   background: rgba(244, 114, 182, 0.28);
 }
 
+/* A highlight with a note: an underline in a deeper shade of its own colour,
+ * as reading apps mark a note. `--gv-highlight-color` is the solid colour each
+ * mark carries inline. A text decoration repeats on every wrapped line and
+ * changes no box size; custom plugins restyle this class (siteFacts.ts). */
+.gv-highlight-mark--annotated {
+  text-decoration-line: underline;
+  text-decoration-style: solid;
+  text-decoration-color: color-mix(in oklab, var(--gv-highlight-color, currentColor) 72%, black);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: none;
+}
+
+/* On a dark page the tint is dim, so the full colour reads as the deeper shade. */
+html[data-gv-scheme='dark'] .gv-highlight-mark--annotated {
+  text-decoration-color: var(--gv-highlight-color, currentColor);
+}
+
 .gv-highlight-popover {
   position: fixed;
   z-index: 10002;

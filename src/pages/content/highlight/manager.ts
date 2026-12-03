@@ -420,7 +420,7 @@ export class HighlightManager {
     const updated = await this.client.update(scope, record.conversationId, record.id, patch);
     if (!this.isCurrentMutation(identity)) return;
     this.records.set(updated.id, updated);
-    this.marks.updateColor(updated.id, updated.color);
+    this.marks.update(updated);
     this.timelineAnnotations.render();
   }
 
