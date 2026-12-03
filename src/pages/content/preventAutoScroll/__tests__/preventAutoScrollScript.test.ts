@@ -126,6 +126,47 @@ function submitFromComposer(): void {
   input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 }
 
+/** Wrap the script's document click listener so a dispatched click reads as a person's. */
+function treatClicksAsUserEvents(): void {
+  const original = document.addEventListener;
+  vi.spyOn(document, 'addEventListener').mockImplementation(function (
+    this: Document,
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    options?: boolean | AddEventListenerOptions,
+  ) {
+    if (type !== 'click' || typeof listener !== 'function') {
+      return original.call(this, type, listener, options);
+    }
+    const asUser = (event: Event) =>
+      listener(
+        new Proxy(event, {
+          get: (target, key) => {
+            if (key === 'isTrusted') return true;
+            const value = Reflect.get(target, key, target) as unknown;
+            return typeof value === 'function' ? value.bind(target) : value;
+          },
+        }),
+      );
+    return original.call(this, type, asUser, options);
+  });
+}
+
+/** Gemini's own scroll-to-bottom button above the composer, as seen live (#1136). */
+function createBackToBottomButton(): HTMLButtonElement {
+  const fab = document.createElement('back-to-bottom-fab');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'back-to-bottom-fab visible';
+  button.setAttribute('aria-label', 'Scroll to bottom');
+  const icon = document.createElement('mat-icon');
+  icon.setAttribute('fonticon', 'arrow_downward');
+  button.appendChild(icon);
+  fab.appendChild(button);
+  document.body.appendChild(fab);
+  return button;
+}
+
 describe('prevent-auto-scroll page script', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -163,6 +204,7 @@ describe('prevent-auto-scroll page script', () => {
     history.replaceState = originalHistoryReplaceState;
     document.getElementById('gv-prevent-auto-scroll-bridge')?.remove();
     delete (window as PatchedWindow).__gvPreventAutoScrollInstalled;
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -463,5 +505,51 @@ describe('prevent-auto-scroll page script', () => {
 
     expect(elementScrollToSpy).toHaveBeenCalledTimes(1);
     expect(getScrollTop()).toBe(1800);
+  });
+
+  it("lets Gemini's scroll-to-bottom button scroll when the user clicks it", () => {
+    treatClicksAsUserEvents();
+    installScript();
+    submitFromComposer();
+    vi.advanceTimersByTime(1000);
+
+    const { el, getScrollTop } = createScrollableElement();
+    const button = createBackToBottomButton();
+    // Gemini's handler, as observed live: a smooth scrollTo the scroller's full height.
+    button.addEventListener('click', () => el.scrollTo({ top: 2000, behavior: 'smooth' }));
+
+    button.click();
+
+    expect(elementScrollToSpy).toHaveBeenCalledTimes(1);
+    expect(getScrollTop()).toBe(2000);
+  });
+
+  it('blocks auto-scroll again once the scroll-to-bottom click has been served', () => {
+    treatClicksAsUserEvents();
+    installScript();
+    vi.advanceTimersByTime(10000);
+
+    const { el, getScrollTop } = createScrollableElement();
+    createBackToBottomButton().click();
+    vi.advanceTimersByTime(5000);
+
+    el.scrollTo({ top: 1800 });
+
+    expect(elementScrollToSpy).not.toHaveBeenCalled();
+    expect(getScrollTop()).toBe(0);
+  });
+
+  it('ignores a scripted click on the scroll-to-bottom button', () => {
+    installScript();
+    vi.advanceTimersByTime(10000);
+
+    const { el, getScrollTop } = createScrollableElement();
+    const button = createBackToBottomButton();
+    button.addEventListener('click', () => el.scrollTo({ top: 2000, behavior: 'smooth' }));
+
+    button.click();
+
+    expect(elementScrollToSpy).not.toHaveBeenCalled();
+    expect(getScrollTop()).toBe(0);
   });
 });

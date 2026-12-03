@@ -28,6 +28,10 @@
   const ROUTE_NATIVE_SCROLL_ALLOW_MS = 4000;
   // Ignore route-driven re-allow briefly after submit so Enter-while-reading stays blocked.
   const SUBMIT_ROUTE_GRACE_MS = 5000;
+  // Gemini's own "Scroll to bottom" button above the composer (#1136).
+  const SCROLL_TO_BOTTOM_BUTTON_SELECTOR = 'back-to-bottom-fab, .back-to-bottom-fab';
+  // Gemini scrolls from the click handler; the margin covers a follow-up frame.
+  const USER_SCROLL_TO_BOTTOM_ALLOW_MS = 1500;
   const SEND_BUTTON_TEXT_RE =
     /\b(send|submit|run|update)\b|发送|提交|傳送|送出|送信|전송|enviar|envoyer|senden|отправ|إرسال|运行|執行|実行|실행|更新/i;
 
@@ -54,6 +58,12 @@
   function cancelNativeScrollAllow() {
     if (!isEnabled()) return;
     nativeScrollAllowedUntil = 0;
+  }
+
+  /** The user asked for the bottom: let Gemini scroll there even right after a submit. */
+  function allowUserScrollToBottom() {
+    if (!isEnabled()) return;
+    nativeScrollAllowedUntil = Date.now() + USER_SCROLL_TO_BOTTOM_ALLOW_MS;
   }
 
   function markSubmitIntent() {
@@ -171,6 +181,11 @@
     'click',
     (event) => {
       const button = closestButton(event.target);
+      // A person's click only: isUserEvent is TypeScript, so this page script reads isTrusted itself.
+      if (event.isTrusted && button?.closest(SCROLL_TO_BOTTOM_BUTTON_SELECTOR)) {
+        allowUserScrollToBottom();
+        return;
+      }
       if (isLikelySendButton(button)) markSubmitIntent();
     },
     true,
