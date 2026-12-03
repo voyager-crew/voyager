@@ -1,3 +1,4 @@
+import { GEMINI_REACT_EXCHANGE_OWNER, GEMINI_REACT_USER_TURN_HOST } from '@/core/gemini/turnOwners';
 import type { TurnId } from '@/core/types/common';
 import {
   buildConversationIdFromUrl,
@@ -15,6 +16,26 @@ import { type HistoryTimestampStore, historyTimestampStore } from './historyTime
 import { buildTimestampConversationId } from './messageTimestampIdentity';
 import { getLocalMessageTimestamp } from './messageTimestampLookup';
 
+function isRowFlex(element: HTMLElement): boolean {
+  const style = getComputedStyle(element);
+  return style.display.includes('flex') && style.flexDirection.startsWith('row');
+}
+
+/**
+ * The node a React prompt's label goes before: the section itself, or the wrapper that holds it
+ * when the section sits in a row, so the label never shares a line with the bubble. It never
+ * leaves the exchange `article`.
+ */
+function aboveReactTurn(section: HTMLElement): HTMLElement {
+  let anchor = section;
+  for (let i = 0; i < 3; i++) {
+    const parent = anchor.parentElement;
+    if (!parent || parent.matches(GEMINI_REACT_EXCHANGE_OWNER) || !isRowFlex(parent)) break;
+    anchor = parent;
+  }
+  return anchor;
+}
+
 interface HistoryTimestampMatchKey {
   nativeConversationId: string;
   timestampConversationId: string;
@@ -26,6 +47,8 @@ interface MessageTimestampsContext {
   getMarkers(): readonly TimelineMarker[];
   getTurnText(element: HTMLElement): string;
   getTurnAliases(turnId: string): readonly string[];
+  /** Whether a turn seen for the first time may take the current time; absent means yes. */
+  mayRecordFirstSeen?(turnId: string): boolean;
 }
 
 interface MessageTimestampsOptions {
@@ -161,21 +184,26 @@ export class MessageTimestamps {
       const alignClass = 'gv-timestamp-user';
       const existingTimestampEl = existingTimestampEls.get(marker.id) ?? null;
       try {
-        // Walk up to find the nearest horizontal row wrapper (avatar + bubble).
-        // Then insert timestamp before that row so it is always above the whole message row.
-        let rowWrapper: HTMLElement | null = null;
-        let cursor: HTMLElement | null = parent;
-        for (let i = 0; i < 4 && cursor; i++) {
-          const style = getComputedStyle(cursor);
-          if (style.display.includes('flex') && style.flexDirection.startsWith('row')) {
-            rowWrapper = cursor;
-            break;
+        if (msgEl.matches(GEMINI_REACT_USER_TURN_HOST)) {
+          // React prompt (#1113): the label stacks just above its section, outside the prompt text.
+          insertionAnchor = aboveReactTurn(msgEl);
+          insertionParent = insertionAnchor.parentElement;
+        } else {
+          // Walk up to find the nearest horizontal row wrapper (avatar + bubble).
+          // Then insert timestamp before that row so it is always above the whole message row.
+          let rowWrapper: HTMLElement | null = null;
+          let cursor: HTMLElement | null = parent;
+          for (let i = 0; i < 4 && cursor; i++) {
+            if (isRowFlex(cursor)) {
+              rowWrapper = cursor;
+              break;
+            }
+            cursor = cursor.parentElement;
           }
-          cursor = cursor.parentElement;
-        }
-        if (rowWrapper && rowWrapper.parentElement) {
-          insertionParent = rowWrapper.parentElement as HTMLElement;
-          insertionAnchor = rowWrapper;
+          if (rowWrapper && rowWrapper.parentElement) {
+            insertionParent = rowWrapper.parentElement as HTMLElement;
+            insertionAnchor = rowWrapper;
+          }
         }
       } catch {}
       if (!insertionParent) {
@@ -257,6 +285,7 @@ export class MessageTimestamps {
     // stored timestamps are kept untouched (backward compatibility).
     if (!this.isCurrent || !this.enabledValue) return;
     if (getLegacyTurnIndex(turnId) !== null) return;
+    if (this.context.mayRecordFirstSeen?.(turnId) === false) return;
     const timestampConversationId = this.timestampConversationId;
     if (!this.timestampService) return;
     if (this.timestampService.getTimestamp(timestampConversationId, turnId as TurnId) !== null)

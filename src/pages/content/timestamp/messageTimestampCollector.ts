@@ -1,7 +1,7 @@
 import { extractConversationIdFromUrl } from '@/core/utils/conversationIdentity';
 import type { TimelineMarker } from '@/features/timeline/types';
 
-import { getLegacyTurnIndex } from '../fork/turnId';
+import { getLegacyTurnIndex, readReactTurnKey } from '../fork/turnId';
 import { GeminiTimelineTurnSource } from '../timeline/GeminiTimelineTurnSource';
 import { MessageTimestamps } from './MessageTimestamps';
 import type { TimestampService } from './TimestampService';
@@ -24,7 +24,11 @@ export class MessageTimestampCollector {
   private readonly url = location.href;
   private readonly lifetime = new AbortController();
   private readonly source = new GeminiTimelineTurnSource(false);
+  /** The turn source's own markers, which its identity planning needs back unchanged. */
+  private sourceMarkers: TimelineMarker[] = [];
   private markers: TimelineMarker[] = [];
+  /** Ids `readReactTurnKey` gave turns that the source could only number. */
+  private reactKeys = new Set<string>();
   private observer: MutationObserver | null = null;
   private scanTimer: number | null = null;
   private readonly timestamps: MessageTimestamps;
@@ -42,6 +46,9 @@ export class MessageTimestampCollector {
           const aliases = historyTimestampStore.getTurnIdAliases(nativeCid, id);
           return aliases.length > 0 ? aliases : [id];
         },
+        // A React turn takes the current time only as the newest prompt: one that loads above it
+        // was sent earlier, and history may have no matching id to correct it.
+        mayRecordFirstSeen: (id) => !this.reactKeys.has(id) || this.markers.at(-1)?.id === id,
       },
       service,
       // The page service mounts a collector only while the setting is on.
@@ -93,8 +100,24 @@ export class MessageTimestampCollector {
     if (!this.isCurrent) return;
     this.source.refresh();
     const previous = this.markers;
-    this.markers = this.source.root?.isConnected ? this.source.read(previous).markers : [];
+    this.sourceMarkers = this.source.root?.isConnected
+      ? this.source.read(this.sourceMarkers).markers
+      : [];
+    this.reactKeys = new Set();
+    this.markers = this.sourceMarkers.map((marker) => this.keyForTimestamps(marker));
     this.timestamps.update(previous, this.markers);
+  }
+
+  /**
+   * A positional marker cannot carry a time (its index may shift); a React-frontend turn instead
+   * takes the key of its exchange (#1113), and a turn without one stays positional and unlabelled.
+   */
+  private keyForTimestamps(marker: TimelineMarker): TimelineMarker {
+    if (getLegacyTurnIndex(marker.id) === null) return marker;
+    const key = readReactTurnKey(marker.element);
+    if (!key) return marker;
+    this.reactKeys.add(key);
+    return { ...marker, id: key };
   }
 
   stop(): void {
