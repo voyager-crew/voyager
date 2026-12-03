@@ -186,13 +186,14 @@ export function reportProblems(report: SiteCheckReport): string[] {
 }
 
 /**
- * Whether the page let the check judge any conversation selector: false when
- * every conversation-scoped row came back `not-here` (an unknown route, or no
- * messages on screen), so their zero counts say nothing either way.
+ * Whether the page kept the check from judging conversation selectors: `runProbes`
+ * marks them `not-here` only when no message area shows, so one such row means
+ * their zero counts say nothing either way. The dot and the panel both read this.
  */
 export function conversationChecksSkipped(report: SiteCheckReport): boolean {
-  const rows = report.selectors.filter((row) => row.expect === 'conversation');
-  return rows.length > 0 && rows.every((row) => row.verdict === 'not-here');
+  return report.selectors.some(
+    (row) => row.expect === 'conversation' && row.verdict === 'not-here',
+  );
 }
 
 /** What the launcher's dot shows after a check. */

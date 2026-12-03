@@ -58,7 +58,7 @@ it.each(['site', 'voyager.test'])(
     expect(count()).toMatchObject({ count: 1, verdict: 'ok' });
     expect(probeMatches(answer, probe)).toBe(true);
     document.querySelector('main')!.setAttribute('role', 'dialog');
-    expect(count()).toMatchObject({ count: 0, verdict: 'missing' });
+    expect(count()).toMatchObject({ count: 0 });
     expect(probeMatches(answer, probe)).toBe(false);
     document.querySelector('main')!.removeAttribute('role');
     expect(count()).toMatchObject({ count: 1, verdict: 'ok' });

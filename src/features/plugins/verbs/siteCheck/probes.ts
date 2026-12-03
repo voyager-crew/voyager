@@ -29,7 +29,8 @@ export type ProbeExpectation = SemanticKeyPresence | 'unknown';
 /**
  *   ok          found at least one element
  *   missing     found nothing where the element is expected (likely broken)
- *   not-here    found nothing, and the element is expected only in a conversation
+ *   not-here    found nothing, and the element is expected only in a conversation,
+ *               which the page shows no sign of yet
  *   not-judged  found nothing; the data cannot say whether it should exist now
  *   invalid     the selector does not parse in this browser
  *   unresolved  the site defines no selector for the key a plugin reads
@@ -233,7 +234,11 @@ export interface CheckPage {
   readonly conversation: boolean;
 }
 
-/** Count every probe. A page that already shows user turns is judged as a conversation. */
+/**
+ * Count every probe. Conversation-scoped probes are judged only once messages
+ * can be checked: on a conversation route, when at least one of them matched
+ * (so the message area has mounted); elsewhere, when the site's user turns show.
+ */
 export function runProbes(probes: readonly Probe[], page: CheckPage): ProbeResult[] {
   const counted = probes.map((probe) => {
     if (!probe.selector) return { probe, count: 0, state: 'unresolved' as const };
@@ -246,7 +251,13 @@ export function runProbes(probes: readonly Probe[], page: CheckPage): ProbeResul
   const userTurns = counted.find(
     ({ probe }) => probe.source === 'site' && probe.name === 'userTurn',
   );
-  const conversation = page.conversation || (userTurns?.count ?? 0) > 0;
+  // A conversation URL whose messages have not mounted yet, or a home page with only a
+  // scroll container, says nothing about the message selectors (#1113).
+  const conversationShown = counted.some(
+    ({ probe, count, state }) =>
+      probe.expect === 'conversation' && state === 'counted' && count > 0,
+  );
+  const conversation = page.conversation ? conversationShown : (userTurns?.count ?? 0) > 0;
   return counted.map(({ probe, count, state }) => ({
     ...probe,
     count,

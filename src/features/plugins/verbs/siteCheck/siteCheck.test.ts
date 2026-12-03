@@ -12,10 +12,12 @@ import { collectProbes, runProbes } from './probes';
 import {
   LOCAL_SELECTOR_PLACEHOLDER,
   buildSiteCheckReport,
+  conversationChecksSkipped,
   describePick,
   formatSiteCheckMarkdown,
   pluginIds,
   serializeSiteCheckReport,
+  siteCheckOutcome,
 } from './report';
 
 const SECRETS = [
@@ -142,6 +144,37 @@ describe('site check report privacy', () => {
   });
 });
 
+describe('site check outcome on a conversation URL (#1113)', () => {
+  const reportFor = () =>
+    buildSiteCheckReport({
+      url: URL_WITH_ID,
+      doc: document,
+      adapter: claude,
+      results: runProbes(collectProbes(claude, null, 'self'), {
+        doc: document,
+        conversation: true,
+      }),
+      statuses: [],
+      picked: null,
+      diagnostics,
+    });
+
+  it("says it can't tell before the messages mount, and agrees with the panel's note", () => {
+    conversationFixture();
+    document.querySelector('[data-autoscroll-container]')!.remove();
+    const report = reportFor();
+    expect(siteCheckOutcome(report)).toBe('unknown');
+    expect(conversationChecksSkipped(report)).toBe(true);
+  });
+
+  it('stays broken before the messages mount when the composer is missing', () => {
+    conversationFixture();
+    document.querySelector('[data-autoscroll-container]')!.remove();
+    document.querySelector('[data-composer-card-holder]')!.remove();
+    expect(siteCheckOutcome(reportFor())).toBe('broken');
+  });
+});
+
 describe('site check primitive', () => {
   let scope: PluginScope | undefined;
   const counters: Array<() => number> = [];
@@ -213,9 +246,9 @@ describe('site check primitive', () => {
       expect(skippedNote()).toBeNull();
     });
 
-    it("says it can't tell when no conversation selector could be judged", () => {
-      // The chat list and composer are here, but no message is on screen.
-      document.querySelector('[data-autoscroll-container]')!.remove();
+    it("says it can't tell on a home page whose empty message area alone matches", () => {
+      // A new chat: the scroll container is mounted, but no message is on screen.
+      document.querySelectorAll('[data-testid$="-message"]').forEach((node) => node.remove());
       activate(claude, { statuses: [], manifests: [] });
       launcher()!.click();
       expect(dotState()).toBe('unknown');

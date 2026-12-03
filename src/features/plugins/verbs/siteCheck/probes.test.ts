@@ -87,8 +87,21 @@ describe.each(sites)('site check probes on $name', ({ adapter, page }) => {
     expect(find(elsewhere, 'site', 'composer')?.verdict).toBe('missing');
     expect(find(elsewhere, 'site', 'userTurn')?.verdict).toBe('not-here');
     expect(find(elsewhere, 'site', 'sendButton')?.verdict).toBe('not-judged');
+    // A conversation URL whose messages have not mounted yet: page keys are still judged.
+    const beforeMount = runProbes(probes, { doc: document, conversation: true });
+    expect(find(beforeMount, 'site', 'composer')?.verdict).toBe('missing');
+    expect(find(beforeMount, 'site', 'userTurn')?.verdict).toBe('not-here');
+  });
+
+  it('calls a missing message broken once the conversation shows its message area', () => {
+    document.body.innerHTML = page(0);
+    const probes = collectProbes(adapter, null, 'self');
     const inChat = runProbes(probes, { doc: document, conversation: true });
+    expect(find(inChat, 'site', 'scrollContainer')?.verdict).toBe('ok');
     expect(find(inChat, 'site', 'userTurn')?.verdict).toBe('missing');
+    // The same empty message area away from a conversation route is a new chat, not a break.
+    const home = runProbes(probes, { doc: document, conversation: false });
+    expect(find(home, 'site', 'userTurn')?.verdict).toBe('not-here');
   });
 
   it('adds what running plugins rely on, but not plugins that are off or the site check itself', () => {
