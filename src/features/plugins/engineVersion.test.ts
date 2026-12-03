@@ -10,6 +10,7 @@ import {
   resolveManifestEngine,
 } from './engineVersion';
 import { engineSatisfied } from './semver';
+import { EFFECTIVE_PLUGIN_ENGINE_VERSION } from './verbs/contracts';
 
 const nextEngine = resolveEngineVersion('next');
 
@@ -46,7 +47,8 @@ describe('engine version', () => {
   it('loads every catalog plugin and declares no floor that no released client reports', () => {
     expect(catalogEngines.length).toBeGreaterThan(0);
     for (const { path, engine } of catalogEngines) {
-      expect(engineSatisfied(engine, PLUGIN_ENGINE_VERSION), path).toBe(true);
+      // A tree with `next` declarations runs the coming release, so its `>=next` plugins load.
+      expect(engineSatisfied(engine, EFFECTIVE_PLUGIN_ENGINE_VERSION), path).toBe(true);
       // A floor above engine 1.11.0 but at most 2.3.1 refuses 2.3.1 while naming its version.
       const unreachable =
         engineSatisfied(engine, LAST_SEPARATE_ENGINE.voyager) &&

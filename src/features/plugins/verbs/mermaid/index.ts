@@ -5,7 +5,16 @@
  * draws Mermaid itself, so its plugin lists only ECharts and WaveDrom. The same
  * `shouldRenderMermaid` decides which blocks are Mermaid on every site, the
  * library stays a lazy import, and the theme follows `html[data-gv-scheme]`.
+ * Colors come from the site's `palette` param unless the plugin's `palette`
+ * setting names another; a setting change redraws in place.
  */
+import type { Result } from '@/core/types/common';
+import {
+  MERMAID_PALETTES,
+  type MermaidPalette,
+  isMermaidPalette,
+  resolveMermaidPalette,
+} from '@/core/utils/mermaidPaletteValues';
 import { mermaidExportHtml } from '@/features/export/services/exportCodeBlocks';
 import { createMermaidErrorCard, createStyles } from '@/pages/content/mermaid/codeBlock';
 import { createMermaidFullscreen } from '@/pages/content/mermaid/fullscreen';
@@ -13,6 +22,8 @@ import { MermaidRenderer } from '@/pages/content/mermaid/renderer';
 import { normalizeMermaidCode, shouldRenderMermaid } from '@/pages/content/mermaid/source';
 import type { Scheme } from '@/pages/content/platformTheme/scheme';
 
+import type { ManifestIssue } from '../../manifest/validate';
+import type { PluginSettings } from '../../types';
 import {
   type CodeBlockDiagram,
   type CodeBlockDiagramParams,
@@ -33,8 +44,35 @@ function parseSvg(markup: string): SVGSVGElement | null {
   return template.content.querySelector('svg');
 }
 
+export interface MermaidParams extends CodeBlockDiagramParams {
+  /** The site's own palette; the user's `palette` setting can override it. */
+  readonly palette?: MermaidPalette;
+}
+
+/** The code-block params plus `palette`, one of the palettes the renderer defines. */
+export function validateMermaidParams(raw: unknown): Result<MermaidParams, ManifestIssue[]> {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw) || !('palette' in raw)) {
+    return validateCodeBlockDiagramParams(raw);
+  }
+  const { palette, ...rest } = raw;
+  const base = validateCodeBlockDiagramParams(rest);
+  if (!isMermaidPalette(palette)) {
+    const issue = {
+      path: 'params.palette',
+      message: `must be one of ${MERMAID_PALETTES.join(', ')}`,
+    };
+    return { success: false, error: [...(base.success ? [] : base.error), issue] };
+  }
+  return base.success ? { success: true, data: { ...base.data, palette } } : base;
+}
+
+/** The palette the user's `palette` setting and the site's param pick together. */
+function paletteFor(params: MermaidParams, settings: PluginSettings): MermaidPalette {
+  return resolveMermaidPalette(settings.palette, params.palette);
+}
+
 /** `exportImage` draws a light copy in a dark theme, so export always carries the light diagram. */
-function mermaidDiagram(exportImage: boolean): CodeBlockDiagram {
+function mermaidDiagram(exportImage: boolean, readPalette: () => MermaidPalette): CodeBlockDiagram {
   let scheme: Scheme = 'light';
   const renderer = new MermaidRenderer(() => scheme);
   const fullscreen = createMermaidFullscreen();
@@ -55,6 +93,7 @@ function mermaidDiagram(exportImage: boolean): CodeBlockDiagram {
       // Without exportImage, export reads the code block, so no second light-theme render.
       const diagram = await renderer.render(normalizeMermaidCode(source), {
         lightExport: exportImage,
+        palette: readPalette(),
       });
       if (!diagram) throw new Error('Mermaid is unavailable');
       if (diagram.errorMessage !== null) {
@@ -85,10 +124,25 @@ function mermaidDiagram(exportImage: boolean): CodeBlockDiagram {
   };
 }
 
-export const mermaidPrimitive: Primitive<CodeBlockDiagramParams> = {
+export const mermaidPrimitive: Primitive<MermaidParams> = {
   contract: getPrimitiveContract('mermaid')!,
-  validateParams: validateCodeBlockDiagramParams,
+  validateParams: validateMermaidParams,
   activate(scope, params, context) {
-    activateCodeBlockDiagram(scope, params, context, mermaidDiagram(params.exportImage === true));
+    let palette = paletteFor(params, context.settings);
+    const activation = activateCodeBlockDiagram(
+      scope,
+      params,
+      context,
+      mermaidDiagram(params.exportImage === true, () => palette),
+    );
+    return {
+      // A new palette redraws the open diagrams in place; the toggles and views stay.
+      updateSettings(settings) {
+        const next = paletteFor(params, settings);
+        if (next === palette) return;
+        palette = next;
+        activation.redraw();
+      },
+    };
   },
 };

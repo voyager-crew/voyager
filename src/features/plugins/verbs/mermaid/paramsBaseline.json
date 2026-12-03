@@ -30,6 +30,11 @@
       "type": "boolean",
       "required": false,
       "sinceEngine": "1.9.0"
+    },
+    "palette": {
+      "type": "string",
+      "required": false,
+      "sinceEngine": "next"
     }
   }
 }

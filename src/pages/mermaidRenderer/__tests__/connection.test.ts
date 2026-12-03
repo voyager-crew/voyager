@@ -14,6 +14,7 @@ const REQUEST = {
   id: 'mermaid-test',
   code: 'flowchart TD\n A --> B',
   theme: 'light',
+  palette: 'neutral',
   lightExport: false,
 };
 const RESULT = {

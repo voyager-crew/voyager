@@ -92,4 +92,66 @@ describe('SVG returned from the isolated Mermaid document', () => {
     expect(template.innerHTML).not.toContain('onload');
     expect(template.content.querySelector('text')?.textContent).toBe('Safe');
   });
+
+  const MATH = 'http://www.w3.org/1998/Math/MathML';
+  const box = (inner: string) =>
+    `<svg><g><foreignObject class="pele-math" width="30" height="20"><div xmlns="http://www.w3.org/1999/xhtml" style="display:flex">${inner}</div></foreignObject><text>Label</text></g></svg>`;
+
+  it("keeps a formula box: Pele's foreignObject with one MathML formula", async () => {
+    const template = await sanitize(
+      box(
+        `<math xmlns="${MATH}" display="block"><mrow><mfrac><mn>1</mn><mi mathvariant="normal">x</mi></mfrac><msup><mi>y</mi><mn>2</mn></msup></mrow></math>`,
+      ),
+    );
+    const math = template.content.querySelector('foreignObject > div > math');
+
+    expect(math?.namespaceURI).toBe(MATH);
+    expect(math?.querySelector('mfrac mi')?.getAttribute('mathvariant')).toBe('normal');
+    expect(math?.querySelector('msup')?.textContent).toBe('y2');
+    expect(template.content.querySelector('text')?.textContent).toBe('Label');
+  });
+
+  it.each([
+    [
+      'a script beside the formula',
+      `<math xmlns="${MATH}"><mi>x</mi></math><script>alert(1)</script>`,
+    ],
+    [
+      'a script inside the formula',
+      `<math xmlns="${MATH}"><mi>x</mi><script>alert(1)</script></math>`,
+    ],
+    [
+      'an onload handler on the box',
+      `<math xmlns="${MATH}" onload="alert(1)"><mi onclick="alert(1)">x</mi></math>`,
+    ],
+    ['an img onerror', `<math xmlns="${MATH}"><mi>x</mi></math><img src="x" onerror="alert(1)">`],
+    [
+      'a MathML href',
+      `<math xmlns="${MATH}" href="https://attacker.example"><mi href="javascript:alert(1)">x</mi></math>`,
+    ],
+    [
+      'a fetching inline style',
+      `<math xmlns="${MATH}" style="background:url(https://attacker.example/p)"><mi>x</mi></math>`,
+    ],
+  ])('strips script, handlers and fetches inside a formula box: %s', async (_, inner) => {
+    const template = await sanitize(box(inner));
+
+    expect(template.content.querySelector('script, img, iframe, a')).toBeNull();
+    expect(template.innerHTML).not.toMatch(/\son[a-z]+=/i);
+    expect(template.innerHTML).not.toContain('alert(1)');
+    expect(template.innerHTML).not.toContain('attacker.example');
+    expect(template.content.querySelector('text')?.textContent).toBe('Label');
+  });
+
+  it.each([
+    ['HTML instead of a formula', '<p>Plain <b>HTML</b></p>'],
+    ['a form control', `<math xmlns="${MATH}"><mi>x</mi></math><textarea>phish</textarea>`],
+    ['text beside the formula', `<math xmlns="${MATH}"><mi>x</mi></math><span>Click here</span>`],
+    ['HTML inside the formula', `<math xmlns="${MATH}"><mtext><span>nested</span></mtext></math>`],
+  ])('drops a foreignObject that is not a single MathML formula: %s', async (_, inner) => {
+    const template = await sanitize(box(inner));
+
+    expect(template.content.querySelector('foreignObject')).toBeNull();
+    expect(template.content.querySelector('text')?.textContent).toBe('Label');
+  });
 });

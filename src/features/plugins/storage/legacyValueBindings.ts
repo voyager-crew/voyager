@@ -36,6 +36,7 @@ import {
   resolveFormulaCopySelectionLatex,
 } from '@/core/utils/formulaCopyValues';
 import { normalizeGemsSidebarCount } from '@/core/utils/gemsSidebarValues';
+import { resolveMermaidPaletteChoice } from '@/core/utils/mermaidPaletteValues';
 import { normalizeSidebarWidth } from '@/core/utils/sidebarWidthValues';
 import { resolveUsageDisplay } from '@/core/utils/usageDisplayValues';
 import { resolveVisualEffect } from '@/core/utils/visualEffectValues';
@@ -209,6 +210,15 @@ export const LEGACY_VALUE_BINDINGS: LegacyValueBindingTable = {
       settingKey: 'timelineMarkers',
       legacyKey: StorageKeys.HIGHLIGHT_TIMELINE_MARKERS_ENABLED,
       read: (stored) => stored !== false,
+      acceptsLiveChange: always,
+    },
+  ],
+  // The diagram palette: `site` follows the plugin's own, removal reads as `site`.
+  [OFFICIAL_PLUGIN_IDS.geminiMermaid]: [
+    {
+      settingKey: 'palette',
+      legacyKey: StorageKeys.MERMAID_PALETTE,
+      read: resolveMermaidPaletteChoice,
       acceptsLiveChange: always,
     },
   ],

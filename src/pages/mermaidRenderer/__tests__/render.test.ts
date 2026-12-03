@@ -1,6 +1,8 @@
 // @vitest-environment-options { "url": "chrome-extension://test-extension-id/src/pages/mermaidRenderer/index.html" }
 import { describe, expect, it } from 'vitest';
 
+import type { MermaidPalette } from '@/core/utils/mermaidPaletteValues';
+
 import { renderMermaidDocument } from '../render';
 
 const URL = 'https://attacker.example/x.png';
@@ -12,8 +14,13 @@ function parsedSvg(markup: string): SVGSVGElement | null {
   return template.content.querySelector('svg');
 }
 
-function render(code: string, theme: 'light' | 'dark' = 'light', lightExport = false) {
-  return renderMermaidDocument({ id: 'mermaid-test', code, theme, lightExport });
+function render(
+  code: string,
+  theme: 'light' | 'dark' = 'light',
+  lightExport = false,
+  palette: MermaidPalette = 'neutral',
+) {
+  return renderMermaidDocument({ id: 'mermaid-test', code, theme, palette, lightExport });
 }
 
 const ATTACKS: Array<[string, string]> = [
@@ -151,6 +158,46 @@ describe('isolated Mermaid document output', () => {
     expect(parsedSvg(dark.lightExportSvg ?? '')?.textContent).toBe(
       parsedSvg(dark.svg)?.textContent,
     );
+  });
+
+  it.each([
+    ['gemini', '#e8f0fe', '#1f3760'],
+    ['classic', '#ececff', '#2a2c2d'],
+    ['neutral', '#f3f3f3', '#2b2c2e'],
+  ] as const)(
+    'draws in the requested %s palette, its light variant on the export copy',
+    async (palette, lightSurface, darkSurface) => {
+      const dark = await render('flowchart TD\n  A --> B', 'dark', true, palette);
+      const light = await render('flowchart TD\n  A --> B', 'light', false, palette);
+      const surface = (markup: string | null) =>
+        parsedSvg(markup ?? '')?.style.getPropertyValue('--pele-surface');
+
+      expect(surface(light.svg)).toBe(lightSurface);
+      expect(surface(dark.svg)).toBe(darkSurface);
+      expect(surface(dark.lightExportSvg)).toBe(lightSurface);
+    },
+  );
+
+  it('draws $$ labels as MathML formulas and leaves no TeX source behind', async () => {
+    const result = await render('flowchart LR\n  A["$$x^2 + \\frac{1}{2}$$"] --> B[Plain]');
+    expect(result.errorMessage).toBeNull();
+    const svg = parsedSvg(result.svg);
+    const box = svg?.querySelector('foreignObject');
+    const math = box?.querySelector('math');
+
+    expect(math?.namespaceURI).toBe('http://www.w3.org/1998/Math/MathML');
+    expect(math?.querySelector('mfrac')).not.toBeNull();
+    expect(math?.querySelector('annotation, semantics')).toBeNull();
+    expect(svg?.textContent).not.toContain('\\frac');
+    expect(svg?.textContent).toContain('Plain');
+  });
+
+  it('keeps TeX KaTeX cannot parse as label text', async () => {
+    const result = await render('flowchart LR\n  A["$$\\frac{1}{$$"] --> B');
+    expect(result.errorMessage).toBeNull();
+    const svg = parsedSvg(result.svg);
+    expect(svg?.querySelector('foreignObject')).toBeNull();
+    expect(svg?.textContent).toContain('\\frac{1}{');
   });
 
   it('skips the light copy when export does not need it', async () => {

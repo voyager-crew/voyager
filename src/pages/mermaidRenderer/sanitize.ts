@@ -45,6 +45,8 @@ const MERMAID_FORBIDDEN_ATTRIBUTES = [
   'xlink:href',
   'xml:base',
 ];
+const XHTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
+const MATHML_NAMESPACE = 'http://www.w3.org/1998/Math/MathML';
 const CSS_PRESENTATION_ATTRIBUTE =
   /^(?:fill|stroke|filter|clip-path|mask|marker|marker-start|marker-mid|marker-end|cursor)$/i;
 
@@ -60,7 +62,24 @@ function containsUnsafeMermaidCss(value: string): boolean {
   );
 }
 
-/** Only inert SVG may leave the renderer document and enter the host page. */
+/**
+ * The one foreignObject shape allowed through: Pele's math box, a single
+ * XHTML `<div>` holding a single `<math>` and nothing but MathML below it.
+ * Anything else HTML could carry (forms, media, details, text) is dropped.
+ */
+function isMathBox(foreignObject: Element): boolean {
+  const [box, ...rest] = Array.from(foreignObject.children);
+  if (!box || rest.length > 0 || box.namespaceURI !== XHTML_NAMESPACE || box.localName !== 'div') {
+    return false;
+  }
+  const [math, ...others] = Array.from(box.children);
+  if (!math || others.length > 0 || math.namespaceURI !== MATHML_NAMESPACE) return false;
+  return Array.from(box.querySelectorAll('*')).every(
+    (element) => element.namespaceURI === MATHML_NAMESPACE,
+  );
+}
+
+/** Only inert SVG (plus MathML formula boxes) may leave the renderer document and enter the host page. */
 export async function sanitizeMermaidSvg(svg: string): Promise<string> {
   const DOMPurifyModule = await import('dompurify');
   const DOMPurify = DOMPurifyModule.default ?? DOMPurifyModule;
@@ -68,10 +87,18 @@ export async function sanitizeMermaidSvg(svg: string): Promise<string> {
     FORBID_ATTR: MERMAID_FORBIDDEN_ATTRIBUTES,
     FORBID_TAGS: MERMAID_FORBIDDEN_TAGS,
     KEEP_CONTENT: true,
-    USE_PROFILES: { html: true, svg: true, svgFilters: true },
+    // foreignObject carries Pele's formula boxes; isMathBox below keeps only those.
+    ADD_TAGS: ['foreignObject'],
+    // HTML may open only inside a foreignObject (DOMPurify's default allows none in SVG).
+    HTML_INTEGRATION_POINTS: { foreignobject: true },
+    USE_PROFILES: { html: true, svg: true, svgFilters: true, mathMl: true },
   });
   const template = document.createElement('template');
   template.innerHTML = sanitized;
+
+  template.content.querySelectorAll('foreignObject').forEach((foreignObject) => {
+    if (!isMathBox(foreignObject)) foreignObject.remove();
+  });
 
   template.content.querySelectorAll('style').forEach((style) => {
     const css = style.textContent ?? '';
@@ -95,6 +122,10 @@ export async function sanitizeMermaidSvg(svg: string): Promise<string> {
       // Even an SVG without font declarations must not inherit a host @font-face.
       element.style.removeProperty('font-family');
       element.style.setProperty('font-family', MERMAID_FONT_FAMILY, 'important');
+    } else if (element.namespaceURI === MATHML_NAMESPACE) {
+      // Formulas use the browser's generic math font; KaTeX's MathML needs no inline style.
+      element.removeAttribute('style');
+      element.removeAttribute('fontfamily');
     }
   });
 

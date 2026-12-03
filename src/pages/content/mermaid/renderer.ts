@@ -1,3 +1,4 @@
+import { DEFAULT_MERMAID_PALETTE, type MermaidPalette } from '@/core/utils/mermaidPaletteValues';
 import { createMermaidId } from '@/pages/mermaidRenderer/identifiers';
 import type { MermaidTheme } from '@/pages/mermaidRenderer/protocol';
 
@@ -51,13 +52,20 @@ export class MermaidRenderer {
   }
 
   /** Only sanitized SVG crosses back from the extension document. */
-  async render(code: string, { lightExport = true }: { lightExport?: boolean } = {}) {
+  async render(
+    code: string,
+    {
+      lightExport = true,
+      palette = DEFAULT_MERMAID_PALETTE,
+    }: { lightExport?: boolean; palette?: MermaidPalette } = {},
+  ) {
     if (this.loadFailed || this.lifetime.signal.aborted) return null;
     const outcome = await renderInIsolatedDocument(
       {
         id: createMermaidId(),
         code,
         theme: this.initializedTheme ?? this.resolveTheme(),
+        palette,
         lightExport,
       },
       this.lifetime.signal,

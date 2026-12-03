@@ -157,7 +157,13 @@ describe('Mermaid document isolation', () => {
     expect(bootstrap).toEqual({
       type: MERMAID_RENDERER_CONNECT,
       token: TOKEN,
-      request: { id: message.requestId, code: CODE, theme: 'light', lightExport: true },
+      request: {
+        id: message.requestId,
+        code: CODE,
+        theme: 'light',
+        palette: 'neutral',
+        lightExport: true,
+      },
     });
     expect(post.mock.calls[0][1]).toBe('chrome-extension://test-extension-id');
     ready(port);

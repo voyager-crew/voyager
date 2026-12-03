@@ -242,10 +242,35 @@
     "plugins/mermaid/plugin.json",
     {
       "id": "voyager.gemini-mermaid",
-      "engine": ">=1.9.0",
+      "engine": ">=next",
       "tier": "declarative",
       "matches": ["https://gemini.google.com/*"],
       "contributes": {
+        "settings": {
+          "palette": {
+            "type": "select",
+            "label": "Diagram colors",
+            "default": "site",
+            "options": [
+              {
+                "value": "site",
+                "label": "Follow the platform"
+              },
+              {
+                "value": "gemini",
+                "label": "Gemini blue"
+              },
+              {
+                "value": "classic",
+                "label": "Mermaid classic"
+              },
+              {
+                "value": "neutral",
+                "label": "Neutral grey"
+              }
+            ]
+          }
+        },
         "domOps": [
           {
             "op": "native",
@@ -254,7 +279,8 @@
               "language": ".code-block-decoration > span",
               "code": "code[data-test-id=\"code-content\"]",
               "copyButton": true,
-              "exportImage": true
+              "exportImage": true,
+              "palette": "gemini"
             }
           }
         ]

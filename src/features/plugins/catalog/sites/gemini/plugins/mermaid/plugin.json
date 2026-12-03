@@ -2,64 +2,188 @@
   "$schema": "https://voyager.nagi.fun/plugin.schema.json",
   "id": "voyager.gemini-mermaid",
   "name": "Gemini · Mermaid diagrams",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Show Mermaid code blocks in Gemini's replies as diagrams. Switch any block back to its code, copy the source from the diagram view, and keep the diagram in PNG and PDF exports.",
-  "changelog": "First release: Gemini's built-in Mermaid rendering, packaged as an official plugin that calls the mermaid primitive.",
+  "changelog": "Diagrams draw in Gemini's blue palette, with a setting to pick Mermaid's classic look or the grey one, and $$…$$ math in labels renders as formulas.",
   "i18n": {
     "zh": {
       "name": "Gemini · Mermaid 图表",
       "description": "把 Gemini 回复里的 Mermaid 代码块显示成图表。每个代码块都能切回源码，看图时也能一键复制源码；导出 PNG 和 PDF 时保留图表。",
-      "changelog": "首个版本：将 Gemini 内置的 Mermaid 渲染打包为调用 mermaid 原语的官方插件。"
+      "changelog": "图表改用 Gemini 的蓝色配色，可在设置里换成 Mermaid 经典配色或灰色；标签里的 $$…$$ 公式会渲染出来。",
+      "settings": {
+        "palette": {
+          "label": "图表配色",
+          "options": {
+            "site": "跟随平台",
+            "gemini": "Gemini 蓝",
+            "classic": "Mermaid 经典",
+            "neutral": "中性灰"
+          }
+        }
+      }
     },
     "zh_TW": {
       "name": "Gemini · Mermaid 圖表",
       "description": "把 Gemini 回覆裡的 Mermaid 程式碼區塊顯示成圖表。每個區塊都能切回原始碼，看圖時也能一鍵複製原始碼；匯出 PNG 和 PDF 時保留圖表。",
-      "changelog": "首個版本：將 Gemini 內建的 Mermaid 渲染打包為呼叫 mermaid 原語的官方外掛。"
+      "changelog": "圖表改用 Gemini 的藍色配色，可在設定裡換成 Mermaid 經典配色或灰色；標籤裡的 $$…$$ 公式會渲染出來。",
+      "settings": {
+        "palette": {
+          "label": "圖表配色",
+          "options": {
+            "site": "跟隨平台",
+            "gemini": "Gemini 藍",
+            "classic": "Mermaid 經典",
+            "neutral": "中性灰"
+          }
+        }
+      }
     },
     "ja": {
       "name": "Gemini · Mermaid 図",
       "description": "Gemini の返答に含まれる Mermaid のコードブロックを図として表示します。ブロックごとにコード表示へ戻せ、図の表示中もワンクリックでソースをコピーできます。PNG と PDF のエクスポートにも図が残ります。",
-      "changelog": "初版：Gemini 内蔵の Mermaid レンダリングを、mermaid プリミティブを呼び出す公式プラグインとして同梱しました。"
+      "changelog": "図を Gemini の青系配色で描くようになり、設定で Mermaid クラシックやグレーに切り替えられます。ラベル内の $$…$$ 数式も表示されます。",
+      "settings": {
+        "palette": {
+          "label": "図の配色",
+          "options": {
+            "site": "プラットフォームに合わせる",
+            "gemini": "Gemini ブルー",
+            "classic": "Mermaid クラシック",
+            "neutral": "ニュートラルグレー"
+          }
+        }
+      }
     },
     "ko": {
       "name": "Gemini · Mermaid 다이어그램",
       "description": "Gemini 답변의 Mermaid 코드 블록을 다이어그램으로 보여 줍니다. 블록마다 코드 보기로 되돌릴 수 있고, 다이어그램을 보는 중에도 한 번에 소스를 복사할 수 있으며, PNG와 PDF로 내보낼 때도 다이어그램이 남습니다.",
-      "changelog": "첫 릴리스: Gemini 내장 Mermaid 렌더링을 mermaid 프리미티브를 호출하는 공식 플러그인으로 포함했습니다."
+      "changelog": "다이어그램을 Gemini의 파란색 팔레트로 그리며, 설정에서 Mermaid 클래식이나 회색으로 바꿀 수 있습니다. 레이블의 $$…$$ 수식도 렌더링됩니다.",
+      "settings": {
+        "palette": {
+          "label": "다이어그램 색상",
+          "options": {
+            "site": "플랫폼에 맞춤",
+            "gemini": "Gemini 블루",
+            "classic": "Mermaid 클래식",
+            "neutral": "중립 회색"
+          }
+        }
+      }
     },
     "fr": {
       "name": "Gemini · Diagrammes Mermaid",
       "description": "Affiche les blocs de code Mermaid des réponses de Gemini sous forme de diagrammes. Chaque bloc peut revenir à son code, la source se copie en un clic depuis le diagramme, et les exports PNG et PDF gardent le diagramme.",
-      "changelog": "Première version : le rendu Mermaid intégré à Gemini, livré comme plugin officiel qui appelle la primitive mermaid."
+      "changelog": "Les diagrammes adoptent la palette bleue de Gemini, avec un réglage pour choisir l'aspect classique de Mermaid ou le gris ; les formules $$…$$ des étiquettes s'affichent.",
+      "settings": {
+        "palette": {
+          "label": "Couleurs des diagrammes",
+          "options": {
+            "site": "Suivre la plateforme",
+            "gemini": "Bleu Gemini",
+            "classic": "Mermaid classique",
+            "neutral": "Gris neutre"
+          }
+        }
+      }
     },
     "es": {
       "name": "Gemini · Diagramas Mermaid",
       "description": "Muestra los bloques de código Mermaid de las respuestas de Gemini como diagramas. Cada bloque puede volver a su código, el código fuente se copia con un clic desde el diagrama y las exportaciones en PNG y PDF conservan el diagrama.",
-      "changelog": "Primera versión: el renderizado de Mermaid integrado de Gemini, incluido como plugin oficial que llama a la primitiva mermaid."
+      "changelog": "Los diagramas usan la paleta azul de Gemini, con un ajuste para elegir el aspecto clásico de Mermaid o el gris; las fórmulas $$…$$ de las etiquetas se muestran.",
+      "settings": {
+        "palette": {
+          "label": "Colores del diagrama",
+          "options": {
+            "site": "Seguir la plataforma",
+            "gemini": "Azul Gemini",
+            "classic": "Mermaid clásico",
+            "neutral": "Gris neutro"
+          }
+        }
+      }
     },
     "pt": {
       "name": "Gemini · Diagramas Mermaid",
       "description": "Mostra os blocos de código Mermaid das respostas do Gemini como diagramas. Cada bloco pode voltar ao código, a fonte é copiada com um clique a partir do diagrama, e as exportações em PNG e PDF mantêm o diagrama.",
-      "changelog": "Primeira versão: a renderização de Mermaid integrada do Gemini, incluída como plugin oficial que chama a primitiva mermaid."
+      "changelog": "Os diagramas usam a paleta azul do Gemini, com uma opção para escolher o visual clássico do Mermaid ou o cinza; fórmulas $$…$$ nos rótulos são renderizadas.",
+      "settings": {
+        "palette": {
+          "label": "Cores do diagrama",
+          "options": {
+            "site": "Seguir a plataforma",
+            "gemini": "Azul Gemini",
+            "classic": "Mermaid clássico",
+            "neutral": "Cinza neutro"
+          }
+        }
+      }
     },
     "ru": {
       "name": "Gemini · Диаграммы Mermaid",
       "description": "Показывает блоки кода Mermaid в ответах Gemini как диаграммы. Любой блок можно переключить обратно на код, исходник копируется в один клик прямо из диаграммы, а экспорт в PNG и PDF сохраняет диаграмму.",
-      "changelog": "Первая версия: встроенная отрисовка Mermaid в Gemini, поставляемая как официальный плагин, который вызывает примитив mermaid."
+      "changelog": "Диаграммы рисуются в синей палитре Gemini; в настройках можно выбрать классический вид Mermaid или серый. Формулы $$…$$ в подписях отображаются.",
+      "settings": {
+        "palette": {
+          "label": "Цвета диаграмм",
+          "options": {
+            "site": "Как на платформе",
+            "gemini": "Синяя Gemini",
+            "classic": "Классическая Mermaid",
+            "neutral": "Нейтральная серая"
+          }
+        }
+      }
     },
     "ar": {
       "name": "Gemini · مخططات Mermaid",
       "description": "يعرض كتل شيفرة Mermaid في ردود Gemini كمخططات. يمكن إرجاع أي كتلة إلى شيفرتها، ونسخ المصدر بنقرة واحدة أثناء عرض المخطط، ويحتفظ التصدير بصيغتي PNG وPDF بالمخطط.",
-      "changelog": "الإصدار الأول: عرض Mermaid المدمج في Gemini، مضمّنًا كإضافة رسمية تستدعي الأساسية mermaid."
+      "changelog": "تُرسم المخططات بلوحة Gemini الزرقاء، مع إعداد لاختيار مظهر Mermaid الكلاسيكي أو الرمادي، وتُعرض صيغ $$…$$ في التسميات.",
+      "settings": {
+        "palette": {
+          "label": "ألوان المخطط",
+          "options": {
+            "site": "حسب المنصة",
+            "gemini": "أزرق Gemini",
+            "classic": "Mermaid الكلاسيكي",
+            "neutral": "رمادي محايد"
+          }
+        }
+      }
     }
   },
   "author": "voyager-official",
   "category": "readability",
   "license": "GPL-3.0-or-later",
   "homepage": "https://github.com/voyager-crew/voyager/tree/main/src/features/plugins/catalog/sites/gemini/plugins/mermaid",
-  "engine": ">=1.9.0",
+  "engine": ">=next",
   "tier": "declarative",
   "matches": ["https://gemini.google.com/*"],
   "contributes": {
+    "settings": {
+      "palette": {
+        "type": "select",
+        "label": "Diagram colors",
+        "default": "site",
+        "options": [
+          {
+            "value": "site",
+            "label": "Follow the platform"
+          },
+          {
+            "value": "gemini",
+            "label": "Gemini blue"
+          },
+          {
+            "value": "classic",
+            "label": "Mermaid classic"
+          },
+          {
+            "value": "neutral",
+            "label": "Neutral grey"
+          }
+        ]
+      }
+    },
     "domOps": [
       {
         "op": "native",
@@ -68,7 +192,8 @@
           "language": ".code-block-decoration > span",
           "code": "code[data-test-id=\"code-content\"]",
           "copyButton": true,
-          "exportImage": true
+          "exportImage": true,
+          "palette": "gemini"
         }
       }
     ]

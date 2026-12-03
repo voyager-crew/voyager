@@ -173,6 +173,7 @@ describe('legacy value bindings', () => {
         StorageKeys.FOLDER_HIDE_ARCHIVED_CONVERSATIONS,
         StorageKeys.VOYAGER_PALETTE,
         StorageKeys.USAGE_STATUS_DISPLAY,
+        StorageKeys.MERMAID_PALETTE,
         StorageKeys.FORMULA_COPY_FORMAT,
         StorageKeys.FORMULA_COPY_SELECTION_LATEX,
         StorageKeys.HIGHLIGHT_TIMELINE_MARKERS_ENABLED,
@@ -184,6 +185,15 @@ describe('legacy value bindings', () => {
         StorageKeys.TIMELINE_MARKER_LEVEL,
       ].sort(),
     );
+  });
+
+  it("reads the Mermaid palette as the site's unless a known palette is stored", () => {
+    const id = 'voyager.gemini-mermaid';
+    const key = StorageKeys.MERMAID_PALETTE;
+    expect(deriveLegacyValueSettings(id, {})).toEqual({ palette: 'site' });
+    expect(deriveLegacyValueSettings(id, { [key]: 'classic' })).toEqual({ palette: 'classic' });
+    expect(deriveLegacyValueSettings(id, { [key]: 'rainbow' })).toEqual({ palette: 'site' });
+    expect(legacyValueWrite(id, 'palette', 'neutral')).toEqual({ [key]: 'neutral' });
   });
 
   it("hides Gemini's filed chats only with Gemini's own switch stored true", () => {

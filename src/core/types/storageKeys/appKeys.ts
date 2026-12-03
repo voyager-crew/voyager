@@ -19,6 +19,8 @@ export const APP_STORAGE_KEYS = {
   HIDE_PROMPT_MANAGER: 'gvHidePromptManager',
   TAB_TITLE_UPDATE_ENABLED: 'gvTabTitleUpdateEnabled',
   MERMAID_ENABLED: 'gvMermaidEnabled',
+  // Mermaid diagram colours: 'site' (the platform's own palette) or a named palette.
+  MERMAID_PALETTE: 'gvMermaidPalette',
   WAVEDROM_ENABLED: 'gvWaveDromEnabled',
   ECHARTS_ENABLED: 'gvEchartsEnabled',
   // Default on (`!== false`): Gemini's long code block collapse and the LaTeX

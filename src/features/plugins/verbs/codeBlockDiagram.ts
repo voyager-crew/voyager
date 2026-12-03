@@ -115,15 +115,21 @@ interface Panel {
   withdraw: (() => void) | null;
 }
 
+/** What an activation hands back to its primitive. */
+export interface CodeBlockDiagramActivation {
+  /** Draws every shown diagram again, as a scheme change does (a palette change). */
+  redraw(): void;
+}
+
 export function activateCodeBlockDiagram(
   scope: PluginScope,
   params: CodeBlockDiagramParams,
   context: PrimitiveContext,
   diagram: CodeBlockDiagram,
-): void {
+): CodeBlockDiagramActivation {
   const { doc, adapter } = context;
   const turn = params.turn ?? adapter?.selectors.assistantTurn;
-  if (!turn) return;
+  if (!turn) return { redraw: () => {} };
   const blockSelector = params.codeBlock ?? adapter?.selectors.codeBlock ?? DEFAULT_CODE_BLOCK;
   context.setTargetCounter(
     () => querySafe(doc, params.turn ?? adapter?.selectors.assistantTurn ?? turn).length,
@@ -459,12 +465,15 @@ export function activateCodeBlockDiagram(
       if (freed) scheduleScan();
     },
   );
-  scope.observe(doc.documentElement, { attributes: true, attributeFilter: [SCHEME_ATTR] }, () => {
-    // Before the first draw there is nothing to redo; that draw reads the scheme.
+  const redraw = (): void => {
+    // Before the first draw there is nothing to redo; that draw reads the current state.
     if (!ready || scope.isDisposed) return;
+    // A draw in flight sees `ready` change and schedules one more scan.
     ready = null;
     panels.forEach((panel) => (panel.source = null));
     scan();
-  });
+  };
+  scope.observe(doc.documentElement, { attributes: true, attributeFilter: [SCHEME_ATTR] }, redraw);
   scan();
+  return { redraw };
 }

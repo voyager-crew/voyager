@@ -30,6 +30,7 @@ describe('model-output Mermaid compatibility', () => {
       id: 'mermaid-model-output',
       code: normalizeMermaidCode(code),
       theme: 'light',
+      palette: 'neutral',
       lightExport: false,
     });
 

@@ -1,3 +1,5 @@
+import { type MermaidPalette, isMermaidPalette } from '@/core/utils/mermaidPaletteValues';
+
 import { isMermaidRequestId } from './authorization';
 
 export const MERMAID_RENDERER_PATH = 'src/pages/mermaidRenderer/index.html';
@@ -9,6 +11,8 @@ export interface MermaidRenderRequest {
   readonly id: string;
   readonly code: string;
   readonly theme: MermaidTheme;
+  /** Colours of both schemes; the light export copy takes this palette's light variant. */
+  readonly palette: MermaidPalette;
   readonly lightExport: boolean;
 }
 
@@ -40,12 +44,20 @@ export function parseMermaidRequest(value: unknown): MermaidRenderRequest | null
     typeof value.code !== 'string' ||
     !('theme' in value) ||
     (value.theme !== 'light' && value.theme !== 'dark') ||
+    !('palette' in value) ||
+    !isMermaidPalette(value.palette) ||
     !('lightExport' in value) ||
     typeof value.lightExport !== 'boolean'
   ) {
     return null;
   }
-  return { id: value.id, code: value.code, theme: value.theme, lightExport: value.lightExport };
+  return {
+    id: value.id,
+    code: value.code,
+    theme: value.theme,
+    palette: value.palette,
+    lightExport: value.lightExport,
+  };
 }
 
 export function parseMermaidResponse(value: unknown): MermaidRendererResponse | null {
