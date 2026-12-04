@@ -26,10 +26,6 @@
  *    registered until the stay ends. Both are logged and the queue goes on.
  *  - `stop()` ends the current stay and resolves once every stay's effects
  *    are torn down, so a feature's stop can await it.
- *
- * Declarative plugins will reuse this runtime by compiling a JSON transition
- * table into the same `transition` signature; see
- * `.github/docs/STATE_MACHINE_PLAN.md`.
  */
 import { logger } from '@/core/services/LoggerService';
 

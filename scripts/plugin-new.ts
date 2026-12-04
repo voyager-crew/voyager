@@ -36,7 +36,7 @@ export const DEFAULT_CATALOG_DIR = join(repoRoot, 'src/features/plugins/catalog'
 
 /**
  * Locales a manifest localizes. English is not here: it lives in the top-level
- * `name` / `description`, which makes ten in total (`.claude/rules/i18n.md`).
+ * `name` / `description`, which makes ten in total (`bun run i18n:check`).
  */
 export const PLUGIN_I18N_LOCALES = [
   'zh',

@@ -7,13 +7,13 @@ metadata:
 
 # Create a Voyager plugin
 
-Paths are relative to `src/features/plugins/`. The gates are `bun run plugin:check <dir>`, `bun run test src/features/plugins` and `bun run catalog:build` (inspect its diff); fix what they report. `src/features/plugins/README.md` explains the model, `remote/DECISIONS.md` the reasons.
+Paths are relative to `src/features/plugins/`. The gates are `bun run plugin:check <dir>`, `bun run test src/features/plugins` and `bun run catalog:build` (inspect its diff); fix what they report.
 
 Pick the path:
 
 - **Catalog plugin**: a stylesheet plus `addClass`/`setAttribute`/`setStyle`/`hide`, or a `native` op on a shipped primitive. Scaffold with `bun run plugin:new <segment> --site <site>`; ships bundled and remote.
 - **Site adapter**: the site redesigned, or a semantic key is missing: `catalog/sites/<site>/site.json`. An existing site's fix travels remotely; a new site needs a release.
-- **Primitive**: behavior that needs events, its own state or Voyager-built DOM, so it cannot be data: `verbs/<name>/` ([verbs/README.md](../../../src/features/plugins/verbs/README.md)). Needs a release; the calling plugin usually lands in the same PR.
+- **Primitive**: behavior that needs events, its own state or Voyager-built DOM, so it cannot be data: `verbs/<name>/`. Needs a release; the calling plugin usually lands in the same PR.
 - **Official plugin**: a native Gemini/AI Studio feature, packaged only: [native-migration.md](references/native-migration.md).
 
 A new primitive or site needs the maintainer's explicit approval of the approach; loading this skill grants none. A selector fix within an existing site needs none.

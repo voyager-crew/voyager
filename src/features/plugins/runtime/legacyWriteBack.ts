@@ -19,7 +19,7 @@
  *
  * A revision counter rather than `startMachine`: there is one phase (a read
  * in flight) and every change restarts it, the same-state restart the state
- * machine runtime does not model (`.github/docs/STATE_MACHINE_PLAN.md` §3).
+ * machine runtime does not model.
  */
 import { logger } from '@/core/services/LoggerService';
 import {

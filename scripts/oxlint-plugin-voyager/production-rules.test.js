@@ -203,7 +203,7 @@ describe('no-html-sink', () => {
     expectFlagged(
       `declare const el: HTMLElement; declare const text: string; declare const type: DOMParserSupportedType; ${body}`,
       'no-html-sink',
-      /createElement\/textContent.*\(DECISIONS C2\)/,
+      /createElement\/textContent.*injection path/,
       VERB,
     );
   });

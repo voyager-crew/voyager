@@ -54,6 +54,6 @@ One-line answer for the data-usage questionnaire:
 
 - Privacy policy wording, all 10 locales: `docs/privacy.md` and
   `docs/<locale>/privacy.md`, under the online catalog updates bullet.
-- Implementation and gates: `src/features/plugins/remote/README.md` and
-  `src/core/selectors/README.md`.
+- Implementation and gates: `src/features/plugins/remote/` and
+  `src/core/selectors/trust/` (tested by `src/core/selectors/__tests__/trust.test.ts`).
 - Build flag: `src/features/plugins/remote/config.ts`.

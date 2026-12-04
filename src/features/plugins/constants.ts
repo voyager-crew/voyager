@@ -2,8 +2,8 @@
  * Plugin ecosystem — shared constants.
  *
  * Single source of truth for the magic strings/numbers used across the engine,
- * host, sources and tests. Anything injected into the page follows the `gv-`
- * prefix rule from `.claude/rules/content-scripts.md`; plugin-scoped artifacts
+ * host, sources and tests. Anything injected into the page uses the `gv-`
+ * prefix (lint: voyager/gv-class-prefix); plugin-scoped artifacts
  * add a `plugin-` segment so they never clash with first-party Voyager classes.
  */
 

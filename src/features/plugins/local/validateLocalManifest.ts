@@ -8,7 +8,7 @@
  *   - the id is forced into the `local.*` namespace;
  *   - `tier` must be `declarative` unless the caller passes `allowScripted`,
  *     which admits a `scripted` plugin that contributes only its script
- *     (`manifest/scriptedChecks.ts`, `scripted/README.md`);
+ *     (`manifest/scriptedChecks.ts`);
  *   - every `native` op names a primitive this build ships, with params that
  *     match its published spec, and `engine` admits no build older than it
  *     (the same rule `plugin:check` applies to official plugins);

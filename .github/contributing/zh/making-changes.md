@@ -14,7 +14,7 @@
 
 ## 提交前检查清单
 
-提交前按 [AGENTS.md 验证矩阵](../../../AGENTS.md#verification) 完成适用检查。代码 PR 需要 `bun run verify:pr`；纯文档改动按矩阵验证。已通过且输入未变的检查无需重复。
+提交前按 [AGENTS.md 验证矩阵](../../../AGENTS.md) 完成适用检查。代码 PR 需要 `bun run verify:pr`；纯文档改动按矩阵验证。已通过且输入未变的检查无需重复。
 
 并确保：
 

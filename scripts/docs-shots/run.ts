@@ -7,7 +7,7 @@
  *   bun scripts/docs-shots/run.ts          # headless; Ctrl+C stops both
  *   bun scripts/docs-shots/run.ts --show   # with a window
  *
- * Drive it with scripts/docs-shots/do.ts. See README.md.
+ * Drive it with scripts/docs-shots/do.ts.
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

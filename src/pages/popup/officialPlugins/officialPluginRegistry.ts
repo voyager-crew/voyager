@@ -5,8 +5,7 @@
  * switch, stay with `featureOwners.ts` and the legacy bindings.
  *
  * The rows live in `officialPluginEntries.ts`. A plugin joins that table in the
- * same change that removes its old settings row, so one switch never shows twice (see
- * `README.md` in this directory).
+ * same change that removes its old settings row, so one switch never shows twice.
  */
 import { StorageKeys } from '@/core/types/common';
 import { OFFICIAL_PLUGIN_IDS } from '@/features/plugins/sites/featureOwners';

@@ -81,7 +81,7 @@ export default {
     ),
     'no-html-sink': baselinedRule(
       'voyager/no-html-sink',
-      'Plugin code builds DOM with createElement/textContent; HTML strings from manifests, catalogs or hosts are an injection path (DECISIONS C2).',
+      'Plugin code builds DOM with createElement/textContent; HTML strings from manifests, catalogs or hosts are an injection path.',
       collectHtmlSinks,
       { targetsFile: isPluginEngineFile, nodeTypes: ['CallExpression', 'AssignmentExpression'] },
     ),

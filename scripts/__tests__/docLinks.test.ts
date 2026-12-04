@@ -26,12 +26,7 @@ function isCheckedDoc(file: string): boolean {
 
 /** The files agents follow as instructions; their backticked paths are commands to open a file. */
 function isAgentInstruction(file: string): boolean {
-  return (
-    /(?:^|\/)(?:AGENTS|CLAUDE)\.md$/.test(file) ||
-    file === 'CODING_STANDARDS.md' ||
-    /^\.claude\/rules\/[^/]+\.md$/.test(file) ||
-    /^\.agents\/skills\/.+\.md$/.test(file)
-  );
+  return /(?:^|\/)(?:AGENTS|CLAUDE)\.md$/.test(file) || /^\.agents\/skills\/.+\.md$/.test(file);
 }
 
 function markdownFiles(): string[] {

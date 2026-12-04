@@ -1,6 +1,5 @@
 /**
- * Which scripted local plugins may run on this device. Invariants are in
- * `README.md`; every writer holds the plugin-storage lock, so an enable can
+ * Which scripted local plugins may run on this device. Every writer holds the plugin-storage lock, so an enable can
  * never land over a re-import that started after the review.
  */
 import { logger } from '@/core/services/LoggerService';

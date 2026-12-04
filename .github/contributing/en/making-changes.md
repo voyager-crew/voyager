@@ -14,7 +14,7 @@
 
 ## Pre-Commit Checklist
 
-Before submitting, complete the applicable checks in the [AGENTS.md verification matrix](../../../AGENTS.md#verification). Code PRs require `bun run verify:pr`; prose-only changes follow the matrix. Reuse passing checks while their inputs remain unchanged.
+Before submitting, complete the applicable checks in the [AGENTS.md verification matrix](../../../AGENTS.md). Code PRs require `bun run verify:pr`; prose-only changes follow the matrix. Reuse passing checks while their inputs remain unchanged.
 
 Ensure that:
 

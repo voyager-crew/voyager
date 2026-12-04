@@ -4,7 +4,7 @@ import { fixBrokenBoldTags } from './index';
 
 /**
  * A mounted observer with a debounce has no interruptible workflow phases, so
- * PluginScope owns its lifetime directly (STATE_MACHINE_PLAN §2).
+ * PluginScope owns its lifetime directly.
  * Repairs move Gemini-owned nodes: retain repaired DOM on disable rather than
  * replaying snapshots that could overwrite a host render or its live bindings.
  */

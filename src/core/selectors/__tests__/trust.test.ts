@@ -14,7 +14,7 @@ const NATIVE_SITES: ReadonlySet<string> = NATIVE_SITE_IDS;
 const TRUST_BY_SITE: Readonly<Record<string, TrustMap>> = SITE_TRUST;
 const CATALOG_ROOT = join(process.cwd(), 'src/features/plugins/catalog/sites');
 const TRUST_DIR = 'src/core/selectors/trust';
-const README = 'src/core/selectors/README.md';
+const TIER_GUIDE = 'the TrustTier doc in src/core/selectors/trust/types.ts';
 
 type Delivery = 'online' | 'bundle copy' | 'legacy adapter' | 'packaged';
 type LocatorValue = string | readonly string[];
@@ -153,7 +153,7 @@ describe('locator trust map', () => {
       .sort()
       .map(
         (key) =>
-          `${site} ${key}: add it to ${trustFile(site)} as { tier: 'A' | 'B' | 'S6' } (choose by ${README})`,
+          `${site} ${key}: add it to ${trustFile(site)} as { tier: 'A' | 'B' | 'S6' } (choose by ${TIER_GUIDE})`,
       );
     const stale = Object.keys(trust)
       .filter((key) => !keys.universe.has(key))
