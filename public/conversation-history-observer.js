@@ -21,6 +21,11 @@
  * Every history request also posts a small `request` start/end message, whatever
  * the capture state: export preloading waits on it instead of guessing from time
  * whether an older page is still on its way.
+ *
+ * For the site check's diagnostics it also counts every `batchexecute`
+ * response by rpcid name (Google's RPC method names, never a URL, body or
+ * parameter value) and posts the running totals as `rpc-stats`. Counting is
+ * passive: it reads the request URL already in hand and sends no request.
  */
 (function () {
   if (window.__gvHistoryObserverInstalled) return;
@@ -38,6 +43,12 @@
   var unknownReadClaimed = false;
   var bufferedBytes = 0;
   var buffer = [];
+  var RPC_NAME = /^[A-Za-z0-9_]{1,24}$/;
+  var MAX_RPC_NAMES = 16;
+  var rpcResponses = 0;
+  var rpcCaptured = 0;
+  var rpcNames = [];
+  var rpcCounts = [];
 
   function isHistoryRequest(url) {
     var s = String(url || '');
@@ -48,6 +59,47 @@
     try {
       window.postMessage({ source: SRC, type: type, payload: payload }, location.origin);
     } catch (e) {}
+  }
+
+  function isBatchExecute(url) {
+    return String(url || '').indexOf('batchexecute') > -1;
+  }
+
+  function postRpcStats() {
+    var names = [];
+    for (var i = 0; i < rpcNames.length; i++) names.push([rpcNames[i], rpcCounts[i]]);
+    post('rpc-stats', {
+      responses: rpcResponses,
+      captured: rpcCaptured,
+      rpcids: names,
+    });
+  }
+
+  function countName(name) {
+    var index = rpcNames.indexOf(name);
+    if (index < 0 && rpcNames.length >= MAX_RPC_NAMES) index = rpcNames.indexOf('other');
+    if (index < 0) {
+      rpcNames.push(rpcNames.length >= MAX_RPC_NAMES - 1 ? 'other' : name);
+      rpcCounts.push(0);
+      index = rpcNames.length - 1;
+    }
+    rpcCounts[index]++;
+  }
+
+  // One response arrived: count it under each rpcid its URL names, by name only.
+  function countRpcResponse(url) {
+    rpcResponses++;
+    var match = /[?&]rpcids=([^&#]*)/.exec(String(url || ''));
+    var raw = '';
+    try {
+      raw = match ? decodeURIComponent(match[1]) : '';
+    } catch (e) {}
+    var parts = raw ? raw.split(',') : [];
+    if (parts.length === 0) countName('none');
+    for (var i = 0; i < parts.length && i < 8; i++) {
+      countName(RPC_NAME.test(parts[i]) ? parts[i] : 'invalid');
+    }
+    postRpcStats();
   }
 
   function estimateStringBytes(value) {
@@ -106,6 +158,7 @@
     };
     buffer.push(item);
     bufferedBytes += bytes;
+    rpcCaptured++;
     post('capture', { id: item.id, url: item.url, body: item.body });
   }
 
@@ -136,6 +189,10 @@
       acknowledge(d.payload && d.payload.id);
       return;
     }
+    if (d.type === 'stats') {
+      postRpcStats();
+      return;
+    }
     if (d.type === 'flush') {
       for (var i = 0; i < buffer.length; i++) {
         var item = buffer[i];
@@ -151,6 +208,14 @@
     window.fetch = function (input) {
       var url = typeof input === 'string' ? input : (input && (input.url || input.href)) || '';
       var p = origFetch.apply(this, arguments);
+      if (isBatchExecute(url)) {
+        p.then(
+          function () {
+            countRpcResponse(url);
+          },
+          function () {},
+        );
+      }
       if (isHistoryRequest(url)) {
         post('request', { phase: 'start' });
         var ended = false;
@@ -202,6 +267,16 @@
 
       var origSend = xhr.send;
       xhr.send = function () {
+        if (isBatchExecute(reqUrl)) {
+          var countedUrl = reqUrl;
+          xhr.addEventListener(
+            'load',
+            function () {
+              countRpcResponse(countedUrl);
+            },
+            { once: true },
+          );
+        }
         if (isHistoryRequest(reqUrl)) {
           post('request', { phase: 'start' });
           xhr.addEventListener(

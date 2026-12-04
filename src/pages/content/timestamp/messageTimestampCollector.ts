@@ -134,6 +134,20 @@ export class MessageTimestampCollector {
     return { ...marker, id: key };
   }
 
+  /** For the site check (#1113): the keys this route's markers got, and what the labels did. */
+  diagnose(): {
+    readonly observing: boolean;
+    readonly markerIds: readonly string[];
+    readonly startupEnded: boolean;
+    readonly shown: number;
+  } {
+    return {
+      observing: this.observer !== null,
+      markerIds: this.markers.map((marker) => marker.id),
+      ...this.timestamps.diagnose(),
+    };
+  }
+
   stop(): void {
     if (this.lifetime.signal.aborted) return;
     this.lifetime.abort();

@@ -17,9 +17,17 @@ import { getLocalMessageTimestamp } from './messageTimestampLookup';
 const ROUTE_SETTLE_MS = 500;
 const routeOf = (url: string): string => url.split('#')[0];
 
+/** What the running page service holds, for the site check's diagnostics (#1113). */
+export interface MessageTimestampState {
+  readonly hydrated: boolean;
+  readonly enabled: boolean;
+  readonly collector: ReturnType<MessageTimestampCollector['diagnose']> | null;
+}
+
 interface MessageTimestampPage {
   readonly ready: Promise<void>;
   stop(): void;
+  diagnose(): MessageTimestampState;
   format(url: string, id: string, aliases: readonly string[], text: string): string | null;
 }
 
@@ -63,7 +71,10 @@ export function startMessageTimestampPageService(): StopNativeFeature {
         bodyObserver = null;
         mount();
       });
-      bodyObserver.observe(document.documentElement, { childList: true, subtree: true });
+      bodyObserver.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+      });
       return;
     }
     destroyCollector();
@@ -140,6 +151,9 @@ export function startMessageTimestampPageService(): StopNativeFeature {
       settleTimer = null;
       if (current === page) current = null;
     },
+    diagnose() {
+      return { hydrated, enabled, collector: collector?.diagnose() ?? null };
+    },
     format(url, id, aliases, text) {
       if (!hydrated || !enabled || lifetime.signal.aborted || !id || aliases.length === 0)
         return null;
@@ -161,6 +175,11 @@ export function startMessageTimestampPageService(): StopNativeFeature {
     console.error('[Gemini Voyager] Message timestamp initialization failed:', error);
   });
   return page.stop;
+}
+
+/** The running service's state, or null when none runs on this page. */
+export function readMessageTimestampState(): MessageTimestampState | null {
+  return current?.diagnose() ?? null;
 }
 
 /** Readiness never starts a service and never waits for Gemini to mount a turn. */

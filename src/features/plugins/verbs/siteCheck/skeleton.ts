@@ -30,6 +30,10 @@ export const SKELETON_LIMITS = {
   data: 6,
 } as const;
 
+export type SkeletonLimits = {
+  readonly [K in keyof typeof SKELETON_LIMITS]: number;
+};
+
 /** Elements whose children are markup detail or code, never page structure worth reporting. */
 const OPAQUE = new Set([
   'svg',
@@ -52,6 +56,7 @@ const ARIA_STATES = new Set([
   'aria-disabled',
   'aria-busy',
   'aria-modal',
+  'aria-orientation',
 ]);
 /** ARIA state values; an author-defined token outside these is dropped. */
 const ARIA_VALUES = new Set([
@@ -66,6 +71,8 @@ const ARIA_VALUES = new Set([
   'tree',
   'grid',
   'dialog',
+  'horizontal',
+  'vertical',
 ]);
 /** A hand-written class: letters first, Tailwind's `:`, `/`, `[…]`, `.` and `%`, and no `@`. */
 const CLASS_TOKEN = /^-?[A-Za-z_][\w\-:/.[\]%]{0,31}$/;
@@ -205,11 +212,12 @@ export interface Skeleton {
 export function buildSkeleton(
   root: Element,
   inContent: (element: Element) => boolean = () => false,
+  limits: SkeletonLimits = SKELETON_LIMITS,
 ): Skeleton {
   const lines: string[] = [];
   let truncated = false;
   const visit = (element: Element, depth: number): void => {
-    if (lines.length >= SKELETON_LIMITS.nodes) {
+    if (lines.length >= limits.nodes) {
       truncated = true;
       return;
     }
@@ -218,12 +226,12 @@ export function buildSkeleton(
     if (isOpaqueContainer(element)) return;
     const children = Array.from(element.children).filter((child) => !isVoyagerElement(child));
     if (children.length === 0) return;
-    if (depth >= SKELETON_LIMITS.depth) {
+    if (depth >= limits.depth) {
       lines.push(`${indent}  … ${children.length} more`);
       truncated = true;
       return;
     }
-    const shown = children.slice(0, SKELETON_LIMITS.children);
+    const shown = children.slice(0, limits.children);
     for (const child of shown) visit(child, depth + 1);
     const hidden = children.length - shown.length;
     if (hidden > 0) {

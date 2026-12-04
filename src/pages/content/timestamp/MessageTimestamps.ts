@@ -408,6 +408,13 @@ export class MessageTimestamps {
       .catch(() => {});
   }
 
+  /** For the site check (#1113): whether the startup window ended and how many labels show. */
+  diagnose(): { readonly startupEnded: boolean; readonly shown: number } {
+    let shown = 0;
+    for (const label of this.labels.values()) if (label.isConnected) shown++;
+    return { startupEnded: this.timestampTrackingReady, shown };
+  }
+
   private get isCurrent(): boolean {
     // The route poller may lag navigation; the old owner must not touch the next chat or account DOM.
     return !this.destroyed && this.url.split('#')[0] === window.location.href.split('#')[0];

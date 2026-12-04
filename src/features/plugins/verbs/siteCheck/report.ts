@@ -9,6 +9,10 @@ import {
   type VoyagerDiagnosticsPayload,
   buildVoyagerDiagnostics,
 } from '@/core/services/DiagnosticsExportService';
+import {
+  type DiagnosticSection,
+  collectSiteCheckDiagnostics,
+} from '@/core/services/siteCheckDiagnostics';
 
 import { isLocalPluginId } from '../../local/localPluginId';
 import type { PluginStatus } from '../../runtime/pluginStatus';
@@ -22,7 +26,10 @@ export const LOCAL_SELECTOR_PLACEHOLDER = '(local plugin)';
 
 export interface PickedSection {
   /** Outermost first; `matches` names the probes that find that element. */
-  readonly path: readonly { readonly element: string; readonly matches: readonly string[] }[];
+  readonly path: readonly {
+    readonly element: string;
+    readonly matches: readonly string[];
+  }[];
   readonly skeleton: readonly string[];
   readonly truncated: boolean;
 }
@@ -61,6 +68,8 @@ export interface SiteCheckReport {
     readonly status: string;
   }[];
   readonly picked: PickedSection | null;
+  /** What running features registered (counts and shapes only); absent when none did. */
+  readonly diagnostics?: readonly DiagnosticSection[];
 }
 
 /** A probe's source and name, as the picked-element section and the summary list it. */
@@ -124,6 +133,8 @@ export interface ReportInput {
   readonly now?: Date;
   /** Test seam; the page's own diagnostics otherwise. */
   readonly diagnostics?: VoyagerDiagnosticsPayload;
+  /** Test seam; the registered providers otherwise. */
+  readonly featureDiagnostics?: readonly DiagnosticSection[];
 }
 
 export function buildSiteCheckReport(input: ReportInput): SiteCheckReport {
@@ -134,6 +145,7 @@ export function buildSiteCheckReport(input: ReportInput): SiteCheckReport {
   const route = redactRoute(input.url, adapter);
   const scheme = input.doc.documentElement.getAttribute('data-gv-scheme');
   const lang = input.doc.documentElement.lang;
+  const features = input.featureDiagnostics ?? collectSiteCheckDiagnostics();
   const count = (verdict: ProbeResult['verdict']) =>
     results.filter((result) => result.verdict === verdict).length;
   return {
@@ -172,6 +184,7 @@ export function buildSiteCheckReport(input: ReportInput): SiteCheckReport {
       }))
       .sort((a, b) => a.id.localeCompare(b.id)),
     picked: input.picked,
+    ...(features.length ? { diagnostics: features } : {}),
   };
 }
 
@@ -206,6 +219,21 @@ export function siteCheckOutcome(report: SiteCheckReport): SiteCheckOutcome {
 
 const cell = (value: string): string => value.replace(/\|/g, '\\|').replace(/`/g, "'");
 const code = (value: string): string => `\`${cell(value)}\``;
+
+/** One compact table per provider, then its structure dump; nothing when none registered. */
+function formatDiagnostics(sections: readonly DiagnosticSection[] | undefined): string[] {
+  if (!sections?.length) return [];
+  const lines = ['', '#### Diagnostics'];
+  for (const section of sections) {
+    lines.push('', `**${cell(section.name)}**`, '', '| Key | Value |', '| --- | --- |');
+    for (const row of section.rows) lines.push(`| ${cell(row.key)} | ${cell(row.value)} |`);
+    if (section.structure?.length) {
+      lines.push('', '```text', ...section.structure.map((line) => line.replace(/`/g, "'")), '```');
+      if (section.structureTruncated) lines.push('', '_Structure truncated at the size limit._');
+    }
+  }
+  return lines;
+}
 
 export function formatSiteCheckMarkdown(report: SiteCheckReport): string {
   const { page, extension, environment } = report;
@@ -249,6 +277,7 @@ export function formatSiteCheckMarkdown(report: SiteCheckReport): string {
       lines.push(`| ${cell(plugin.id)} | ${cell(plugin.version)} | ${plugin.status} |`);
     }
   }
+  lines.push(...formatDiagnostics(report.diagnostics));
   lines.push('', '#### Picked element', '');
   if (!report.picked) lines.push('None picked.');
   else {
