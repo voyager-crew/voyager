@@ -126,6 +126,19 @@ export const CONTENT_PROOFS_LITERAL_EXCEPTIONS: readonly LocatorLiteralException
       'Original user-role/native-host evidence is read within the independently accepted turn collection, with a renamed-host fallback. Fixed Copy/feedback control aliases are completion/Stop interaction evidence, not exported response discovery, and cannot be redefined by remote locators.',
   },
   {
+    file: 'src/pages/content/timestamp/timestampDiagnostics.ts',
+    kind: 'proof',
+    values: {
+      '[data-test-id="prompt-input"][data-lexical-editor="true"]': 1,
+      'rich-textarea': 1,
+      'input-area-v2': 1,
+      'user-query': 1,
+      'model-response': 1,
+    },
+    reason:
+      'detectGeminiInterface only labels the site check diagnostics react or angular from tags each interface alone renders (#1113); it gates no feature, and a repaired locator must not change which interface a report names.',
+  },
+  {
     file: 'src/pages/content/usageStatus/usageDom.ts',
     kind: 'proof',
     values: {
