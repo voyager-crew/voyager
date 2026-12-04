@@ -3678,6 +3678,10 @@
   "highlightNotePlaceholder": {
     "message": "Add a note (optional)"
   },
+  "highlightDeleteConfirm": {
+    "message": "Delete with note?",
+    "description": "Highlight editor delete button after the first click, when the highlight has a note; a second click deletes both"
+  },
   "highlightColor": {
     "message": "Highlight color"
   },

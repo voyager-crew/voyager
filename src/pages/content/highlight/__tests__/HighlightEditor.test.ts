@@ -128,6 +128,26 @@ describe('HighlightEditor', () => {
     expect(actions.save).toHaveBeenCalledTimes(2);
   });
 
+  it('asks for a second click before deleting a highlight that carries a note', async () => {
+    editor.open({ ...record, note: 'Saved note' }, anchor, palette);
+    const ui = controls();
+
+    ui.delete.click();
+    expect(actions.delete).not.toHaveBeenCalled();
+    expect(ui.delete.textContent).toBe('Delete with note?');
+
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(ui.delete.textContent).not.toBe('Delete with note?');
+    ui.delete.click();
+    expect(actions.delete).not.toHaveBeenCalled();
+
+    ui.delete.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(actions.delete).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: record.id }),
+    );
+  });
+
   it('keeps pending delete drafts separate across accounts and handles a late failure after reopening', async () => {
     let failDelete!: (error: Error) => void;
     actions.delete.mockImplementationOnce(
@@ -139,6 +159,7 @@ describe('HighlightEditor', () => {
     editor.open(record, anchor, palette);
     const first = controls();
     first.note.value = 'Draft before delete';
+    first.delete.click();
     first.delete.click();
     await vi.advanceTimersByTimeAsync(15_000);
     expect(first.popover.querySelector('.gv-highlight-save-status')?.textContent).toContain(

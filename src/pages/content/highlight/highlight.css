@@ -191,6 +191,13 @@ html[data-gv-scheme='dark'] .gv-highlight-mark--annotated {
   color: var(--gv-ui-danger, oklch(0.55 0.19 25));
 }
 
+.gv-highlight-popover-button-danger.gv-highlight-popover-button-armed,
+.gv-highlight-popover-button-danger.gv-highlight-popover-button-armed:hover {
+  border-color: transparent;
+  background: var(--gv-ui-danger, oklch(0.55 0.19 25));
+  color: #ffffff;
+}
+
 .gv-highlight-live {
   position: fixed;
   width: 1px;

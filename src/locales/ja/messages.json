@@ -3678,6 +3678,10 @@
   "highlightNotePlaceholder": {
     "message": "メモを追加（任意）"
   },
+  "highlightDeleteConfirm": {
+    "message": "メモごと削除？",
+    "description": "Highlight editor delete button after the first click, when the highlight has a note; a second click deletes both"
+  },
   "highlightColor": {
     "message": "ハイライトの色"
   },

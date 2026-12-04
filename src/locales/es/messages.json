@@ -3678,6 +3678,10 @@
   "highlightNotePlaceholder": {
     "message": "Añadir una nota (opcional)"
   },
+  "highlightDeleteConfirm": {
+    "message": "¿Borrar con la nota?",
+    "description": "Highlight editor delete button after the first click, when the highlight has a note; a second click deletes both"
+  },
   "highlightColor": {
     "message": "Color del resaltado"
   },

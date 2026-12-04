@@ -3678,6 +3678,10 @@
   "highlightNotePlaceholder": {
     "message": "添加备注（可选）"
   },
+  "highlightDeleteConfirm": {
+    "message": "连同备注删除？",
+    "description": "Highlight editor delete button after the first click, when the highlight has a note; a second click deletes both"
+  },
   "highlightColor": {
     "message": "高亮颜色"
   },

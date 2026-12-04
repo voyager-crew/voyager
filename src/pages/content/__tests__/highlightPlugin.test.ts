@@ -350,7 +350,10 @@ describe('Highlight through its registered official plugin', () => {
       document.querySelector<HTMLTextAreaElement>('.gv-highlight-note')!.value =
         'Accepted before off';
       const release = holdScope();
-      document.querySelector<HTMLButtonElement>(selector)!.click();
+      const button = document.querySelector<HTMLButtonElement>(selector)!;
+      button.click();
+      // A highlight with a note deletes on the second click.
+      if (action === 'delete') button.click();
       flip(false);
       await flush();
       release();

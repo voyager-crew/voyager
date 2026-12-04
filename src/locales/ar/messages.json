@@ -3678,6 +3678,10 @@
   "highlightNotePlaceholder": {
     "message": "إضافة ملاحظة (اختياري)"
   },
+  "highlightDeleteConfirm": {
+    "message": "حذف مع الملاحظة؟",
+    "description": "Highlight editor delete button after the first click, when the highlight has a note; a second click deletes both"
+  },
   "highlightColor": {
     "message": "لون التمييز"
   },

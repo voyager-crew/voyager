@@ -7,6 +7,7 @@ import {
   getHighlightColorHex,
 } from '@/core/types/highlight';
 
+import { guardDeleteButton } from './deleteGuard';
 import { getSaveFailureMessage, translate } from './messages';
 
 const NOTE_MAX_CHARS = 8 * 1024;
@@ -32,6 +33,7 @@ export class HighlightEditor {
   private refreshDraft: (() => void) | null = null;
   private popoverReturnFocus: HTMLElement | null = null;
   private popoverFocusTimer: number | null = null;
+  private releaseDeleteGuard: (() => void) | null = null;
   private readonly onOutsideClick = (event: MouseEvent): void => {
     const target = event.target instanceof Node ? event.target : null;
     if (target && !this.popover?.contains(target) && !this.popoverReturnFocus?.contains(target)) {
@@ -216,7 +218,12 @@ export class HighlightEditor {
       draft.note = note.value;
       note.setCustomValidity('');
     });
-    deleteButton.addEventListener('click', () => mutate(() => this.actions.delete(record), false));
+    this.releaseDeleteGuard = guardDeleteButton(deleteButton, {
+      label: deleteButton.textContent ?? '',
+      armedLabel: translate('highlightDeleteConfirm', 'Delete with note?'),
+      needsConfirm: () => Boolean(note.value.trim() || record.note?.trim()),
+      onConfirm: () => void mutate(() => this.actions.delete(record), false),
+    });
 
     this.positionPopover(popover, anchorElement);
     this.popoverFocusTimer = window.setTimeout(() => {
@@ -257,6 +264,8 @@ export class HighlightEditor {
       window.clearTimeout(this.popoverFocusTimer);
       this.popoverFocusTimer = null;
     }
+    this.releaseDeleteGuard?.();
+    this.releaseDeleteGuard = null;
     this.popover?.remove();
     this.popover = null;
     this.currentDraft = null;

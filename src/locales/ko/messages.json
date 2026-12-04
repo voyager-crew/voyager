@@ -3678,6 +3678,10 @@
   "highlightNotePlaceholder": {
     "message": "메모 추가(선택 사항)"
   },
+  "highlightDeleteConfirm": {
+    "message": "메모까지 삭제할까요?",
+    "description": "Highlight editor delete button after the first click, when the highlight has a note; a second click deletes both"
+  },
   "highlightColor": {
     "message": "하이라이트 색상"
   },
