@@ -30,6 +30,14 @@ selector table and the picked element. It never holds message text, titles,
 account names or emails, or a full URL; a local plugin is named `local.#n`
 and its selectors are withheld.
 
+A **Diagnostics** section follows the plugins table when a running feature
+reports what it saw, again as counts, yes/no values and id shapes only:
+message timestamps give the interface kind, how many messages have a key of
+each kind and a shown time, and how many history loads Voyager observed, by
+Gemini's RPC method name; the default model gives what it found the last time
+the model menu opened, with the menu's structure (roles and ARIA states, no
+text). It is left out when no feature reported anything.
+
 Turn it on with **Site check** in the Conversations card of Voyager's popup (off by default); the switch is stored as `gvSiteCheckEnabled`, shared by Gemini and AI Studio.
 
 The plugin invokes Voyager's `siteCheck` primitive with no params, so it needs

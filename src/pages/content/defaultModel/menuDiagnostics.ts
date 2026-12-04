@@ -26,8 +26,9 @@ const STAR = '.gv-default-star-btn';
 const ROLE = /^[a-z]{1,20}$/;
 const POPUP_VALUES = new Set(['true', 'false', 'menu', 'listbox', 'tree', 'grid', 'dialog']);
 const CHECKED_VALUES = new Set(['true', 'false', 'mixed']);
+// Shallow on purpose: every row (a thinking-level opener is last) must fit, not one row's insides.
 const MENU_SKELETON = {
-  depth: 6,
+  depth: 3,
   nodes: 40,
   children: 10,
   classes: 0,
