@@ -128,20 +128,26 @@ describe('HighlightEditor', () => {
     expect(actions.save).toHaveBeenCalledTimes(2);
   });
 
-  it('asks for a second click before deleting a highlight that carries a note', async () => {
+  it('asks before deleting a highlight that carries a note, and Keep restores the buttons', async () => {
     editor.open({ ...record, note: 'Saved note' }, anchor, palette);
     const ui = controls();
+    const choice = () => document.querySelector<HTMLElement>('.gv-highlight-delete-confirm')!;
 
     ui.delete.click();
     expect(actions.delete).not.toHaveBeenCalled();
-    expect(ui.delete.textContent).toBe('Delete with note?');
+    expect(choice().hidden).toBe(false);
+    expect(ui.delete.closest<HTMLElement>('.gv-highlight-popover-actions')!.hidden).toBe(true);
 
-    await vi.advanceTimersByTimeAsync(3_000);
-    expect(ui.delete.textContent).not.toBe('Delete with note?');
-    ui.delete.click();
+    choice()
+      .querySelector<HTMLButtonElement>(
+        '.gv-highlight-popover-button:not(.gv-highlight-popover-button-destructive)',
+      )!
+      .click();
+    expect(choice().hidden).toBe(true);
     expect(actions.delete).not.toHaveBeenCalled();
 
     ui.delete.click();
+    choice().querySelector<HTMLButtonElement>('.gv-highlight-popover-button-destructive')!.click();
     await vi.advanceTimersByTimeAsync(0);
     expect(actions.delete).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ id: record.id }),
@@ -160,7 +166,7 @@ describe('HighlightEditor', () => {
     const first = controls();
     first.note.value = 'Draft before delete';
     first.delete.click();
-    first.delete.click();
+    document.querySelector<HTMLButtonElement>('.gv-highlight-popover-button-destructive')!.click();
     await vi.advanceTimersByTimeAsync(15_000);
     expect(first.popover.querySelector('.gv-highlight-save-status')?.textContent).toContain(
       'Still waiting for confirmation',

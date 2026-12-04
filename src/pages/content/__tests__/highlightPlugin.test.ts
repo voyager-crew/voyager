@@ -352,8 +352,12 @@ describe('Highlight through its registered official plugin', () => {
       const release = holdScope();
       const button = document.querySelector<HTMLButtonElement>(selector)!;
       button.click();
-      // A highlight with a note deletes on the second click.
-      if (action === 'delete') button.click();
+      // A highlight with a note deletes once the choice that follows confirms it.
+      if (action === 'delete') {
+        document
+          .querySelector<HTMLButtonElement>('.gv-highlight-popover-button-destructive')!
+          .click();
+      }
       flip(false);
       await flush();
       release();

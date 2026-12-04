@@ -159,6 +159,11 @@ export class HighlightEditor {
       swatches.forEach((swatch) => {
         swatch.disabled = busy;
       });
+      popover
+        .querySelectorAll<HTMLButtonElement>('.gv-highlight-delete-confirm button')
+        .forEach((button) => {
+          button.disabled = busy;
+        });
     };
     this.refreshDraft = () => {
       setBusy(draft.pending);
@@ -218,9 +223,10 @@ export class HighlightEditor {
       draft.note = note.value;
       note.setCustomValidity('');
     });
-    this.releaseDeleteGuard = guardDeleteButton(deleteButton, {
-      label: deleteButton.textContent ?? '',
-      armedLabel: translate('highlightDeleteConfirm', 'Delete with note?'),
+    this.releaseDeleteGuard = guardDeleteButton(actions, deleteButton, {
+      message: translate('highlightDeleteConfirm', 'The note will be deleted too'),
+      keepLabel: translate('highlightDeleteKeep', 'Keep'),
+      deleteLabel: translate('pm_delete', 'Delete'),
       needsConfirm: () => Boolean(note.value.trim() || record.note?.trim()),
       onConfirm: () => void mutate(() => this.actions.delete(record), false),
     });

@@ -1,43 +1,70 @@
-const DISARM_MS = 3_000;
-
-export const ARMED_DELETE_CLASS = 'gv-highlight-popover-button-armed';
+export const DELETE_CONFIRM_CLASS = 'gv-highlight-delete-confirm';
 
 interface DeleteGuardOptions {
-  label: string;
-  armedLabel: string;
-  /** Whether this click should ask for a second one: the highlight carries a note. */
+  /** Explains what the delete takes with it, shown left of the choice. */
+  message: string;
+  keepLabel: string;
+  deleteLabel: string;
+  /** Whether this delete needs the choice: the highlight carries a note. */
   needsConfirm: () => boolean;
   onConfirm: () => void;
 }
 
 /**
- * Turns `button` into a two-click delete while `needsConfirm()` holds: the first click relabels it
- * for a few seconds, a second click in that window deletes. Returns the teardown.
+ * Makes `deleteButton` ask before deleting while `needsConfirm()` holds: its click swaps the
+ * `actions` row for a row that says what goes with it and offers Keep and Delete. Keep restores
+ * the row; Delete restores it and confirms. Returns the teardown.
  */
 export function guardDeleteButton(
-  button: HTMLButtonElement,
+  actions: HTMLElement,
+  deleteButton: HTMLButtonElement,
   options: DeleteGuardOptions,
 ): () => void {
-  let disarmTimer: number | null = null;
-  const disarm = (): void => {
-    if (disarmTimer !== null) window.clearTimeout(disarmTimer);
-    disarmTimer = null;
-    button.classList.remove(ARMED_DELETE_CLASS);
-    button.textContent = options.label;
+  const row = document.createElement('div');
+  row.className = `gv-highlight-popover-actions ${DELETE_CONFIRM_CLASS}`;
+  row.hidden = true;
+  const message = document.createElement('span');
+  message.className = 'gv-highlight-delete-confirm-message';
+  message.textContent = options.message;
+  const keep = document.createElement('button');
+  keep.type = 'button';
+  keep.className = 'gv-highlight-popover-button';
+  keep.textContent = options.keepLabel;
+  const confirm = document.createElement('button');
+  confirm.type = 'button';
+  confirm.className = 'gv-highlight-popover-button gv-highlight-popover-button-destructive';
+  confirm.textContent = options.deleteLabel;
+  row.append(message, keep, confirm);
+  actions.after(row);
+
+  const showChoice = (asking: boolean): void => {
+    row.hidden = !asking;
+    actions.hidden = asking;
   };
-  const onClick = (): void => {
-    if (disarmTimer === null && options.needsConfirm()) {
-      button.classList.add(ARMED_DELETE_CLASS);
-      button.textContent = options.armedLabel;
-      disarmTimer = window.setTimeout(disarm, DISARM_MS);
+  const onDelete = (): void => {
+    if (!options.needsConfirm()) {
+      options.onConfirm();
       return;
     }
-    disarm();
+    showChoice(true);
+    keep.focus({ preventScroll: true });
+  };
+  const onKeep = (): void => {
+    showChoice(false);
+    deleteButton.focus({ preventScroll: true });
+  };
+  const onConfirm = (): void => {
+    showChoice(false);
     options.onConfirm();
   };
-  button.addEventListener('click', onClick);
+  deleteButton.addEventListener('click', onDelete);
+  keep.addEventListener('click', onKeep);
+  confirm.addEventListener('click', onConfirm);
   return () => {
-    disarm();
-    button.removeEventListener('click', onClick);
+    deleteButton.removeEventListener('click', onDelete);
+    keep.removeEventListener('click', onKeep);
+    confirm.removeEventListener('click', onConfirm);
+    row.remove();
+    actions.hidden = false;
   };
 }

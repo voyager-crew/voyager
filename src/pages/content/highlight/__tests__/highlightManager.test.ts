@@ -172,7 +172,7 @@ describe('HighlightManager rendering and navigation', () => {
       'Saved from the editor',
     );
     document.querySelector<HTMLButtonElement>('.gv-highlight-popover-button-danger')!.click();
-    document.querySelector<HTMLButtonElement>('.gv-highlight-popover-button-danger')!.click();
+    document.querySelector<HTMLButtonElement>('.gv-highlight-popover-button-destructive')!.click();
     await vi.waitFor(() => expect(document.querySelector('.gv-highlight-mark')).toBeNull());
 
     expect(remove).toHaveBeenCalledExactlyOnceWith(

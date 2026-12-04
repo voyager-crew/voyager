@@ -3679,8 +3679,12 @@
     "message": "新增備註（選填）"
   },
   "highlightDeleteConfirm": {
-    "message": "連同備註刪除？",
-    "description": "Highlight editor delete button after the first click, when the highlight has a note; a second click deletes both"
+    "message": "備註會一起刪除",
+    "description": "Highlight editor, after Delete on a highlight with a note: says the note goes too, beside Keep and Delete"
+  },
+  "highlightDeleteKeep": {
+    "message": "保留",
+    "description": "Highlight editor button that cancels deleting a highlight with a note"
   },
   "highlightColor": {
     "message": "醒目標示顏色"

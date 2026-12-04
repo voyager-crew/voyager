@@ -3679,8 +3679,12 @@
     "message": "Add a note (optional)"
   },
   "highlightDeleteConfirm": {
-    "message": "Delete with note?",
-    "description": "Highlight editor delete button after the first click, when the highlight has a note; a second click deletes both"
+    "message": "The note will be deleted too",
+    "description": "Highlight editor, after Delete on a highlight with a note: says the note goes too, beside Keep and Delete"
+  },
+  "highlightDeleteKeep": {
+    "message": "Keep",
+    "description": "Highlight editor button that cancels deleting a highlight with a note"
   },
   "highlightColor": {
     "message": "Highlight color"

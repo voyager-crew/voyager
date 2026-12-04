@@ -191,11 +191,35 @@ html[data-gv-scheme='dark'] .gv-highlight-mark--annotated {
   color: var(--gv-ui-danger, oklch(0.55 0.19 25));
 }
 
-.gv-highlight-popover-button-danger.gv-highlight-popover-button-armed,
-.gv-highlight-popover-button-danger.gv-highlight-popover-button-armed:hover {
+/* Delete sits apart from Cancel and Save. */
+.gv-highlight-popover-actions > .gv-highlight-popover-button-danger {
+  margin-right: auto;
+}
+
+.gv-highlight-delete-confirm {
+  align-items: center;
+}
+
+.gv-highlight-popover-actions[hidden] {
+  display: none;
+}
+
+.gv-highlight-delete-confirm-message {
+  margin-right: auto;
+  color: var(--gv-ui-danger, oklch(0.55 0.19 25));
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.gv-highlight-popover-button-destructive,
+.gv-highlight-popover-button-destructive:hover {
   border-color: transparent;
-  background: var(--gv-ui-danger, oklch(0.55 0.19 25));
+  background: oklch(0.55 0.19 25);
   color: #ffffff;
+}
+
+.gv-highlight-popover-button-destructive:hover {
+  filter: brightness(1.06);
 }
 
 .gv-highlight-live {
@@ -211,6 +235,12 @@ html[data-gv-scheme='dark'] .gv-highlight-mark--annotated {
 body.gv-rtl .gv-highlight-color-row,
 body.gv-rtl .gv-highlight-popover-actions {
   flex-direction: row-reverse;
+}
+
+body.gv-rtl .gv-highlight-popover-actions > .gv-highlight-popover-button-danger,
+body.gv-rtl .gv-highlight-delete-confirm-message {
+  margin-right: 0;
+  margin-left: auto;
 }
 
 @media (forced-colors: active) {

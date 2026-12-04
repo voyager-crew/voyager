@@ -3679,8 +3679,12 @@
     "message": "إضافة ملاحظة (اختياري)"
   },
   "highlightDeleteConfirm": {
-    "message": "حذف مع الملاحظة؟",
-    "description": "Highlight editor delete button after the first click, when the highlight has a note; a second click deletes both"
+    "message": "ستُحذف الملاحظة أيضًا",
+    "description": "Highlight editor, after Delete on a highlight with a note: says the note goes too, beside Keep and Delete"
+  },
+  "highlightDeleteKeep": {
+    "message": "إبقاء",
+    "description": "Highlight editor button that cancels deleting a highlight with a note"
   },
   "highlightColor": {
     "message": "لون التمييز"
