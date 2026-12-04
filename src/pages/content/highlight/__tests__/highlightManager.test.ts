@@ -329,6 +329,42 @@ describe('HighlightManager rendering and navigation', () => {
     manager.destroy();
   });
 
+  it('renders a highlight made in a later content block of the same reply', async () => {
+    installConversation();
+    const host = document.querySelector('model-response')!;
+    host.insertAdjacentHTML(
+      'beforeend',
+      '<message-content id="second">Beta target Gamma</message-content>',
+    );
+    const second = document.getElementById('second')!;
+    const anchor = buildHighlightAnchor(second, selectText(second, 'target'));
+    if (!anchor) throw new Error('Expected anchor');
+    const manager = new HighlightManager(new FakeHighlightClient([makeRecord(anchor)]));
+
+    await manager.init();
+
+    expect(second.querySelector('.gv-highlight-mark')?.textContent).toBe('target');
+    expect(document.getElementById('response')!.querySelector('.gv-highlight-mark')).toBeNull();
+    manager.destroy();
+  });
+
+  it('finishes cleanup when the extension context is already gone', async () => {
+    const response = installConversation();
+    const anchor = buildHighlightAnchor(response, selectText(response, 'target'));
+    if (!anchor) throw new Error('Expected anchor');
+    const manager = new HighlightManager(new FakeHighlightClient([makeRecord(anchor)]));
+    await manager.init();
+    vi.mocked(chrome.runtime.onMessage.removeListener).mockImplementationOnce(() => {
+      throw new Error('Extension context invalidated.');
+    });
+
+    expect(() => manager.destroy()).not.toThrow();
+
+    expect(document.querySelector('.gv-highlight-mark')).toBeNull();
+    expect(document.getElementById('gv-highlight-style')).toBeNull();
+    expect(response.textContent).toBe('Alpha target Omega');
+  });
+
   it('removes injected marks, timeline annotations, listeners, and styles on cleanup', async () => {
     const response = installConversation();
     const anchor = buildHighlightAnchor(response, selectText(response, 'target'));

@@ -258,13 +258,15 @@ function createHost(): SelectionToolbarHost {
 
   function runAction(registration: Registration): void {
     // Unregistered buttons can survive in a detached subtree; they must not begin a new action.
-    if (
-      stopped ||
-      registry.get(registration.action.id) !== registration ||
-      !range ||
-      token === null
-    )
-      return;
+    if (stopped || registry.get(registration.action.id) !== registration) return;
+    // A click soon after the selection changed would otherwise do nothing: read it now.
+    if (token === null && debounceTimer) {
+      clearTimeout(debounceTimer);
+      debounceTimer = null;
+      evaluateSelection();
+    }
+    if (!range || token === null) return;
+    if (mounted.get(registration)?.button.classList.contains(CSS_CLASSES.HIDDEN)) return;
     const accepted = token;
     const acceptedRange = range;
     const result = registration.action.run(range.cloneRange(), accepted);

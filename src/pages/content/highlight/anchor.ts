@@ -203,3 +203,23 @@ export function resolveHighlightAnchor(root: HTMLElement, anchor: HighlightAncho
   if (best.length !== 1) return null;
   return offsetsToRange(indexed, best[0].start, best[0].end);
 }
+
+/**
+ * Resolve an anchor among a reply's content roots. A highlight is anchored in the root its text was
+ * selected in, which need not be the first: the root whose text still matches wins, then the first
+ * that resolves.
+ */
+export function resolveHighlightAnchorInRoots(
+  roots: readonly HTMLElement[],
+  anchor: HighlightAnchor,
+): Range | null {
+  const source = roots.find(
+    (root) => createHighlightSourceTextHash(getHighlightableText(root)) === anchor.sourceTextHash,
+  );
+  const ordered = source ? [source, ...roots.filter((root) => root !== source)] : roots;
+  for (const root of ordered) {
+    const range = resolveHighlightAnchor(root, anchor);
+    if (range) return range;
+  }
+  return null;
+}

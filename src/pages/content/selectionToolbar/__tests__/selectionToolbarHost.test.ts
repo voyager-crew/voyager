@@ -242,7 +242,7 @@ describe('selection toolbar host', () => {
     });
   });
 
-  it('a toolbar click inside the debounce window does not act on the previous selection', () => {
+  it('a toolbar click inside the debounce window acts on the new selection, not the previous', () => {
     start(startSelectionToolbarHost());
     start(startQuoteAction());
     select('assistant');
@@ -253,7 +253,35 @@ describe('selection toolbar host', () => {
     quoteButton()!.click();
     vi.advanceTimersByTime(200);
 
-    expect(document.querySelector('textarea')!.value).toBe('');
+    expect(document.querySelector('textarea')!.value).toBe('> Question\n');
+  });
+
+  it('a highlight click right after the selection grew saves the grown selection', () => {
+    const create = vi.spyOn(HighlightManager.prototype, 'createFromRange').mockResolvedValue(true);
+    start(startSelectionToolbarHost());
+    start(startHighlightAction({}));
+    select('assistant', 0, 6);
+
+    selectUnsettled('assistant', 0, 11);
+    highlightButton()!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    highlightButton()!.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    highlightButton()!.click();
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0]![0].toString()).toBe('Answer text');
+  });
+
+  it('a click inside the debounce window does nothing once the new selection leaves the action', () => {
+    const create = vi.spyOn(HighlightManager.prototype, 'createFromRange');
+    start(startSelectionToolbarHost());
+    start(startHighlightAction({}));
+    select('assistant');
+
+    selectUnsettled('user', 0, 8);
+    highlightButton()!.click();
+
+    expect(create).not.toHaveBeenCalled();
+    expect(isShown(toolbar())).toBe(false);
   });
 
   it('clears the selection a finished action started from', () => {

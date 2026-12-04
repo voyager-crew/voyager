@@ -6,7 +6,7 @@ import {
   isHighlightPresetColor,
 } from '@/core/types/highlight';
 
-import { resolveHighlightAnchor } from './anchor';
+import { resolveHighlightAnchorInRoots } from './anchor';
 import {
   collectHighlightTurns,
   resolveMountedHighlightTurnId,
@@ -166,7 +166,7 @@ export class HighlightMarks {
       if (!normalizedTurnId) continue;
       const turn = turns.get(normalizedTurnId);
       if (!turn) continue;
-      const range = resolveHighlightAnchor(turn.assistantRoot, record.anchor);
+      const range = resolveHighlightAnchorInRoots(turn.assistantRoots, record.anchor);
       if (!range) continue;
       const label = translateWith('highlightAriaLabel', 'Highlight: {text}', {
         text: record.anchor.quote.exact.slice(0, 120),

@@ -26,6 +26,8 @@ export interface HighlightTurnDom {
   userElement: HTMLElement;
   assistantHost: HTMLElement;
   assistantRoot: HTMLElement;
+  /** Every content root in the reply, `assistantRoot` first; a highlight may live in any of them. */
+  assistantRoots: HTMLElement[];
 }
 
 export interface HighlightSelectionContext extends HighlightTurnDom {
@@ -95,17 +97,19 @@ function getAssistantMatches(root: HTMLElement, view: GeminiTurnView): HTMLEleme
     : getTopLevelMatches(root, getGeminiTurnSelectors('turn.assistantFallback', view));
 }
 
-function findAssistantRootForTarget(host: HTMLElement, target?: Node): HTMLElement {
+/** The reply's content roots in selector priority, then page order; the host when none match. */
+function listAssistantRoots(host: HTMLElement): HTMLElement[] {
+  const roots = new Set<HTMLElement>();
   for (const selector of ASSISTANT_CONTENT_SELECTORS) {
-    const candidates = Array.from(host.querySelectorAll<HTMLElement>(selector));
-    const candidate = candidates.find(
-      (element) =>
-        !element.closest(THOUGHTS_SELECTOR) &&
-        (!target || element === target || element.contains(target)),
-    );
-    if (candidate) return candidate;
+    host.querySelectorAll<HTMLElement>(selector).forEach((element) => {
+      if (!element.closest(THOUGHTS_SELECTOR)) roots.add(element);
+    });
   }
-  return host;
+  return roots.size > 0 ? Array.from(roots) : [host];
+}
+
+function findAssistantRootForTarget(host: HTMLElement, target: Node): HTMLElement {
+  return listAssistantRoots(host).find((root) => root === target || root.contains(target)) ?? host;
 }
 
 function getConversationTitle(users: HTMLElement[]): string | undefined {
@@ -142,11 +146,13 @@ function readHighlightTurns(view: GeminiTurnView): HighlightTurnDom[] {
     assistantIndex += 1;
 
     const turnId = makeTurnId(userElement, index);
+    const assistantRoots = listAssistantRoots(assistantHost);
     turns.push({
       turnId,
       userElement,
       assistantHost,
-      assistantRoot: findAssistantRootForTarget(assistantHost),
+      assistantRoot: assistantRoots[0],
+      assistantRoots,
     });
   });
 

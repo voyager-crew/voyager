@@ -122,10 +122,14 @@ export function startHighlightAction(options?: HighlightActionOptions): StopNati
     if (stopped) return;
     stopped = true;
     if (applyTimelineMarkers === setMarkers) applyTimelineMarkers = null;
-    browser.storage.onChanged.removeListener(onStorageChanged);
     unregister();
     manager.destroy();
     picker.hide();
     picker.unmount();
+    // Last: an extension update invalidates this context and the call can throw; the page
+    // cleanup above has already run.
+    try {
+      browser.storage.onChanged.removeListener(onStorageChanged);
+    } catch {}
   };
 }

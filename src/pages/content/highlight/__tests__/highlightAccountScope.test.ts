@@ -368,6 +368,36 @@ describe('highlight account and route identity', () => {
     expect(document.querySelectorAll('.gv-highlight-mark')).toHaveLength(1);
   });
 
+  it('loads the named account once the page shows its email after startup', async () => {
+    window.history.replaceState(null, '', '/app/a');
+    const anchor = anchorFor(installConversation());
+    const client = createScopedClient({
+      'email:a@example.com|gemini:conv:a': [makeRecord(anchor, { id: 'a-1' })],
+    });
+    await start(client).init();
+    expect(marksOf('a-1')).toHaveLength(0);
+
+    page.email = 'a@example.com';
+    document.querySelector('main')?.appendChild(document.createElement('span'));
+
+    await vi.waitFor(() => expect(marksOf('a-1')).toHaveLength(1));
+  });
+
+  it('keeps watching the page when the startup scope fails', async () => {
+    window.history.replaceState(null, '', '/app/a');
+    const anchor = anchorFor(installConversation());
+    const client = createScopedClient({
+      'email:a@example.com|gemini:conv:a': [makeRecord(anchor, { id: 'a-1' })],
+    });
+    resolveScope().mockRejectedValueOnce(new Error('storage unavailable'));
+    await start(client).init();
+
+    page.email = 'a@example.com';
+    document.querySelector('main')?.appendChild(document.createElement('span'));
+
+    await vi.waitFor(() => expect(marksOf('a-1')).toHaveLength(1));
+  });
+
   it('does not recreate the live region after destroy', async () => {
     window.history.replaceState(null, '', '/app/a');
     const response = installConversation();

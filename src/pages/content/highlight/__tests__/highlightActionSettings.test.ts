@@ -132,4 +132,18 @@ describe('highlight action sub-settings', () => {
     setHighlightTimelineMarkersEnabled(true);
     expect(setMarkers).not.toHaveBeenCalled();
   });
+  it('stop removes the action and its manager even when the extension context is gone', () => {
+    const destroy = vi.spyOn(HighlightManager.prototype, 'destroy');
+    stops.push(startSelectionToolbarHost());
+    const stop = startHighlightAction({});
+    selectAnswer();
+    vi.mocked(chrome.storage.onChanged.removeListener).mockImplementationOnce(() => {
+      throw new Error('Extension context invalidated.');
+    });
+
+    expect(stop).not.toThrow();
+
+    expect(destroy).toHaveBeenCalledOnce();
+    expect(document.querySelector('.gv-highlight-action')).toBeNull();
+  });
 });
