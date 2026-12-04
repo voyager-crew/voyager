@@ -60,6 +60,15 @@ export const CONTENT_PROOFS_LITERAL_EXCEPTIONS: readonly LocatorLiteralException
       'hasNativeItemRole treats original gem-menu-item tag/menuitem/menuitemradio roles as native picker identity evidence; a repaired locator cannot invent an actionable model row.',
   },
   {
+    file: 'src/pages/content/defaultModel/modelPickerReact.ts',
+    kind: 'proof',
+    values: {
+      '[data-test-id="prompt-input"][data-lexical-editor="true"]': 1,
+    },
+    reason:
+      'isReactPickerTrigger proves a model trigger belongs to the React composer by the Lexical prompt input in its own form (#1113); a repaired locator cannot move the trigger into Angular input areas.',
+  },
+  {
     file: 'src/pages/content/defaultModel/modelPickerSafety.ts',
     kind: 'proof',
     values: {

@@ -35,9 +35,11 @@ export const CONTENT_STYLES_LITERAL_EXCEPTIONS: readonly LocatorLiteralException
       'input-container': 1,
       'input-area-v2': 1,
       '.input-area': 1,
+      '[data-test-id="prompt-input"][data-lexical-editor="true"]': 1,
+      'form:has(#prompt-textarea,[data-composer-markdown])': 1,
     },
     reason:
-      'Complete packaged CSS sink (chat/edit width, fork controls, dormant Gems hider, auto-hide, sidebar width). Remote locator data is not allowed to rewrite CSS.',
+      'Complete packaged CSS sink (chat/edit width, fork controls, dormant Gems hider, auto-hide, sidebar width). Remote locator data is not allowed to rewrite CSS. The React composer rule (#1113) sizes the form holding the Lexical prompt input.',
   },
   {
     file: 'src/pages/content/fork/forkComposer.ts',
