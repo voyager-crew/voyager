@@ -246,6 +246,8 @@ bun run build:all      # Chrome + Firefox + Safari
 
 - **[DeepSeek Enhancer](https://github.com/dlshuangchenyue1210/DeepSeek-Enhancer)** - 受 Voyager 启发的 DeepSeek 网页版增强扩展，提供多级文件夹、聊天记录导出、公式复制、数据备份等功能。
 
+- **[Voyager Lite](https://github.com/Carleo10032/voyager-lite)** - 从 Voyager 提取的非官方精简版，专注于 ChatGPT、Claude、Gemini 和 Grok 上的对话时间线与背景特效。
+
 ---
 
 ## 📄 许可证

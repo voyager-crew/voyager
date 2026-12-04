@@ -1,7 +1,7 @@
 # Voyager threat model
 
 Voyager is a GPL-3.0 browser extension for AI conversation workspaces, including Gemini,
-AI Studio, Claude, ChatGPT and DeepSeek. It manages prompts, folders, stars and highlights,
+AI Studio, Claude, ChatGPT, DeepSeek, Kimi and Grok. It manages prompts, folders, stars and highlights,
 renders conversation content, exports data and optionally syncs selected data to the user's
 Google Drive or iCloud. The project does not operate a backend receiving conversation data.
 
