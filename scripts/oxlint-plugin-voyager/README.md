@@ -11,7 +11,7 @@ without a second lint command or disable comments.
 `src/**/*.tsx` paths, excluding `.test.ts(x)`, `.spec.ts(x)`, `__tests__/`, and
 `src/tests/`. A nested `src/` directory outside the repository root is not
 production source. `isTestCode` adds the shared helpers in `src/tests/` to the
-test scope. All five rules report errors in their respective scopes.
+test scope. Every rule reports errors in its scope.
 Collectors can also select `nodeTypes` in those options; the double-cast rule
 visits assertion nodes only, avoiding a second traversal of production ASTs.
 The existing test collectors still run at `Program:exit`.
@@ -39,6 +39,32 @@ The existing test collectors still run at `Program:exit`.
   `src/tests/`, and skips a file that declares a non-DOM
   `@vitest-environment` such as `node`. `navigator` stays allowed: it is
   configurable on jsdom's window.
+
+`production-rules.mjs` turns AGENTS.md rules into checks on production `src/`
+(tests in `production-rules.test.js`). Each resolves globals lexically, so a
+local binding of the same name is not flagged.
+
+- `no-full-page-reload`: `location.reload/assign/replace` and assignments to
+  `location` or `location.href`, through `window`, `document`, `globalThis` or
+  `self`. A full page load needs the owner's approval; then raise the allowance.
+- `no-unapproved-host-request`: global `fetch()` and `new XMLHttpRequest()` in
+  `src/pages/content/**` and `src/features/plugins/**`. Injected fetchers
+  (`this.fetch`, `deps.fetch`) are not flagged. A new host request needs the
+  owner's approval; then raise the allowance.
+- `no-raw-is-trusted`: `.isTrusted` outside `src/core/utils/userEvent.ts`; use
+  `isUserEvent` so tests can mock it.
+- `no-default-export`: `export default` and `export { x as default }`; `.d.ts`
+  files are exempt.
+- `gv-class-prefix`: literal classes passed to `classList.add/toggle` or
+  assigned to `className` in content and plugin code must start with `gv-`.
+  Toggling a host-owned class takes a suppression comment naming the host.
+- `no-html-sink`: assignments to `innerHTML`/`outerHTML`, `insertAdjacentHTML`,
+  `createContextualFragment`, global `document.write/writeln`, and
+  `parseFromString` unless its type is a literal XML or SVG type, in
+  `src/features/plugins/{runtime,verbs,manifest,sites,remote,builtin}/**`.
+  Plugin code builds DOM with `createElement` and `textContent` (remote
+  DECISIONS C2). The baselined hits are Mermaid and WaveDrom SVG output, the
+  Claude usage icon and two test fixtures.
 
 ## Baseline ratchet
 

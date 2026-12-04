@@ -17,7 +17,7 @@ Check `git status --short --branch -uall` and inspect Safari Settings > Develope
 
 ## Default: temporary extension
 
-1. Run `bun run build:safari`. This builds `dist_safari` and verifies Safari resource wiring.
+1. Run `bun run build:safari`.
 2. In Safari Settings > Developer > Temporary Extensions, click Voyager's **Reload**. If absent, choose **Add Temporary Extension…** and select `dist_safari`.
 3. Reload the target Gemini, AI Studio, ChatGPT, or Claude tab once to load the current content script.
 4. Open the Voyager popup and test the changed behavior.
@@ -36,13 +36,7 @@ Safari removes temporary extensions after 24 hours or when Safari quits. Re-add 
 
 ## Evidence and completion
 
-Report the highest tier actually proven:
-
-1. **Build:** `bun run build:safari` passes.
-2. **Artifact:** expected JS/CSS/resources exist in `dist_safari` and the Xcode bundle wiring check passes.
-3. **Loaded:** Safari shows the intended temporary or containing-app extension enabled once, without an unexpected duplicate.
-4. **Live behavior:** the popup/page visibly shows the changed UI or behavior after reloading the target tab.
-5. **State safety:** pre-existing cards/settings remain visible. A missing card is not evidence of successful loading.
+Report the highest tier actually proven, as defined in [browser-testing.md](../voyager-contribute/references/browser-testing.md) (`Build`, `Loaded`, `Live`). In Safari, `Loaded` means the intended temporary or containing-app extension is enabled once with no unexpected duplicate, and `Live` includes state safety: pre-existing cards and settings remain visible. A missing card is not evidence of successful loading.
 
 Inspect the reloaded popup for popup changes; reload the website for content-script changes; close and reopen the popup for background/native changes. Claim the latest build is loaded only after checking live behavior or a build-specific visible marker in Safari. A marker alone does not prove the changed behavior; report any unverified behavior or state safety.
 

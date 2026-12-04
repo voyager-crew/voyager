@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Rules live in commitlint.config.cjs. CI checks the PR title, which becomes the
+# squash-merge header, with the same config (.github/workflows/pr-title.yml).
+if ! command -v bun >/dev/null 2>&1; then
+  echo "bun is required to check the commit message." >&2
+  exit 1
+fi
+
+exec bun x --no-install commitlint --edit "$1"

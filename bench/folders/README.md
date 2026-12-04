@@ -47,7 +47,7 @@ its default macOS or Linux location. Set `NODE_BIN` to choose the node binary.
     on its predecessor, `FolderTreeView`.
   - **Floating panel:** `mountFloatingPanel`. The AI Studio sidebar uses the same shared
     `FolderTree`, so these numbers cover it too.
-  - **ChatGPT:** `ChatGptFolderSection`, `openFolderPicker`, and `ChatGptHideFiled` (its
+  - **ChatGPT:** `ChatGptFolderSection`, `openFolderPicker`, and `SidebarHideFiled` (its
     `data-gv-chatgpt-filed` row-marker pass and the constant rule).
   - **Selection:** a long-press enters multi-select, then each click on a row link toggles a row.
   - **Search:** typing `p`, `pr`, `pro`, `proj`, then clearing. The cost is reported per

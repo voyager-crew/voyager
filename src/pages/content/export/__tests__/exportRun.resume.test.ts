@@ -80,3 +80,30 @@ describe('a resumed export switched off while the page is still loading', () => 
     },
   );
 });
+
+describe('a resumed export that clicks the top turn', () => {
+  it('stores the next attempt before the click, which may reload the page', async () => {
+    vi.useFakeTimers();
+    try {
+      storeReloadedRun();
+      const top = document.createElement('div');
+      top.className = 'u';
+      top.scrollIntoView = vi.fn();
+      document.body.appendChild(top);
+      const runner = createExportRunner({ site: historySite() });
+      let storedAtClick: unknown = null;
+      vi.spyOn(top, 'click').mockImplementation(() => {
+        storedAtClick = JSON.parse(sessionStorage.getItem(PENDING_EXPORT_SESSION_KEY) ?? 'null');
+        runner.cancel();
+      });
+
+      const resuming = runner.resumePending(new AbortController().signal);
+      await vi.advanceTimersByTimeAsync(15_000);
+      await resuming;
+
+      expect(storedAtClick).toMatchObject({ attempt: 2 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -94,6 +94,67 @@
       "src/pages/content/watermarkNativeNotice/index.ts": 1,
       "src/pages/content/wavedrom/renderer.ts": 2
     },
-    "voyager/no-unforgeable-global-stub": {}
+    "voyager/no-unforgeable-global-stub": {},
+    "voyager/gv-class-prefix": {
+      "src/features/plugins/verbs/codeBlockDiagram.ts": 3,
+      "src/features/plugins/verbs/copyButton/button.ts": 1,
+      "src/features/plugins/verbs/folders/folderPicker.ts": 10,
+      "src/features/plugins/verbs/folders/newChatChip.ts": 2,
+      "src/features/plugins/verbs/tableCopy/toolbar.ts": 1,
+      "src/pages/content/canvasExport/menuInjection.ts": 2,
+      "src/pages/content/chartFullscreen.ts": 2,
+      "src/pages/content/chatInput/vimDomEditor.ts": 3,
+      "src/pages/content/coachmark/index.ts": 3,
+      "src/pages/content/createMode/replyControl.ts": 3,
+      "src/pages/content/deepResearch/menuButton.ts": 3,
+      "src/pages/content/defaultModel/defaultStarView.ts": 3,
+      "src/pages/content/folder/FolderFeedback.ts": 1,
+      "src/pages/content/folder/aistudioLibraryDropZone.ts": 1,
+      "src/pages/content/folder/aistudioLibrarySelection.ts": 1,
+      "src/pages/content/folder/folderDialogViews.ts": 3,
+      "src/pages/content/folder/folderHeader/folderHeader.ts": 1,
+      "src/pages/content/folder/folderSettings/folderSettings.ts": 3,
+      "src/pages/content/folder/sidebarActivityList.ts": 1,
+      "src/pages/content/folder/sidebarHeader.ts": 1,
+      "src/pages/content/prompt/promptEditForm.ts": 2,
+      "src/pages/content/prompt/promptListView.ts": 2,
+      "src/pages/content/prompt/promptPanelPlacement.ts": 1,
+      "src/pages/content/prompt/savedLibraryView.ts": 1,
+      "src/pages/content/shared/nativeMenuItemTemplate.ts": 1,
+      "src/pages/content/timeline/rulerTimelineCoachmark.ts": 2
+    },
+    "voyager/no-unapproved-host-request": {
+      "src/features/plugins/builtin/chatgptLocalBridge/ops/generatedImages.ts": 1,
+      "src/features/plugins/builtin/claudeUsage/index.ts": 3,
+      "src/features/plugins/remote/hostCatalogRefresh.ts": 1,
+      "src/pages/content/chatGptJump/account.ts": 1,
+      "src/pages/content/contextSync/capture.ts": 3,
+      "src/pages/content/deepResearch/figureFrameResponder.ts": 1,
+      "src/pages/content/export/adapter/chatgptHistoryApi.ts": 2,
+      "src/pages/content/export/sites/grokConversation.ts": 1,
+      "src/pages/content/fork/forkIndicators.ts": 1,
+      "src/pages/content/prompt/promptVersionBadge.ts": 1
+    },
+    "voyager/no-full-page-reload": {
+      "src/features/plugins/builtin/chatgptTemporaryHandoff/handoff.ts": 1,
+      "src/features/plugins/builtin/claudeUsage/index.ts": 2,
+      "src/pages/background/refreshPromptCard.ts": 1,
+      "src/pages/content/batchDelete/geminiSelection.ts": 1,
+      "src/pages/content/export/sidebarConversationNavigation.ts": 1,
+      "src/pages/content/folder/aistudioLibrarySelection.ts": 1,
+      "src/pages/content/scriptedGuard/index.ts": 1
+    },
+    "voyager/no-default-export": {
+      "src/pages/content/prompt/index.ts": 1,
+      "src/pages/popup/Popup.tsx": 1,
+      "src/pages/popup/components/WidthSlider.tsx": 1
+    },
+    "voyager/no-html-sink": {
+      "src/features/plugins/builtin/claudeUsage/usagePill.ts": 1,
+      "src/features/plugins/runtime/PluginHost.testHarness.ts": 1,
+      "src/features/plugins/verbs/catalogConsumerFixture.ts": 1,
+      "src/features/plugins/verbs/mermaid/index.ts": 2,
+      "src/features/plugins/verbs/wavedrom/index.ts": 1
+    }
   }
 }

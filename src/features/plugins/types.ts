@@ -340,9 +340,10 @@ export interface PluginRequirements {
   /** Semantic selector keys the plugin expects the site adapter to define. */
   readonly semantic?: readonly string[];
   /**
-   * Device classes the plugin runs on. Absent means `["desktop"]`: a phone
-   * reports `needs-form-factor` until a plugin adds `"mobile"`. A build that
-   * predates the key ignores it and runs the plugin as it always did.
+   * Device classes the plugin runs on. Absent means both
+   * (`DEFAULT_PLUGIN_FORM_FACTORS`); `["desktop"]` makes a phone report
+   * `needs-form-factor`. A build that predates the key ignores it and runs the
+   * plugin as it always did.
    */
   readonly formFactors?: readonly FormFactor[];
 }

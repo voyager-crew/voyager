@@ -4,6 +4,12 @@
  * data. Bun scripts and the published CLI load every `contract.ts` without the
  * DOM or the implementations; one that imports anything else would drag
  * content-script code into them.
+ *
+ * `publishedPrimitives.json` lists every primitive that has a params baseline,
+ * `next` drafts included, so deleting a primitive's folder (and with it the
+ * baseline the D9 checks in contracts.test.ts read) fails here until the ledger
+ * entry goes too. Add the name when you write the baseline; removing a name
+ * retires a primitive that plugins may still call, so do it only on purpose.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -48,6 +54,16 @@ describe('verbs/<name>/ primitive folders', () => {
       expect(name).toMatch(PRIMITIVE_NAME_PATTERN);
     },
   );
+
+  it('the published-primitive ledger names exactly the primitive folders', () => {
+    const ledger: unknown = JSON.parse(
+      readFileSync(join(verbsDir, 'publishedPrimitives.json'), 'utf8'),
+    );
+    expect(
+      ledger,
+      'verbs/publishedPrimitives.json: add a new primitive; never drop a published one',
+    ).toEqual(primitiveFolders);
+  });
 
   it('every folder is a contract named after it', () => {
     expect(PRIMITIVE_CONTRACTS.map((contract) => contract.name)).toEqual(primitiveFolders);

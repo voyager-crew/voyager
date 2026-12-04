@@ -201,6 +201,7 @@ export function useCloudSyncSettings(sourceTabId?: number) {
   }, []);
 
   const handleDeleteICloudBackup = useCallback(async () => {
+    // oxlint-disable-next-line no-alert -- predates the rule; move to askConfirm with a popup check
     if (!window.confirm(t('syncDeleteICloudConfirm'))) return;
 
     setStatusMessage(null);

@@ -13,7 +13,7 @@ A test earns its place by the **regression** it catches: it fails on a plausible
   - _Unreachable_: covers code no build runs. Delete the code, and its tests go with it.
   - _Vacuous_: cannot fail, such as asserting that a selector the code no longer uses is never queried, or checking a value a mock fixed.
 - **Bug fixes**: add a regression test only when coverage has a genuine gap; otherwise extend or rely on the existing test. Name it after the symptom, and put a one-line why-comment at the code that prevents the bug. A test added by a `fix(...)` commit stays unless another case catches the same regression.
-- **Time**: drive time with fake timers or await the event the code emits. Virtual time is cheap but the DOM work it triggers is not, so a long wait is one clock jump plus a short window, not a scan of every tick. Lint flags real sleeps, per-test timeouts and unlinked skips.
+- **Time**: drive time with fake timers or await the event the code emits. Virtual time is cheap but the DOM work it triggers is not, so a long wait is one clock jump plus a short window, not a scan of every tick.
 - **Worker state**: under `vmThreads` the files in a worker share Node's built-ins, their prototypes and `process.env`, so a change left there reaches later files. Tests undo it (`vi.unstubAllEnvs()`, restored spies); a global the test realm lacks goes in `src/tests/vmRealm.ts`, on the realm's own global.
 - **Deleting tests**: judge each case by the regression it catches. A category (timers, DOM, mocks, long, slow) is never the reason.
 - **Moving code**: when a responsibility is extracted, its valuable regression assertions move with it. Prose, formatting and other reversible changes without a behavior change need no new tests.
@@ -26,7 +26,7 @@ An `as` tells the compiler to stop checking; nothing checks at runtime. Prefer c
 - **Type guards** verify everything their name claims. A guard named `isX` that checks less hides the bug behind a safe-sounding name.
 - **Variants**: mutually exclusive states are a discriminated union on a literal tag, never a bag of optional fields. Async phases use `startMachine`.
 - **Literal tables** use `satisfies`, which checks without widening. A `switch` over a union ends with `default: { const _exhaustive: never = value; }` so a new variant fails to compile.
-- **Elsewhere**: in new code, ask for narrowing when a guard, `instanceof` or a generic (`querySelector<HTMLElement>`) expresses the same thing. `as const`, a cast after validation, and test fixtures are fine; `any` is a finding. Lint flags casts through `unknown`.
+- **Elsewhere**: in new code, ask for narrowing when a guard, `instanceof` or a generic (`querySelector<HTMLElement>`) expresses the same thing. `as const`, a cast after validation, and test fixtures are fine; `any` is a finding.
 
 ## Structure
 

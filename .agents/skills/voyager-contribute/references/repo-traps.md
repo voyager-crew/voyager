@@ -1,44 +1,44 @@
 # Repository-Specific Traps
 
-Every item below cost a real contributor at least one review round (source PR in parentheses). CI catches none of them — read this before writing code, not after review.
+Each item cost a contributor at least one review round (source PR in parentheses). Tests catch only the theme-marker and static-permission cases; review catches the rest.
 
 ## Git and PR mechanics
 
-- **This repository squash-merges.** After your PR merges, your local branch will show as unmerged or conflicting — that is normal. Delete it and branch fresh from `main`; never re-open a PR from the old branch (#867 was closed as a self-duplicate created exactly this way).
-- **The PR title becomes the squash commit header.** Title it `type(scope): imperative summary` — never the branch name or "Fixes #N" (#859, #865, #867).
-- **Check `git diff origin/main --stat` (or whichever remote tracks the base repository's `main`) before opening the PR** so unrelated churn (assets, lockfiles) never rides along (#865 accidentally wiped `sponsors.svg`).
-- **`@codex review` triggers the automated review** (bare `@codex` does nothing). Trigger it once per new head, re-trigger after any rebase/force-push, and don't re-trigger while a run is pending (#854). The human reviewer finalizes only after Codex has covered the exact current head SHA.
+- **This repository squash-merges.** A merged branch later looks unmerged or conflicting. Delete it and branch fresh from `main`; a PR reopened from the old branch is a self-duplicate (#867).
+- **The PR title becomes the squash header**, and the `PR Title` check runs it through commitlint. Never the branch name or "Fixes #N" (#859, #865, #867).
+- **Run `git diff origin/main --stat` before opening the PR** so unrelated churn (assets, lockfiles) stays out (#865 wiped `sponsors.svg`).
+- **`@codex review` triggers the automated review**; bare `@codex` does nothing. Trigger once per new head, again after a rebase or force-push, never while a run is pending (#854). The human reviewer finalizes only after Codex has covered the current head SHA.
 
 ## Reuse the sibling precedent
 
-Grep for the existing primitive before writing parallel logic — reviewers treat a one-off reimplementation of an existing behavior as a defect:
+Reviewers treat a one-off reimplementation of an existing behavior as a defect. Grep first:
 
-- Send/keyboard handling: reuse the `sendBehavior` detector — it already handles localized labels (发送/送信/enviar) and icon-only buttons, and respects the `gvCtrlEnterSend` setting. An English-only selector or unconditional Enter handler will be rejected (#854).
-- Text insertion: `chatInput` has multiline-aware insertion; a bare `createTextNode` path flattens multiline prompt bodies (#854).
-- Export CSS: extend a shared style builder (see `buildKatexExportStyles`) instead of pasting CSS into a second export service (#847).
-- Export DOM walking: `DOMContentExtractor` must use ONE shared DOM-order traversal helper — Gemini nests arbitrary `section`/`div`/`response-element` layers, and any second code path will miss one (#847 spent 4+ rounds on this).
-- Body-level popovers, global listeners, overlays: copy an existing `gv-pm-*` integration (close-outside handlers, teardown, theme overrides).
+- Send/keyboard handling: the `sendBehavior` detector already handles localized labels (发送/送信/enviar), icon-only buttons and the `gvCtrlEnterSend` setting. An English-only selector or unconditional Enter handler is rejected (#854).
+- Text insertion: `chatInput` inserts multiline text correctly; a bare `createTextNode` flattens prompt bodies (#854).
+- Export CSS: extend a shared builder such as `buildKatexExportStyles` rather than paste CSS into a second export service (#847).
+- Export DOM walking: `DOMContentExtractor` uses one shared DOM-order traversal. Gemini nests arbitrary `section`/`div`/`response-element` layers and a second path misses one (#847 took 4+ rounds).
+- Body-level popovers, global listeners, overlays: copy an existing `gv-pm-*` integration (close-outside handling, teardown, theme overrides).
 
-## New-site features go through the plugin system
+## Plugins and platforms
 
-- Adding support for a new site (ChatGPT, Claude, …) goes through the plugin system: declarative CSS+JSON plugins belong in the bundled catalog (`src/features/plugins/catalog/` via `BundledCatalogPluginSource`); only native-function plugins that genuinely need JS go in `src/features/plugins/builtin/` with optional host permission, dynamic content-script registration, and a `start`/`stop` lifecycle with teardown. Plugins start disabled unless an approved default lists them in `DEFAULT_ENABLED_PLUGIN_IDS` (`storage/pluginDefaults.ts`; today only the bundled catalog plugin `voyager.chatgpt-folders`), and even then the content script runs only on origins the user granted.
-- `builtin/` also holds the packaged Gemini / AI Studio official plugins (`gemini*Manifest.ts`, `aistudio*Manifest.ts`). Those are not new-site plugins: their switch is the old sync setting (`storage/legacySettingBindings.ts`), so their default is that binding's reading of a missing key (usually the native feature's old default), and they run only where the content script admits them. Follow `create-voyager-plugin`'s "Convert a native Gemini or AI Studio feature" for them. Never add static `content_scripts` or required `host_permissions` to `manifest*.json` — manifest permission escalation without prior Issue approval is a hard stop (#865).
+- A new site goes through the plugin system (`create-voyager-plugin`): its access is an optional grant and its content script registers dynamically. Plugins start disabled unless an approved default lists them in `DEFAULT_ENABLED_PLUGIN_IDS` (`storage/pluginDefaults.ts`). Manifest permission escalation without prior issue approval is a hard stop (#865).
+- Packaged Gemini/AI Studio official plugins keep the old sync setting as their switch; follow `create-voyager-plugin`'s native migration for them.
 - Platform registries are additive: never delete or narrow another platform's adapter or tests to make room for yours (#865).
-- Any storage-toggled feature needs a full lifecycle — working start AND destroy at page load and on runtime toggle. Hiding the UI is not disabling the feature (#854).
+- A storage-toggled feature needs a working start and destroy, at page load and on a runtime toggle. Hiding the UI is not disabling the feature (#854).
 
 ## Docs and locale mirrors
 
-- "The docs" are 20+ surfaces: the main `README.md`, nine `.github/README_*.md` locale mirrors, ten `docs/<locale>/` trees, and `docs/public/llms*.txt`. The green `i18n` CI check compares `src/locales/*/messages.json` keys and primitive/panel message fragment keys — it covers none of these (#874, #853).
-- Never delete a published docs route — there is no redirect layer, so replace retired pages with a localized notice at the original URL (#874).
+- "The docs" are 20+ surfaces: `README.md`, nine `.github/README_*.md` mirrors, ten `docs/<locale>/` trees and `docs/public/llms*.txt`. The `i18n` check covers only extension message keys, none of these (#874, #853).
+- Never delete a published docs route; there is no redirect layer, so leave a localized notice at the original URL (#874).
 
 ## Theme and data correctness
 
-- Host theme markers (`.theme-host.dark-theme`, `body.dark`, `html.dark`, …) belong only in each `site.json` `theme` descriptor; `src/pages/content/platformTheme/scheme.ts` reads it and stamps `html[data-gv-scheme]`. Voyager CSS keys off `html[data-gv-scheme='dark' | 'light']` and JS uses `getScheme()` / `subscribeScheme()`; `contentStyleTheme.test.ts` rejects host markers in CSS. Test theme logic against the descriptor with conflicting markers, not single signals (#859).
-- Theme the whole export artifact consistently — a dark diagram on a forced-white document is not dark-mode support (#847).
-- Gemini conversation IDs are namespaced (`gemini:conv:<id>`); shared code that handles raw IDs silently orphans existing starred/bookmark data (#865). Preserve `/u/<index>/...` account scope in every constructed route.
-- Prompt/folder data has multiple merge entry points (`utils/merge.ts` plus page-level Drive merges); route data-shape changes through one shared merge helper, and never drop or rename existing user records on conflict (#854).
+- Test theme logic against a `site.json` `theme` descriptor with conflicting markers, not single signals (#859).
+- Theme the whole export artifact; a dark diagram on a forced-white document is not dark-mode support (#847).
+- Gemini conversation IDs are namespaced (`gemini:conv:<id>`); shared code that handles raw IDs orphans existing starred and bookmark data (#865).
+- Prompt and folder data have several merge entry points (`utils/merge.ts` plus page-level Drive merges). Route a data-shape change through one shared merge helper, and keep every existing user record on conflict (#854).
 
 ## Scope discipline
 
-- The reviewer diffs your behavior against the Issue's confirmed scope and blocks deviations in either direction. When an edge case tempts you to change a product constraint (e.g. enforce name uniqueness), ask in the Issue first (#854); state non-goals explicitly in the PR description.
-- Trivially verifiable one-line fixes may go straight to PR (#876). Features require explicit maintainer approval of the approach, in the Issue or a direct instruction in the current task; assignment alone is not approval (#865).
+- The reviewer diffs behavior against the issue's confirmed scope and blocks deviations in either direction. When an edge case tempts you to change a product constraint (such as enforcing name uniqueness), ask in the issue first (#854) and state non-goals in the PR.
+- Trivially verifiable one-line fixes may go straight to a PR (#876).

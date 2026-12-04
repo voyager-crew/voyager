@@ -28,6 +28,17 @@
     "voyager/no-double-cast": "error",
     // Test files and src/tests/; scoped by the rule itself, like no-double-cast.
     "voyager/no-unforgeable-global-stub": "error",
+    // Production src/**; the last two are scoped to src/pages/content/** and
+    // src/features/plugins/** by the rules themselves.
+    "voyager/no-full-page-reload": "error",
+    "voyager/no-raw-is-trusted": "error",
+    "voyager/no-default-export": "error",
+    "voyager/no-unapproved-host-request": "error",
+    "voyager/gv-class-prefix": "error",
+    // Production src/features/plugins/{runtime,verbs,manifest,sites,remote,builtin}/**.
+    "voyager/no-html-sink": "error",
+    // Confirmations go through askConfirm (src/core/ui/confirm.ts).
+    "no-alert": "error",
     "react/rules-of-hooks": "error",
     // Deliberately left below the category. The React team ships this one as a
     // warning because it cannot see through refs or stable dispatch identities,

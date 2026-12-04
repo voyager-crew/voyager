@@ -1,4 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
@@ -96,5 +99,47 @@ describe('PR intake job routing', () => {
 
   it('does not run the intake policy in another repository', () => {
     expect(shouldRun({ repository: 'someone/voyager', event: { action: 'opened' } })).toBe(false);
+  });
+});
+
+describe('commit message lint', () => {
+  function runHook(message) {
+    const dir = mkdtempSync(join(tmpdir(), 'voyager-commit-msg-'));
+    try {
+      const file = join(dir, 'COMMIT_EDITMSG');
+      writeFileSync(file, message);
+      return spawnSync('.githooks/commit-msg', [file], { encoding: 'utf8' }).status;
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('accepts a house-style commit with a linked issue and attribution footer', () => {
+    const message = [
+      'fix(timeline): keep jumps stable on chatgpt',
+      '',
+      'The prose may run long: a colon here is not a footer.',
+      '',
+      'Fixes #1136',
+      '',
+      'Co-Authored-By: Claude <noreply@anthropic.com>',
+      '',
+    ].join('\n');
+    expect(runHook(message)).toBe(0);
+  });
+
+  it.each([
+    'Update stuff\n',
+    'fix(Timeline): capitalised scope\n',
+    'feature(timeline): unknown type\n',
+    `fix(timeline): ${'x'.repeat(90)}\n`,
+  ])('rejects %j', (message) => {
+    expect(runHook(message)).toBe(1);
+  });
+
+  it('rechecks the PR title when it is edited, since it becomes the squash header', () => {
+    const workflow = readFileSync('.github/workflows/pr-title.yml', 'utf8');
+    expect(workflow).toMatch(/types: \[[^\]]*\bedited\b[^\]]*\]/);
+    expect(workflow).toContain('commitlint');
   });
 });

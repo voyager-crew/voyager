@@ -1,3 +1,10 @@
+/**
+ * Hands the Voyager panel frame its one-time secret. The host page shares this content script's
+ * DOM and can create extension-page iframes of its own, so nothing it can see (URL, hash,
+ * attribute, window message) carries authority. The secret goes only to the `contentWindow` of the
+ * frame this shell created, at the extension origin, and the background redeems it once, for the
+ * issuing tab and frame. Removing, replacing or re-pointing that frame revokes it.
+ */
 import { isUserEvent } from '@/core/utils/userEvent';
 import {
   PANEL_BOOTSTRAP_KIND,

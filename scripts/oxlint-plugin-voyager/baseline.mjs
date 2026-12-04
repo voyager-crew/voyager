@@ -8,6 +8,12 @@ export const RULE_IDS = [
   'voyager/no-unlinked-skip',
   'voyager/no-double-cast',
   'voyager/no-unforgeable-global-stub',
+  'voyager/no-full-page-reload',
+  'voyager/no-unapproved-host-request',
+  'voyager/no-raw-is-trusted',
+  'voyager/no-default-export',
+  'voyager/gv-class-prefix',
+  'voyager/no-html-sink',
 ];
 const pluginDirectory = path.dirname(fileURLToPath(import.meta.url));
 export const REPOSITORY_ROOT = realpathSync(path.resolve(pluginDirectory, '../..'));

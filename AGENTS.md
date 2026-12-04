@@ -1,91 +1,40 @@
 # AGENTS.md — Voyager
 
-## Execution
+Mechanical rules live in checks that report themselves: `bun run lint:check` (oxlint plus `scripts/oxlint-plugin-voyager`), `typecheck`, `i18n:check`, `filesize:check`, `plugin:check`, `selectors:check`, commitlint and the pre-commit size hook. This file holds only what they cannot catch.
 
-- Follow current user requirements over repository or skill guidance, within the host's instruction hierarchy. Reuse existing approval. If a document requires a pause, cite the exact instruction and explain why it applies; finish independent authorized work first.
-- Check `git status --short --branch -uall` before editing. Preserve unrelated work; recheck status and HEAD before committing or pushing.
-- Give each file one editor and verify delegated findings before reporting them.
+## Working in this repo
 
-## Read the relevant context
+- Worktrees share the checkout: run `git status --short --branch -uall` before editing, preserve work that is not yours, and recheck status and HEAD before committing or pushing. One editor per file; verify a delegate's findings before reporting them.
+- Read the matching file before editing; not every client auto-loads `.claude/rules/`:
 
-Read matching rules before editing; do not assume the client auto-loaded `.claude/rules/`.
-
-| Change                                                                   | Required context                                                                                                                            |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/**/*.ts`, `src/**/*.tsx`                                            | [.claude/rules/typescript.md](.claude/rules/typescript.md)                                                                                  |
-| `src/pages/content/**`, `src/styles/contentStyle/**`                     | [.claude/rules/content-scripts.md](.claude/rules/content-scripts.md)                                                                        |
-| `src/locales/**`                                                         | [.claude/rules/i18n.md](.claude/rules/i18n.md)                                                                                              |
-| Storage, backup, account isolation, Drive sync, folder or export modules | [.claude/rules/high-complexity.md](.claude/rules/high-complexity.md), full-file reads and full-suite verification for behavior/data changes |
-| `src/pages/content/changelog/notes/**` (release notes)                   | [.agents/skills/release/references/changelog.md](.agents/skills/release/references/changelog.md), including its opening quote               |
-| Contribution or release                                                  | [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md); matching workflows in [.agents/skills/](.agents/skills/)                                |
-| `src/features/plugins/catalog/**`, `verbs/**` or `sites/**`              | [.agents/skills/create-voyager-plugin/SKILL.md](.agents/skills/create-voyager-plugin/SKILL.md)                                              |
-| `docs/**/guide/**` (guide pages in every locale)                         | [.agents/skills/writing-docs/SKILL.md](.agents/skills/writing-docs/SKILL.md)                                                                |
-| Reviewing a diff; writing or deleting tests                              | [CODING_STANDARDS.md](CODING_STANDARDS.md)                                                                                                  |
-
-Use `package.json`, build configs, manifests and CI to verify command names and current wiring. Keep `CLAUDE.md` as a pointer here.
+| Change                                                          | Read                                    |
+| --------------------------------------------------------------- | --------------------------------------- |
+| `src/**/*.ts(x)`                                                | `.claude/rules/typescript.md`           |
+| `src/pages/content/**`, `src/styles/contentStyle/**`            | `.claude/rules/content-scripts.md`      |
+| `src/locales/**`, message fragments                             | `.claude/rules/i18n.md`                 |
+| Storage, backup, account isolation, Drive sync, folders, export | `.claude/rules/high-complexity.md`      |
+| Reviewing a diff; writing or deleting tests                     | `CODING_STANDARDS.md`                   |
+| Plugins, sites, primitives, docs guides, releases               | the matching skill in `.agents/skills/` |
 
 ## Protected behavior
 
-- Preserve user data and serialized formats, especially localStorage. Legacy keys and cleanup paths may serve migrations. Scope page-derived state, caches, backups and delayed work to the applicable platform/account; preserve `/u/<index>/` routes.
-- Generate `dist_*` through build scripts; never edit them directly. Never commit `.env` or secrets.
-- Never grant a page or feature direct `<all_urls>` permission without explicit user approval.
-- Gemini conversation navigation uses native in-app links first, then History API/router events. Full reloads (`location.assign`, `location.href`, `location.reload`) require explicit user acceptance for normal session navigation.
-- Voyager reads a host's conversation data from the requests the host page sends itself, and any new request Voyager sends to a host's endpoints for the user needs explicit user approval first; the approved ones are ChatGPT's session, account and conversation reads, Claude's usage read, Grok's conversation read and the Gemini fork-link check.
-- Popup Material Symbols use bundled `public/fonts/` assets. Check new glyphs locally or update the bundle; do not introduce a remote Google Fonts URL.
-- Every local `xcodebuild` uses `-derivedDataPath .build/safari-native-test-derived -clonedSourcePackagesDirPath .build/sparkle-source-packages`. Only CI uses `.build/ci-xcode-derived`. `bun run clean:build` reclaims derived data while retaining the SPM cache.
+- Preserve user data and serialized formats, especially localStorage; legacy keys and cleanup paths may serve migrations. Scope page-derived state, caches, backups and delayed work to its platform and account; keep `/u/<index>/` routes.
+- No page or feature gets direct `<all_urls>` access without the owner's explicit approval.
+- Full page loads and new requests to a host site's endpoints need the owner's explicit approval; lint flags both, and the approval is recorded by raising the file's allowance in `scripts/oxlint-plugin-voyager/baseline.json`.
 
 ## Where changes belong
 
-- **Shared services and storage**: `src/core/services/`; `StorageKeys` in the domain groups of `src/core/types/storageKeys/` (re-exported from `src/core/types/common.ts`); sync-backed settings also need defaults in `src/core/services/settingsBackupDefaults.ts` (other keys a policy in `settingsBackupPolicies.ts`) and migrations in `SettingsBackupService.ts`
-- **Feature logic and UI**: `src/features/*/services/` or hooks; functional React UI. Content modules in `src/pages/content/` remain self-contained
-- **Folders**: Schema: `src/core/types/folder.ts`; content `types.ts` re-exports it and owns drag data. Logic: `src/features/folder/`; host/UI: `src/pages/content/folder/`
-- **Timeline and highlights**: [Owner map and lifecycle boundaries](src/pages/content/timeline/README.md); start with the owner of the behavior before editing a manager
-- **Popup settings and shortcuts**: `src/pages/popup/Popup.tsx` and its `components/`; official plugin rows in `src/pages/popup/officialPlugins/`; shortcuts use `src/core/services/KeyboardShortcutService.ts`, related types and `components/KeyboardShortcutSettings.tsx`
-- **Cloud sync**: `src/core/services/GoogleDriveSyncService.ts`
-- **Translations**: `src/locales/*/messages.json`: all 10 locales for new/removed user-facing keys
-- **Content styles**: Shared/static CSS in `src/styles/contentStyle/` (parts of the shipped `contentStyle.css`); computed feature CSS stays local, uses `gv-` prefixes and has teardown
-- **Confirmations and toasts**: `askConfirm` (`src/core/ui/confirm.ts`) and `createToaster` (`src/core/ui/toast/toaster.ts`)
-- **Coachmarks**: Read [coachmark authoring and tour behavior](src/pages/content/coachmark/README.md) when adding or changing a guide or its lifecycle
-- **Plugins**: Read [plugin architecture and distribution](src/features/plugins/README.md) when changing sources, catalog loading, or native plugin wiring. Host-page data that must update without a release travels in the catalog host files ([`remote/`](src/features/plugins/remote/README.md)), the only online channel
-- **Plugin options**: declare each option once, as a manifest setting with a value binding, so the popup, the options page and the in-page Voyager panel all render it and follow each other; a runtime that holds the value gets `updateSettings`. A popup `panel` shows in the popup only, so it holds just what no manifest can declare ([control table](src/pages/popup/officialPlugins/README.md#declaring-a-rows-controls))
-- **Native feature lifecycle**: Contract in `src/pages/content/featureLifecycle.ts`; register a module that returns a stop in `nativeFeatures.ts` and start it from there; `__tests__/nativeFeatureLifecycle.test.ts` covers it. A feature listed in `src/features/plugins/sites/featureOwners.ts` runs only as its official plugin, admitted at its original start point. Input services that must exist before `PluginHost`, such as the page send-key coordinator, start from `src/pages/content/inputStartup.ts`
-
-Use `StorageService` where suitable; established direct `chrome.storage`/`browser.storage` paths remain valid for content scripts, popup settings, bulk operations and listeners.
-
-## Keep changes incremental
-
-- Implement the minimum requested behavior. Keep independent options separate; inspect existing data structures and sibling implementations before adding abstractions.
-- Before deletion, trace production entry points, callers and regression guards. Distinguish retired implementations from compatibility cleanup. Remove tests that exist solely for deleted, unreachable code.
-- A feature with phases that an async result can outlive (a request a toggle can cancel, a wait the page can leave) runs on `startMachine` (`src/features/plugins/runtime/stateMachine.ts`): states as a union, a pure `transition`, effects owned per state. It replaces hand-written flags, generation counters and promise guards; orthogonal axes stay separate machines or plain state ([plan](.github/docs/STATE_MACHINE_PLAN.md)).
-- Keep listener, observer and timer cleanup beside setup. Sidebar remount, account change and full teardown have different lifetimes; preserve the appropriate state across each.
-- For visual changes, state the expected result and verify alignment, spacing and behavior in light/dark themes, including external resource dependencies.
-- New code goes in a new file: `bun run filesize:check` blocks growing a `src` file past 1000 lines (`filesize:update` after shrinking one), and the pre-commit hook blocks any staged file over 5,000 tokens, so split an oversized file before editing it.
+- Feature logic in `src/features/*/services/` or hooks; content modules in `src/pages/content/` stay self-contained. Shared services and storage in `src/core/services/`; storage keys in `src/core/types/storageKeys/` (the backup test classifies each).
+- Timeline and highlights: start from the owner map in `src/pages/content/timeline/README.md`. Plugins: `src/features/plugins/README.md`; host data that must update without a release travels only in the catalog host files (`src/features/plugins/remote/`).
+- A plugin option is declared once, as a manifest setting with a value binding; a popup `panel` holds only what no manifest can declare (`src/pages/popup/officialPlugins/README.md`).
+- Native features register a start/stop module in `src/pages/content/nativeFeatures.ts`; one listed in `src/features/plugins/sites/featureOwners.ts` runs only as its official plugin.
+- A feature with phases an async result can outlive runs on `startMachine` (`src/features/plugins/runtime/stateMachine.ts`), not on hand-written flags or generation counters.
+- Keep listener, observer and timer cleanup beside setup; sidebar remount, account change and teardown have different lifetimes.
 
 ## Verification
 
-Choose checks by changed surface. Repeat passing checks only after relevant changes or new evidence. GitHub CI runs the full automated suite on every PR and every push to `main`, so code contributions leave it there: before a PR is opened or updated or `main` is pushed, run `bun run test:changed`, `bun run typecheck` and `bun run lint:check` on the final tree, plus `bun run panel:check` or `bun run cli:build` when the change reaches those (CI runs neither). After pushing `main`, watch its CI run and fix forward when it goes red. Prose-only contributions use the applicable rows below. Native checks remain separate; releases still run `verify:pr` locally through the final-tree gates in the `release` skill.
-
-A change to content scripts, injected CSS, MAIN-world scripts or anything else a host page shows is proven in the live browser and shown: run the [verify-in-browser](.agents/skills/verify-in-browser/SKILL.md) skill on the dev build yourself, and report with its screenshots. The dev build already has every site's access and switches settings and plugins through its dev settings bridge, so the person never clicks the popup for a check. Passing tests prove the fixtures, not the current host page.
-
-While iterating, and when a subagent finishes its part of a larger change, run `bun run test:changed` (tests affected by changes since `main`; CSS, locale or config changes run the whole suite) plus `bun run typecheck` and `bun run lint:check`. Worktrees share one machine, so queue any full run (a release, or a full suite asked for) behind one lock (`lockf -k /tmp/voyager-verify.lock bun run verify:pr` on macOS, `flock` on Linux). Overlapping suites starve each other into timeouts; a failure that passes when its file reruns alone is load, not a regression.
-
-| Changed surface                                        | Final-tree checks                                                                                                    |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| Prose, agent instructions, comments or formatting only | Review the diff for lost requirements, validate referenced paths/commands, format-check changed files                |
-| Extension code, build logic or dependencies            | `bun run test:changed`, `bun run typecheck`, `bun run lint:check`; CI runs the full suite and every browser build    |
-| Added, renamed or removed `public/` entries            | Register every top-level Safari resource in `Voyager/Voyager.xcodeproj/project.pbxproj`; CI's Safari build proves it |
-| `docs/**/*.md` or `docs/.vitepress/**`                 | CI runs `docs:build`; background `bun run docs:dev` when preview is needed before committing                         |
-
-Run tooling through `bun run <script>` or `bunx`; the formatter is oxfmt and the linter is oxlint. `bun run lint` (`oxlint --fix`) and `bun run format` (`oxfmt`) apply corrections: inspect their diffs. Read-only reviews use `:check` variants; for specific files, `bunx oxfmt --check <files>`.
-
-Features need tests that catch a real regression; bug fixes add one only when coverage has a genuine gap. [CODING_STANDARDS.md](CODING_STANDARDS.md) defines which tests earn their place.
-
-For Chrome development, run `bun run dev:chrome` and load `dist_chrome_dev` once; it reloads itself after each later dev build. Production checks use `build:chrome`/`dist_chrome`. `build:all` builds Chrome, Firefox and Safari; `build:browsers` includes Edge too.
-
-## Git and publishing
-
-- Use `gh` as the source of truth for GitHub issues, PRs and comments.
-- When asked to push without branch/PR instructions, fast-forward `origin/main`. Never force-push unless explicitly requested.
-- Commit as `<type>(<scope>): <imperative summary>`: lowercase feature scope, preferably lowercase summary, no trailing period, at most 100 header characters. Types: `feat`, `fix`, `refactor`, `chore`, `docs`, `test`, `build`, `ci`, `perf`, `style`, `revert`, `deps`, `ux`.
-- Link related issues/discussions with `Fixes #xxx` or `Closes #xxx` in the commit body or PR description.
-- After an issue fix has landed, and when posting is authorized, comment briefly in the reporter's language: the fix has landed, it will be in the next version, and they can reopen if it persists.
+- Before a PR or a push to `main`: `bun run test:changed`, `typecheck` and `lint:check` on the final tree, plus `panel:check` or `cli:build` when the change reaches them. CI runs the rest; after pushing `main`, watch its run and fix forward.
+- Anything a host page shows (content scripts, injected CSS, MAIN-world code) is proven on the live page with the `verify-in-browser` skill, with screenshots. Visual changes: check light and dark.
+- Queue any full suite behind `lockf -k /tmp/voyager-verify.lock bun run verify:pr`; a failure that passes alone is load, not a regression.
+- Implement the minimum; inspect sibling implementations before adding an abstraction. Features need a test that catches a real regression; a bug fix adds one only for a genuine coverage gap.
+- Asked to push without branch instructions: fast-forward `origin/main`, never force-push. Link issues with `Fixes #n`. After a fix lands and posting is authorized, tell the reporter in their language that it ships in the next version.

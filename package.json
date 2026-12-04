@@ -87,6 +87,8 @@
     "webextension-polyfill": "^0.12.0"
   },
   "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "@crxjs/vite-plugin": "2.2.1",
     "@nolebase/vitepress-plugin-git-changelog": "^2.18.2",
     "@tailwindcss/vite": "^4.1.15",

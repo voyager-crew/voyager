@@ -90,6 +90,20 @@ export const GEMINI_LITERAL_EXCEPTIONS: readonly LocatorLiteralException[] = [
       'This is a namespaced profile key (code.buttons/sidebarWidth.buttons), not a CSS read; tokenizer should not interpret its dot as a class selector.',
   },
   {
+    file: 'src/core/selectors/trust/gemini1.ts',
+    kind: 'protocol',
+    values: { '.buttons': 1, '.markdown': 1 },
+    reason:
+      'Trust-map entries keyed by profile name (code.buttons, export.markdown), not CSS reads.',
+  },
+  {
+    file: 'src/core/selectors/trust/gemini2.ts',
+    kind: 'protocol',
+    values: { '.buttons': 1, '.markdown': 1 },
+    reason:
+      'Trust-map entries keyed by profile name (sidebarWidth.buttons, generatedUi.markdown), not CSS reads.',
+  },
+  {
     file: 'src/core/gemini/selectors/sidebarInteractionKeys.ts',
     kind: 'protocol',
     values: {

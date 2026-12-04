@@ -1,10 +1,8 @@
 # Coachmarks
 
-Read this when adding or changing a guide or its lifecycle.
-
-- Reuse the primitives in this directory; keep each consumer beside its feature.
-- Register Gemini guides in `createOnboardingCoachmarks` in `src/pages/content/onboardingCoachmarks.ts`.
-- A plugin-site guide starts from its plugin's own lifecycle instead, such as `src/features/plugins/verbs/folders/folderGuide.ts` (ChatGPT's folders). Those sites have no `body.gv-rtl`, so pass `rtl`, and pass a `signal` that aborts when the plugin scope is disposed.
-- Each guide needs a stable ID, side-effect-free eligibility, cleanup after partial mount failure, all 10 locales, a debug trigger and tests.
-- Skip seen or ineligible guides. Show the remaining guides continuously in registration order with `1/N` progress.
-- Confirmation advances the tour; close or Escape exits it. While a guide is open, a person's clicks elsewhere on the page are blocked and the guide stays; script clicks (such as a plugin's send) pass through (`isUserEvent` in `src/core/utils/userEvent.ts`).
+Reuse the primitives here; keep each guide beside its feature. Gemini guides register in
+`createOnboardingCoachmarks` (`src/pages/content/onboardingCoachmarks.ts`). A plugin-site guide
+starts from its plugin's lifecycle (e.g. `src/features/plugins/verbs/folders/folderGuide.ts`) and
+passes `rtl`, since those sites have no `body.gv-rtl`, and a `signal` that aborts with the plugin
+scope. A guide's eligibility check has no side effects, its mount cleans up after a partial
+failure, and it ships with a debug trigger and tests.

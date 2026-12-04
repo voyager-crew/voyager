@@ -143,6 +143,13 @@ describe('create-voyager-plugin init', () => {
   });
 });
 
+describe('create-voyager-plugin README', () => {
+  it('names every site init accepts, since it is the npm page', () => {
+    const readme = readFileSync(join(PACKAGE_DIR, 'README.md'), 'utf8');
+    for (const site of DEFAULT_ADAPTERS) expect(readme, site.id).toContain(site.label);
+  });
+});
+
 describe('create-voyager-plugin bundle', () => {
   it('reports the Voyager version it was built from and checks for', () => {
     const root = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {

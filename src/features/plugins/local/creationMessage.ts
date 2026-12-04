@@ -11,6 +11,11 @@
  *   request.
  * - `buildAgentHandoff`: for a local coding agent, which follows the public
  *   skill and checks its files offline before handing them back.
+ *
+ * Create mode never sends a message, reloads or deep-links a page, or makes a
+ * request: it fills an empty composer or the clipboard and the user presses
+ * send. Nothing it puts in a composer holds a triple backtick, because
+ * ChatGPT's composer opens a code box at one and swallows the rest.
  */
 import type { TranslationKey } from '@/utils/translations';
 

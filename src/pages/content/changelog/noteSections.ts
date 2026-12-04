@@ -22,6 +22,23 @@ export const NOTE_LOCALES = [
 
 export const FALLBACK_NOTE_LOCALE = 'en';
 
+/**
+ * The `###` headers of a note from 2.1.1 on, per language, in the order they
+ * appear: highlights, new, fixes. A note leaves out a section with nothing in it.
+ */
+export const NOTE_SECTION_HEADERS = {
+  en: ['Highlights', 'New', 'Fixes'],
+  zh: ['亮点', '新增', '修复'],
+  zh_TW: ['亮點', '新增', '修復'],
+  ja: ['ハイライト', '新機能', '修正'],
+  fr: ['Points forts', 'Nouveautés', 'Corrections'],
+  es: ['Destacados', 'Novedades', 'Correcciones'],
+  pt: ['Destaques', 'Novidades', 'Correções'],
+  ar: ['أبرز التحديثات', 'الجديد', 'الإصلاحات'],
+  ko: ['주요 변경사항', '새 기능', '수정'],
+  ru: ['Основные изменения', 'Новое', 'Исправления'],
+} as const satisfies Record<(typeof NOTE_LOCALES)[number], readonly [string, string, string]>;
+
 /** Path of one language of a note, relative to the notes folder. */
 export function notePath(version: string, lang: string): string {
   return `${version}/${lang}.md`;

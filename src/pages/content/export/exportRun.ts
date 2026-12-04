@@ -360,6 +360,7 @@ export function createExportRunner(deps: ExportRunnerDeps): ExportRunner {
       let hideProgress: (() => void) | null = null;
       try {
         throwIfExportCancelled(signal);
+        // The first await after the Export click: the permission needs the click's user gesture.
         await ensureGeneratedUiScreenshotPermission();
         const selectedIdsForExport = takeSelection();
         await captureGeneratedUiScreenshots();

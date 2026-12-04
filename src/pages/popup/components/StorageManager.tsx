@@ -240,6 +240,7 @@ export function StorageManager({
           ? 'storageQuotaDraftClearConfirm'
           : 'storageQuotaClearConfirm',
     );
+    // oxlint-disable-next-line no-alert -- predates the rule; move to askConfirm with a popup check
     if (!window.confirm(confirmTemplate.replace('{category}', label))) return;
 
     void runAction(category, async () => {

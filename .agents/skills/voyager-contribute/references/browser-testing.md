@@ -1,60 +1,49 @@
 # Browser verification
 
-Read this reference only when a change affects extension runtime, UI, manifests, permissions, packaging, native integration, or plugins.
+For changes to extension runtime, UI, manifests, permissions, packaging, native integration or plugins.
 
 ## Evidence
 
-Report only the highest level actually completed:
+Report only the highest level actually reached:
 
-- **Build**: the command succeeds and the expected artifact exists.
+- **Build**: the command succeeds and the artifact exists.
 - **Loaded**: that artifact is enabled once in the browser with no manifest or load error.
-- **Live**: after reloading the extension and target tab, the changed workflow works and existing state remains intact. The `dist_chrome_dev` build reloads itself after each dev build, so there only the tab needs refreshing; the [verify-in-browser](../../verify-in-browser/SKILL.md) skill covers confirming the loaded build.
+- **Live**: after reloading the extension and the target tab, the changed workflow works and existing state is intact. `dist_chrome_dev` reloads itself, so only the tab needs a refresh; [verify-in-browser](../../verify-in-browser/SKILL.md) covers confirming the loaded build.
 
-A build, unit test, or code inspection is not `Loaded` or `Live` evidence.
-For `Loaded` or `Live`, record the browser name, exact version, scenario, result, and redacted evidence.
+A build, unit test or code reading is not `Loaded` or `Live`. For those two, record the browser, its exact version, the scenario, the result and redacted evidence.
 
 ## Route by risk
 
-| Change                                                                                           | Required evidence before review is complete                                                                                                                                                              |
-| ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Docs, comments, or test-only work                                                                | Relevant automated checks; explain why browsers are not applicable.                                                                                                                                      |
-| Pure logic with no browser API or visible behavior change                                        | The checks in `AGENTS.md`; add focused tests.                                                                                                                                                            |
-| Popup, content script, background, shared CSS, storage, or plugin runtime                        | The checks in `AGENTS.md`, then `Loaded` and `Live` on Chrome and Firefox. Add Edge for Chromium-specific, manifest, permission, or packaging behavior. Add Safari whenever Safari behavior is affected. |
-| Browser-specific code, permissions, native messaging, Swift, signing, packaging, or release work | `Loaded` and `Live` on each affected browser, builds for the others, and the feature-specific regression checks. Use the Safari or release skill where applicable.                                       |
-| Bundled official or builtin plugin                                                               | `Live` on Chrome, Edge, Firefox, and Safari before merge unless the manifest explicitly supports fewer browsers, plus the plugin checks below.                                                           |
+| Change                                                                                          | Required evidence before review is complete                                                                                                                                                        |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Docs, comments or test-only work                                                                | Relevant automated checks; say why browsers do not apply.                                                                                                                                          |
+| Pure logic with no browser API or visible change                                                | The AGENTS.md checks plus focused tests.                                                                                                                                                           |
+| Popup, content script, background, shared CSS, storage or plugin runtime                        | The AGENTS.md checks, then `Loaded` and `Live` on Chrome and Firefox. Add Edge for Chromium-specific, manifest, permission or packaging behavior; add Safari whenever Safari behavior is affected. |
+| Browser-specific code, permissions, native messaging, Swift, signing, packaging or release work | `Loaded` and `Live` on each affected browser, builds for the others, and the feature's regression checks. Use the Safari or release skill where it applies.                                        |
+| Bundled official or builtin plugin                                                              | `Live` on Chrome, Edge, Firefox and Safari before merge unless the manifest supports fewer browsers, plus the plugin checks below.                                                                 |
 
-Missing hardware or access may be covered by another contributor. Record `Needs <browser> test; owner: @name`; a draft PR may remain open, but it is not review-ready until required evidence is added.
+Missing hardware may be covered by another contributor: record `Needs <browser> test; owner: @name`. A draft PR may stay open, but it is not review-ready until the evidence is in.
 
-## Artifacts
-
-| Browser | Command                                        | Load target                                                                                                                              |
-| ------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Chrome  | `bun run dev:chrome` or `bun run build:chrome` | `dist_chrome_dev` for routine development (load once; it reloads itself after each dev build); `dist_chrome` for production verification |
-| Edge    | `bun run build:edge`                           | `dist_edge`                                                                                                                              |
-| Firefox | `bun run build:firefox`                        | `dist_firefox/manifest.json` via `about:debugging`                                                                                       |
-| Safari  | `bun run build:safari`                         | `dist_safari`; then follow the `update-safari-extension` skill                                                                           |
-
-`bun run build:all` and `bun run verify:pr` exclude Edge (the Edge zip step needs the external `zip` executable, which Windows lacks by default — CI's `Build (edge)` covers it). `bun run build:browsers` includes the Edge package build.
+Firefox loads `dist_firefox/manifest.json` through `about:debugging`; Safari follows `update-safari-extension`. `build:all` and `verify:pr` skip Edge (its zip step needs `zip`), so CI's `Build (edge)` covers it.
 
 ## Baseline smoke
 
 For each required browser:
 
-- Load exactly one enabled Voyager artifact with no manifest or startup error.
-- Open the popup and exercise the changed workflow on every affected site.
-- Check relevant popup, background/service-worker, and page consoles for new errors.
-- Reload the extension and target page; confirm UI, listeners, styles, and notifications are not duplicated.
-- Confirm existing settings and stored data remain intact.
-- For visual changes, check light and dark themes, alignment, spacing, narrow and wide layouts as applicable.
-- Preserve `/u/<index>/...` account scope when the feature is account-sensitive.
+- Exactly one enabled Voyager artifact, with no manifest or startup error.
+- The changed workflow, from the popup, on every affected site.
+- No new errors in the popup, service worker and page consoles.
+- After reloading the extension and the page, no duplicated UI, listeners, styles or notifications.
+- Existing settings and stored data intact.
+- Visual changes in light and dark, narrow and wide, with alignment and spacing checked.
+- `/u/<index>/...` account scope kept when the feature is account-sensitive.
 
 ## Plugin checks
 
 For `src/features/plugins/catalog/`, catalog mappings, or builtin/native plugins:
 
-- Confirm the plugin appears once from the intended bundled source.
-- Match the default enabled state of the nearest sibling plugin unless an approved migration says otherwise.
-- Enable, disable, re-enable, and reload; verify state persistence and complete teardown without duplication.
-- Test every declared target site and confirm unrelated sites are unchanged. Test both start and stop paths for builtin JS plugins.
-- Keep custom-site access as an explicit optional grant; direct `<all_urls>` permission requires prior user approval.
-- Attach redacted screenshots or recordings for visible behavior. Never expose account data, conversations, tokens, signing identities, or native handoff URLs.
+- The plugin appears once, from the intended bundled source.
+- Its default state matches the nearest sibling plugin unless an approved migration says otherwise.
+- Enable, disable, re-enable and reload: state persists and teardown leaves nothing duplicated.
+- Every declared site works and unrelated sites are unchanged; builtin JS plugins pass both start and stop.
+- Shared screenshots and recordings never show account data, conversations, tokens, signing identities or native handoff URLs.

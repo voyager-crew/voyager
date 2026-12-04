@@ -4,6 +4,9 @@
   window.__gvPreventAutoScrollInstalled = true;
 
   const BRIDGE_ID = 'gv-prevent-auto-scroll-bridge';
+  // Packaged on purpose, with no online copy: the nested chat ancestors and fixed sidebar
+  // exclusions already cover the proven targets, and passing the same values over the
+  // page-writable bridge would add validation and per-event reads without changing a target.
   const CHAT_SCROLL_SELECTOR = [
     '#chat-history',
     'infinite-scroller.chat-history',
