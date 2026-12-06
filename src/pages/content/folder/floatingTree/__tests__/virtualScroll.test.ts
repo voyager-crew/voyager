@@ -48,6 +48,7 @@ function mountInSidebar() {
   const sidebar = document.createElement('nav');
   sidebar.style.overflowY = 'auto';
   let scrollTop = 0;
+  let headerHeight = 0;
   Object.defineProperties(sidebar, {
     offsetHeight: { configurable: true, get: () => VIEWPORT },
     offsetWidth: { configurable: true, get: () => 280 },
@@ -66,7 +67,7 @@ function mountInSidebar() {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
     function (this: HTMLElement) {
       return this.classList.contains(cls('tree'))
-        ? DOMRect.fromRect({ x: 0, y: -scrollTop, width: 280, height: 0 })
+        ? DOMRect.fromRect({ x: 0, y: headerHeight - scrollTop, width: 280, height: 0 })
         : DOMRect.fromRect();
     },
   );
@@ -89,7 +90,15 @@ function mountInSidebar() {
     sidebar.dispatchEvent(new Event('scroll'));
     await settle();
   };
-  return { sidebar, root, view: treeDriver({ root, rootBucketId: ROOT }), scrollTo };
+  return {
+    setHeader: (height: number) => {
+      headerHeight = height;
+    },
+    sidebar,
+    root,
+    view: treeDriver({ root, rootBucketId: ROOT }),
+    scrollTo,
+  };
 }
 
 const shownTitles = (root: ShadowRoot) =>
@@ -145,4 +154,14 @@ describe('a long tree', () => {
     expect(deepActiveElement()).toBe(input);
     expect(blurred).not.toHaveBeenCalled();
   });
+});
+
+it('keeps the first folder visible when a host section expands above the same tree', async () => {
+  const { root, scrollTo, setHeader } = mountInSidebar();
+  await settle();
+  expect(hasFolder(root, 'long')).toBe(true);
+  setHeader(3200);
+  await scrollTo(3200);
+  await settle();
+  expect(hasFolder(root, 'long')).toBe(true);
 });

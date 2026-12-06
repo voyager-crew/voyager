@@ -102,6 +102,14 @@ export class HighlightEditor {
     colorRow.setAttribute('aria-label', colorLabel.textContent);
     colorRow.appendChild(colorLabel);
 
+    const syncDraftCache = (): void => {
+      const modified =
+        draft.pending ||
+        draft.note !== (record.note ?? '') ||
+        !areHighlightColorsEqual(draft.color, record.color);
+      if (modified) this.drafts.set(draftKey, draft);
+      else this.drafts.delete(draftKey);
+    };
     const updateColorSelection = (): void => {
       swatches.forEach((item, itemIndex) => {
         item.setAttribute(
@@ -119,6 +127,7 @@ export class HighlightEditor {
       swatch.setAttribute('aria-pressed', String(areHighlightColorsEqual(color, draft.color)));
       swatch.addEventListener('click', () => {
         draft.color = color;
+        syncDraftCache();
         updateColorSelection();
       });
       colorRow.appendChild(swatch);
@@ -205,7 +214,10 @@ export class HighlightEditor {
         if (this.currentDraft === draft) this.refreshDraft?.();
       }
     };
-    cancelButton.addEventListener('click', () => this.close(true));
+    cancelButton.addEventListener('click', () => {
+      if (!draft.pending) this.drafts.delete(draftKey);
+      this.close(true);
+    });
     saveButton.addEventListener('click', async () => {
       const noteBytes = new TextEncoder().encode(note.value).byteLength;
       if (noteBytes > HIGHLIGHT_LIMITS.noteBytes) {
@@ -221,7 +233,14 @@ export class HighlightEditor {
     });
     note.addEventListener('input', () => {
       draft.note = note.value;
+      syncDraftCache();
       note.setCustomValidity('');
+    });
+    note.addEventListener('keydown', (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && !saveButton.disabled) {
+        event.preventDefault();
+        saveButton.click();
+      }
     });
     this.releaseDeleteGuard = guardDeleteButton(actions, deleteButton, {
       message: translate('highlightDeleteConfirm', 'The note will be deleted too'),

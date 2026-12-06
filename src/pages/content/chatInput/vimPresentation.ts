@@ -367,19 +367,11 @@ export function createVimPresentation(
   }
 
   function scheduleCursorUpdate(): void {
-    if (cursorUpdateRaf !== null) {
-      if (typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(cursorUpdateRaf);
-      } else {
-        clearTimeout(cursorUpdateRaf);
-      }
-    }
-
+    if (cursorUpdateRaf !== null) return;
     const schedule =
       typeof requestAnimationFrame === 'function'
         ? requestAnimationFrame
         : (callback: FrameRequestCallback) => window.setTimeout(() => callback(Date.now()), 0);
-
     cursorUpdateRaf = schedule(() => {
       cursorUpdateRaf = null;
       updateCursor();
@@ -389,7 +381,7 @@ export function createVimPresentation(
   function start(): void {
     document.addEventListener('selectionchange', scheduleCursorUpdate);
     window.addEventListener('resize', updateCursor, { passive: true });
-    window.addEventListener('scroll', updateCursor, { passive: true });
+    window.addEventListener('scroll', scheduleCursorUpdate, { passive: true });
     hudRetryAttempts = 0;
     updateHud();
   }
@@ -397,9 +389,13 @@ export function createVimPresentation(
   function pause(): void {
     document.removeEventListener('selectionchange', scheduleCursorUpdate);
     window.removeEventListener('resize', updateCursor);
-    window.removeEventListener('scroll', updateCursor);
+    window.removeEventListener('scroll', scheduleCursorUpdate);
     if (cursorUpdateRaf !== null) {
-      cancelAnimationFrame(cursorUpdateRaf);
+      if (typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(cursorUpdateRaf);
+      } else {
+        clearTimeout(cursorUpdateRaf);
+      }
       cursorUpdateRaf = null;
     }
     stopHudRetry();

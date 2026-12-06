@@ -104,6 +104,7 @@ class CatalogTimelineTurnSource implements TimelineTurnSource {
   private readonly historyMerge: HistoryMerge | null;
   private keyById: ReadonlyMap<string, string> = new Map();
   private notify: (() => void) | null = null;
+  private readonly refreshSelector: string;
 
   constructor(
     private readonly config: CatalogTimelineConfig,
@@ -113,6 +114,9 @@ class CatalogTimelineTurnSource implements TimelineTurnSource {
     this.historyMerge = config.history?.keyAttributes.length
       ? new HistoryMerge(config.history.keyAttributes)
       : null;
+    this.refreshSelector = [config.turnSelector, config.assistantTurnSelector, config.replySelector]
+      .filter(Boolean)
+      .join(', ');
   }
 
   /** Route lifetime: the read belongs to the conversation this source was made for. */
@@ -267,47 +271,55 @@ class CatalogTimelineTurnSource implements TimelineTurnSource {
     container: HTMLElement,
   ): Map<HTMLElement, string> {
     const result = new Map<HTMLElement, string>();
-    if (!this.config.assistantTurnSelector) return result;
+    if (!this.config.assistantTurnSelector || mounted.length === 0) return result;
     const replies = Array.from(
       container.querySelectorAll<HTMLElement>(this.config.assistantTurnSelector),
     ).filter(renderedCheck());
-    mounted.forEach(({ element }, index) => {
+    let replyIndex = 0;
+    const isBefore = (first: Node, second: Node): boolean =>
+      Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+    for (let index = 0; index < mounted.length; index++) {
+      const { element } = mounted[index];
       const next = mounted[index + 1]?.element;
-      const reply = replies.find(
-        (candidate) =>
-          !!(element.compareDocumentPosition(candidate) & Node.DOCUMENT_POSITION_FOLLOWING) &&
-          (!next || !!(candidate.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING)),
-      );
-      if (reply) result.set(element, turnSummary(reply));
-    });
+      while (replyIndex < replies.length && !isBefore(element, replies[replyIndex])) {
+        replyIndex++;
+      }
+      const reply = replies[replyIndex];
+      if (!reply) break;
+      if (next && !isBefore(reply, next)) continue;
+      result.set(element, turnSummary(reply));
+      replyIndex++;
+    }
     return result;
   }
 
   shouldRefresh(records: MutationRecord[]): boolean {
-    const selectors = [
-      this.config.turnSelector,
-      this.config.assistantTurnSelector,
-      this.config.replySelector,
-    ]
-      .filter(Boolean)
-      .join(', ');
+    const selectors = this.refreshSelector;
     const elementOf = (node: Node): Element | null =>
       node instanceof Element ? node : node.parentElement;
     const touches = (node: Node): boolean => {
       const element = elementOf(node);
       return !!(element?.closest(selectors) || element?.querySelector(selectors));
     };
+    const anyTouches = (nodes: NodeList): boolean => {
+      for (let i = 0; i < nodes.length; i++) {
+        if (touches(nodes[i])) return true;
+      }
+      return false;
+    };
     return records.some((record) => {
+      const targetEl = elementOf(record.target);
       if (
-        elementOf(record.target)?.closest(
+        targetEl?.closest(
           '[data-gv-turn-navigator], .timeline-preview-panel, .timeline-preview-toggle, .timeline-tooltip',
         )
       )
         return false;
       if (record.type === 'attributes') return togglesVisibility(record) && touches(record.target);
       return (
-        !!elementOf(record.target)?.closest(selectors) ||
-        [...Array.from(record.addedNodes), ...Array.from(record.removedNodes)].some(touches)
+        !!targetEl?.closest(selectors) ||
+        anyTouches(record.addedNodes) ||
+        anyTouches(record.removedNodes)
       );
     });
   }

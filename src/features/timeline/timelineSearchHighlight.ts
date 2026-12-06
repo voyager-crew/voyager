@@ -10,7 +10,7 @@ const SELF_INJECTED = `.gv-timestamp, .${SEARCH_HIGHLIGHT_CLASS}`;
 /** Unwrap every search mark under `container`, restoring its text. */
 export function clearSearchHighlights(container: ParentNode | null): void {
   const marks = container?.querySelectorAll(`mark.${SEARCH_HIGHLIGHT_CLASS}`);
-  if (!marks) return;
+  if (!marks || marks.length === 0) return;
   marks.forEach((mark) => {
     const parent = mark.parentNode;
     if (!parent) return;
@@ -21,27 +21,27 @@ export function clearSearchHighlights(container: ParentNode | null): void {
 
 /** Wrap each case-insensitive match of `query` inside the elements in a search mark. */
 export function highlightSearchText(elements: Iterable<HTMLElement>, query: string): void {
-  const lowerQuery = query.toLowerCase();
+  if (!query) return;
+  const pattern = literalSearchPattern(query);
   for (const element of elements) {
     if (!element) continue;
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    const matches: { node: Text; index: number }[] = [];
+    const matches: { node: Text; index: number; length: number }[] = [];
     let node: Text | null;
     while ((node = walker.nextNode() as Text | null)) {
-      const idx = node.textContent?.toLowerCase().indexOf(lowerQuery) ?? -1;
-      if (idx !== -1) matches.push({ node, index: idx });
+      for (const match of node.data.matchAll(pattern)) {
+        matches.push({ node, index: match.index, length: match[0].length });
+      }
     }
-    // Process in reverse to keep offsets stable
+    // Process in reverse to keep offsets stable even for multiple matches in one text node
     for (let i = matches.length - 1; i >= 0; i--) {
-      const { node: textNode, index: matchIdx } = matches[i];
-      const after = textNode.splitText(matchIdx + query.length);
+      const { node: textNode, index: matchIdx, length } = matches[i];
+      textNode.splitText(matchIdx + length);
       const matchText = textNode.splitText(matchIdx);
       const mark = document.createElement('mark');
       mark.className = SEARCH_HIGHLIGHT_CLASS;
       mark.textContent = matchText.textContent;
       matchText.parentNode!.replaceChild(mark, matchText);
-      // keep reference to 'after' to avoid TS unused warning
-      void after;
     }
   }
 }
@@ -93,4 +93,9 @@ export function hasForeignHighlightRecords(records: readonly MutationRecord[]): 
       (node) => node.nodeType !== Node.TEXT_NODE && !isSelfInjectedMutationNode(node),
     );
   });
+}
+
+export function literalSearchPattern(query: string): RegExp {
+  const literal = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(literal, 'giu');
 }

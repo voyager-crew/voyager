@@ -31,7 +31,9 @@
 :root.gv-formula-copy-enabled .math-display:not(.gv-formula-copy-ignored),
 :root.gv-formula-copy-enabled [data-math]:not(.gv-formula-copy-ignored) {
   cursor: pointer !important;
-  transition: all 0.2s ease;
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
   border-radius: 4px;
   padding: 2px 4px;
   margin: 0 2px;
@@ -48,7 +50,9 @@
 /* AI Studio formula hover effect - make ms-katex elements clickable */
 :root.gv-formula-copy-enabled ms-katex:not(.gv-formula-copy-ignored) {
   cursor: pointer !important;
-  transition: all 0.2s ease;
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
   border-radius: 4px;
   display: inline-block;
 }

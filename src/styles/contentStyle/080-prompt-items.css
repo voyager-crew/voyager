@@ -9,7 +9,9 @@
   border: none;
   background: rgba(255, 255, 255, 0.05);
   position: relative;
-  transition: background 0.15s ease;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
+  transition: background-color 0.15s ease;
 }
 
 .gv-pm-item:hover {
@@ -277,7 +279,9 @@ html[data-gv-scheme='dark'] .gv-pm-item-text {
   color: oklch(0.8 0.08 var(--gv-pm-brand-h, var(--gv-pm-brand-h-default)));
   border: none;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .gv-pm-chip:hover {

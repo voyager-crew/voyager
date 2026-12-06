@@ -244,23 +244,28 @@ export function watchBrandSources(
   let cancelled = false;
   const host = catalogHostFromUrl(url);
   const registry = SiteRegistry.createDefault();
+  const pluginThemeAllowed = allowsPluginTheme(url);
   const recompute = async (): Promise<void> => {
     const [manifests, state, customColors, override] = await Promise.all([
-      listPluginManifests(undefined, { url, host }),
-      loadPluginState(),
+      pluginThemeAllowed
+        ? listPluginManifests(undefined, { url, host })
+        : Promise.resolve<readonly PluginManifest[]>([]),
+      pluginThemeAllowed ? loadPluginState() : Promise.resolve({}),
       loadAccentColors(),
       loadSiteOverrideForHost(host),
     ]);
     if (cancelled) return;
     onChange({
-      manifests: manifests.filter((m) => m.theme?.brand && isPluginEnabled(state, m.id)),
+      manifests: pluginThemeAllowed
+        ? manifests.filter((m) => m.theme?.brand && isPluginEnabled(state, m.id))
+        : [],
       customColors,
       // A published site override can change the brand colour without a release.
       adapter: resolveSiteAdapterForUrl(url, registry, override),
     });
   };
   void recompute();
-  const unState = subscribePluginState(() => void recompute());
+  const unState = pluginThemeAllowed ? subscribePluginState(() => void recompute()) : () => {};
   // A remote catalog update for this host can add or drop a plugin's theme.brand.
   const unCatalog = host ? subscribeHostCatalog(host, () => void recompute()) : () => {};
   // Repaint live when the per-site accent override changes in the popup.

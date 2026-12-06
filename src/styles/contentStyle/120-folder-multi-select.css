@@ -176,7 +176,10 @@
   align-items: center;
   justify-content: center;
   border-radius: 6px;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .gv-multi-select-action-btn mat-icon {
@@ -271,13 +274,19 @@
   align-items: center;
   justify-content: center;
   border-radius: 6px;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   flex-shrink: 0;
   padding: 0;
   opacity: 0;
 }
 
-.gv-folder-conversation:hover .gv-conversation-star-btn {
+.gv-folder-conversation:hover .gv-conversation-star-btn,
+.gv-folder-conversation:focus-within .gv-conversation-star-btn,
+.gv-conversation-star-btn:focus-visible {
   opacity: 1;
 }
 
@@ -311,4 +320,11 @@
 .gv-conversation-star-btn:active mat-icon,
 .gv-conversation-star-btn:active > svg {
   transform: scale(0.9);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gv-invalid-selection,
+  .gv-multi-select-indicator {
+    animation: none;
+  }
 }

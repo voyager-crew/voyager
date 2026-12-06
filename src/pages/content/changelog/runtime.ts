@@ -155,6 +155,7 @@ export async function showChangelogModalRuntime(
     applyReadGate && FORCE_POPUP_VERSIONS.has(version) ? FORCE_POPUP_READ_GATE_SECONDS : 0;
   const overlay = await createChangelogModal(sanitizedHtml, lang, readGateSeconds, applyReadGate);
   document.body.appendChild(overlay);
+  overlay.querySelector<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
   return overlay;
 }
 

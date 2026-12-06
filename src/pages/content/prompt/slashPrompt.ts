@@ -1,12 +1,4 @@
-/**
- * Slash completion in the Gemini composer: typing `/name` offers saved
- * Prompts by name, places the chosen one as a name token, and expands every
- * placed token into its body just before the turn is sent.
- *
- * This module owns the result list, the completion drawn past the caret, the
- * template fill hand-off and the send interception. What happens to a prompt
- * once it is placed lives in `slashPlacements.ts`.
- */
+/** Owns composer slash completion, template filling and send interception. */
 import browser from 'webextension-polyfill';
 
 import { promptStorageService } from '@/core/services/StorageService';
@@ -125,9 +117,11 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
   }
 
   function position(): void {
-    root.dataset.gvTheme = scheme();
-    if (activeInput && activeQuery && !root.hidden) {
-      placeResultList(root, list, activeQuery, activeInput);
+    const open = Boolean(activeInput && activeQuery && !root.hidden);
+    if (!open && !placements.hasMarkers()) return;
+    if (open) {
+      root.dataset.gvTheme = scheme();
+      placeResultList(root, list, activeQuery!, activeInput!);
     }
     placements.position();
   }
@@ -278,7 +272,11 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
 
   function renderSelectionState(): void {
     list.querySelectorAll<HTMLElement>('.gv-pm-slash-option').forEach((option, index) => {
-      option.setAttribute('aria-selected', index === selectedIndex ? 'true' : 'false');
+      const selected = index === selectedIndex;
+      option.setAttribute('aria-selected', selected ? 'true' : 'false');
+      if (selected && typeof option.scrollIntoView === 'function') {
+        option.scrollIntoView({ block: 'nearest' });
+      }
     });
     syncGhost();
   }
@@ -504,8 +502,8 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
   document.addEventListener('pointerover', onPointerOver, true);
   document.addEventListener('pointerout', onPointerOut, true);
   document.addEventListener('selectionchange', placements.syncSelection);
-  document.addEventListener('scroll', onScrollOrResize, true);
-  window.addEventListener('resize', onScrollOrResize);
+  document.addEventListener('scroll', onScrollOrResize, { capture: true, passive: true });
+  window.addEventListener('resize', onScrollOrResize, { passive: true });
   browser.storage.onChanged.addListener(onStorageChanged);
 
   return {

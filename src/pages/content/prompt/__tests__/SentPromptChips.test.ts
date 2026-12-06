@@ -256,4 +256,16 @@ describe('SentPromptChips across a Gemini re-render', () => {
 
     expect(turn.querySelectorAll('.gv-pm-sent')).toHaveLength(1);
   });
+  it('reusing an off-screen bubble after the prompt is deleted restores its native text', () => {
+    const turn = mountTurn(FABLE_LINES);
+    const chips = start();
+    expect(chipOf(turn)).not.toBeNull();
+    turn.remove();
+    chips.refresh();
+    chips.setPrompts([]);
+    document.body.appendChild(turn);
+    chips.refresh();
+    expect(chipOf(turn)).toBeNull();
+    expect(turn.querySelector('.gv-pm-sent-line')).toBeNull();
+  });
 });

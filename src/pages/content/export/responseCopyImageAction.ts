@@ -238,12 +238,28 @@ export function startResponseCopyImageActions(options: ResponseCopyImageOptions)
   relabel();
   if (responseActionObserver) return { relabel, stop: () => {} };
 
+  const pendingRoots = new Set<HTMLElement>();
+  let flushTimer: ReturnType<typeof setTimeout> | null = null;
+  const flushPending = (): void => {
+    flushTimer = null;
+    if (pendingRoots.size === 0) return;
+    const roots = Array.from(pendingRoots);
+    pendingRoots.clear();
+    for (const node of roots) {
+      if (node.isConnected) injectCopyImageButtons(node, options);
+    }
+  };
   const observer = new MutationObserver((mutations) => {
+    let added = false;
     for (const mutation of mutations) {
       mutation.addedNodes.forEach((node) => {
         if (!(node instanceof HTMLElement)) return;
-        injectCopyImageButtons(node, options);
+        pendingRoots.add(node);
+        added = true;
       });
+    }
+    if (added && flushTimer === null) {
+      flushTimer = setTimeout(flushPending, 80);
     }
   });
 
@@ -252,6 +268,11 @@ export function startResponseCopyImageActions(options: ResponseCopyImageOptions)
 
   const disconnect = () => {
     window.removeEventListener('beforeunload', disconnect);
+    if (flushTimer !== null) {
+      clearTimeout(flushTimer);
+      flushTimer = null;
+    }
+    pendingRoots.clear();
     try {
       observer.disconnect();
     } catch {}

@@ -197,7 +197,10 @@ html[data-gv-scheme='dark'] .gv-folder-activity-list {
   color: #9ca3af;
   cursor: pointer;
   opacity: 0;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 :host .gv-folder-activity-item:hover .gv-conversation-star-btn,

@@ -20,6 +20,18 @@ describe('TimelinePreviewPanel', () => {
     document.body.className = '';
   });
 
+  it('uses the current query when Enter beats the search debounce', () => {
+    panel.updateMarkers(makeMarkers(3));
+    panel.open();
+    const input = document.querySelector<HTMLInputElement>('.timeline-preview-panel input')!;
+    input.value = 'number 3';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(onNavigate).toHaveBeenCalledWith('turn-2', 2);
+    panel.close();
+    expect(document.querySelector('.timeline-preview-item')?.closest('[inert]')).toBeTruthy();
+  });
+
   describe('updateMarkers', () => {
     it('repositions an open panel when lazy-loaded markers increase its height', () => {
       vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue(new DOMRect(900, 100, 24, 600));

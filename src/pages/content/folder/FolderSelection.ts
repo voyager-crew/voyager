@@ -343,9 +343,12 @@ export class FolderSelection {
       if (e.defaultPrevented || e.isComposing) return;
       this.exitMultiSelectMode();
     };
-    // A shadow-root panel keeps its fields' keys from reaching the document.
-    const shadow = this.options.runtime.panel?.shadowRoot;
-    const targets: EventTarget[] = shadow ? [document, shadow] : [document];
+    // A shadow-root panel (or its nested shadow tree host) keeps its keys from reaching document.
+    const panel = this.options.runtime.panel;
+    const targets: EventTarget[] = [document];
+    if (panel?.shadowRoot) targets.push(panel.shadowRoot);
+    const treeShadow = panel?.querySelector('.gv-folder-tree-host')?.shadowRoot;
+    if (treeShadow && treeShadow !== panel?.shadowRoot) targets.push(treeShadow);
     for (const target of targets) target.addEventListener('keydown', handler);
     this.releaseEscape = () => {
       for (const target of targets) target.removeEventListener('keydown', handler);

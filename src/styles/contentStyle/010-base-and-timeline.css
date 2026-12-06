@@ -7,16 +7,17 @@
 .gv-pm-chip,
 .gv-pm-tag,
 .gv-pm-footer,
-.gv-pm-search input,
-.gv-pm-input-text,
-.gv-pm-input-tags,
-.gv-pm-input-name,
 .gv-pm-save,
 .gv-pm-cancel,
 .gv-pm-settings,
 .gv-pm-support {
   -webkit-user-select: none;
   user-select: none;
+}
+
+.gv-pm-search input {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .gv-pm-input-text,

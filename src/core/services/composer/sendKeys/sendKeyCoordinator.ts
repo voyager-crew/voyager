@@ -124,6 +124,15 @@ export function createSendKeyCoordinator(
 
   function attachToInput(element: HTMLElement): void {
     if (attached.has(element)) return;
+    // Periodically prune disconnected composers/inline-edit textareas across SPA navigations.
+    if (attached.size > 8) {
+      for (const [el, detach] of attached) {
+        if (!el.isConnected) {
+          detach();
+          attached.delete(el);
+        }
+      }
+    }
     element.addEventListener('keydown', handleKeyDown, { capture: true });
     attached.set(element, () =>
       element.removeEventListener('keydown', handleKeyDown, { capture: true }),

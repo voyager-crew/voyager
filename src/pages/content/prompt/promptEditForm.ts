@@ -16,6 +16,8 @@ import { dedupeTags } from './promptTags';
 
 export interface PromptEditForm {
   readonly element: HTMLFormElement;
+  /** Whether the add/edit form is currently visible. */
+  isOpen: () => boolean;
   /** Opens an empty form for a new prompt. */
   startAdd: () => void;
   /** Opens the form filled with `item`; saving replaces it. */
@@ -91,6 +93,12 @@ export function createPromptEditForm({
   }
 
   textInput.addEventListener('input', syncConvertBracesVisibility);
+  element.addEventListener('keydown', (ev) => {
+    if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter') {
+      ev.preventDefault();
+      element.requestSubmit();
+    }
+  });
   convertBracesBtn.addEventListener('click', () => {
     textInput.value = convertLegacyBraces(textInput.value);
     syncConvertBracesVisibility();
@@ -119,7 +127,11 @@ export function createPromptEditForm({
       nameInput.focus();
       return;
     }
-    if (!text.trim()) return;
+    if (!text.trim()) {
+      setInlineHint(t('pm_prompt_placeholder') || 'Prompt text is required', 'err');
+      textInput.focus();
+      return;
+    }
     const outcome = editingId
       ? await library.edit(editingId, { name, text, tags })
       : await library.add({ name, text, tags });
@@ -145,6 +157,7 @@ export function createPromptEditForm({
 
   return {
     element,
+    isOpen: () => !element.classList.contains('gv-hidden'),
     startAdd: () => {
       editingId = null;
       // Reset every field before opening so state from a cancelled edit cannot
@@ -162,6 +175,7 @@ export function createPromptEditForm({
       textInput.value = item.text;
       syncConvertBracesVisibility();
       tagsInput.value = (item.tags || []).join(', ');
+      setInlineHint('');
       element.classList.remove('gv-hidden');
       nameInput.focus();
       editingId = item.id;

@@ -22,6 +22,7 @@
   width: min(92vw, 460px);
   max-height: min(80vh, 520px);
   overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--gv-theme-border, var(--gv-ui-border, oklch(0.92 0.004 250 / 0.7)));
   border-radius: 16px;
   background: var(--gv-theme-surface, var(--gv-ui-surface, oklch(0.995 0.002 250)));
@@ -226,6 +227,7 @@
 .gv-changelog-body {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 16px 24px;
   font-size: 14px;
   line-height: 1.6;
@@ -404,4 +406,13 @@ html[data-gv-scheme='dark'] .gv-changelog-follow-area {
   margin: 0;
   font-size: 12px;
   line-height: 1.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gv-edge-final-version-notice,
+  .gv-edge-final-version-notice__dialog,
+  .gv-changelog-overlay,
+  .gv-changelog-dialog {
+    animation: none;
+  }
 }

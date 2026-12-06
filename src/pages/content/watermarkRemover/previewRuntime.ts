@@ -138,7 +138,10 @@ export function createWatermarkPreviews({
    * it in `<gem-icon-button>` which has `overflow: hidden`, so any negative
    * offset overhanging the wrapper would be clipped.
    */
-  function attachIndicatorToButton(nativeButton: HTMLButtonElement): void {
+  function attachIndicatorToButton(
+    nativeButton: HTMLButtonElement,
+    needsRelativePosition?: boolean,
+  ): void {
     // Idempotency: don't add a second indicator to the same button.
     if (nativeButton.querySelector(`.${INDICATOR_CLASS}`)) return;
     // A script orphaned by an extension update leaves its old badge behind.
@@ -152,7 +155,8 @@ export function createWatermarkPreviews({
 
     // mdc-icon-button is `position: relative` by default; guard against future
     // Gemini changes that might flip it to static.
-    if (getComputedStyle(nativeButton).position === 'static') {
+    const isStatic = needsRelativePosition ?? getComputedStyle(nativeButton).position === 'static';
+    if (isStatic) {
       nativeButton.style.position = 'relative';
     }
     nativeButton.appendChild(indicator);
@@ -295,12 +299,19 @@ export function createWatermarkPreviews({
     const hosts = document.querySelectorAll<HTMLElement>(
       GENERATED_IMAGE_PACKAGED['generatedImage.downloadHost'],
     );
+    // Batch all getComputedStyle reads before any DOM mutations to avoid layout thrashing.
+    const candidates: Array<{ button: HTMLButtonElement; isStatic: boolean }> = [];
     hosts.forEach((host) => {
       const button = host.querySelector<HTMLButtonElement>(
         GENERATED_IMAGE_PACKAGED['generatedImage.button'],
       );
-      if (button) attachIndicatorToButton(button);
+      if (button && !button.querySelector(`.${INDICATOR_CLASS}`)) {
+        candidates.push({ button, isStatic: getComputedStyle(button).position === 'static' });
+      }
     });
+    for (const { button, isStatic } of candidates) {
+      attachIndicatorToButton(button, isStatic);
+    }
   };
 
   /**
@@ -313,8 +324,8 @@ export function createWatermarkPreviews({
     previewObserver.observe(document.body, {
       childList: true,
       subtree: true,
-      attributes: true, // Watch for attribute changes (like native buttons appearing)
-      attributeFilter: ['class', 'src'],
+      attributes: true, // Watch src changes on generated <img> elements; avoid global class noise
+      attributeFilter: ['src'],
     });
     logger.debug('[Gemini Voyager] Watermark remover MutationObserver active');
   };
@@ -332,7 +343,7 @@ export function createWatermarkPreviews({
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['class', 'src'],
+      attributeFilter: ['src'],
     });
     logger.debug('[Gemini Voyager] Watermark download-indicator observer active');
   };

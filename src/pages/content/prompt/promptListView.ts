@@ -11,7 +11,6 @@ import { StorageKeys } from '@/core/types/common';
 import type { PromptItem } from '@/core/types/sync';
 import { askConfirm } from '@/core/ui/confirm';
 import { isPromptTemplate } from '@/features/prompt/model/promptTemplate';
-import type { TranslationKey } from '@/utils/translations';
 
 import {
   type TemplateFillHandle,
@@ -19,57 +18,16 @@ import {
   openTemplateFill,
 } from './PromptTemplateFill';
 import { extractPlainTitle } from './compactTitle';
-import type { PromptLibraryState } from './promptLibraryState';
+import type { PromptListView, PromptListViewOptions } from './promptListTypes';
 import { renderPromptMarkdown } from './promptMarkdownLoader';
 import { getPromptNameConflictIds } from './promptName';
 import { isPinned, pinGroupOf, sortPinnedFirst } from './promptPinning';
 import { writePromptPref } from './promptPrefs';
-import type { PromptPreview } from './promptPreview';
 import { createPromptReorder } from './promptReorder';
 import { collectAllTags } from './promptTags';
 import { getScrollHintState } from './scrollHint';
 import { sanitizeSelectedTags } from './tagFilterState';
-
-export interface PromptListSettings {
-  readonly viewMode: 'compact' | 'comfortable';
-  readonly insertOnClick: boolean;
-  /** Experiment: the row itself takes the drag and its primary action moves to pointerup. */
-  readonly rowDrag: boolean;
-}
-
-export interface PromptListView {
-  renderTags: () => void;
-  /** Rebuilds the prompt rows, keeping the scroll position. */
-  render: () => void;
-  /** Shows the "more tags below" hint when the tag area overflows. */
-  syncTagScrollHint: () => void;
-  scheduleTagScrollHint: () => void;
-  /** Closes surfaces anchored to a row that is going away. */
-  closeTransient: () => void;
-  destroy: () => void;
-}
-
-export interface PromptListViewOptions {
-  list: HTMLElement;
-  tagsWrap: HTMLElement;
-  /** Holds `tagsWrap` and the scroll hint. */
-  tagsWrapOuter: HTMLElement;
-  library: PromptLibraryState;
-  preview: Pick<PromptPreview, 'attach' | 'hide'>;
-  /** Read on every render, so changes apply from the next one. */
-  settings: PromptListSettings;
-  /** The tag filter saved in an earlier session. */
-  savedTags: string[];
-  t: (key: TranslationKey) => string;
-  setNotice: (text: string, kind: 'ok' | 'err') => void;
-  /** Puts a prompt into the page's composer; false when there is none. */
-  insert: (text: string) => boolean;
-  getQuery: () => string;
-  getTheme: () => string;
-  onEdit: (item: PromptItem) => void;
-  /** Re-renders whichever view is showing; called after a change made from this view. */
-  rerender: () => void;
-}
+export type { PromptListView, PromptListViewOptions, PromptListSettings } from './promptListTypes';
 
 export function createPromptListView({
   list,
@@ -79,6 +37,7 @@ export function createPromptListView({
   preview,
   settings,
   savedTags,
+  isOpen,
   t,
   setNotice,
   insert,
@@ -96,6 +55,9 @@ export function createPromptListView({
   /* The template fill surface is modal-ish but not a modal: at most one is
    * open, and closing the panel must take it with it. */
   let templateFill: TemplateFillHandle | null = null;
+  let lastQuery = '';
+  let renderGeneration = 0;
+  let deferredMarkdown: Array<{ md: HTMLElement; textBtn: HTMLButtonElement; text: string }> = [];
   const lifetime = new AbortController();
   const frames = new Set<number>();
 
@@ -268,17 +230,18 @@ export function createPromptListView({
     // returns zeros → tooltip mispositioned) and any visible tooltip would
     // display stale content. Close it up front so every re-render starts
     // from a clean state.
+    cancelFrames();
+    ++renderGeneration;
     preview.hide();
     closeConfirm();
 
-    // Preserve the user's scroll position across the wipe-and-rebuild.
-    // Without this, actions like expand/collapse, search, tag filter,
-    // view-mode toggle, and cloud-sync updates all snap the list back to
-    // the top — most painful on the expand button, which fires a re-render
-    // right as the user is reading further down the list.
-    const savedScrollTop = list.scrollTop;
-
     const q = getQuery().trim().toLowerCase();
+    const queryChanged = q !== lastQuery;
+    lastQuery = q;
+
+    // Preserve the user's scroll position across in-place re-renders (pin,
+    // view-mode, sync), but jump back to the top when the search query changes.
+    const savedScrollTop = queryChanged ? 0 : list.scrollTop;
     const selectedTagList = Array.from(selectedTags);
     const nameConflictIds = getPromptNameConflictIds(library.items);
     const filtered = library.items.filter((it) => {
@@ -290,7 +253,7 @@ export function createPromptListView({
       // doesn't contain that string.
       return (
         it.text.toLowerCase().includes(q) ||
-        it.tags.some((tag) => tag.includes(q)) ||
+        it.tags.some((tag) => tag.toLowerCase().includes(q)) ||
         (it.name ? it.name.toLowerCase().includes(q) : false)
       );
     });
@@ -305,13 +268,15 @@ export function createPromptListView({
     }
     const ordered = sortPinnedFirst(filtered);
     const frag = document.createDocumentFragment();
+    const pendingMarkdown: Array<{ md: HTMLElement; textBtn: HTMLButtonElement; text: string }> =
+      [];
     let dividerDone = false;
     for (const it of ordered) {
       if (!dividerDone && !isPinned(it) && ordered[0] && isPinned(ordered[0])) {
         frag.appendChild(createEl('div', 'gv-pm-pin-divider'));
         dividerDone = true;
       }
-      frag.appendChild(renderRow(it, filtered.length, nameConflictIds.has(it.id)));
+      frag.appendChild(renderRow(it, filtered.length, nameConflictIds.has(it.id), pendingMarkdown));
     }
     list.appendChild(frag);
     // Restore scroll position after the DOM is laid out. Clamped to the
@@ -319,9 +284,57 @@ export function createPromptListView({
     // us at an impossible offset.
     const maxScroll = Math.max(0, list.scrollHeight - list.clientHeight);
     list.scrollTop = Math.min(savedScrollTop, maxScroll);
+
+    deferredMarkdown = pendingMarkdown;
+    if (isOpen()) {
+      flushPendingMarkdown();
+    }
   }
 
-  function renderRow(it: PromptItem, visibleCount: number, nameConflict: boolean): HTMLElement {
+  function flushPendingMarkdown(): void {
+    if (deferredMarkdown.length === 0) return;
+    const pendingMarkdown = deferredMarkdown;
+    deferredMarkdown = [];
+    const generation = renderGeneration;
+    // Single batched frame: render all Markdown previews, apply DOM writes in
+    // one pass, then read overflow heights in one pass (avoids N interleaved reflows).
+    nextFrame(() => {
+      if (generation !== renderGeneration) return;
+      void Promise.all(
+        pendingMarkdown.map((entry) =>
+          renderPromptMarkdown(entry.text).then(
+            (html) => ({ entry, html, ok: true as const }),
+            () => ({ entry, html: '', ok: false as const }),
+          ),
+        ),
+      ).then((results) => {
+        if (generation !== renderGeneration) return;
+        const painted: Array<{ md: HTMLElement; textBtn: HTMLButtonElement; text: string }> = [];
+        for (const { entry, html, ok } of results) {
+          if (!entry.md.isConnected) continue;
+          if (ok) {
+            entry.md.innerHTML = html;
+            highlightTemplateVariables(entry.md);
+            painted.push(entry);
+          } else {
+            entry.md.textContent = entry.text;
+          }
+        }
+        for (const entry of painted) {
+          if (entry.md.scrollHeight - entry.md.clientHeight > 1) {
+            preview.attach(entry.textBtn, entry.text);
+          }
+        }
+      });
+    });
+  }
+
+  function renderRow(
+    it: PromptItem,
+    visibleCount: number,
+    nameConflict: boolean,
+    pendingMarkdown: Array<{ md: HTMLElement; textBtn: HTMLButtonElement; text: string }>,
+  ): HTMLElement {
     const row = createEl('div', 'gv-pm-item');
 
     const textContainer = createEl('div', 'gv-pm-item-text-container');
@@ -346,31 +359,11 @@ export function createPromptListView({
       preview.attach(textBtn, it.text);
     } else {
       md.classList.add('gv-md-collapsed');
+      pendingMarkdown.push({ md, textBtn, text: it.text });
     }
 
     // Insert element into DOM first, then render to ensure KaTeX can detect document mode correctly
     textBtn.appendChild(md);
-
-    if (!compactCollapsed) {
-      const paintMarkdown = (html: string): void => {
-        md.innerHTML = html;
-        // Placeholders become chips so the list shows which prompts
-        // are templates, and where their variables sit.
-        highlightTemplateVariables(md);
-        // Past the five-line clamp, the hover preview is how the rest is read.
-        if (md.scrollHeight - md.clientHeight > 1) {
-          preview.attach(textBtn, it.text);
-        }
-      };
-      // Defer rendering to next frame to ensure element is fully attached
-      nextFrame(() => {
-        void renderPromptMarkdown(it.text)
-          .then(paintMarkdown)
-          .catch(() => {
-            md.textContent = it.text;
-          });
-      });
-    }
 
     const activate = (): void => activateRow(it, textBtn);
     rowActivators.set(it.id, activate);
@@ -476,6 +469,7 @@ export function createPromptListView({
   return {
     renderTags,
     render,
+    flushPendingMarkdown,
     syncTagScrollHint,
     scheduleTagScrollHint,
     closeTransient: () => {

@@ -367,10 +367,34 @@ export function createResponseNotificationRun(
       flushPendingCompletion();
       scheduleEvaluate();
     });
-    observer = new MutationObserver(() => {
-      // The prompt may render after its request starts; evaluation waits for a quiet page.
+    let mutationSyncTimer: ReturnType<typeof setTimeout> | null = null;
+    let lastMutationSyncAt = 0;
+    const MUTATION_SYNC_THROTTLE_MS = 100;
+    const runMutationSync = (): void => {
+      lastMutationSyncAt = Date.now();
       syncSession(true);
       flushPendingCompletion();
+    };
+    const clearMutationSync = (): void => {
+      if (mutationSyncTimer !== null) {
+        clearTimeout(mutationSyncTimer);
+        mutationSyncTimer = null;
+      }
+    };
+    observer = new MutationObserver(() => {
+      // Leading + trailing throttle: react immediately to the first mutation or an
+      // idle page, while coalescing 60Hz streaming bursts to at most once per 100ms.
+      const elapsed = Date.now() - lastMutationSyncAt;
+      if (elapsed >= MUTATION_SYNC_THROTTLE_MS) {
+        clearMutationSync();
+        runMutationSync();
+      } else if (mutationSyncTimer === null) {
+        mutationSyncTimer = setTimeout(() => {
+          mutationSyncTimer = null;
+          if (!observer) return;
+          runMutationSync();
+        }, MUTATION_SYNC_THROTTLE_MS - elapsed);
+      }
       scheduleEvaluate();
     });
     observer.observe(document.body, {
@@ -380,6 +404,11 @@ export function createResponseNotificationRun(
       attributes: true,
       attributeFilter: ['aria-busy', 'aria-label', 'data-test-id', 'class'],
     });
+    const origDisconnect = observer.disconnect.bind(observer);
+    observer.disconnect = () => {
+      clearMutationSync();
+      origDisconnect();
+    };
     scheduleEvaluate(STARTUP_DELAY_MS);
   };
 

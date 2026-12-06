@@ -103,6 +103,7 @@ export function askConfirm<C extends string = 'confirm'>(
     if (request.choices.some((choice) => choice.emphasis === 'danger'))
       card.dataset.destructive = 'choice';
     card.setAttribute('role', 'alertdialog');
+    card.setAttribute('aria-modal', 'true');
     card.setAttribute('aria-labelledby', 'gv-confirm-message');
     const message = document.createElement('p');
     message.className = 'gv-confirm-message';

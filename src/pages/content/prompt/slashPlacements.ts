@@ -16,7 +16,6 @@ import type { PromptScheme } from '@/features/prompt/PromptSiteAdapter';
 
 import { insertTextIntoChatInput } from '../chatInput/index';
 import {
-  type PromptQuery,
   TOKEN_CLASS,
   TOKEN_SPACER,
   type TokenPrompt,
@@ -66,30 +65,8 @@ type PromptBackspaceResult =
 
 const selectedPrompts = new Map<HTMLElement, SelectedPrompt[]>();
 
-export interface PromptPlacements {
-  /** Replaces the slash query with `prompt`. False when the query can no longer be located. */
-  place: (query: PromptQuery, prompt: TokenPrompt, hideInputValue: boolean) => boolean;
-  /** Whether `input` holds a placed prompt that must be expanded before sending. */
-  has: (input: HTMLElement) => boolean;
-  /** Records the selection an edit is about to replace; call on `beforeinput`. */
-  noteEdit: (input: HTMLElement) => void;
-  /** Brings the records and markers in line with the composer; call on `input`. */
-  afterInput: (input: HTMLElement) => void;
-  /** Forgets the prompts the current selection covers. True when there were any. */
-  removeSelected: (input: HTMLElement) => boolean;
-  /**
-   * Deletes the placed prompt (or its trailing spacer) right before the caret
-   * as one unit. True when Backspace was handled and the caller must cancel it.
-   */
-  backspace: (input: HTMLElement) => boolean;
-  /** Replaces every placed prompt in `input` with its body. */
-  expandForSend: (input: HTMLElement) => void;
-  /** Mirrors a selection over placed prompts onto the composer and markers. */
-  syncSelection: () => void;
-  position: () => void;
-  /** Expands every placed prompt and removes the marker layer. */
-  destroy: () => void;
-}
+import type { PromptPlacements } from './promptPlacements';
+export type { PromptPlacements } from './promptPlacements';
 
 export function createPromptPlacements({
   bindPreview,
@@ -112,17 +89,26 @@ export function createPromptPlacements({
     markers.clear(input);
   }
 
+  let hasPromptSelectionClass = false;
+
   function syncSelection(): void {
-    document
-      .querySelectorAll<HTMLElement>(`.${INPUT_PROMPT_SELECTION_CLASS}`)
-      .forEach((input) => input.classList.remove(INPUT_PROMPT_SELECTION_CLASS));
-    markers.markSelected([]);
+    // Fast-path: avoid full-document querySelectorAll on every caret move when no prompt tokens exist.
+    if (selectedPrompts.size === 0 && !hasPromptSelectionClass) return;
+
+    if (hasPromptSelectionClass) {
+      document
+        .querySelectorAll<HTMLElement>(`.${INPUT_PROMPT_SELECTION_CLASS}`)
+        .forEach((input) => input.classList.remove(INPUT_PROMPT_SELECTION_CLASS));
+      hasPromptSelectionClass = false;
+    }
+    if (markers.input) markers.markSelected([]);
 
     for (const input of selectedPrompts.keys()) {
       const selectedIndexes = getSelectedPromptIndexes(input);
       if (selectedIndexes.length === 0) continue;
       if (isPromptOnlySelection(input, selectedIndexes)) {
         input.classList.add(INPUT_PROMPT_SELECTION_CLASS);
+        hasPromptSelectionClass = true;
       }
       if (markers.input === input) {
         markers.markSelected(selectedIndexes);
@@ -253,6 +239,7 @@ export function createPromptPlacements({
       if (markers.input === input) dropMarkers(input);
     },
     syncSelection,
+    hasMarkers: () => markers.input !== null,
     position: () => markers.position(),
     destroy: () => {
       expandAllPromptTokens();

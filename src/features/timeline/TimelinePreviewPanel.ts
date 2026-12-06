@@ -10,7 +10,8 @@ import {
   previewPanelTop,
   previewToggleSpot,
 } from './timelinePreviewGeometry';
-import { isolateListScroll, renderPreviewList } from './timelinePreviewList';
+import { handlePreviewListKey, isolateListScroll, renderPreviewList } from './timelinePreviewList';
+import { literalSearchPattern } from './timelineSearchHighlight';
 import type { PreviewMarkerData } from './types';
 
 const SEARCH_DEBOUNCE_MS = 200;
@@ -145,12 +146,14 @@ export class TimelinePreviewPanel {
   open(): void {
     if (this._isOpen || !this.panelEl) return;
     this._isOpen = true;
+    this.panelEl.removeAttribute('inert');
     this.renderList();
     this.positionPanel();
     this.panelEl.classList.add('visible');
     this.toggleBtn?.classList.add('active');
     this.toggleBtn?.setAttribute('aria-pressed', 'true');
     if (this._isCompactMode) this.anchorElement.setAttribute('aria-expanded', 'true');
+    else this.searchInput?.focus({ preventScroll: true });
     this.scrollActiveIntoView();
   }
 
@@ -158,6 +161,12 @@ export class TimelinePreviewPanel {
     if (!this._isOpen || !this.panelEl) return;
     this.press?.reset();
     this._isOpen = false;
+    if (this.searchDebounceTimer !== null) window.clearTimeout(this.searchDebounceTimer);
+    this.searchDebounceTimer = null;
+    if (this.panelEl.contains(document.activeElement)) {
+      (this._isCompactMode ? this.anchorElement : this.toggleBtn)?.focus({ preventScroll: true });
+    }
+    this.panelEl.setAttribute('inert', '');
     this.panelEl.classList.remove('visible');
     this.hoverBridgeEl?.classList.remove(PREVIEW_HOVER_BRIDGE_VISIBLE_CLASS);
     this.toggleBtn?.classList.remove('active');
@@ -235,6 +244,7 @@ export class TimelinePreviewPanel {
     // Panel
     this.panelEl = document.createElement('div');
     this.panelEl.className = 'timeline-preview-panel';
+    this.panelEl.setAttribute('inert', '');
     this.hoverBridgeEl = document.createElement('div');
     this.hoverBridgeEl.className = PREVIEW_HOVER_BRIDGE_CLASS;
     this.hoverBridgeEl.setAttribute('aria-hidden', 'true');
@@ -249,12 +259,21 @@ export class TimelinePreviewPanel {
     this.searchInput.addEventListener('input', () => {
       this.handleSearchInput();
     });
+    this.searchInput.addEventListener('keydown', (e) => this.handleSearchKeyDown(e));
     searchWrapper.appendChild(this.searchInput);
     this.panelEl.appendChild(searchWrapper);
 
     // List
     this.listEl = document.createElement('div');
     this.listEl.className = 'timeline-preview-list';
+    this.listEl.setAttribute('role', 'listbox');
+    this.listEl.addEventListener('keydown', (e) =>
+      handlePreviewListKey(
+        e,
+        e.currentTarget as HTMLElement,
+        this._isCompactMode ? null : this.searchInput,
+      ),
+    );
     isolateListScroll(this.listEl);
     this.panelEl.appendChild(this.listEl);
 
@@ -426,8 +445,8 @@ export class TimelinePreviewPanel {
     if (!this.searchQuery) {
       this.filteredMarkers = this.markers;
     } else {
-      const q = this.searchQuery.toLowerCase();
-      this.filteredMarkers = this.markers.filter((m) => m.summary.toLowerCase().includes(q));
+      const query = literalSearchPattern(this.searchQuery);
+      this.filteredMarkers = this.markers.filter((m) => m.summary.search(query) !== -1);
     }
     if (this._isOpen) {
       this.renderList();
@@ -437,6 +456,29 @@ export class TimelinePreviewPanel {
       this.positionPanel();
     }
     this.onSearchChange?.(this.searchQuery);
+  }
+
+  private handleSearchKeyDown(e: KeyboardEvent): void {
+    if (e.isComposing || (e.key !== 'ArrowDown' && e.key !== 'Enter')) return;
+    if (this.searchDebounceTimer !== null) {
+      window.clearTimeout(this.searchDebounceTimer);
+      this.searchDebounceTimer = null;
+      this.searchQuery = this.searchInput?.value.trim() ?? '';
+      this.applyFilter();
+    }
+    if (e.key === 'ArrowDown') {
+      const first = this.listEl?.querySelector<HTMLElement>('.timeline-preview-item');
+      if (first) {
+        e.preventDefault();
+        first.focus();
+      }
+      return;
+    }
+    if (e.key === 'Enter' && this.filteredMarkers.length > 0) {
+      e.preventDefault();
+      const first = this.filteredMarkers[0];
+      this.onNavigate?.(first.id, first.index);
+    }
   }
 
   private handleSearchInput(): void {

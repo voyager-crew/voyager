@@ -1,7 +1,10 @@
 import { keyboardShortcutService } from '@/core/services/KeyboardShortcutService';
+import { isUserEvent } from '@/core/utils/userEvent';
 
 import type { TimelineHomingPolicy } from './TimelineAdapter';
 import { VirtualizedTimelineNavigation } from './VirtualizedTimelineNavigation';
+import { easeScroll, getTimelineSpringProfile } from './timelineScrollCurve';
+export { getTimelineSpringProfile } from './timelineScrollCurve';
 
 export interface TimelineNavigationMarker {
   id: string;
@@ -13,7 +16,6 @@ export interface TimelineNavigationMarker {
 }
 
 type Direction = 'previous' | 'next';
-type TimelineSpringProfile = 'ios' | 'snappy' | 'gentle';
 
 interface TimelineNavigationOptions {
   virtualized?: boolean;
@@ -36,42 +38,6 @@ interface TimelineNavigationOptions {
   animateRunner(fromIndex: number, toIndex: number, duration: number): void;
 }
 
-export function getTimelineSpringProfile(): TimelineSpringProfile {
-  try {
-    const value = localStorage.getItem('geminiTimelineSpring');
-    if (value === 'snappy' || value === 'gentle') return value;
-  } catch {}
-  return 'ios';
-}
-
-function easeScroll(
-  t: number,
-  start: number,
-  distance: number,
-  duration: number,
-  spring: TimelineSpringProfile,
-): number {
-  const clamp = (value: number) => Math.max(0, Math.min(1, value));
-  const progress = clamp(t / duration);
-  if (spring === 'snappy') {
-    const overshoot = 1.15;
-    const value = progress < 0.6 ? progress / 0.6 : 1 + (0.6 - progress) * 0.15;
-    return start + distance * clamp(value * overshoot - (overshoot - 1));
-  }
-  if (spring === 'gentle') {
-    return (
-      start +
-      distance *
-        (progress < 0.5
-          ? 4 * progress * progress * progress
-          : 1 - Math.pow(-2 * progress + 2, 3) / 2)
-    );
-  }
-  const smooth = progress * progress * (3 - 2 * progress);
-  const shaped = (Math.pow(progress, 0.42) + Math.pow(progress, 0.58)) * 0.075 + smooth * 0.85;
-  return start + distance * clamp(shaped);
-}
-
 /** Owns navigation for one conversation, including its viewport and pending work. */
 export class TimelineNavigation {
   activeTurnId: string | null = null;
@@ -92,6 +58,7 @@ export class TimelineNavigation {
   private isNavigating = false;
   private navigationWaits = new Map<number, () => void>();
   private releaseShortcuts: (() => void) | null = null;
+  private releaseScrollInterrupt: (() => void) | null = null;
   private shortcutsReady: Promise<void> = Promise.resolve();
   private starredNavigationTimer: number | null = null;
   private readonly onViewportScroll = () => this.scheduleScrollSync();
@@ -228,6 +195,21 @@ export class TimelineNavigation {
     const spring = getTimelineSpringProfile();
     let startTime: number | null = null;
     this.isScrolling = true;
+    const interruptTarget = this.viewportScrollTarget ?? window;
+    const onUserInterrupt = (event: Event) => {
+      if (!isUserEvent(event)) return;
+      this.cancelScrollAnimation();
+      this.clearPendingNavigationCommit();
+      this.clearActiveChange();
+      this.navigationActiveLockUntil = 0;
+      this.scheduleScrollSync();
+    };
+    interruptTarget.addEventListener('wheel', onUserInterrupt, { passive: true });
+    interruptTarget.addEventListener('touchstart', onUserInterrupt, { passive: true });
+    this.releaseScrollInterrupt = () => {
+      interruptTarget.removeEventListener('wheel', onUserInterrupt);
+      interruptTarget.removeEventListener('touchstart', onUserInterrupt);
+    };
     const animate = (time: number) => {
       if (this.destroyed || generation !== this.scrollAnimationGeneration) return;
       this.animationRaf = null;
@@ -239,6 +221,8 @@ export class TimelineNavigation {
       } else {
         viewport.scrollTop = destination;
         this.isScrolling = false;
+        this.releaseScrollInterrupt?.();
+        this.releaseScrollInterrupt = null;
       }
     };
     this.animationRaf = requestAnimationFrame(animate);
@@ -428,6 +412,8 @@ export class TimelineNavigation {
     if (this.animationRaf !== null) cancelAnimationFrame(this.animationRaf);
     this.animationRaf = null;
     this.isScrolling = false;
+    this.releaseScrollInterrupt?.();
+    this.releaseScrollInterrupt = null;
   }
 
   private clearActiveChange(): void {
