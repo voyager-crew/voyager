@@ -125,6 +125,7 @@ export async function openAcceptancePage(
     doc: document,
   });
   await host.start();
+  await vi.dynamicImportSettled();
   await until(() => !!document.querySelector('.gv-persistent-export-btn'));
   return {
     memory,

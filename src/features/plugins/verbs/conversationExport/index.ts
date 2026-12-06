@@ -1,6 +1,5 @@
 import { startChatGptExportOpenListener } from '@/features/plugins/builtin/chatgptExport/openListener';
 import { openPersistentExportToolbar } from '@/pages/content/export/persistentExportToolbar';
-import { exportEntrypointFor } from '@/pages/content/export/sites/resolveExportEntrypoint';
 import { exportSiteFor } from '@/pages/content/export/sites/resolveExportSite';
 
 import { getPrimitiveContract } from '../contracts';
@@ -37,14 +36,17 @@ export const conversationExportPrimitive: Primitive = {
             };
           }, 'conversation-export-popup-open')
         : null;
-    const start = exportEntrypointFor(exportSite, context.doc);
     scope.effect(
       () =>
-        start({ signal: scope.signal }).catch((error: unknown) => {
-          // Nothing mounted, so the popup reports the exporter unreachable, not an empty page.
-          void stopOpenListener?.();
-          throw error;
-        }),
+        import('@/pages/content/export/sites/resolveExportEntrypoint')
+          .then(({ exportEntrypointFor }) => {
+            if (scope.signal.aborted) return () => {};
+            return exportEntrypointFor(exportSite, context.doc)({ signal: scope.signal });
+          })
+          .catch((error: unknown) => {
+            void stopOpenListener?.();
+            throw error;
+          }),
       'conversation-export',
     );
   },

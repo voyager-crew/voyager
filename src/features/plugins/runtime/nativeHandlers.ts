@@ -19,6 +19,8 @@ import type { PluginSettings, SiteAdapter } from '../types';
 import type { PluginScope } from './pluginScope';
 
 export interface NativeHandler {
+  /** The current code import, if any. Reading this never starts an import. */
+  readonly loading?: Promise<unknown>;
   /**
    * Scope-based lifecycle (preferred): runs when the plugin mounts, registers
    * every side effect through the scope, and needs NO stop — the engine

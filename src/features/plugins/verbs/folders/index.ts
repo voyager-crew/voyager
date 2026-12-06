@@ -13,8 +13,6 @@ import type { ManifestIssue } from '../../manifest/validate';
 import { getPrimitiveContract } from '../contracts';
 import type { Primitive } from '../types';
 import { startSiteFolders } from './activate';
-import { startAIStudioFolders } from './aistudio/activate';
-import { startGeminiFolders } from './gemini/activate';
 import { siteFoldersFromData } from './siteData';
 
 export type FoldersParams = Readonly<Record<string, never>>;
@@ -49,22 +47,29 @@ export const foldersPrimitive: Primitive<FoldersParams> = {
     const { extension } = row;
     // Gemini's folders keep their own sidebar section, floating panel and native menus.
     if (extension === 'gemini') {
-      const gemini = startGeminiFolders(scope, context.settings);
-      context.setTargetCounter(() => gemini.onScreen());
-      return { updateSettings: (settings) => gemini.updateSettings(settings) };
+      return import('./gemini/activate').then(({ startGeminiFolders }) => {
+        if (scope.signal.aborted) return;
+        const gemini = startGeminiFolders(scope, context.settings);
+        context.setTargetCounter(() => gemini.onScreen());
+        return {
+          updateSettings: (settings: typeof context.settings) => gemini.updateSettings(settings),
+        };
+      });
     }
     // AI Studio's folders keep their own panel and /library, on its core folder session.
     if (extension === 'aistudio' && adapter.folders) {
-      const aistudio = startAIStudioFolders(
-        scope,
-        adapter.folders,
-        context.settings,
-        adapter.selectors,
-      );
-      context.setTargetCounter(() => aistudio?.onScreen() ?? 0);
-      return aistudio
-        ? { updateSettings: (settings) => aistudio.updateSettings(settings) }
-        : undefined;
+      const folders = adapter.folders;
+      return import('./aistudio/activate').then(({ startAIStudioFolders }) => {
+        if (scope.signal.aborted) return;
+        const aistudio = startAIStudioFolders(scope, folders, context.settings, adapter.selectors);
+        context.setTargetCounter(() => aistudio?.onScreen() ?? 0);
+        return aistudio
+          ? {
+              updateSettings: (settings: typeof context.settings) =>
+                aistudio.updateSettings(settings),
+            }
+          : undefined;
+      });
     }
     const site = siteFoldersFromData(adapter);
     if (!site) {

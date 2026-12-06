@@ -28,6 +28,7 @@ let turns: number;
 
 async function flush(): Promise<void> {
   for (let round = 0; round < 60; round++) await Promise.resolve();
+  await host?.whenSettled();
 }
 
 function rendered<T extends HTMLElement>(element: T): T {

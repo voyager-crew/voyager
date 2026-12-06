@@ -60,8 +60,7 @@ describe('the rail and message time switches are independent', () => {
       conversations: { [cid]: { [id]: expect.any(Number) } },
     });
     ext().external('sync', { [StorageKeys.GV_TIMELINE_ENABLED]: true });
-    await settle();
-    expect(timelineBar()).not.toBeNull();
+    await vi.waitFor(() => expect(timelineBar()).not.toBeNull());
     expect(document.querySelector(`.gv-timestamp[data-gv-turn-id="${id}"]`)).toBe(label);
     expect(ext().read('local', StorageKeys.GV_MESSAGE_TIMESTAMPS)).toEqual(times);
     hover(dotFor(TURNS[2].prompt));
