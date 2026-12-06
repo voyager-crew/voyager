@@ -70,7 +70,7 @@ describe('usage observer loader history configuration', () => {
 
   it('retains ordered DOM injection as the Firefox compatibility fallback', async () => {
     const appendChild = vi.spyOn(document.documentElement, 'appendChild');
-    const { injectObserverFallback } = await import('../../usageObserverLoader');
+    const { injectObserverFallback } = await import('../../usageObserverFallback');
 
     injectObserverFallback('firefox');
 

@@ -204,30 +204,26 @@ export async function listPluginManifestsWithSources(
   let remoteAuthoritative = false;
   const revoked = new Set<string>();
 
-  for (const source of sources) {
-    if (source.kind === 'remote' && source.listWithAuthority) {
-      // Keep manifests, revocations and authority from the same cache version.
-      const listing = await listingFromSource(source, context);
-      remote.push(...listing.manifests.map((manifest) => ({ manifest, sourceId: source.id })));
-      remoteAuthoritative ||= listing.authoritative;
-      if (listing.authoritative) {
-        for (const id of listing.revoked ?? []) revoked.add(id);
+  const results = await Promise.all(
+    sources.map(async (source) => {
+      if (source.kind === 'remote' && source.listWithAuthority) {
+        // Keep manifests, revocations and authority from the same cache version.
+        const listing = await listingFromSource(source, context);
+        return {
+          kind: 'remote-auth' as const,
+          records: listing.manifests.map((manifest) => ({ manifest, sourceId: source.id })),
+          authoritative: listing.authoritative,
+          revoked: listing.authoritative ? (listing.revoked ?? []) : [],
+        };
       }
-      continue;
-    }
-    const records = (await listFromSource(source, context)).map((manifest) => ({
-      manifest,
-      sourceId: source.id,
-    }));
-    if (source.kind === 'builtin') {
-      builtin.push(...records);
-    } else if (source.kind === 'local') {
-      local.push(...records);
-    } else if (source.kind === 'remote') {
-      remote.push(...records);
-      if (!remoteAuthoritative && source.isAuthoritative) {
+      const records = (await listFromSource(source, context)).map((manifest) => ({
+        manifest,
+        sourceId: source.id,
+      }));
+      let authoritative = false;
+      if (source.kind === 'remote' && source.isAuthoritative) {
         try {
-          remoteAuthoritative = await source.isAuthoritative(context);
+          authoritative = await source.isAuthoritative(context);
         } catch (error) {
           logger.warn('Plugin source authority check failed', {
             source: source.id,
@@ -235,8 +231,24 @@ export async function listPluginManifestsWithSources(
           });
         }
       }
+      return { kind: source.kind ?? 'snapshot', records, authoritative, revoked: [] as string[] };
+    }),
+  );
+
+  for (const result of results) {
+    if (result.kind === 'remote-auth') {
+      remote.push(...result.records);
+      remoteAuthoritative ||= result.authoritative;
+      for (const id of result.revoked) revoked.add(id);
+    } else if (result.kind === 'builtin') {
+      builtin.push(...result.records);
+    } else if (result.kind === 'local') {
+      local.push(...result.records);
+    } else if (result.kind === 'remote') {
+      remote.push(...result.records);
+      remoteAuthoritative ||= result.authoritative;
     } else {
-      snapshot.push(...records);
+      snapshot.push(...result.records);
     }
   }
 

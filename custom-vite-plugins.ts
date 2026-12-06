@@ -88,7 +88,7 @@ function stripDescriptions(raw: unknown): LocaleMessages {
 }
 
 const LOCALE_MESSAGE_PATH =
-  /(?:^|\/)src\/(?:locales\/([^/]+)\/messages\.json|features\/plugins\/verbs\/[^/]+\/messages\/([^/]+)\.json)$/;
+  /(?:^|\/)src\/(?:locales\/([^/]+)\/messages\.json|(?:features\/plugins\/verbs\/[^/]+|pages\/content\/panelShell|pages\/panel)\/messages\/([^/]+)\.json)$/;
 
 function localeMessageLanguage(id: string): string | undefined {
   // Raw and URL imports must retain Vite's normal asset semantics.

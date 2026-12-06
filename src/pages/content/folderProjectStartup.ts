@@ -1,7 +1,7 @@
 import { packagedPluginRunsHere } from '@/features/plugins/runtime/packagedFormFactor';
 import { OFFICIAL_PLUGIN_IDS } from '@/features/plugins/sites/featureOwners';
 
-import { type FolderProjectFolders, startFolderProject } from './folderProject/index';
+import type { FolderProjectFolders } from './folderProject/index';
 
 export interface FolderProjectStartOptions {
   /** The page's retirement boundary (`PageSteps.settle`): nothing starts on a retired page. */
@@ -24,5 +24,8 @@ export async function startFolderProjectWhereFoldersRun(
     runsHere = () => packagedPluginRunsHere(OFFICIAL_PLUGIN_IDS.geminiFolders),
   }: FolderProjectStartOptions = {},
 ): Promise<void> {
-  if (await settle(runsHere())) startFolderProject(folders);
+  if (await settle(runsHere())) {
+    const { startFolderProject } = await settle(import('./folderProject/index'));
+    startFolderProject(folders);
+  }
 }
