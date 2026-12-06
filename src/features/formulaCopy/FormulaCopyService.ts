@@ -19,7 +19,7 @@ import { getTranslationSyncUnsafe } from '@/utils/i18n';
 
 import { FormulaInteraction } from './FormulaInteraction';
 import { copyFormulaToClipboard } from './formulaClipboard';
-import { formatFormula } from './formulaCopyPayload';
+import { type FormulaPayload, formatFormula, preloadTemml } from './formulaCopyPayload';
 import {
   extractLatexSource,
   findMathElement,
@@ -86,6 +86,7 @@ export class FormulaCopyService {
       if (isFormulaCopyFormat(newFormat)) {
         this.formatPreferenceChangeVersion += 1;
         this.currentFormat = newFormat;
+        if (newFormat === 'unicodemath') void preloadTemml();
         this.logger.debug('Formula format changed', { format: newFormat });
       }
     }
@@ -104,6 +105,7 @@ export class FormulaCopyService {
   private formatPreferenceLoadGeneration = 0;
   private formatPreferenceChangeVersion = 0;
   private lifecycleGeneration = 0;
+  private copySequence = 0;
   private readonly toaster = createToaster();
   private activeRootObserver: MutationObserver | null = null;
 
@@ -117,6 +119,7 @@ export class FormulaCopyService {
     };
     this.interaction = new FormulaInteraction(this.config.observeGeminiArrows);
     this.currentFormat = config.format ?? 'latex';
+    if (this.currentFormat === 'unicodemath') void preloadTemml();
   }
 
   /**
@@ -167,6 +170,7 @@ export class FormulaCopyService {
       const format = result[StorageKeys.FORMULA_COPY_FORMAT];
       if (isFormulaCopyFormat(format)) {
         this.currentFormat = format;
+        if (format === 'unicodemath') void preloadTemml();
         this.logger.debug('Loaded formula format preference', { format });
       }
     } catch (error) {
@@ -225,6 +229,7 @@ export class FormulaCopyService {
     this.preferencesFromSettings = true;
     this.stopFormatPreferenceSync();
     this.currentFormat = preferences.format;
+    if (preferences.format === 'unicodemath') void preloadTemml();
     this.selectionLatexEnabled = preferences.selectionLatex;
   }
 
@@ -303,6 +308,9 @@ export class FormulaCopyService {
       return;
     }
 
+    const selection = window.getSelection();
+    if (selection && !selection.isCollapsed && selection.containsNode(mathElement, true)) return;
+
     // Try to extract LaTeX: first from data-math (Gemini), then from annotation (AI Studio)
     const latexSource = extractLatexSource(mathElement);
     if (!latexSource) {
@@ -320,14 +328,16 @@ export class FormulaCopyService {
 
     // Wrap formula with delimiters based on display type
     const isDisplayMode = isFormulaDisplayMode(mathElement);
-    const { text, html } = formatFormula(
-      latexSource,
-      isDisplayMode,
-      this.currentFormat,
-      this.logger,
+    const generation = this.lifecycleGeneration;
+    const formatted = formatFormula(latexSource, isDisplayMode, this.currentFormat, this.logger);
+    const sequence = ++this.copySequence;
+    void this.copyFormula(
+      formatted,
+      () =>
+        this.isInitialized &&
+        generation === this.lifecycleGeneration &&
+        sequence === this.copySequence,
     );
-
-    void this.copyFormula(text, html, this.lifecycleGeneration);
     event.stopPropagation();
   };
 
@@ -338,7 +348,6 @@ export class FormulaCopyService {
   private handleMouseOver = (event: MouseEvent): void => {
     const target = event.target;
     if (!(target instanceof Element)) return;
-
     const mathElement = findMathElement(target);
     if (!mathElement) return;
     const latexSource = extractLatexSource(mathElement);
@@ -386,23 +395,22 @@ export class FormulaCopyService {
    * Copy formula to clipboard and show notification
    */
   private async copyFormula(
-    text: string,
-    html: string | undefined,
-    lifecycleGeneration: number,
+    payload: FormulaPayload | Promise<FormulaPayload>,
+    current: () => boolean,
   ): Promise<void> {
     try {
-      const success = await copyFormulaToClipboard(text, html, this.logger);
-      if (!this.isInitialized || lifecycleGeneration !== this.lifecycleGeneration) return;
+      const success = await copyFormulaToClipboard(payload, this.logger, current);
+      if (!current()) return;
 
       if (success) {
         this.showToast(this.toastMessage('formula_copied'), true);
-        this.logger.debug('Formula copied successfully', { length: text.length, hasHtml: !!html });
+        this.logger.debug('Formula copied successfully');
       } else {
         this.showToast(this.toastMessage('formula_copy_failed'), false);
         this.logger.error('Failed to copy formula');
       }
     } catch (error) {
-      if (!this.isInitialized || lifecycleGeneration !== this.lifecycleGeneration) return;
+      if (!current()) return;
       this.showToast(this.toastMessage('formula_copy_failed'), false);
       this.logger.error('Error copying formula', { error });
     }

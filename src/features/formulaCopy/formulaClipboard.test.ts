@@ -3,16 +3,48 @@ import './__tests__/formulaCopyTestHarness';
 import temml from 'temml';
 import { describe, expect, it, vi } from 'vitest';
 
+import { logger } from '@/core';
+
 import { FormulaCopyService } from './FormulaCopyService';
 import {
   TestClipboardItem,
   resetSingleton,
   setupFormulaCopyTestSuite,
 } from './__tests__/formulaCopyTestHarness';
+import { copyFormulaToClipboard } from './formulaClipboard';
 
 describe('Formula copy clipboard', () => {
   const context = setupFormulaCopyTestSuite();
   const { writeMock, writeTextMock } = context;
+
+  it('registers a cold Word write during the click and skips a superseded fallback', async () => {
+    const { promise, resolve } = Promise.withResolvers<{ text: string; html: string }>();
+    let current = true;
+    writeMock.mockRejectedValueOnce(new Error('write superseded'));
+    const fallback = vi.spyOn(document, 'createElement');
+    const first = copyFormulaToClipboard(promise, logger, () => current);
+    expect(writeMock).toHaveBeenCalledTimes(1);
+    current = false;
+    await copyFormulaToClipboard({ text: '$new$' }, logger, () => true);
+    resolve({ text: 'old', html: '<math></math>' });
+    expect(await first).toBe(false);
+    expect(writeMock).toHaveBeenCalledTimes(2);
+    expect(fallback).not.toHaveBeenCalledWith('textarea');
+    fallback.mockRestore();
+  });
+
+  it('preserves a selection that includes an inline formula', () => {
+    document.body.innerHTML =
+      '<p>before <span class="math-inline" data-math="x">x</span> after</p>';
+    context.service.initialize();
+    const selection = window.getSelection()!;
+    selection.selectAllChildren(document.querySelector('p')!);
+    document
+      .querySelector('span[data-math]')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(writeMock).not.toHaveBeenCalled();
+    selection.removeAllRanges();
+  });
 
   it('should generate MathML when format is unicodemath (now mapped to MathML)', async () => {
     // Setup
@@ -40,23 +72,22 @@ describe('Formula copy clipboard', () => {
     // Dispatch click on the element
     context.service.initialize();
     mathElement.dispatchEvent(clickEvent);
-    await Promise.resolve();
 
-    // Assertions
-    expect(temml.renderToString).toHaveBeenCalledWith(
-      'x^2',
-      expect.objectContaining({
-        annotate: false,
-        colorIsTextColor: true,
-        displayMode: false,
-        throwOnError: true,
-        trust: false,
-        xml: true,
-      }),
-    );
-
-    // Verify clipboard write was called with rich content
-    expect(writeMock).toHaveBeenCalled();
+    // Assertions (temml loads asynchronously on first unicodemath copy)
+    await vi.waitFor(() => {
+      expect(temml.renderToString).toHaveBeenCalledWith(
+        'x^2',
+        expect.objectContaining({
+          annotate: false,
+          colorIsTextColor: true,
+          displayMode: false,
+          throwOnError: true,
+          trust: false,
+          xml: true,
+        }),
+      );
+      expect(writeMock).toHaveBeenCalled();
+    });
     const writtenItemsUnknown = writeMock.mock.calls[0]?.[0] as unknown;
     expect(Array.isArray(writtenItemsUnknown)).toBe(true);
     const writtenItems = writtenItemsUnknown as TestClipboardItem[];
@@ -68,9 +99,9 @@ describe('Formula copy clipboard', () => {
     expect(clipboardItem.dataByType['text/plain']).toBeDefined();
     expect(clipboardItem.dataByType['application/mathml+xml']).toBeDefined();
 
-    const htmlContent = await clipboardItem.dataByType['text/html'].text();
-    const textContent = await clipboardItem.dataByType['text/plain'].text();
-    const mathmlContent = await clipboardItem.dataByType['application/mathml+xml'].text();
+    const htmlContent = await (await clipboardItem.dataByType['text/html']).text();
+    const textContent = await (await clipboardItem.dataByType['text/plain']).text();
+    const mathmlContent = await (await clipboardItem.dataByType['application/mathml+xml']).text();
 
     // Word-friendly MathML should be prefixed and must not include KaTeX <annotation> TeX payloads.
     expect(htmlContent).toContain('xmlns:mml="http://www.w3.org/1998/Math/MathML"');
@@ -115,9 +146,10 @@ describe('Formula copy clipboard', () => {
 
     context.service.initialize();
     mathElement.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    await Promise.resolve();
 
-    expect(writeMock).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => {
+      expect(writeMock).toHaveBeenCalledTimes(1);
+    });
 
     const firstItemsUnknown = writeMock.mock.calls[0]?.[0] as unknown;
     const firstItems = firstItemsUnknown as TestClipboardItem[];
