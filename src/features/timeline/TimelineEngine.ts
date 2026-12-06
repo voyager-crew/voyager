@@ -1,5 +1,3 @@
-import { StorageKeys } from '@/core/types/common';
-import { applyRTLClass } from '@/core/utils/rtl';
 import { initI18n } from '@/utils/i18n';
 
 import type { TimelineAdapter, TimelineTimestampOwner } from './TimelineAdapter';
@@ -9,6 +7,7 @@ import { TimelineMarkerInteractions } from './TimelineMarkerInteractions';
 import { TimelineNavigation } from './TimelineNavigation';
 import { TimelineTooltip } from './TimelineTooltip';
 import { TimelineView } from './TimelineView';
+import { applyInitialTimelineView } from './timelineInitialView';
 import { shouldRefreshForInteraction, shouldRefreshForNavigation } from './timelineRefreshPolicy';
 import {
   areSelfInjectedMutations,
@@ -24,7 +23,6 @@ import {
 } from './timelineSettings';
 import { readTimelineSyncSettings, watchTimelineSyncSettings } from './timelineSyncSettings';
 import { timelineTooltipContent } from './timelineTooltipContent';
-import type { TimelinePositionData } from './types';
 /** Composes one conversation's DOM observation, state, navigation and timeline surfaces. */
 export class TimelineEngine {
   private conversationContainer: HTMLElement | null = null;
@@ -49,6 +47,7 @@ export class TimelineEngine {
   /** The settings the rail shows; later changes apply only the knobs that differ. */
   private applied: TimelineSettings | null = null;
   private markerLevelSwitch = false;
+  private hasSearchHighlights = false;
   // A scope aborts before awaiting pending startup, so old teardown cannot touch a newly mounted rail.
   constructor(
     private readonly adapter: TimelineAdapter,
@@ -229,44 +228,28 @@ export class TimelineEngine {
     if (!ok || this.destroyed) return;
     this.mountUI();
     this.setupObservers();
+    const shortcuts = this.navigation.initKeyboardShortcuts();
     await this.state.init();
     if (this.destroyed) return;
     await this.timestamps?.init();
     if (this.destroyed) return;
-    // Ensure initial render even when Gemini DOM is already stable (no mutations after observer attaches)
     this.recalculateAndRenderMarkers();
     this.navigation.handleStarredMessageNavigation();
-    await this.navigation.initKeyboardShortcuts();
+
+    const [, stored] = await Promise.all([
+      shortcuts,
+      readTimelineSyncSettings((field) => this.settingKey(field)),
+    ]);
     if (this.destroyed) return;
-    try {
-      const res = await readTimelineSyncSettings((field) => this.settingKey(field));
-      if (this.destroyed) return;
-
-      this.storedSettings = res ?? {};
-      const settings = this.resolveSettings();
-      this.applied = settings;
-      this.navigation.mode = settings.scrollMode;
-      this.view.timelineStyle = settings.style;
-      this.view.hideContainer = settings.hideContainer;
-      this.view.placement.restoreWidth(res?.[this.settingKey('BarWidth')]);
-      this.view.applyContainerVisibility();
-      this.view.applyTimelineStyle();
-      this.view.toggleDraggable(settings.draggable);
-      this.setMarkerLevelEnabled(settings.markerLevel);
-      this.view.previewPanel?.setPinned(settings.previewPinned);
-      this.view.rtl = applyRTLClass(res?.[StorageKeys.LANGUAGE] as string | null | undefined);
-
-      this.view.placement.restorePosition(
-        res?.[this.settingKey('Position')] as TimelinePositionData | undefined,
-      );
-      this.view.updateRulerDirection();
-      this.view.previewPanel?.reposition();
-
-      // listen for changes from popup and update mode live
-      this.registerSyncSettingsListener();
-    } catch (err) {
-      console.error('[Timeline] Init storage error:', err);
-    }
+    this.storedSettings = stored ?? {};
+    const settings = this.resolveSettings();
+    this.applied = settings;
+    this.navigation.mode = settings.scrollMode;
+    applyInitialTimelineView(this.view, settings, this.storedSettings, (field) =>
+      this.settingKey(field),
+    );
+    this.setMarkerLevelEnabled(settings.markerLevel);
+    this.registerSyncSettingsListener();
   }
 
   /** Popup changes apply live; destroy() removes the listener (see `watchTimelineSyncSettings`). */
@@ -328,10 +311,11 @@ export class TimelineEngine {
     const snapshot = this.adapter.turns.read(this.state.markers);
     if (snapshot.mountedCount === 0 && this.adapter.turns.navigation !== 'virtualized') {
       this.timestamps?.update([], []);
-      if (!this.zeroTurnsTimer) {
+      if (!this.zeroTurnsTimer && this.zeroTurnsRetryCount < 45) {
         this.zeroTurnsRetryCount++;
         // Empty-page polling with backoff: 200ms for the first 30 attempts,
-        // then doubling per attempt, capped at 2s (avoids an unbounded fast loop).
+        // then doubling per attempt, capped at 2s; stops after 45 attempts
+        // (MutationObserver still picks up turns whenever the host mounts them).
         const delay =
           this.zeroTurnsRetryCount > 30
             ? Math.min(2000, 200 * 2 ** (this.zeroTurnsRetryCount - 30))
@@ -389,6 +373,8 @@ export class TimelineEngine {
   }
 
   private clearSearchHighlights(): void {
+    if (!this.hasSearchHighlights) return;
+    this.hasSearchHighlights = false;
     clearSearchHighlights(this.conversationContainer);
     this.discardSelfHighlightMutationRecords();
   }
@@ -400,6 +386,7 @@ export class TimelineEngine {
       this.state.markers.map((marker) => marker.element),
       query,
     );
+    this.hasSearchHighlights = true;
     this.discardSelfHighlightMutationRecords();
   }
 

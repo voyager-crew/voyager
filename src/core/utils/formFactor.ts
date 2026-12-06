@@ -21,6 +21,8 @@ export const FORM_FACTOR_MESSAGE = 'gv.formFactor.get';
 
 /** Dev builds only: a local storage value that overrides the detected form factor. */
 export const DEV_FORM_FACTOR_KEY = 'gvDevFormFactor';
+/** Device-local cache written from the system platform reading so pages avoid waking the SW. */
+export const CACHED_FORM_FACTOR_KEY = 'gvSystemFormFactorV1';
 
 /**
  * How long a page waits for the background before guessing. A woken service
@@ -71,17 +73,23 @@ let platformReading: Promise<FormFactor> | null = null;
 async function readPlatformInfo(): Promise<FormFactor> {
   try {
     const info = await chrome.runtime.getPlatformInfo();
-    return formFactorFromOs(info?.os);
+    if (info?.os) {
+      const detected = formFactorFromOs(info.os);
+      writeCachedFormFactor(detected);
+      return detected;
+    }
   } catch {
-    return guessPageFormFactor();
+    // A temporary failure can recover on the next request.
   }
+  platformReading = null;
+  return guessPageFormFactor();
 }
 
 /** Background and popup: the system's answer, read once per context. */
 export async function readPlatformFormFactor(): Promise<FormFactor> {
-  platformReading ??= readPlatformInfo();
+  const reading = (platformReading ??= Promise.resolve().then(readPlatformInfo));
   // Read every time, so flipping the dev key applies on the next page load.
-  return (await devOverride()) ?? platformReading;
+  return (await devOverride()) ?? reading;
 }
 
 let pageReading: Promise<FormFactor> | null = null;
@@ -106,13 +114,47 @@ async function askBackground(): Promise<FormFactor | null> {
   }
 }
 
-/** Content scripts: the background's answer, asked once per page, or the page's guess. */
+async function readCachedFormFactor(): Promise<FormFactor | null> {
+  try {
+    const keys = import.meta.env.VOYAGER_DEV_SETTINGS_BRIDGE
+      ? [DEV_FORM_FACTOR_KEY, CACHED_FORM_FACTOR_KEY]
+      : CACHED_FORM_FACTOR_KEY;
+    const stored = await chrome.storage?.local?.get?.(keys);
+    if (import.meta.env.VOYAGER_DEV_SETTINGS_BRIDGE) {
+      const override: unknown = stored?.[DEV_FORM_FACTOR_KEY];
+      if (isFormFactor(override)) return override;
+    }
+    const cached: unknown = stored?.[CACHED_FORM_FACTOR_KEY];
+    return isFormFactor(cached) ? cached : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedFormFactor(formFactor: FormFactor): void {
+  try {
+    const result = chrome.storage?.local?.set?.({ [CACHED_FORM_FACTOR_KEY]: formFactor });
+    if (result && typeof (result as Promise<unknown>).catch === 'function') {
+      void (result as Promise<unknown>).catch(() => {});
+    }
+  } catch {
+    // Cache is best-effort.
+  }
+}
+
+/** Content scripts: read device-local cache first to avoid waking the SW, else ask background. */
 export function requestPageFormFactor(): Promise<FormFactor> {
-  pageReading ??= askBackground().then((answer) => answer ?? guessPageFormFactor());
+  pageReading ??= (async () => {
+    const cached = await readCachedFormFactor();
+    if (cached) return cached;
+    const answer = await askBackground();
+    return answer ?? guessPageFormFactor();
+  })();
   return pageReading;
 }
 
 /** The background's reply to `FORM_FACTOR_MESSAGE`. */
 export async function formFactorResponse(): Promise<{ ok: true; formFactor: FormFactor }> {
-  return { ok: true, formFactor: await readPlatformFormFactor() };
+  const formFactor = await readPlatformFormFactor();
+  return { ok: true, formFactor };
 }

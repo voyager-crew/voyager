@@ -144,7 +144,7 @@ export type TreeView = {
   /** The tree element's ref; stable for the view's life. */
   listRef: (element: HTMLElement | null) => void;
   /** After a render commits: follow the scroller, finish a focus move that waited for its row. */
-  committed: () => void;
+  committed: (remeasureLayout?: boolean) => void;
   destroy: () => void;
 };
 
@@ -294,8 +294,8 @@ export function createTreeView(rerender: () => void): TreeView {
       list = element;
       engine?.tree.registerElement(element);
     },
-    committed: () => {
-      virtualizer.attach(virtual ? list : null);
+    committed: (remeasureLayout = false) => {
+      virtualizer.attach(virtual ? list : null, remeasureLayout);
       if (!pendingFocus || !engine) return;
       const element = engine.tree.getItemInstance(pendingFocus).getElement();
       if (element?.isConnected) {
