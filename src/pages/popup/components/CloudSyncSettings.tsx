@@ -202,7 +202,12 @@ export function CloudSyncSettings({ sourceTabId }: CloudSyncSettingsProps = {}) 
               >
                 <span className="flex items-center gap-1 text-xs">
                   {isUploading ? (
-                    <svg className="h-3 w-3 animate-spin" viewBox="0 0 24 24" fill="none">
+                    <svg
+                      className="h-3 w-3 animate-spin motion-reduce:animate-none"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      aria-hidden="true"
+                    >
                       <circle
                         className="opacity-25"
                         cx="12"
@@ -225,6 +230,7 @@ export function CloudSyncSettings({ sourceTabId }: CloudSyncSettingsProps = {}) 
                       fill="none"
                       stroke="currentColor"
                       strokeWidth="2"
+                      aria-hidden="true"
                     >
                       <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12" />
                     </svg>
@@ -243,7 +249,12 @@ export function CloudSyncSettings({ sourceTabId }: CloudSyncSettingsProps = {}) 
                 >
                   <span className="flex items-center gap-1 text-xs">
                     {downloadMode === 'merge' ? (
-                      <svg className="h-3 w-3 animate-spin" viewBox="0 0 24 24" fill="none">
+                      <svg
+                        className="h-3 w-3 animate-spin motion-reduce:animate-none"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        aria-hidden="true"
+                      >
                         <circle
                           className="opacity-25"
                           cx="12"
@@ -266,6 +277,7 @@ export function CloudSyncSettings({ sourceTabId }: CloudSyncSettingsProps = {}) 
                         fill="none"
                         stroke="currentColor"
                         strokeWidth="2"
+                        aria-hidden="true"
                       >
                         <path d="M1 4v6h6M23 20v-6h-6" />
                         <path d="M20.49 9A9 9 0 005.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 013.51 15" />
@@ -279,7 +291,7 @@ export function CloudSyncSettings({ sourceTabId }: CloudSyncSettingsProps = {}) 
                 <Button
                   variant="outline"
                   size="sm"
-                  className="hover:text-destructive"
+                  className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
                   onClick={(event) =>
                     void handleDownloadFromDrive('overwrite', event.currentTarget)
                   }
@@ -287,7 +299,12 @@ export function CloudSyncSettings({ sourceTabId }: CloudSyncSettingsProps = {}) 
                 >
                   <span className="flex items-center gap-1 text-xs">
                     {downloadMode === 'overwrite' ? (
-                      <svg className="h-3 w-3 animate-spin" viewBox="0 0 24 24" fill="none">
+                      <svg
+                        className="h-3 w-3 animate-spin motion-reduce:animate-none"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        aria-hidden="true"
+                      >
                         <circle
                           className="opacity-25"
                           cx="12"
@@ -310,9 +327,13 @@ export function CloudSyncSettings({ sourceTabId }: CloudSyncSettingsProps = {}) 
                         fill="none"
                         stroke="currentColor"
                         strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
                       >
-                        <path d="M3 12h18" />
-                        <path d="M12 3v18" />
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
                       </svg>
                     )}
                     {t('syncOverwrite')}
@@ -365,6 +386,8 @@ export function CloudSyncSettings({ sourceTabId }: CloudSyncSettingsProps = {}) 
                   <img
                     src={Logo}
                     alt=""
+                    loading="lazy"
+                    decoding="async"
                     draggable={false}
                     className="size-16 object-contain opacity-[0.13] saturate-75 select-none dark:opacity-[0.2] dark:saturate-100"
                   />

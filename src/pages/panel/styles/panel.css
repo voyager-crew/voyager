@@ -74,7 +74,7 @@
   --hair: oklch(0.945 0.003 250);
   --ink: oklch(0.21 0.005 270);
   --ink-2: oklch(0.47 0.008 260);
-  --ink-3: oklch(0.62 0.006 260);
+  --ink-3: oklch(0.54 0.006 260);
   --hover: oklch(0.955 0.003 250);
   --chip: oklch(0.955 0.003 250);
   --chip-hover: oklch(0.93 0.004 250);
@@ -117,7 +117,7 @@ html[data-gv-scheme='dark'] {
   --hair: oklch(0.29 0.004 270);
   --ink: oklch(0.95 0.003 250);
   --ink-2: oklch(0.74 0.006 260);
-  --ink-3: oklch(0.6 0.006 260);
+  --ink-3: oklch(0.66 0.006 260);
   --hover: oklch(0.28 0.004 270);
   --chip: oklch(0.29 0.004 270);
   --chip-hover: oklch(0.33 0.005 270);
@@ -422,6 +422,11 @@ input:focus-visible {
   background: var(--chip);
 }
 
+.search.open:focus-within {
+  outline: 2px solid color-mix(in oklch, var(--ink) 45%, transparent);
+  outline-offset: 1px;
+}
+
 .search.open input {
   width: 156px;
   padding-inline-end: 10px;
@@ -456,6 +461,7 @@ input:focus-visible {
   inset: 0;
   padding: 4px 16px 16px;
   overflow: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
 }

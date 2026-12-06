@@ -125,7 +125,10 @@ function PanelPage({ session, shell }: { session: PanelSession; shell: PanelShel
     language,
     t,
   });
-  const groups = filterPanelGroups(groupPanelRows(model.rows, t), search.state.query);
+  const groups = useMemo(
+    () => filterPanelGroups(groupPanelRows(model.rows, t), search.state.query),
+    [model.rows, t, search.state.query],
+  );
   const handoff = useCreateHandoff({ context, requestTab: tab.requestTab, close: shell.close, t });
   const askFix = useCreationFix({
     requestTab: viewingPage ? tab.requestTab : null,
@@ -222,7 +225,7 @@ function PanelPage({ session, shell }: { session: PanelSession; shell: PanelShel
         language={language}
         t={t}
       />
-      <div className="views">
+      <main className="views">
         <div
           key={`${view}:${viewed.key}`}
           id={panelViewId(view)}
@@ -260,7 +263,7 @@ function PanelPage({ session, shell }: { session: PanelSession; shell: PanelShel
             />
           )}
         </div>
-      </div>
+      </main>
       <PanelToast
         offer={toast.offer}
         undoLabel={t('pluginToggleUndo')}

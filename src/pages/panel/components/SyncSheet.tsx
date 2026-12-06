@@ -127,18 +127,41 @@ export function SyncSheet({ sheet, cloudButtonRef, onEnableSite, language, t }: 
     target?.focus({ preventScroll: true });
   }, [open]);
 
-  // A press outside the sheet, its button and its menu closes it.
+  // A press outside the sheet, its button and its menu closes it; Tab wraps inside the sheet.
   useEffect(() => {
     if (!open) return undefined;
+    const node = root.current;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target;
       if (!(target instanceof Node)) return;
-      if (root.current?.contains(target) || cloudButtonRef.current?.contains(target)) return;
+      if (node?.contains(target) || cloudButtonRef.current?.contains(target)) return;
       if (target instanceof Element && target.closest('.menu')) return;
       close();
     };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || !node) return;
+      const focusables = [
+        ...node.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), [href], input:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        ),
+      ];
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
     document.addEventListener('pointerdown', onPointerDown, true);
-    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+    node?.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      node?.removeEventListener('keydown', onKeyDown);
+    };
   }, [close, cloudButtonRef, open]);
 
   const listed = sheet.rows.length;

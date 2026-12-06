@@ -119,7 +119,7 @@ export const LanguageSelect: React.FC<{ className?: string }> = ({ className }) 
           tabIndex={-1}
           aria-label="Language"
           aria-activedescendant={`${listId}-${focused}`}
-          className="border-border/60 bg-card absolute end-0 z-50 mt-2 w-44 rounded-xl border p-1.5 shadow-xl"
+          className="border-border/60 bg-card absolute end-0 z-50 mt-2 max-h-60 w-44 overflow-y-auto overscroll-contain rounded-xl border p-1.5 shadow-xl"
         >
           {APP_LANGUAGES.map((code) => {
             const selected = code === language;

@@ -100,15 +100,21 @@ export function usePluginPreferences() {
   );
 
   // Flush any pending setting write if the popup closes mid-drag, so the user's
-  // final value is never lost to the debounce window.
+  // final value is never lost to the debounce window (pagehide fires even when
+  // the browser tears down the popup window without running React unmount).
   useEffect(() => {
     const timers = settingTimers.current;
     const pending = pendingSettings.current;
-    return () => {
+    const flush = () => {
       for (const timer of timers.values()) clearTimeout(timer);
       timers.clear();
       for (const { id, key, value } of pending.values()) void setPluginSetting(id, key, value);
       pending.clear();
+    };
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
     };
   }, []);
 

@@ -191,15 +191,21 @@ export function TopBar({
             tabIndex={tab === id ? 0 : -1}
             onClick={() => onTab(id)}
             onKeyDown={(event) => {
-              if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+              let next: PanelTabId | undefined;
+              if (event.key === 'Home') {
+                next = PANEL_TABS[0];
+              } else if (event.key === 'End') {
+                next = PANEL_TABS[PANEL_TABS.length - 1];
+              } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                // Arrows follow reading order, so they flip on a right-to-left page.
+                const forward =
+                  (event.key === 'ArrowRight') ===
+                  (getComputedStyle(event.currentTarget).direction !== 'rtl');
+                const at = PANEL_TABS.indexOf(id);
+                next = PANEL_TABS[(at + (forward ? 1 : PANEL_TABS.length - 1)) % PANEL_TABS.length];
+              }
+              if (!next) return;
               event.preventDefault();
-              // Arrows follow reading order, so they flip on a right-to-left page.
-              const forward =
-                (event.key === 'ArrowRight') ===
-                (getComputedStyle(event.currentTarget).direction !== 'rtl');
-              const at = PANEL_TABS.indexOf(id);
-              const next =
-                PANEL_TABS[(at + (forward ? 1 : PANEL_TABS.length - 1)) % PANEL_TABS.length];
               onTab(next);
               tabButtons.current?.[next]?.focus();
             }}
@@ -209,7 +215,10 @@ export function TopBar({
         ))}
       </div>
       <div className={tab === 'features' ? 'tools' : 'tools dim'}>
-        <div className={search.open ? 'search open' : 'search'}>
+        <div
+          className={search.open ? 'search open' : 'search'}
+          inert={tab !== 'features' || undefined}
+        >
           <button
             ref={searchButtonRef}
             type="button"

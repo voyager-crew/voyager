@@ -9,6 +9,9 @@ import type {
 } from '@/core/services/StorageQuotaService';
 
 import { StorageManager, type StorageManagerService } from '../StorageManager';
+
+const confirmMocks = vi.hoisted(() => ({ askConfirm: vi.fn() }));
+vi.mock('@/core/ui/confirm', () => ({ askConfirm: confirmMocks.askConfirm }));
 import {
   StorageQuotaCard,
   type StorageQuotaReader,
@@ -324,7 +327,7 @@ describe('storage quota popup UI', () => {
   });
 
   it('only exposes safe cleanup actions and confirms before clearing', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    confirmMocks.askConfirm.mockResolvedValueOnce('confirm');
     const service = createManagerService(createSnapshot());
 
     await act(async () => {
@@ -348,7 +351,12 @@ describe('storage quota popup UI', () => {
       await Promise.resolve();
     });
 
-    expect(confirmSpy).toHaveBeenCalledWith('Clear storageQuotaCache?');
+    expect(confirmMocks.askConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Clear storageQuotaCache?',
+        tone: 'danger',
+      }),
+    );
     expect(service.clearCategory).toHaveBeenCalledWith('cache');
   });
 
@@ -366,7 +374,7 @@ describe('storage quota popup UI', () => {
   });
 
   it('shows non-empty highlights and uses the irreversible confirmation copy', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    confirmMocks.askConfirm.mockResolvedValueOnce('confirm');
     const base = createSnapshot();
     const snapshot = createSnapshot({
       categories: base.categories.map((category) =>
@@ -399,7 +407,12 @@ describe('storage quota popup UI', () => {
       await Promise.resolve();
     });
 
-    expect(confirmSpy).toHaveBeenCalledWith('Delete every saved highlight permanently?');
+    expect(confirmMocks.askConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Delete every saved highlight permanently?',
+        tone: 'danger',
+      }),
+    );
     expect(clearHighlights).toHaveBeenCalledOnce();
     expect(service.clearCategory).not.toHaveBeenCalledWith('highlights');
   });

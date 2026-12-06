@@ -51,6 +51,21 @@ import { usePopupFormFactor } from './usePopupFormFactor';
 const RELEASE_POLL_INTERVAL_MS = 1000;
 const RELEASE_POLL_LIMIT = 10;
 
+function pluginStatusesEqual(
+  prev: readonly PluginStatus[],
+  next: readonly PluginStatus[],
+): boolean {
+  if (prev === next) return true;
+  if (prev.length !== next.length) return false;
+  for (let i = 0; i < prev.length; i += 1) {
+    const a = prev[i];
+    const b = next[i];
+    if (a.id !== b.id || a.kind !== b.kind) return false;
+    if (JSON.stringify(a) !== JSON.stringify(b)) return false;
+  }
+  return true;
+}
+
 export type PopupPluginsContext = CurrentTab;
 
 /** Plugin catalog, installed state and active-tab status for one popup lifetime. */
@@ -173,8 +188,11 @@ export function usePopupPlugins({
         | { ok?: boolean; statuses?: readonly PluginStatus[] }
         | undefined;
       if (response?.ok && Array.isArray(response.statuses)) {
-        setPluginStatuses(response.statuses);
-        return response.statuses;
+        const nextStatuses = response.statuses;
+        setPluginStatuses((prev) =>
+          pluginStatusesEqual(prev, nextStatuses) ? prev : nextStatuses,
+        );
+        return nextStatuses;
       }
     } catch {
       // No content script in this tab (not a plugin site, or not injected yet).

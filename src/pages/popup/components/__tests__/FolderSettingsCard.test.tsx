@@ -103,7 +103,7 @@ describe('FolderSettingsCard', () => {
     expect(button().disabled).toBe(true);
 
     render({ aiStructureCopy: { status: 'copied', onCopy: vi.fn() } });
-    expect(button().textContent).toContain('check');
+    expect(button().querySelector('[data-copy-icon="check"]')).not.toBeNull();
     expect(button().textContent).toContain('aiOrgCopied');
 
     render({ aiStructureCopy: { status: 'empty', onCopy: vi.fn() } });

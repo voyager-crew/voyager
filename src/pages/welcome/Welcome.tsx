@@ -163,7 +163,7 @@ export function Welcome() {
         <div
           aria-hidden="true"
           className={[
-            'gv-welcome-fade text-primary pointer-events-none fixed top-2 z-10 flex flex-col items-center gap-0.5 text-sm font-semibold',
+            'gv-welcome-fade text-primary pointer-events-none fixed top-2 z-10 hidden flex-col items-center gap-0.5 text-sm font-semibold sm:flex',
             ARROW_INSET_CLASS[pinBrowser],
             waitingForPin ? 'opacity-100' : 'opacity-0',
           ].join(' ')}
@@ -193,96 +193,98 @@ export function Welcome() {
           </div>
         </header>
 
-        <div
-          className="gv-welcome-enter mt-16 mb-12"
-          style={{ '--gv-delay': '80ms' } as React.CSSProperties}
-        >
-          <h1 className="gv-welcome-title text-[2.5rem] leading-[1.1] font-extrabold">
-            {t('welcomeTitle')}
-          </h1>
-          <p className="text-muted-foreground mt-3 text-lg">{t('welcomeSubtitle')}</p>
-        </div>
+        <main>
+          <div
+            className="gv-welcome-enter mt-16 mb-12"
+            style={{ '--gv-delay': '80ms' } as React.CSSProperties}
+          >
+            <h1 className="gv-welcome-title text-[2.5rem] leading-[1.1] font-extrabold">
+              {t('welcomeTitle')}
+            </h1>
+            <p className="text-muted-foreground mt-3 text-lg">{t('welcomeSubtitle')}</p>
+          </div>
 
-        <ol className="list-none p-0">
-          {showPinStep && (
+          <ol className="list-none p-0">
+            {showPinStep && (
+              <Step
+                number={1}
+                title={t('welcomeStepPinTitle')}
+                done={pinned}
+                doneLabel={t('welcomeStepDone')}
+                active={!pinned}
+                delay={180}
+              >
+                <p className="gv-welcome-body text-muted-foreground mt-1.5 text-sm">
+                  {t('welcomeStepPinBody')}
+                </p>
+                <div className="mt-5">
+                  <ToolbarMock browser={pinBrowser} pinned={pinned} />
+                </div>
+                <p className="gv-welcome-body mt-4 text-sm">{t(PIN_STEPS_KEY[pinBrowser])}</p>
+                {pin.pinned !== null && (
+                  <p
+                    role="status"
+                    aria-live="polite"
+                    className={[
+                      'mt-3 flex min-h-5 items-center gap-2 text-sm font-medium',
+                      pinned ? 'text-primary' : 'text-muted-foreground',
+                    ].join(' ')}
+                  >
+                    {pinned ? (
+                      <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="gv-welcome-live-dot bg-primary inline-block h-2 w-2 rounded-full"
+                      />
+                    )}
+                    {pinned ? t('welcomePinDone') : t('welcomePinWaiting')}
+                  </p>
+                )}
+              </Step>
+            )}
+
             <Step
-              number={1}
-              title={t('welcomeStepPinTitle')}
-              done={pinned}
+              number={showPinStep ? 2 : 1}
+              title={t('welcomeStepOpenTitle')}
+              done={false}
               doneLabel={t('welcomeStepDone')}
-              active={!pinned}
-              delay={180}
+              active={!showPinStep || pinned}
+              last
+              delay={showPinStep ? 280 : 180}
             >
               <p className="gv-welcome-body text-muted-foreground mt-1.5 text-sm">
-                {t('welcomeStepPinBody')}
+                {t('welcomeStepOpenBody')}
               </p>
               <div className="mt-5">
-                <ToolbarMock browser={pinBrowser} pinned={pinned} />
-              </div>
-              <p className="gv-welcome-body mt-4 text-sm">{t(PIN_STEPS_KEY[pinBrowser])}</p>
-              {pin.pinned !== null && (
-                <p
-                  role="status"
-                  aria-live="polite"
-                  className={[
-                    'mt-3 flex min-h-5 items-center gap-2 text-sm font-medium',
-                    pinned ? 'text-primary' : 'text-muted-foreground',
-                  ].join(' ')}
+                <Button
+                  size="lg"
+                  className="h-11 px-5 text-base font-semibold active:scale-[0.97]"
+                  onClick={() => void handleOpenGemini()}
+                  disabled={opening}
                 >
-                  {pinned ? (
-                    <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />
-                  ) : (
-                    <span
-                      aria-hidden="true"
-                      className="gv-welcome-live-dot bg-primary inline-block h-2 w-2 rounded-full"
-                    />
-                  )}
-                  {pinned ? t('welcomePinDone') : t('welcomePinWaiting')}
+                  {t('welcomeOpenGemini')}
+                  <ArrowUpRight className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
+                </Button>
+              </div>
+              <div className="mt-8">
+                <ul className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium">
+                  {OTHER_SITES.map((site) => (
+                    <li key={site.label} className="flex items-center gap-1.5">
+                      <span className="inline-flex h-3.5 w-3.5" aria-hidden="true">
+                        {site.icon}
+                      </span>
+                      {site.label}
+                    </li>
+                  ))}
+                </ul>
+                <p className="gv-welcome-body text-muted-foreground mt-2 text-xs">
+                  {t('welcomeOtherSites')}
                 </p>
-              )}
+              </div>
             </Step>
-          )}
-
-          <Step
-            number={showPinStep ? 2 : 1}
-            title={t('welcomeStepOpenTitle')}
-            done={false}
-            doneLabel={t('welcomeStepDone')}
-            active={!showPinStep || pinned}
-            last
-            delay={showPinStep ? 280 : 180}
-          >
-            <p className="gv-welcome-body text-muted-foreground mt-1.5 text-sm">
-              {t('welcomeStepOpenBody')}
-            </p>
-            <div className="mt-5">
-              <Button
-                size="lg"
-                className="h-11 px-5 text-base font-semibold active:scale-[0.97]"
-                onClick={() => void handleOpenGemini()}
-                disabled={opening}
-              >
-                {t('welcomeOpenGemini')}
-                <ArrowUpRight className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
-              </Button>
-            </div>
-            <div className="mt-8">
-              <ul className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium">
-                {OTHER_SITES.map((site) => (
-                  <li key={site.label} className="flex items-center gap-1.5">
-                    <span className="inline-flex h-3.5 w-3.5" aria-hidden="true">
-                      {site.icon}
-                    </span>
-                    {site.label}
-                  </li>
-                ))}
-              </ul>
-              <p className="gv-welcome-body text-muted-foreground mt-2 text-xs">
-                {t('welcomeOtherSites')}
-              </p>
-            </div>
-          </Step>
-        </ol>
+          </ol>
+        </main>
       </div>
     </div>
   );

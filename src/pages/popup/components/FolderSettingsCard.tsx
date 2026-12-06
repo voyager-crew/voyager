@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { Check, Copy } from 'lucide-react';
+
 import type { TranslationKey } from '@/utils/translations';
 
 import { Button } from '../../../components/ui/button';
@@ -166,12 +168,11 @@ export function FolderSettingsCard({
             disabled={unavailable || aiStructureCopy.status === 'loading'}
           >
             <span className="inline-flex items-center justify-center gap-1.5">
-              <span
-                className="material-symbols-outlined translate-y-px text-[16px] leading-none"
-                style={{ fontVariationSettings: "'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20" }}
-              >
-                {aiStructureCopy.status === 'copied' ? 'check' : 'content_copy'}
-              </span>
+              {aiStructureCopy.status === 'copied' ? (
+                <Check className="h-4 w-4 shrink-0" data-copy-icon="check" aria-hidden="true" />
+              ) : (
+                <Copy className="h-4 w-4 shrink-0" data-copy-icon="copy" aria-hidden="true" />
+              )}
               <span className="leading-5">{t(AI_COPY_LABELS[aiStructureCopy.status])}</span>
             </span>
           </Button>

@@ -41,13 +41,13 @@ function SectionReorderControls({
 }: PopupSectionReorderControls) {
   const positionClass = hasValueBadge ? 'top-px' : 'top-1';
   const buttonClass = hasValueBadge
-    ? 'text-muted-foreground hover:text-foreground hover:bg-secondary/80 flex h-4 w-4 items-center justify-center rounded-sm transition-colors disabled:cursor-not-allowed disabled:opacity-30'
-    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/80 rounded-sm p-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-30';
+    ? 'text-muted-foreground hover:text-foreground hover:bg-secondary/80 focus-visible:ring-ring flex h-5 w-5 items-center justify-center rounded-sm transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-30'
+    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/80 focus-visible:ring-ring flex h-6 w-6 items-center justify-center rounded-sm transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-30';
   const iconSize = hasValueBadge ? 12 : 14;
 
   return (
     <div
-      className={`absolute ${positionClass} right-1 z-10 flex gap-px rounded-md opacity-0 transition-opacity group-hover/reorder:opacity-100`}
+      className={`absolute ${positionClass} end-1 z-10 flex gap-px rounded-md opacity-0 transition-opacity group-focus-within/reorder:opacity-100 group-hover/reorder:opacity-100`}
     >
       <button
         type="button"
@@ -69,6 +69,7 @@ function SectionReorderControls({
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeLinejoin="round"
+          aria-hidden="true"
         >
           <polyline points="18 15 12 9 6 15" />
         </svg>
@@ -93,6 +94,7 @@ function SectionReorderControls({
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeLinejoin="round"
+          aria-hidden="true"
         >
           <polyline points="6 9 12 15 18 9" />
         </svg>

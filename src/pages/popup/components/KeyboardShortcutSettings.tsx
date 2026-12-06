@@ -203,12 +203,18 @@ export function KeyboardShortcutSettings() {
     [saveSlot],
   );
 
-  // Attach/detach keydown listener
+  // Attach/detach keydown and blur listeners while recording
   useEffect(() => {
     if (recording.action) {
+      const cancelRecording = () => {
+        setRefused(false);
+        setRecording({ action: null, modifiers: [], key: null });
+      };
       window.addEventListener('keydown', handleKeyDown, { capture: true });
+      window.addEventListener('blur', cancelRecording);
       return () => {
         window.removeEventListener('keydown', handleKeyDown, { capture: true });
+        window.removeEventListener('blur', cancelRecording);
       };
     }
   }, [recording.action, handleKeyDown]);
@@ -227,6 +233,7 @@ export function KeyboardShortcutSettings() {
   const recorder = (slot: ShortcutSlot) => (
     <button
       type="button"
+      aria-labelledby={`shortcut-label-${slot}`}
       onClick={() => startRecording(slot)}
       className={`${RECORDER_CLASS} ${
         recording.action === slot
@@ -274,7 +281,12 @@ export function KeyboardShortcutSettings() {
           <div className="grid grid-cols-2 gap-3">
             {TIMELINE_SLOTS.map(({ slot, label }) => (
               <div key={slot} className="space-y-2">
-                <Label className="text-muted-foreground text-xs font-medium">{t(label)}</Label>
+                <Label
+                  id={`shortcut-label-${slot}`}
+                  className="text-muted-foreground text-xs font-medium"
+                >
+                  {t(label)}
+                </Label>
                 {recorder(slot)}
               </div>
             ))}
@@ -284,7 +296,10 @@ export function KeyboardShortcutSettings() {
         {/* The panel shortcut works whether or not the timeline shortcuts are on. */}
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
-            <Label className="text-muted-foreground text-xs font-medium">
+            <Label
+              id="shortcut-label-panelToggle"
+              className="text-muted-foreground text-xs font-medium"
+            >
               {t('shortcutPanelToggle')}
             </Label>
             {recorder('panelToggle')}
@@ -323,7 +338,7 @@ export function KeyboardShortcutSettings() {
             <button
               type="button"
               onClick={handleReset}
-              className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 transition-colors hover:underline"
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-sm px-1 text-xs underline-offset-4 transition-colors hover:underline focus-visible:ring-2 focus-visible:outline-none"
             >
               {t('resetShortcuts')}
             </button>

@@ -23,7 +23,9 @@ import {
   type UnlimitedStoragePermissionRequestResult,
   storageQuotaService,
 } from '@/core/services/StorageQuotaService';
+import { askConfirm } from '@/core/ui/confirm';
 import { getSafariMajorVersion } from '@/core/utils/browser';
+import { isRTLLanguage } from '@/core/utils/rtl';
 import { cn } from '@/lib/utils';
 import type { TranslationKey } from '@/utils/translations';
 
@@ -230,7 +232,11 @@ export function StorageManager({
     });
   };
 
-  const handleClearCategory = (category: ClearableStorageCategoryId, label: string) => {
+  const handleClearCategory = async (
+    category: ClearableStorageCategoryId,
+    label: string,
+    anchor?: HTMLElement,
+  ) => {
     if (!UI_CLEARABLE_CATEGORIES.has(category) || busyAction !== null) return;
     const confirmTemplate = translateStorageQuota(
       t,
@@ -240,8 +246,16 @@ export function StorageManager({
           ? 'storageQuotaDraftClearConfirm'
           : 'storageQuotaClearConfirm',
     );
-    // oxlint-disable-next-line no-alert -- predates the rule; move to askConfirm with a popup check
-    if (!window.confirm(confirmTemplate.replace('{category}', label))) return;
+    const answer = await askConfirm({
+      message: confirmTemplate.replace('{category}', label),
+      anchor,
+      align: 'end',
+      scheme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+      dir: isRTLLanguage(language) ? 'rtl' : 'ltr',
+      tone: 'danger',
+      choices: [{ id: 'confirm', label: t('pm_delete') }],
+    });
+    if (answer !== 'confirm') return;
 
     void runAction(category, async () => {
       const result =
@@ -265,7 +279,7 @@ export function StorageManager({
   };
 
   return (
-    <div className="bg-background text-foreground flex h-[600px] w-[360px] flex-col">
+    <div className="bg-background text-foreground flex h-[600px] w-[min(100%,360px)] flex-col">
       <header className="border-border/60 bg-card flex items-center justify-between border-b px-4 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="bg-primary/10 text-primary flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
@@ -328,7 +342,7 @@ export function StorageManager({
                       key={value}
                       type="button"
                       className={cn(
-                        'rounded-md px-2 py-1.5 text-xs font-semibold tabular-nums transition-colors',
+                        'focus-visible:ring-ring rounded-md px-2 py-1.5 text-xs font-semibold tabular-nums transition-colors focus-visible:ring-2 focus-visible:outline-none',
                         selected
                           ? 'bg-card text-foreground shadow-sm'
                           : 'text-muted-foreground hover:text-foreground',
@@ -360,7 +374,7 @@ export function StorageManager({
             {snapshot.permission.requestable && (
               <button
                 type="button"
-                className="border-primary/25 bg-primary/5 text-foreground hover:bg-primary/10 flex w-full items-center gap-3 rounded-lg border px-3 py-3 text-left transition-colors disabled:opacity-50"
+                className="border-primary/25 bg-primary/5 text-foreground hover:bg-primary/10 focus-visible:ring-ring flex w-full items-center gap-3 rounded-lg border px-3 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
                 onClick={handlePermissionRequest}
                 disabled={busyAction !== null}
               >
@@ -432,8 +446,12 @@ export function StorageManager({
                             variant="ghost"
                             size="sm"
                             className="text-destructive hover:bg-destructive/10 hover:text-destructive h-7 shrink-0 px-2 text-xs"
-                            onClick={() =>
-                              handleClearCategory(category.id as ClearableStorageCategoryId, label)
+                            onClick={(event) =>
+                              void handleClearCategory(
+                                category.id as ClearableStorageCategoryId,
+                                label,
+                                event.currentTarget,
+                              )
                             }
                             disabled={busyAction !== null || !category.clearable}
                             aria-label={`${t('pm_delete')} ${label}`}

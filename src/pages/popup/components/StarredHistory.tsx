@@ -214,7 +214,7 @@ export function StarredHistory({ onClose, sourceTabId }: StarredHistoryProps) {
   const emptyText = t(error ? 'pm_starred_load_error' : savedLibraryEmptyKey(filter, query));
 
   return (
-    <div className="bg-background text-foreground flex h-[600px] w-[360px] flex-col">
+    <div className="bg-background text-foreground flex h-[600px] w-[min(100%,360px)] flex-col">
       <header className="border-border/60 bg-background border-b px-4 pt-3">
         <div className="flex items-center justify-between gap-3">
           <h1 className="truncate text-[15px] leading-none font-semibold tracking-[-0.01em]">
@@ -244,7 +244,7 @@ export function StarredHistory({ onClose, sourceTabId }: StarredHistoryProps) {
           </button>
         </div>
 
-        <div className="bg-muted/55 focus-within:bg-background focus-within:ring-primary/25 mt-2.5 flex items-center gap-2 rounded-xl border border-transparent px-3 transition-all duration-200 focus-within:ring-2">
+        <div className="bg-muted/55 focus-within:bg-background focus-within:ring-primary/25 mt-2.5 flex items-center gap-2 rounded-xl border border-transparent px-3 transition-[background-color,box-shadow] duration-200 focus-within:ring-2">
           <Search className="text-muted-foreground h-4 w-4 shrink-0" aria-hidden="true" />
           <input
             type="search"
@@ -272,7 +272,7 @@ export function StarredHistory({ onClose, sourceTabId }: StarredHistoryProps) {
               key={value}
               type="button"
               className={cn(
-                'relative flex min-w-0 items-center justify-center gap-1.5 px-1 pt-2 pb-2.5 text-xs font-medium transition-colors duration-200 focus-visible:outline-none',
+                'focus-visible:ring-ring relative flex min-w-0 items-center justify-center gap-1.5 rounded-t-md px-1 pt-2 pb-2.5 text-xs font-medium transition-colors duration-200 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
                 filter === value
                   ? 'text-foreground'
                   : 'text-muted-foreground hover:text-foreground/80',
@@ -304,7 +304,7 @@ export function StarredHistory({ onClose, sourceTabId }: StarredHistoryProps) {
         </div>
 
         <div className="flex min-h-10 items-center gap-1 py-1.5" aria-busy={transferring}>
-          <span className="text-muted-foreground mr-0.5 text-[11px] font-medium">
+          <span className="text-muted-foreground me-0.5 text-[11px] font-medium">
             {t('pm_export')}
           </span>
           <button
@@ -330,7 +330,7 @@ export function StarredHistory({ onClose, sourceTabId }: StarredHistoryProps) {
           <span className="bg-border/80 mx-0.5 h-4 w-px" aria-hidden="true" />
           <button
             type="button"
-            className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring ml-auto inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-45"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring ms-auto inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-45"
             disabled={transferring}
             onClick={() => importInputRef.current?.click()}
           >

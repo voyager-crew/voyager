@@ -80,6 +80,7 @@ export function OtherWebsitesSection({
   t,
 }: OtherWebsitesSectionProps) {
   const headingId = useId();
+  const errorId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const suggestions = QUICK_SITES.filter(
     ({ domain }) => !customWebsitesIncludeHost(coverage.customWebsites, domain),
@@ -178,6 +179,8 @@ export function OtherWebsitesSection({
             }}
             placeholder={t('customWebsitesPlaceholder')}
             aria-labelledby={headingId}
+            aria-invalid={Boolean(coverage.websiteError) || undefined}
+            aria-describedby={coverage.websiteError ? errorId : undefined}
             className="flex-1"
           />
           <Button
@@ -191,7 +194,9 @@ export function OtherWebsitesSection({
           </Button>
         </div>
         {coverage.websiteError && (
-          <p className="text-destructive text-xs">{coverage.websiteError}</p>
+          <p id={errorId} role="alert" className="text-destructive text-xs">
+            {coverage.websiteError}
+          </p>
         )}
       </div>
       <p className="text-muted-foreground text-xs leading-snug">{t('customWebsitesNote')}</p>

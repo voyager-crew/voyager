@@ -14,6 +14,7 @@ import { CHATGPT_EXPORT_PLUGIN_ID } from '@/features/plugins/builtin/chatgptExpo
 import { OFFICIAL_PLUGIN_IDS } from '@/features/plugins/sites/featureOwners';
 import { isPluginEnabled } from '@/features/plugins/storage/pluginDefaults';
 
+import { PopupSubView } from './PopupSubView';
 import { AiStudioEnableCard } from './components/AiStudioEnableCard';
 import { CatalogTimelineOptions } from './components/CatalogTimelineOptions';
 import { CloudSyncSettings } from './components/CloudSyncSettings';
@@ -34,8 +35,6 @@ import { PopupToc } from './components/PopupToc';
 import { PopupUpdateBanner } from './components/PopupUpdateBanner';
 import { PromptManagerSettingsCard } from './components/PromptManagerSettingsCard';
 import { SiteAccessCard } from './components/SiteAccessCard';
-import { StarredHistory } from './components/StarredHistory';
-import { StorageManager } from './components/StorageManager';
 import { StorageQuotaCard } from './components/StorageQuotaCard';
 import { ToolbarPinHint } from './components/ToolbarPinHint';
 import { UndoToast } from './components/UndoToast';
@@ -237,24 +236,24 @@ export default function Popup({ sourceTabId }: PopupProps = {}) {
           (row) => row.manifest.id !== OFFICIAL_PLUGIN_IDS.visualEffects || visualEffectsAvailable,
         )
       : [];
-  if (showStarredHistory)
+  if (showStarredHistory || showStorageManager)
     return (
-      <StarredHistory sourceTabId={sourceTabId} onClose={() => setShowStarredHistory(false)} />
-    );
-  if (showStorageManager)
-    return (
-      <div style={theme.style}>
-        <StorageManager
-          onClose={() => setShowStorageManager(false)}
-          onManageHighlights={() => {
-            setShowStorageManager(false);
-            setShowStarredHistory(true);
-          }}
-        />
-      </div>
+      <PopupSubView
+        view={showStarredHistory ? 'starred' : 'storage'}
+        sourceTabId={sourceTabId}
+        style={theme.style}
+        onClose={() => {
+          setShowStarredHistory(false);
+          setShowStorageManager(false);
+        }}
+        onManageHighlights={() => {
+          setShowStorageManager(false);
+          setShowStarredHistory(true);
+        }}
+      />
     );
   return (
-    <div className="bg-background text-foreground w-[360px]" style={theme.style}>
+    <div className="bg-background text-foreground w-[min(100%,360px)]" style={theme.style}>
       <PopupHeader themePicker={theme.picker} t={t}>
         {!isPluginSite && (
           <>
@@ -274,7 +273,7 @@ export default function Popup({ sourceTabId }: PopupProps = {}) {
         {/* First under the header, above the update banner (order -2, earlier in DOM). */}
         <ToolbarPinHint style={{ order: -2 }} />
         {!isPluginSite && sections.hasSettingsSearch && !sections.hasVisibleSearchResults && (
-          <Card style={{ order: -2.5 }} className="p-4 text-center" role="status">
+          <Card style={{ order: -3 }} className="p-4 text-center" role="status">
             <p className="text-muted-foreground text-sm">{t('popupSettingsSearchNoResults')}</p>
           </Card>
         )}

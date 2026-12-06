@@ -83,6 +83,19 @@ export function Library() {
   };
 
   const emptyText = t(savedLibraryEmptyKey(library.selection.kind, library.selection.query));
+  const hasActiveFilters =
+    library.selection.query.trim().length > 0 ||
+    library.selection.kind !== ALL_FILTER ||
+    library.selection.site !== ALL_FILTER ||
+    library.selection.account !== ALL_FILTER;
+
+  const resetFilters = () =>
+    library.setSelection({
+      query: '',
+      kind: ALL_FILTER,
+      site: ALL_FILTER,
+      account: ALL_FILTER,
+    });
 
   return (
     <main ref={mainRef} className="gv-library min-h-screen">
@@ -188,9 +201,12 @@ export function Library() {
 
         <div className="min-w-0 space-y-8" aria-busy={library.loading}>
           {library.error && (
-            <p role="alert" className="text-destructive text-sm">
-              {t('pm_starred_load_error')}
-            </p>
+            <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+              <p className="text-destructive">{t('pm_starred_load_error')}</p>
+              <Button variant="outline" size="sm" onClick={() => void library.reload()}>
+                {t('savedLibraryRefresh')}
+              </Button>
+            </div>
           )}
           {(openError || library.notice) && (
             <p
@@ -208,9 +224,16 @@ export function Library() {
               {t('loading')}
             </p>
           ) : library.items.length === 0 ? (
-            <p role="status" className="text-muted-foreground py-8 text-sm">
-              {emptyText}
-            </p>
+            <div className="space-y-3 py-8">
+              <p role="status" className="text-muted-foreground text-sm">
+                {emptyText}
+              </p>
+              {hasActiveFilters && (
+                <Button variant="outline" size="sm" onClick={resetFilters}>
+                  {t('popupSettingsSearchClear')}
+                </Button>
+              )}
+            </div>
           ) : (
             library.groups.map((group, index) => (
               <section key={group.id} aria-labelledby={`library-group-${index}`}>

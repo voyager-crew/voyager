@@ -52,6 +52,7 @@ export const ThemeColorButton: React.FC<ThemeColorButtonProps> = ({
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const panelTheme = usePromptPanelTheme();
 
@@ -64,7 +65,13 @@ export const ThemeColorButton: React.FC<ThemeColorButtonProps> = ({
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        // Keep Escape from dismissing the entire extension popup window.
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     };
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('keydown', onKey);
@@ -80,6 +87,7 @@ export const ThemeColorButton: React.FC<ThemeColorButtonProps> = ({
   return (
     <div ref={rootRef} className="relative">
       <Button
+        ref={triggerRef}
         variant="ghost"
         size="icon"
         onClick={() => setOpen((o) => !o)}
@@ -88,7 +96,7 @@ export const ThemeColorButton: React.FC<ThemeColorButtonProps> = ({
         aria-haspopup="dialog"
         aria-expanded={open}
       >
-        <Palette className="h-4 w-4" style={{ color: effective }} />
+        <Palette className="h-4 w-4" style={{ color: effective }} aria-hidden="true" />
         <span className="sr-only">{t('themeColor')}</span>
       </Button>
 
@@ -96,14 +104,14 @@ export const ThemeColorButton: React.FC<ThemeColorButtonProps> = ({
         <div
           role="dialog"
           aria-label={t('themeColor')}
-          className="border-border bg-popover text-popover-foreground absolute right-0 z-50 mt-2 w-60 rounded-xl border p-3 shadow-[0_6px_20px_oklch(0_0_0/0.16)]"
+          className="border-border bg-popover text-popover-foreground absolute end-0 z-50 mt-2 w-60 rounded-xl border p-3 shadow-[0_6px_20px_oklch(0_0_0/0.16)]"
         >
           <div className="text-foreground text-sm font-semibold">{t('themeColor')}</div>
           <p className="text-foreground/60 mt-1 mb-3 text-xs leading-snug">{t('themeColorDesc')}</p>
 
           <div className="flex items-center gap-3">
             <label
-              className="relative h-10 w-10 shrink-0 cursor-pointer rounded-full border border-black/10 shadow-inner"
+              className="focus-within:ring-ring focus-within:ring-offset-popover relative h-10 w-10 shrink-0 cursor-pointer rounded-full border border-black/10 shadow-inner focus-within:ring-2 focus-within:ring-offset-2"
               style={{ background: effective }}
               title={t('themeColor')}
             >
@@ -130,7 +138,7 @@ export const ThemeColorButton: React.FC<ThemeColorButtonProps> = ({
             onClick={() => onChange(null)}
             className="mt-3 h-7 w-full justify-center gap-1.5 text-xs"
           >
-            <RotateCcw className="h-3 w-3" />
+            <RotateCcw className="h-3 w-3" aria-hidden="true" />
             {t('themeColorReset')}
           </Button>
 
