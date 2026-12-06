@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { Copy, Download, X } from 'lucide-react';
 
@@ -36,6 +36,7 @@ export function DiagnosticsExportCard({
   const [payload, setPayload] = useState<VoyagerDiagnosticsPayload | null>(null);
   const [copyStatus, setCopyStatus] = useState<CopyStatus>('idle');
   const previewBtnRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLElement>(null);
   const markdown = useMemo(
     () => (payload ? formatVoyagerDiagnosticsMarkdown(payload) : ''),
     [payload],
@@ -46,14 +47,30 @@ export function DiagnosticsExportCard({
     previewBtnRef.current?.focus();
   };
 
-  useEffect(() => {
-    if (!payload) return;
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!payload || !dialog) return;
+    dialog.querySelector('button')?.focus();
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
         closeDialog();
+        return;
       }
+      if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+      const controls = Array.from(
+        dialog.querySelectorAll<HTMLElement>(':is(button, textarea):not(:disabled)'),
+      );
+      if (!controls.length) return;
+      const current = controls.indexOf(document.activeElement as HTMLElement);
+      const next = event.shiftKey
+        ? current <= 0
+          ? controls.length - 1
+          : current - 1
+        : (current + 1) % controls.length;
+      event.preventDefault();
+      controls[next].focus();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
@@ -113,6 +130,7 @@ export function DiagnosticsExportCard({
           }}
         >
           <section
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="diagnostics-dialog-title"
