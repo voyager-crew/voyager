@@ -80,7 +80,10 @@ export function listBundledSiteEntries(): readonly BundledSiteEntry[] {
     });
 }
 
+let cachedEntries: readonly BundledPluginEntry[] | null = null;
+
 export function listBundledPluginEntries(): readonly BundledPluginEntry[] {
+  if (cachedEntries) return cachedEntries;
   const stylesByPlugin = new Map<string, Record<string, string>>();
   for (const [path, css] of Object.entries(styleModules)) {
     const match = STYLE_PATH.exec(path);
@@ -90,7 +93,7 @@ export function listBundledPluginEntries(): readonly BundledPluginEntry[] {
     styles[match[3]] = css;
     stylesByPlugin.set(key, styles);
   }
-  return Object.keys(pluginModules)
+  cachedEntries = Object.keys(pluginModules)
     .sort()
     .flatMap((path) => {
       const match = PLUGIN_PATH.exec(path);
@@ -105,6 +108,7 @@ export function listBundledPluginEntries(): readonly BundledPluginEntry[] {
         },
       ];
     });
+  return cachedEntries;
 }
 
 /** Validated adapters of every bundled site, in directory order. */

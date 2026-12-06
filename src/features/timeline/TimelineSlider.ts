@@ -15,6 +15,9 @@ export class TimelineSlider {
   private sliderStartTop = 0;
   private sliderMaxTop = 0;
   private sliderScrollRange = 1;
+  private dragRailTop = 0;
+  private dragMaxTop = 0;
+  private dragScrollRange = 1;
   private readonly lifetime = new AbortController();
 
   constructor(
@@ -35,6 +38,14 @@ export class TimelineSlider {
       this.sliderStartClientY = ev.clientY;
       const rect = this.handle.getBoundingClientRect();
       this.sliderStartTop = rect.top;
+      const barH = this.bar.getBoundingClientRect().height || 0;
+      const railLen =
+        parseFloat(this.slider.style.height || '0') ||
+        Math.max(120, Math.min(240, Math.floor(barH * 0.45)));
+      const handleH = rect.height || 22;
+      this.dragRailTop = parseFloat(this.slider.style.top) || 0;
+      this.dragMaxTop = Math.max(0, railLen - handleH);
+      this.dragScrollRange = Math.max(1, this.options.getLayout().contentHeight - barH);
       this.onSliderMove = (e: PointerEvent) => this.handleSliderDrag(e);
       this.onSliderUp = () => this.endSliderDrag();
       window.addEventListener('pointermove', this.onSliderMove, { signal });
@@ -55,9 +66,10 @@ export class TimelineSlider {
 
   updateGeometry(): void {
     this.update();
-    const barH = this.bar.clientHeight || 0;
-    this.sliderAlwaysVisible = this.options.getLayout().contentHeight > barH + 1;
-    if (this.sliderAlwaysVisible) this.show();
+    if (this.sliderAlwaysVisible && this.sliderFadeTimer) {
+      clearTimeout(this.sliderFadeTimer);
+      this.sliderFadeTimer = null;
+    }
   }
 
   update(): void {
@@ -115,6 +127,19 @@ export class TimelineSlider {
     this.update();
   }
 
+  /** Keep an already-positioned slider visible during wheel bursts without remeasuring bar geometry. */
+  nudgeVisible(): void {
+    if (this.sliderAlwaysVisible && this.slider.classList.contains('visible')) {
+      if (this.sliderFadeTimer) {
+        clearTimeout(this.sliderFadeTimer);
+        this.sliderFadeTimer = null;
+      }
+      this.updatePosition();
+      return;
+    }
+    this.show();
+  }
+
   private hideSliderDeferred(): void {
     if (this.sliderDragging || this.sliderAlwaysVisible) return;
     if (this.sliderFadeTimer) clearTimeout(this.sliderFadeTimer);
@@ -126,24 +151,13 @@ export class TimelineSlider {
 
   private handleSliderDrag(e: PointerEvent): void {
     if (!this.sliderDragging) return;
-    const barRect = this.bar.getBoundingClientRect();
-    const barH = barRect.height || 0;
-    const railLen =
-      parseFloat(this.slider.style.height || '0') ||
-      Math.max(120, Math.min(240, Math.floor(barH * 0.45)));
-    const handleH = this.handle!.getBoundingClientRect().height || 22;
-    const maxTop = Math.max(0, railLen - handleH);
+    const maxTop = this.dragMaxTop;
     const delta = e.clientY - this.sliderStartClientY;
-    const top = Math.max(
-      0,
-      Math.min(maxTop, this.sliderStartTop + delta - (parseFloat(this.slider.style.top) || 0)),
-    );
+    const top = Math.max(0, Math.min(maxTop, this.sliderStartTop + delta - this.dragRailTop));
     const r = maxTop > 0 ? top / maxTop : 0;
-    const range = Math.max(1, this.options.getLayout().contentHeight - barH);
-    this.track.scrollTop = Math.round(r * range);
+    this.track.scrollTop = Math.round(r * this.dragScrollRange);
     this.options.onScroll();
-    // show() refreshes geometry after the rail's dots have rendered.
-    this.show();
+    this.updatePosition();
   }
 
   private endSliderDrag(): void {

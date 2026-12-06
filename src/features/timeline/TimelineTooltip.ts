@@ -16,6 +16,16 @@ interface TimelineTooltipOptions {
   getContent(dot: DotElement): TimelineTooltipContent;
 }
 
+interface TooltipMetrics {
+  lineH: number;
+  padY: number;
+  borderW: number;
+  gap: number;
+  maxW: number;
+}
+
+const MAX_TRUNCATE_CACHE = 48;
+
 /** Owns preview placement and pending visibility work so hidden tooltips cannot revive. */
 export class TimelineTooltip {
   private element: HTMLElement | null;
@@ -27,6 +37,7 @@ export class TimelineTooltip {
   private tooltipPendingDot: DotElement | null = null;
   private tooltipDotId: string | null = null;
   private showRafId: number | null = null;
+  private readonly truncateCache = new Map<string, { text: string; height: number }>();
 
   constructor(
     private readonly bar: HTMLElement,
@@ -85,66 +96,106 @@ export class TimelineTooltip {
     this.measureEl?.remove();
     this.element = null;
     this.measureEl = null;
+    this.truncateCache.clear();
   }
 
-  private getCSSVarNumber(el: Element, name: string, fallback: number): number {
-    const v = getComputedStyle(el).getPropertyValue(name).trim();
+  private parseCSSVarNumber(cs: CSSStyleDeclaration, name: string, fallback: number): number {
+    const v = cs.getPropertyValue(name).trim();
     const n = parseFloat(v);
     return Number.isFinite(n) ? n : fallback;
+  }
+
+  private readMetrics(el: Element): TooltipMetrics {
+    const cs = getComputedStyle(el);
+    const arrowOut = this.parseCSSVarNumber(cs, '--timeline-tooltip-arrow-outside', 6);
+    const baseGap = this.parseCSSVarNumber(cs, '--timeline-tooltip-gap-visual', 12);
+    const boxGap = this.parseCSSVarNumber(cs, '--timeline-tooltip-gap-box', 8);
+    return {
+      lineH: this.parseCSSVarNumber(cs, '--timeline-tooltip-lh', 18),
+      padY: this.parseCSSVarNumber(cs, '--timeline-tooltip-pad-y', 10),
+      borderW: this.parseCSSVarNumber(cs, '--timeline-tooltip-border-w', 1),
+      gap: baseGap + Math.max(0, arrowOut) + Math.max(0, boxGap),
+      maxW: this.parseCSSVarNumber(cs, '--timeline-tooltip-max', 288),
+    };
   }
 
   private truncateToThreeLines(
     text: string,
     targetWidth: number,
+    metrics: TooltipMetrics,
   ): { text: string; height: number } {
     if (!this.measureEl || !this.element) return { text, height: 0 };
-    const tip = this.element;
-    const lineH = this.getCSSVarNumber(tip, '--timeline-tooltip-lh', 18);
-    const padY = this.getCSSVarNumber(tip, '--timeline-tooltip-pad-y', 10);
-    const borderW = this.getCSSVarNumber(tip, '--timeline-tooltip-border-w', 1);
-    const maxH = Math.round(3 * lineH + 2 * padY + 2 * borderW);
+    const maxH = Math.round(3 * metrics.lineH + 2 * metrics.padY + 2 * metrics.borderW);
     const ell = '…';
-    const el = this.measureEl;
-    el.style.width = `${Math.max(0, Math.floor(targetWidth))}px`;
+    const widthPx = Math.max(0, Math.floor(targetWidth));
     const normalized = String(text || '')
       .split('\n')
       .map((line) => line.replace(/[ \t]+/g, ' ').trim())
       .join('\n')
       .trim();
+    const cacheKey = `${widthPx}\u0000${maxH}\u0000${normalized}`;
+    const cached = this.truncateCache.get(cacheKey);
+    if (cached) return cached;
+
+    const el = this.measureEl;
+    el.style.width = `${widthPx}px`;
     el.textContent = normalized;
     let h = el.offsetHeight;
-    if (h <= maxH) return { text: el.textContent, height: h };
-    const raw = el.textContent;
-    let lo = 0,
-      hi = raw.length,
-      ans = 0;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1;
-      el.textContent = raw.slice(0, mid).trimEnd() + ell;
-      h = el.offsetHeight;
-      if (h <= maxH) {
-        ans = mid;
-        lo = mid + 1;
+    let result: { text: string; height: number };
+    if (h <= maxH) {
+      result = { text: el.textContent, height: h };
+    } else {
+      const raw = el.textContent;
+      let lo = 0;
+      let hi = raw.length;
+      let ans = 0;
+      // Narrow initial binary-search range with a linear height estimate.
+      const est = Math.min(raw.length - 1, Math.max(1, Math.floor((raw.length * maxH) / h)));
+      el.textContent = raw.slice(0, est).trimEnd() + ell;
+      if (el.offsetHeight <= maxH) {
+        ans = est;
+        lo = est + 1;
       } else {
-        hi = mid - 1;
+        hi = est - 1;
       }
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        el.textContent = raw.slice(0, mid).trimEnd() + ell;
+        h = el.offsetHeight;
+        if (h <= maxH) {
+          ans = mid;
+          lo = mid + 1;
+        } else {
+          hi = mid - 1;
+        }
+      }
+      const out = ans >= raw.length ? raw : raw.slice(0, ans).trimEnd() + ell;
+      el.textContent = out;
+      h = el.offsetHeight;
+      result = { text: out, height: Math.min(h, maxH) };
     }
-    const out = ans >= raw.length ? raw : raw.slice(0, ans).trimEnd() + ell;
-    el.textContent = out;
-    h = el.offsetHeight;
-    return { text: out, height: Math.min(h, maxH) };
+    if (result.height > 0) {
+      if (this.truncateCache.size >= MAX_TRUNCATE_CACHE) {
+        const oldest = this.truncateCache.keys().next().value;
+        if (oldest !== undefined) this.truncateCache.delete(oldest);
+      }
+      this.truncateCache.set(cacheKey, result);
+    }
+    return result;
   }
 
-  private computePlacementInfo(dot: HTMLElement): { placement: 'left' | 'right'; width: number } {
+  private computePlacementInfo(dot: HTMLElement): {
+    placement: 'left' | 'right';
+    width: number;
+    dotRect: DOMRect;
+    metrics: TooltipMetrics;
+  } {
     const tip = this.element || document.body;
     const dotRect = dot.getBoundingClientRect();
     const vw = window.innerWidth;
-    const arrowOut = this.getCSSVarNumber(tip, '--timeline-tooltip-arrow-outside', 6);
-    const baseGap = this.getCSSVarNumber(tip, '--timeline-tooltip-gap-visual', 12);
-    const boxGap = this.getCSSVarNumber(tip, '--timeline-tooltip-gap-box', 8);
-    const gap = baseGap + Math.max(0, arrowOut) + Math.max(0, boxGap);
+    const metrics = this.readMetrics(tip);
+    const { gap, maxW } = metrics;
     const viewportPad = 8;
-    const maxW = this.getCSSVarNumber(tip, '--timeline-tooltip-max', 288);
     const minW = 160;
     const leftAvail = Math.max(0, dotRect.left - gap - viewportPad);
     const rightAvail = Math.max(0, vw - dotRect.right - gap - viewportPad);
@@ -168,7 +219,7 @@ export class TimelineTooltip {
       width = tiers.find((t) => t <= hardMax2) || Math.max(120, Math.min(hardMax2, minW));
     }
     width = Math.max(120, Math.min(width, maxW));
-    return { placement, width };
+    return { placement, width, dotRect, metrics };
   }
 
   show(dot: DotElement): void {
@@ -190,8 +241,8 @@ export class TimelineTooltip {
     this.tooltipDotId = dotId;
     tip.classList.remove('visible');
     const p = this.computePlacementInfo(dot);
-    const height = this.renderTooltipContent(dot, p.width);
-    this.placeTooltipAt(dot, p.placement, p.width, height);
+    const height = this.renderTooltipContent(dot, p.width, p.metrics);
+    this.placeTooltipAt(p.dotRect, p.placement, p.width, height, p.metrics.gap);
     tip.setAttribute('aria-hidden', 'false');
     if (this.showRafId !== null) {
       cancelAnimationFrame(this.showRafId);
@@ -244,20 +295,16 @@ export class TimelineTooltip {
   }
 
   private placeTooltipAt(
-    dot: HTMLElement,
+    dotRect: DOMRect,
     placement: 'left' | 'right',
     width: number,
     height: number,
+    gap: number,
   ): void {
     if (!this.element) return;
     const tip = this.element;
-    const dotRect = dot.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const arrowOut = this.getCSSVarNumber(tip, '--timeline-tooltip-arrow-outside', 6);
-    const baseGap = this.getCSSVarNumber(tip, '--timeline-tooltip-gap-visual', 12);
-    const boxGap = this.getCSSVarNumber(tip, '--timeline-tooltip-gap-box', 8);
-    const gap = baseGap + Math.max(0, arrowOut) + Math.max(0, boxGap);
     const viewportPad = 8;
     let left: number;
     if (placement === 'left') {
@@ -304,11 +351,11 @@ export class TimelineTooltip {
     if (!tip.classList.contains('visible')) return;
     tip.classList.toggle('gv-timeline-ruler-tooltip', this.options.getContext().style === 'ruler');
     const p = this.computePlacementInfo(dot);
-    const height = this.renderTooltipContent(dot, p.width);
-    this.placeTooltipAt(dot, p.placement, p.width, height);
+    const height = this.renderTooltipContent(dot, p.width, p.metrics);
+    this.placeTooltipAt(p.dotRect, p.placement, p.width, height, p.metrics.gap);
   }
 
-  private renderTooltipContent(dot: DotElement, width: number): number {
+  private renderTooltipContent(dot: DotElement, width: number, metrics: TooltipMetrics): number {
     const tip = this.element;
     if (!tip) return 0;
 
@@ -316,7 +363,7 @@ export class TimelineTooltip {
     if (this.options.getContext().style !== 'ruler') {
       tip.removeAttribute('aria-label');
       const fullText = content.text;
-      const layout = this.truncateToThreeLines(fullText, width);
+      const layout = this.truncateToThreeLines(fullText, width, metrics);
       tip.textContent = layout.text;
       return layout.height;
     }

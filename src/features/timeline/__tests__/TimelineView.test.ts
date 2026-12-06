@@ -286,6 +286,25 @@ describe('TimelineView', () => {
     expect(chrome.storage.sync.set).toHaveBeenCalledWith({ geminiTimelineBarWidth: 20 });
   });
 
+  it('tracks progress when each turn starts at the top of its own positioned parent', () => {
+    const { view, viewport, track } = fixture(80);
+    const turns = [0, 1000].map((top) => {
+      const turn = document.createElement('div');
+      vi.spyOn(turn, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, top, 100, 50));
+      return turn;
+    });
+    view.measureMarkers(turns);
+    view.syncTimelineTrackToMain();
+    const firstPosition = track.scrollTop;
+    viewport.scrollTop = 500;
+    view.syncTimelineTrackToMain();
+    const middlePosition = track.scrollTop;
+    viewport.scrollTop = 1000;
+    view.syncTimelineTrackToMain();
+    expect(middlePosition).toBeGreaterThan(firstPosition);
+    expect(middlePosition).toBeLessThan(track.scrollTop);
+  });
+
   it('resumes scroll synchronization after a slider pointercancel', () => {
     const { view, viewport, track, handle } = fixture(80);
     handle.dispatchEvent(pointer('pointerdown', 0, 80));

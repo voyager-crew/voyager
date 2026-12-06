@@ -4,11 +4,14 @@ const DEFAULT_OFFSCREEN_LEFT = '-100000px';
 const DEFAULT_SANITIZE_SELECTOR = 'img, video, iframe, canvas, svg image';
 const DEFAULT_RENDER_WIDTH = 720;
 const MATH_RENDER_SELECTOR = '.katex, .math-inline, .math-block, [data-math]';
+const MATH_FONT_SCAN_SELECTOR =
+  '.katex, .katex *, .math-inline, .math-inline *, .math-block, .math-block *, [data-math], [data-math] *';
 const MERMAID_FOREIGN_OBJECT_SELECTOR = '.gv-export-mermaid svg foreignObject';
 const MERMAID_FOREIGN_OBJECT_STYLE_PROPERTIES = ['color', 'fill'] as const;
 const WEBKIT_TEXT_FILL_COLOR_PROPERTY = '-webkit-text-fill-color';
 const FONT_FACE_RULE_TYPE = 5;
 const WOFF2_SOURCE_RE = /url\((["']?)([^"')]+)\1\)\s*format\((["']?)woff2\3\)/i;
+const fontDataUrlCache = new Map<string, Promise<string>>();
 
 /**
  * XML 1.0 §2.2 legal chars: #x9 | #xA | #xD | [#x20-#xD7FF] | [#xE000-#xFFFD] | [#x10000-#x10FFFF]
@@ -196,19 +199,30 @@ function inlineKatexSvgStyles(root: HTMLElement): void {
 }
 
 function inlineMermaidForeignObjectStyles(root: HTMLElement): void {
+  const pending: Array<{
+    element: HTMLElement;
+    values: Array<[string, string]>;
+    color: string;
+  }> = [];
+  // Batch all getComputedStyle reads before mutating inline styles.
   root
     .querySelectorAll<SVGForeignObjectElement>(MERMAID_FOREIGN_OBJECT_SELECTOR)
     .forEach((foreignObject) => {
       foreignObject.querySelectorAll<HTMLElement>('*').forEach((element) => {
         const computedStyle = getComputedStyle(element);
+        const values: Array<[string, string]> = [];
         MERMAID_FOREIGN_OBJECT_STYLE_PROPERTIES.forEach((property) => {
           const value = computedStyle.getPropertyValue(property);
-          if (value) setStyle(element, property, value);
+          if (value) values.push([property, value]);
         });
         const color = computedStyle.getPropertyValue('color');
-        if (color) setStyle(element, WEBKIT_TEXT_FILL_COLOR_PROPERTY, color);
+        if (values.length > 0 || color) pending.push({ element, values, color });
       });
     });
+  for (const { element, values, color } of pending) {
+    for (const [property, value] of values) setStyle(element, property, value);
+    if (color) setStyle(element, WEBKIT_TEXT_FILL_COLOR_PROPERTY, color);
+  }
 }
 
 function hasMathContent(target: HTMLElement): boolean {
@@ -221,15 +235,18 @@ function normalizeFontFamily(font: string): string {
 
 function collectUsedFontFamilies(root: HTMLElement): Set<string> {
   const fonts = new Set<string>();
-  [root, ...Array.from(root.querySelectorAll<HTMLElement>('*'))].forEach((element) => {
+  const candidates = Array.from(root.querySelectorAll<HTMLElement>(MATH_FONT_SCAN_SELECTOR));
+  if (root.matches(MATH_RENDER_SELECTOR)) candidates.unshift(root);
+  for (const element of candidates) {
     const fontFamily = element.style.fontFamily || getComputedStyle(element).fontFamily;
+    if (!fontFamily || !fontFamily.includes('KaTeX_')) continue;
     fontFamily
       .split(',')
       .map(normalizeFontFamily)
       .forEach((font) => {
-        if (font) fonts.add(font);
+        if (font.startsWith('KaTeX_')) fonts.add(font);
       });
-  });
+  }
   return fonts;
 }
 
@@ -246,11 +263,23 @@ async function resolveFontUrlAsDataUrl(url: string, baseUrl: string | null): Pro
   if (/^data:/i.test(url)) return url;
 
   const resolvedUrl = baseUrl ? new URL(url, baseUrl).href : new URL(url, document.baseURI).href;
-  const response = await fetch(resolvedUrl);
-  if (!response.ok) {
-    throw new Error(`Font fetch failed (${response.status})`);
+  const cached = fontDataUrlCache.get(resolvedUrl);
+  if (cached) return await cached;
+
+  const pending = (async () => {
+    const response = await fetch(resolvedUrl);
+    if (!response.ok) {
+      throw new Error(`Font fetch failed (${response.status})`);
+    }
+    return await blobToDataUrl(await response.blob());
+  })();
+  fontDataUrlCache.set(resolvedUrl, pending);
+  try {
+    return await pending;
+  } catch (error) {
+    fontDataUrlCache.delete(resolvedUrl);
+    throw error;
   }
-  return await blobToDataUrl(await response.blob());
 }
 
 type FontFaceRuleData = {

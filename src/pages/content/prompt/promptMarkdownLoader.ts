@@ -17,9 +17,10 @@ interface MarkdownRenderer {
 }
 
 let rendererReady: Promise<MarkdownRenderer> | null = null;
+const MAX_MARKDOWN_CACHE_ENTRIES = 200;
+const markdownCache = new Map<string, string>();
 
 function loadRenderer(): Promise<MarkdownRenderer> {
-  ensureKatexStyles();
   if (!rendererReady) {
     rendererReady = (async () => {
       const [markedModule, katexModule, domPurifyModule] = await Promise.all([
@@ -55,8 +56,21 @@ function loadRenderer(): Promise<MarkdownRenderer> {
  * callers keep their plain-text fallback then.
  */
 export async function renderPromptMarkdown(text: string): Promise<string> {
+  ensureKatexStyles();
+  const cached = markdownCache.get(text);
+  if (cached !== undefined) {
+    markdownCache.delete(text);
+    markdownCache.set(text, cached);
+    return cached;
+  }
   const { marked, sanitize } = await loadRenderer();
-  return sanitize(await marked.parse(text));
+  const html = sanitize(await marked.parse(text));
+  if (markdownCache.size >= MAX_MARKDOWN_CACHE_ENTRIES) {
+    const oldest = markdownCache.keys().next().value;
+    if (oldest !== undefined) markdownCache.delete(oldest);
+  }
+  markdownCache.set(text, html);
+  return html;
 }
 
 /**

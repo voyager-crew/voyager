@@ -23,6 +23,9 @@ export class TimelineDotLayer {
   private usePixelTop = false;
 
   private _cssVarTopSupported: boolean | null = null;
+  private cachedTrackPadding: number | null = null;
+  private cachedMinGap: number | null = null;
+  private rulerWaveApplied = false;
   private readonly dots = new Map<string, DotElement>();
   private normalizedPositions: number[] = [];
   private destroyed = false;
@@ -81,8 +84,14 @@ export class TimelineDotLayer {
   }
   updateActive(): void {
     for (const [id, dot] of this.dots) {
-      dot.classList.toggle('active', id === this.activeTurnId);
-      dot.setAttribute('aria-current', String(id === this.activeTurnId));
+      const isActive = id === this.activeTurnId;
+      if (dot.classList.contains('active') !== isActive) {
+        dot.classList.toggle('active', isActive);
+      }
+      const nextCurrent = String(isActive);
+      if (dot.getAttribute('aria-current') !== nextCurrent) {
+        dot.setAttribute('aria-current', nextCurrent);
+      }
     }
   }
   destroy(): void {
@@ -107,18 +116,30 @@ export class TimelineDotLayer {
     return this.markers.findIndex((marker) => marker.id === this.activeTurnId);
   }
 
-  private getCSSVarNumber(el: Element, name: string, fallback: number): number {
-    const v = getComputedStyle(el).getPropertyValue(name).trim();
+  private getCSSVarNumber(cs: CSSStyleDeclaration, name: string, fallback: number): number {
+    const v = cs.getPropertyValue(name).trim();
     const n = parseFloat(v);
     return Number.isFinite(n) ? n : fallback;
   }
 
+  private refreshLayoutVars(): { pad: number; minGap: number } {
+    if (!this.bar) return { pad: 12, minGap: 12 };
+    const cs = getComputedStyle(this.bar);
+    const pad = this.getCSSVarNumber(cs, '--timeline-track-padding', 12);
+    const minGap = this.getCSSVarNumber(cs, '--timeline-min-gap', 12);
+    this.cachedTrackPadding = pad;
+    this.cachedMinGap = minGap;
+    return { pad, minGap };
+  }
+
   private getTrackPadding(): number {
-    return this.bar ? this.getCSSVarNumber(this.bar, '--timeline-track-padding', 12) : 12;
+    if (this.cachedTrackPadding !== null) return this.cachedTrackPadding;
+    return this.refreshLayoutVars().pad;
   }
 
   private getMinGap(): number {
-    return this.bar ? this.getCSSVarNumber(this.bar, '--timeline-min-gap', 12) : 12;
+    if (this.cachedMinGap !== null) return this.cachedMinGap;
+    return this.refreshLayoutVars().minGap;
   }
 
   private detectCssVarTopSupport(pad: number, usableC: number): boolean {
@@ -142,8 +163,7 @@ export class TimelineDotLayer {
   layout(): void {
     if (!this.bar || !this.content) return;
     const H = this.bar.clientHeight || 0;
-    const pad = this.getTrackPadding();
-    const minGap = this.getMinGap();
+    const { pad, minGap } = this.refreshLayoutVars();
     const N = this.markers.length;
     // Get hidden markers for collapse feature
     const hiddenIndices = this.geometry.getHiddenMarkerIndices();
@@ -362,13 +382,16 @@ export class TimelineDotLayer {
   /** Smooth Gaussian crest that travels through the ruler as the page scrolls. */
   private updateRulerWave(): void {
     if (this.options.getStyle() !== 'ruler') {
-      this.markers.forEach((marker) => {
-        this.dots.get(marker.id)?.style.removeProperty('--gv-timeline-ruler-scale');
-        this.dots.get(marker.id)?.style.removeProperty('--gv-timeline-ruler-opacity');
-      });
+      if (!this.rulerWaveApplied) return;
+      this.rulerWaveApplied = false;
+      for (const dot of this.dots.values()) {
+        dot.style.removeProperty('--gv-timeline-ruler-scale');
+        dot.style.removeProperty('--gv-timeline-ruler-opacity');
+      }
       return;
     }
 
+    this.rulerWaveApplied = true;
     const focusIndex = this.getRulerFocusIndex();
     const start = Math.max(0, this.visibleRange.start);
     const end =
@@ -381,8 +404,14 @@ export class TimelineDotLayer {
       const dot = this.dots.get(marker.id);
       if (!dot) continue;
       const { scale, opacity } = rulerWaveTick(Math.abs(index - focusIndex));
-      dot.style.setProperty('--gv-timeline-ruler-scale', scale.toFixed(3));
-      dot.style.setProperty('--gv-timeline-ruler-opacity', opacity.toFixed(3));
+      const scaleStr = scale.toFixed(3);
+      const opacityStr = opacity.toFixed(3);
+      if (dot.style.getPropertyValue('--gv-timeline-ruler-scale') !== scaleStr) {
+        dot.style.setProperty('--gv-timeline-ruler-scale', scaleStr);
+      }
+      if (dot.style.getPropertyValue('--gv-timeline-ruler-opacity') !== opacityStr) {
+        dot.style.setProperty('--gv-timeline-ruler-opacity', opacityStr);
+      }
     }
   }
 
@@ -458,17 +487,35 @@ export class TimelineDotLayer {
         dot.setAttribute('aria-describedby', 'gemini-timeline-tooltip');
         this.dots.set(marker.id, dot);
       }
-      dot.dataset.markerIndex = String(index);
-      dot.setAttribute('aria-label', marker.summary);
+      const indexStr = String(index);
+      if (dot.dataset.markerIndex !== indexStr) dot.dataset.markerIndex = indexStr;
+      if (dot.getAttribute('aria-label') !== marker.summary) {
+        dot.setAttribute('aria-label', marker.summary);
+      }
       this.applyDotPosition(dot, index, offsets.get(index));
       const collapsed = this.geometry.isMarkerCollapsed(marker.id);
-      dot.classList.toggle('active', marker.id === this.activeTurnId);
-      dot.setAttribute('aria-current', String(marker.id === this.activeTurnId));
-      dot.classList.toggle('starred', marker.starred);
-      dot.classList.toggle('collapsed', collapsed);
-      dot.setAttribute('aria-pressed', String(marker.starred));
-      dot.setAttribute('aria-expanded', String(!collapsed));
-      dot.dataset.level = String(this.geometry.getMarkerLevel(marker.id));
+      const isActive = marker.id === this.activeTurnId;
+      if (dot.classList.contains('active') !== isActive) dot.classList.toggle('active', isActive);
+      const currentStr = String(isActive);
+      if (dot.getAttribute('aria-current') !== currentStr) {
+        dot.setAttribute('aria-current', currentStr);
+      }
+      if (dot.classList.contains('starred') !== marker.starred) {
+        dot.classList.toggle('starred', marker.starred);
+      }
+      if (dot.classList.contains('collapsed') !== collapsed) {
+        dot.classList.toggle('collapsed', collapsed);
+      }
+      const pressedStr = String(marker.starred);
+      if (dot.getAttribute('aria-pressed') !== pressedStr) {
+        dot.setAttribute('aria-pressed', pressedStr);
+      }
+      const expandedStr = String(!collapsed);
+      if (dot.getAttribute('aria-expanded') !== expandedStr) {
+        dot.setAttribute('aria-expanded', expandedStr);
+      }
+      const levelStr = String(this.geometry.getMarkerLevel(marker.id));
+      if (dot.dataset.level !== levelStr) dot.dataset.level = levelStr;
       orderedDots.push(dot);
     }
     for (const [id, dot] of this.dots) {

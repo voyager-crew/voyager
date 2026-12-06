@@ -47,9 +47,17 @@ export type FolderTreeController = {
   /** Applies a view change, runs `effect`, then re-renders. */
   apply: (change: TreeChange, effect?: () => void) => void;
   /** New data; waits for an open inline edit the user is typing in. */
-  update: (data: FolderData, conversationSortMode?: ConversationSortMode) => void;
+  update: (
+    data: FolderData,
+    conversationSortMode?: ConversationSortMode,
+    site?: TreeSiteOptions,
+  ) => void;
   /** Replaces account data and discards transient edits. */
-  reset: (data: FolderData, conversationSortMode?: ConversationSortMode) => void;
+  reset: (
+    data: FolderData,
+    conversationSortMode?: ConversationSortMode,
+    site?: TreeSiteOptions,
+  ) => void;
   /** Changes site options, such as the open conversation, and re-renders. */
   setSite: (site: TreeSiteOptions) => void;
   /** Whether the folder menu or an inline name form is open. */
@@ -243,7 +251,8 @@ export function mountFolderTree({
       if (reorders) project();
       render();
     },
-    reset: (next, nextConversationSortMode) => {
+    reset: (next, nextConversationSortMode, nextSite) => {
+      if (nextSite !== undefined) currentSite = nextSite;
       currentData = next;
       if (nextConversationSortMode) currentConversationSortMode = nextConversationSortMode;
       inlineEditor = null;
@@ -253,7 +262,8 @@ export function mountFolderTree({
       project();
       render();
     },
-    update: (next, nextConversationSortMode) => {
+    update: (next, nextConversationSortMode, nextSite) => {
+      if (nextSite !== undefined) currentSite = nextSite;
       currentData = next;
       if (nextConversationSortMode) currentConversationSortMode = nextConversationSortMode;
       project();

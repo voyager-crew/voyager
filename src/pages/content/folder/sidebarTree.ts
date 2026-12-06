@@ -196,7 +196,11 @@ function activeConversation(options: SidebarTreeOptions) {
   };
 }
 
-function siteOptions(options: SidebarTreeOptions, view: SidebarTreeView): TreeSiteOptions {
+function siteOptions(
+  options: SidebarTreeOptions,
+  view: SidebarTreeView,
+  active = activeConversation(options),
+): TreeSiteOptions {
   const { navigation, selection } = options;
   return {
     folderMenuButton: { labelKey: 'folder_settings' },
@@ -204,7 +208,7 @@ function siteOptions(options: SidebarTreeOptions, view: SidebarTreeView): TreeSi
     folderDrag: true,
     ...searchAndSortOptions(view.searching, view.sortMode),
     filter: view.filter,
-    isActiveConversation: activeConversation(options).isActive,
+    isActiveConversation: active.isActive,
     isConversationSelected: (conversation, bucketId) =>
       selection.isFolderConversationSelected(conversation.conversationId, bucketId),
     conversationHref: (conversation) => navigation.getConversationHref(conversation),
@@ -254,25 +258,28 @@ export function mountSidebarTree(options: SidebarTreeOptions): SidebarTree {
     popoverLayer: { css: panelCss },
   });
 
-  const show = () => {
+  const syncChrome = (): TreeSiteOptions => {
     view = options.view();
     host.style.setProperty(FOLDER_INDENT_PROPERTY, `${view.indent}px`);
     if (!marker.isConnected && host.isConnected) host.after(marker);
-    markerTitle.textContent = activeConversation(options).title ?? '';
-    tree.setSite(siteOptions(options, view));
+    const active = activeConversation(options);
+    markerTitle.textContent = active.title ?? '';
+    return siteOptions(options, view, active);
   };
 
   return {
     host,
     render: () => {
-      show();
-      tree.update(store.data, view.sortMode);
+      const nextSite = syncChrome();
+      tree.update(store.data, view.sortMode, nextSite);
     },
     reset: () => {
-      show();
-      tree.reset(store.data, view.sortMode);
+      const nextSite = syncChrome();
+      tree.reset(store.data, view.sortMode, nextSite);
     },
-    refreshSite: show,
+    refreshSite: () => {
+      tree.setSite(syncChrome());
+    },
     startCreateFolder: () => {
       // A second "+" returns to the open name field instead of opening another.
       const open = surface.root.querySelector<HTMLInputElement>(
