@@ -1,6 +1,8 @@
 export enum CleanupPositions {
   RemoveUnhandledRejectionEventListener,
   RemoveErrorEventListener,
+  RemovePageHideListener,
+  RemovePingMessageListener,
   /** Synchronously retire image health and the bridge before any delayed engine continuation. */
   StopWatermarkRemover,
   DestroyFolderManagerInstance,

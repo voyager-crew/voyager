@@ -3,7 +3,6 @@ import type { CleanupManager } from '@/core/utils/cleanupManager';
 import type { OfficialAdmissionController } from '@/features/plugins/runtime/officialAdmission';
 
 import type { GeminiFolderSession } from './folder/session/geminiFolderSession';
-import { openGeminiFolderSession } from './folder/session/geminiFolderSessions';
 
 /**
  * Admits Gemini's folders plugin and holds Gemini's folder session for the
@@ -19,6 +18,8 @@ export async function admitGeminiFolders(
 ): Promise<GeminiFolderSession | null> {
   if (options.lifetime.aborted) return null;
   admission.admit('gemini', 'folders');
+  const { openGeminiFolderSession } = await import('./folder/session/geminiFolderSessions');
+  if (options.lifetime.aborted) return null;
   const lease = openGeminiFolderSession();
   options.cleanupManager.registerCleanupFunction(
     () => void lease.release(),

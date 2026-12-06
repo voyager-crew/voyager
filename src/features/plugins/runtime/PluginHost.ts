@@ -1,30 +1,4 @@
-/**
- * PluginHost — orchestrates the plugin lifecycle for the current page.
- *
- * Flow on start():
- *   1. resolve the SiteAdapter for the current URL (may be null on unknown sites)
- *   2. load manifests from all configured sources (builtin, bundled catalog,
- *      cached per-host remote catalog)
- *   3. load per-plugin enable state from storage, and the page's device class
- *      (`formFactor`). On Gemini / AI Studio the
- *      legacy switches packaged official plugins follow are read beside this,
- *      off the op chain: those plugins join in the reconcile after that read
- *      lands, once the content script admits them (`officialAdmission.ts`)
- *   4. reconcile: mount every plugin that (matches URL) AND (is enabled) AND
- *      (satisfies the engine version) AND (is not entitlement-locked) AND
- *      (wins the page-wide runtimes it needs, `resourceArbiter.ts`); unmount
- *      the rest. A winner whose runtime is still shutting down elsewhere waits
- *      for that release (`releaseLedger.ts`) off the op chain
- *   5. subscribe to state changes and re-reconcile (live enable/disable)
- *   6. subscribe to this host's remote catalog cache and to the user's local
- *      plugins, and reload on content change
- *   7. ask the background for a due catalog check on eligible top-frame pages.
- *      Native page startup requests locator checks; official plugins remain packaged.
- *
- * All providers (registry, sources, entitlement) are injected so the host is
- * fully unit-testable and the monetization/marketplace seams can be swapped
- * without touching this class.
- */
+/** Orchestrates plugin eligibility, ownership and lifecycle on the current page. */
 import { logger } from '@/core/services/LoggerService';
 import type { FormFactor } from '@/core/types/formFactor';
 import { isExtensionContextInvalidatedError } from '@/core/utils/extensionContext';
@@ -95,6 +69,14 @@ export class PluginHost {
   private adapter: SiteAdapter | null = null;
   private engine: DeclarativeEngine | null = null;
   private manifests: readonly PluginManifest[] = [];
+  /** Subset of `manifests` that target this page's URL & host policy. */
+  private pageManifests: readonly PluginManifest[] = [];
+  /**
+   * Generation for which a `reconcile(gen)` pass is already queued on `opChain`
+   * and has not started yet. Coalesces bursts (e.g., ~39 `admit()` calls at boot)
+   * into one pass without ever dropping an update that arrives mid-pass.
+   */
+  private pendingReconcileGen = 0;
   /**
    * Plugins whose newer manifest arrived while this page keeps the mounted
    * version (plan D7): primitive-backed contributions switch only on the next
@@ -193,7 +175,7 @@ export class PluginHost {
       // An import, update or removal of a local plugin is a catalog change too.
       this.unsubscribeLocal = subscribeLocalPlugins(onSourceChange);
       const requeue = (): void => {
-        if (this.generation === gen) void this.enqueue(() => this.reconcile(gen));
+        if (this.generation === gen) this.scheduleReconcile(gen);
       };
       // Visual effects shares its legacy choice on every already-injected page;
       // non-native pages read only those keys. Unbound plugins never wait on it.
@@ -217,7 +199,7 @@ export class PluginHost {
         if (this.generation !== gen) return;
         stateFromListener = next;
         this.state = next;
-        void this.enqueue(() => this.reconcile(gen));
+        this.scheduleReconcile(gen);
       });
       // The site's master switch follows the same pattern for surface plugins;
       // shared visual effects retain their independent early lifetime.
@@ -228,20 +210,22 @@ export class PluginHost {
           if (this.generation !== gen) return;
           surfaceFromListener = on;
           this.surfaceOn = on;
-          void this.enqueue(() => this.reconcile(gen));
+          this.scheduleReconcile(gen);
         });
       }
       // The initial read runs ON the chain, so a catalog reload the listener
       // queued meanwhile runs after it and its fresher listing wins.
       await this.enqueue(async () => {
-        const manifests = await listPluginManifests(this.sources, this.context);
-        const state = await loadPluginState();
-        const surfaceOn = surfaceSwitch ? await surfaceSwitch.read() : true;
-        const formFactor = await formFactorRead;
+        const [manifests, state, surfaceOn, formFactor] = await Promise.all([
+          listPluginManifests(this.sources, this.context),
+          loadPluginState(),
+          surfaceSwitch ? surfaceSwitch.read() : Promise.resolve(true),
+          formFactorRead,
+        ]);
         if (this.generation !== gen) return;
         this.formFactor = formFactor;
         this.surfaceOn = surfaceFromListener ?? surfaceOn;
-        this.manifests = manifests;
+        this.setManifests(manifests);
         // A listener revision that arrived mid-read is newer than what we read.
         this.state = stateFromListener ?? state;
         await this.reconcile(gen);
@@ -265,6 +249,7 @@ export class PluginHost {
   stop(): void {
     this.started = false;
     this.generation += 1;
+    this.pendingReconcileGen = 0;
     this.unsubscribeState?.();
     this.unsubscribeState = null;
     this.unsubscribeCatalog?.();
@@ -324,6 +309,21 @@ export class PluginHost {
     return this.opChain.enqueue(work);
   }
 
+  /** Queue at most one pending reconcile pass per generation. */
+  private scheduleReconcile(gen: number): void {
+    if (this.pendingReconcileGen === gen) return;
+    this.pendingReconcileGen = gen;
+    void this.enqueue(() => {
+      if (this.pendingReconcileGen === gen) this.pendingReconcileGen = 0;
+      return this.reconcile(gen);
+    });
+  }
+
+  private setManifests(manifests: readonly PluginManifest[]): void {
+    this.manifests = manifests;
+    this.pageManifests = manifests.filter((manifest) => this.targetsThisPage(manifest));
+  }
+
   /**
    * Reload catalog data. Adapter changes rebuild other plugins; an independent
    * Prompt Manager keeps its runtime while its dependencies stay unchanged.
@@ -343,7 +343,7 @@ export class PluginHost {
       isActive: (id: string) => engine.isActive(id),
     };
     freezeUpdatedPrimitives(this.frozen, listing, (manifest) => this.targetsThisPage(manifest));
-    this.manifests = manifests;
+    this.setManifests(manifests);
     this.engine = reloadWithPromptManager({
       engine,
       previous: this.adapter,
@@ -373,7 +373,7 @@ export class PluginHost {
     const legacyPhase = this.legacy?.phase() ?? 'none';
     const feed = this.legacy;
     const wasChangedLive = (key: string): boolean => feed?.wasChangedLive(key) ?? false;
-    const manifests = runningManifests(this.manifests, this.frozen);
+    const manifests = runningManifests(this.pageManifests, this.frozen);
     const formFactor = this.formFactor;
     if (!engine || !formFactor) return;
     const verdicts: Record<Exclude<WishVerdict, 'skip'>, PluginManifest[]> = {
@@ -398,8 +398,8 @@ export class PluginHost {
       if (verdict !== 'skip') verdicts[verdict].push(manifest);
     }
     if (this.generation !== gen) return;
-    // From here on nothing awaits: the pass acts on one consistent verdict.
     const wanted = verdicts.run;
+    // From here on nothing awaits: the pass acts on one consistent verdict.
     // Release what is no longer wanted first, so arbitration below already
     // sees a runtime handed over in this very pass as shutting down.
     const wantedIds = new Set(wanted.map((manifest) => manifest.id));
@@ -431,7 +431,7 @@ export class PluginHost {
     for (const resource of resources) {
       // Keyed by generation: one queued pass per generation and resource.
       this.releases.whenFree(resource, String(gen), () => {
-        if (this.generation === gen) void this.enqueue(() => this.reconcile(gen));
+        if (this.generation === gen) this.scheduleReconcile(gen);
       });
     }
   }

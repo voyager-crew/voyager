@@ -6,7 +6,7 @@ import {
   sanitizeCustomWebsites,
 } from '@/core/utils/customWebsites';
 
-import { BUNDLED_SITE_ADAPTERS, listBundledPluginEntries } from '../catalog/sites';
+import { BUNDLED_SITE_ADAPTERS, listPromptManagerSiteDirs } from '../catalog/sites';
 import { usesCatalogDataStores } from '../sites/hostPolicy';
 import { matchesAnyPattern } from '../sites/matchPattern';
 import type { SiteAdapter } from '../types';
@@ -33,13 +33,14 @@ export interface PromptCoverageChange {
   readonly after: string[];
 }
 
-const declarations = listBundledPluginEntries().filter(
-  (entry) => entry.pluginDir === 'prompt-manager' && usesCatalogDataStores(entry.siteDir),
+const promptManagerSiteDirs = new Set(
+  listPromptManagerSiteDirs().filter((siteDir) => usesCatalogDataStores(siteDir)),
 );
 const sites: ReadonlyMap<string, SiteAdapter> = new Map(
-  BUNDLED_SITE_ADAPTERS.filter((site) =>
-    declarations.some((entry) => entry.siteDir === site.id),
-  ).map((site) => [`voyager.${site.id}-prompt-manager`, site]),
+  BUNDLED_SITE_ADAPTERS.filter((site) => promptManagerSiteDirs.has(site.id)).map((site) => [
+    `voyager.${site.id}-prompt-manager`,
+    site,
+  ]),
 );
 
 /**

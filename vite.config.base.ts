@@ -96,6 +96,7 @@ export default defineConfig({
     selfContainedContentScripts([
       'src/pages/content/shadowKeyGuardEntry.ts',
       'src/pages/content/figureFrameResponderEntry.ts',
+      'src/pages/content/usageObserverLoader.ts',
     ]),
   ],
   build: {
