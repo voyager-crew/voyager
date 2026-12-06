@@ -95,6 +95,32 @@ export function usePopupSections({
   const [settingsSearchQuery, setSettingsSearchQuery] = useState('');
   // A query set before the saved one is read (typed, or cleared to show a card) wins.
   const queryChanged = useRef(false);
+  const pendingSearchWrite = useRef<{
+    timer: ReturnType<typeof setTimeout> | null;
+    value: string | null;
+  }>({ timer: null, value: null });
+
+  const flushSearchWrite = useCallback(() => {
+    const pending = pendingSearchWrite.current;
+    if (pending.timer !== null) {
+      clearTimeout(pending.timer);
+      pending.timer = null;
+    }
+    if (pending.value === null) return;
+    const value = pending.value;
+    pending.value = null;
+    void browser.storage.local
+      .set({ [StorageKeys.GV_POPUP_SETTINGS_SEARCH_QUERY]: value })
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener('pagehide', flushSearchWrite);
+    return () => {
+      window.removeEventListener('pagehide', flushSearchWrite);
+      flushSearchWrite();
+    };
+  }, [flushSearchWrite]);
 
   useEffect(() => {
     let cancelled = false;
@@ -115,13 +141,28 @@ export function usePopupSections({
     };
   }, []);
 
-  const updateSettingsSearchQuery = useCallback((query: string) => {
-    queryChanged.current = true;
-    setSettingsSearchQuery(query);
-    void browser.storage.local
-      .set({ [StorageKeys.GV_POPUP_SETTINGS_SEARCH_QUERY]: query })
-      .catch(() => undefined);
-  }, []);
+  const updateSettingsSearchQuery = useCallback(
+    (query: string) => {
+      queryChanged.current = true;
+      setSettingsSearchQuery(query);
+      const pending = pendingSearchWrite.current;
+      if (pending.timer !== null) {
+        clearTimeout(pending.timer);
+        pending.timer = null;
+      }
+      // Clearing writes immediately; typing coalesces storage IPC across keystrokes.
+      if (query === '') {
+        pending.value = null;
+        void browser.storage.local
+          .set({ [StorageKeys.GV_POPUP_SETTINGS_SEARCH_QUERY]: '' })
+          .catch(() => undefined);
+        return;
+      }
+      pending.value = query;
+      pending.timer = setTimeout(flushSearchWrite, 200);
+    },
+    [flushSearchWrite],
+  );
 
   // The popup supplies this from its existing single bulk settings read.
   const hydrateFromStorage = useCallback((stored: Record<string, unknown>) => {

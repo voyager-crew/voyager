@@ -45,6 +45,7 @@ describe('WidthSlider', () => {
 
     const input = container.querySelector<HTMLInputElement>('input[type="range"]')!;
     act(() => {
+      input.dispatchEvent(new Event('pointerdown', { bubbles: true }));
       input.value = '72';
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
@@ -52,10 +53,14 @@ describe('WidthSlider', () => {
     expect(container.textContent).toContain('72%');
     expect(onChange).not.toHaveBeenCalled();
 
-    act(() => input.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
+    act(() => {
+      input.dispatchEvent(new Event('pointerup', { bubbles: true }));
+      input.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    });
 
     expect(onChange).toHaveBeenCalledOnce();
     expect(onChange).toHaveBeenCalledWith(72);
+    expect(onChangeComplete).toHaveBeenCalledOnce();
     expect(onChangeComplete).toHaveBeenCalledWith(72);
   });
 

@@ -126,6 +126,36 @@ describe('DiagnosticsExportCard', () => {
     expect(diagnosticsMocks.downloadVoyagerDiagnostics).toHaveBeenCalledWith(payload);
   });
 
+  it('moves focus into the preview, wraps Tab and restores the opener on Escape', async () => {
+    diagnosticsMocks.buildVoyagerDiagnostics.mockReturnValue({});
+    diagnosticsMocks.formatVoyagerDiagnosticsMarkdown.mockReturnValue('preview');
+    await act(async () =>
+      root.render(<DiagnosticsExportCard activeUrl="https://claude.ai" plugins={[]} />),
+    );
+    const opener = buttonWithText(container, 'diagnosticsPreview')!;
+    opener.focus();
+    await act(async () => opener.click());
+    const first = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="diagnosticsClose"]',
+    )!;
+    const last = buttonWithText(container, 'diagnosticsCopyMarkdown')!;
+    expect(document.activeElement).toBe(first);
+
+    const press = (key: string, shiftKey = false) =>
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }),
+      );
+    expect(press('Tab', true)).toBe(false);
+    expect(document.activeElement).toBe(last);
+    expect(press('Tab')).toBe(false);
+    expect(document.activeElement).toBe(first);
+    await act(async () => {
+      press('Escape');
+    });
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
   it('waits for plugin manifests and state before enabling preview', async () => {
     await act(async () => {
       root.render(<DiagnosticsExportCard activeUrl="https://claude.ai/new" loading plugins={[]} />);

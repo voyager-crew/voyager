@@ -20,6 +20,7 @@
 }
 
 .gl {
+  margin: 0;
   font-size: 12px;
   font-weight: 500;
   color: var(--ink-3);
@@ -683,6 +684,11 @@ label.rn {
   padding-block: 8px;
   padding-inline: 14px 8px;
   border-top: 1px solid var(--hair);
+}
+
+.add:focus-within {
+  box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--ink) 45%, transparent);
+  border-radius: 0 0 14px 14px;
 }
 
 .add input {

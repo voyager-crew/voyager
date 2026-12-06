@@ -39,13 +39,17 @@ function place(anchor: HTMLElement, menu: HTMLElement, align: 'start' | 'end'): 
   const below = rect.bottom + GAP + menu.offsetHeight < window.innerHeight;
   const toLeftEdge = (align === 'start') !== rtl;
   const vertical = below ? 'top' : 'bottom';
+  const menuWidth = menu.offsetWidth;
+  const maxLeft = Math.max(8, window.innerWidth - menuWidth - 8);
+  const clampedLeft = Math.min(Math.max(8, rect.left), maxLeft);
+  const clampedRight = Math.min(Math.max(8, window.innerWidth - rect.right), maxLeft);
   return {
     style: {
       transformOrigin: `${vertical} ${toLeftEdge ? 'left' : 'right'}`,
       top: below ? rect.bottom + GAP : 'auto',
       bottom: below ? 'auto' : window.innerHeight - rect.top + GAP,
-      left: toLeftEdge ? Math.max(8, rect.left) : 'auto',
-      right: toLeftEdge ? 'auto' : Math.max(8, window.innerWidth - rect.right),
+      left: toLeftEdge ? clampedLeft : 'auto',
+      right: toLeftEdge ? 'auto' : clampedRight,
     },
   };
 }
@@ -99,8 +103,17 @@ export function PanelMenu({
       if (menu.current?.contains(target) || anchor.current?.contains(target)) return;
       onClose();
     };
+    const onScroll = (event: Event) => {
+      const target = event.target as Node | null;
+      if (target && menu.current?.contains(target)) return;
+      onClose();
+    };
     document.addEventListener('pointerdown', onPointerDown, true);
-    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('scroll', onScroll, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('scroll', onScroll, true);
+    };
   }, [anchor, onClose, open]);
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {

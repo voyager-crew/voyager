@@ -28,6 +28,7 @@
   z-index: 35;
   width: 328px;
   max-width: calc(100% - 24px);
+  max-height: calc(100vh - 64px);
   border-radius: 14px;
   background: var(--card);
   color: var(--ink);
@@ -39,7 +40,9 @@
   transition:
     opacity 0.12s ease,
     transform 0.14s ease;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 [dir='rtl'] .sync {
@@ -251,7 +254,7 @@
 }
 
 .pri:active:not(:disabled),
-.sec:active {
+.sec:active:not(:disabled) {
   transform: scale(0.96);
 }
 

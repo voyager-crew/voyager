@@ -20,7 +20,7 @@
     --muted-foreground: oklch(0.5 0.01 250);
     --accent: oklch(0.94 0.015 140);
     --accent-foreground: oklch(0.14 0.004 285);
-    --destructive: oklch(0.6 0.22 25);
+    --destructive: oklch(0.54 0.2 25);
     --destructive-foreground: oklch(0.99 0 0);
     /* Status inks for text and small marks; success is the accent, as in the page toasts. */
     --warning: oklch(0.56 0.13 60);
@@ -45,10 +45,10 @@
     --secondary: oklch(0.24 0.008 285);
     --secondary-foreground: oklch(0.72 0.006 250);
     --muted: oklch(0.2 0.006 285);
-    --muted-foreground: oklch(0.56 0.008 250);
+    --muted-foreground: oklch(0.68 0.008 250);
     --accent: oklch(0.26 0.015 126);
     --accent-foreground: oklch(0.72 0.006 250);
-    --destructive: oklch(0.6 0.22 25);
+    --destructive: oklch(0.7 0.16 25);
     --destructive-foreground: oklch(0.12 0.01 285);
     --warning: oklch(0.8 0.13 75);
     --success: var(--primary);

@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 import { FontSizeValue } from '@/components/ui/font-size-value';
 import { isFontSizeSetting } from '@/features/plugins/runtime/fontSizeSetting';
 import {
@@ -45,6 +47,7 @@ export function PluginSettings({
   handleImmediateSettings,
 }: PluginSettingsProps) {
   const { language, t } = useLanguage();
+  const idPrefix = useId();
   const settingsSchema = plugin.contributes.settings;
   const localizedName = pickLocalized(plugin, 'name', language);
   const resolved = resolvePluginSettings(plugin, values);
@@ -67,12 +70,16 @@ export function PluginSettings({
 
         if (field.type === 'boolean') {
           const checked = rawValue === true;
+          const switchId = `${idPrefix}-${key}`;
           return (
             <div
               key={key}
               className={`flex justify-between gap-3 ${hint ? 'items-start' : 'items-center'}`}
             >
-              <span className={`min-w-0 flex-1 ${disabled ? 'opacity-50' : ''}`}>
+              <label
+                htmlFor={switchId}
+                className={`min-w-0 flex-1 ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+              >
                 <span className="text-foreground/80 flex items-center gap-1 text-xs">
                   {settingText.label}
                   {field.experimental && <ExperimentalBadge title={t('experimentalLabel')} />}
@@ -82,8 +89,9 @@ export function PluginSettings({
                     {hint}
                   </span>
                 )}
-              </span>
+              </label>
               <Switch
+                id={switchId}
                 size="sm"
                 checked={checked}
                 disabled={disabled}

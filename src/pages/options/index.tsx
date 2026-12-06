@@ -4,12 +4,15 @@ import { createRoot } from 'react-dom/client';
 import Popup from '@pages/popup/Popup';
 import '@pages/options/index.css';
 
+import { applyInitialDarkMode } from '@/hooks/useDarkMode';
 import { prepareExtensionPageLanguage } from '@/utils/extensionPageLanguage';
 import '@pages/popup/index.css';
 
 import '@assets/styles/tailwind.css';
 
 import { LanguageProvider } from '../../contexts/LanguageContext';
+
+applyInitialDarkMode();
 
 function getSourceTabId(): number | undefined {
   const raw = new URLSearchParams(window.location.search).get('sourceTabId');

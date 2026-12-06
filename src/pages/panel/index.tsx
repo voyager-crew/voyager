@@ -19,9 +19,11 @@ if (isScriptedProbeFrame()) {
 }
 
 function startPanel(): void {
+  // Start reading language preference & locale chunk immediately in parallel with token redemption.
+  const initialLanguagePromise = prepareExtensionPageLanguage();
   startPanelBootstrap(async (session, signal) => {
     // The first frame already speaks Voyager's language.
-    const initialLanguage = await prepareExtensionPageLanguage();
+    const initialLanguage = await initialLanguagePromise;
     if (signal.aborted) return;
     const container = document.getElementById('__root');
     if (container) {

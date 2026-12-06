@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 
 import { Search, X } from 'lucide-react';
 
@@ -14,6 +14,7 @@ export interface PopupSearchBoxProps {
 }
 
 export function PopupSearchBox({ query, onChange, dir, t }: PopupSearchBoxProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
   return (
     <div className="relative" dir={dir}>
       <Search
@@ -21,6 +22,7 @@ export function PopupSearchBox({ query, onChange, dir, t }: PopupSearchBoxProps)
         aria-hidden="true"
       />
       <Input
+        ref={inputRef}
         type="search"
         size="lg"
         value={query}
@@ -32,8 +34,11 @@ export function PopupSearchBox({ query, onChange, dir, t }: PopupSearchBoxProps)
       {query && (
         <button
           type="button"
-          onClick={() => onChange('')}
-          className="text-muted-foreground hover:text-foreground absolute end-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md transition-colors"
+          onClick={() => {
+            onChange('');
+            inputRef.current?.focus();
+          }}
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute end-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
           aria-label={t('popupSettingsSearchClear')}
           title={t('popupSettingsSearchClear')}
         >

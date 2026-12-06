@@ -28,11 +28,11 @@ const Switch = React.forwardRef<HTMLInputElement, SwitchProps>(
         <input ref={ref} type="checkbox" className="peer sr-only" disabled={disabled} {...props} />
         <div
           className={cn(
-            'bg-foreground/20 peer relative rounded-full transition-colors duration-150',
+            'bg-foreground/20 peer relative rounded-full transition-colors duration-150 motion-reduce:transition-none',
             'peer-focus-visible:ring-ring peer-focus-visible:ring-offset-background peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2',
             TRACK[size],
             // Logical inset and a mirrored slide: under dir="rtl" the off knob sits on the right.
-            "after:absolute after:start-[2px] after:top-[2px] after:rounded-full after:bg-white after:shadow-[0_1px_2px_oklch(0_0_0/0.28)] after:transition-transform after:duration-150 after:content-[''] peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full",
+            "after:absolute after:start-[2px] after:top-[2px] after:rounded-full after:bg-white after:shadow-[0_1px_2px_oklch(0_0_0/0.28)] after:transition-transform after:duration-150 after:content-[''] peer-checked:after:translate-x-full motion-reduce:after:transition-none rtl:peer-checked:after:-translate-x-full",
             'peer-checked:bg-primary',
             className,
           )}

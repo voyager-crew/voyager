@@ -129,7 +129,7 @@ export function PopupToc({ sections, dir, t }: PopupTocProps) {
                     event.currentTarget.closest<HTMLElement>('[data-popup-header]'),
                   );
                 }}
-                className="text-muted-foreground hover:text-foreground focus-visible:ring-ring aria-[current=location]:text-primary rounded-sm text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                className="text-muted-foreground hover:text-foreground focus-visible:ring-ring aria-[current=location]:text-primary rounded-sm text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none aria-[current=location]:font-semibold aria-[current=location]:underline aria-[current=location]:underline-offset-4"
               >
                 {item.label}
               </button>

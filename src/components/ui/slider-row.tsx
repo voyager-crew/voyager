@@ -69,9 +69,10 @@ export function SliderRow({
           </span>
         </div>
         <div
-          className="shrink-0 transition-opacity duration-150"
+          className="shrink-0 transition-opacity duration-150 motion-reduce:transition-none"
           style={{ opacity: open ? 1 : 0 }}
           aria-hidden={open ? undefined : true}
+          inert={!open || undefined}
         >
           {typeof value === 'string' || typeof value === 'number' ? (
             <span className={sliderValueChipClass}>{value}</span>
@@ -83,28 +84,25 @@ export function SliderRow({
       <div
         className={
           foldable
-            ? 'overflow-hidden transition-[max-height,opacity,margin] duration-200 ease-out motion-reduce:transition-none'
+            ? cn(
+                'grid transition-[grid-template-rows,opacity,margin] duration-200 ease-out motion-reduce:transition-none',
+                open ? 'mt-1.5 grid-rows-[1fr] opacity-100' : 'mt-0 grid-rows-[0fr] opacity-0',
+              )
             : 'mt-1.5'
         }
-        style={
-          foldable
-            ? {
-                maxHeight: open ? (footer ? '240px' : '120px') : '0px',
-                opacity: open ? 1 : 0,
-                marginTop: open ? '6px' : '0px',
-              }
-            : undefined
-        }
+        inert={foldable && !open ? true : undefined}
       >
-        {hint && <p className="text-muted-foreground mb-2 text-[11px] leading-snug">{hint}</p>}
-        <div className="flex h-4 items-center px-0.5">{children}</div>
-        {(minLabel || maxLabel) && (
-          <div className="text-muted-foreground mt-1.5 flex items-center justify-between gap-2 text-[11px]">
-            <span>{minLabel}</span>
-            <span>{maxLabel}</span>
-          </div>
-        )}
-        {footer}
+        <div className={foldable ? 'min-h-0 overflow-hidden' : undefined}>
+          {hint && <p className="text-muted-foreground mb-2 text-[11px] leading-snug">{hint}</p>}
+          <div className="flex h-4 items-center px-0.5">{children}</div>
+          {(minLabel || maxLabel) && (
+            <div className="text-muted-foreground mt-1.5 flex items-center justify-between gap-2 text-[11px]">
+              <span>{minLabel}</span>
+              <span>{maxLabel}</span>
+            </div>
+          )}
+          {footer}
+        </div>
       </div>
     </div>
   );

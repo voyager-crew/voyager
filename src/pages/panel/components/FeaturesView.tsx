@@ -32,9 +32,9 @@ export function FeaturesView({
   let delay = 0;
   const renderGroup = (group: PanelGroup) => (
     <div key={group.id} className="grp" data-group={group.id}>
-      <div className="gl rv" style={{ '--d': delay++ } as React.CSSProperties}>
+      <h2 className="gl rv" style={{ '--d': delay++ } as React.CSSProperties}>
         {group.label}
-      </div>
+      </h2>
       <div className="card rv" style={{ '--d': delay++ } as React.CSSProperties}>
         {group.rows.map((row) =>
           row.creation ? (

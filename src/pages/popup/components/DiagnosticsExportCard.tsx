@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { Copy, Download, X } from 'lucide-react';
 
@@ -35,15 +35,42 @@ export function DiagnosticsExportCard({
   const { t } = useLanguage();
   const [payload, setPayload] = useState<VoyagerDiagnosticsPayload | null>(null);
   const [copyStatus, setCopyStatus] = useState<CopyStatus>('idle');
+  const previewBtnRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLElement>(null);
   const markdown = useMemo(
     () => (payload ? formatVoyagerDiagnosticsMarkdown(payload) : ''),
     [payload],
   );
 
-  useEffect(() => {
-    if (!payload) return;
+  const closeDialog = (): void => {
+    setPayload(null);
+    previewBtnRef.current?.focus();
+  };
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!payload || !dialog) return;
+    dialog.querySelector('button')?.focus();
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') setPayload(null);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        closeDialog();
+        return;
+      }
+      if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+      const controls = Array.from(
+        dialog.querySelectorAll<HTMLElement>(':is(button, textarea):not(:disabled)'),
+      );
+      if (!controls.length) return;
+      const current = controls.indexOf(document.activeElement as HTMLElement);
+      const next = event.shiftKey
+        ? current <= 0
+          ? controls.length - 1
+          : current - 1
+        : (current + 1) % controls.length;
+      event.preventDefault();
+      controls[next].focus();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
@@ -82,6 +109,7 @@ export function DiagnosticsExportCard({
           </p>
         </div>
         <Button
+          ref={previewBtnRef}
           type="button"
           variant="outline"
           size="sm"
@@ -98,14 +126,15 @@ export function DiagnosticsExportCard({
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3"
           role="presentation"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setPayload(null);
+            if (event.target === event.currentTarget) closeDialog();
           }}
         >
           <section
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="diagnostics-dialog-title"
-            className="border-border bg-background flex max-h-[calc(100vh-1.5rem)] w-full flex-col overflow-hidden rounded-2xl border shadow-2xl"
+            className="border-border bg-background flex max-h-[calc(100vh-1.5rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border shadow-2xl"
           >
             <div className="border-border/70 flex items-start justify-between gap-3 border-b px-4 py-3">
               <div className="min-w-0">
@@ -118,8 +147,8 @@ export function DiagnosticsExportCard({
               </div>
               <button
                 type="button"
-                className="text-muted-foreground hover:text-foreground shrink-0 rounded-md p-1 transition-colors"
-                onClick={() => setPayload(null)}
+                className="text-muted-foreground hover:text-foreground focus-visible:ring-ring shrink-0 rounded-md p-1 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                onClick={closeDialog}
                 aria-label={t('diagnosticsClose')}
               >
                 <X className="size-4" aria-hidden="true" />
