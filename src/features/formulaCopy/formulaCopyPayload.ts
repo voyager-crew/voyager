@@ -1,45 +1,85 @@
-import temml from 'temml';
-
 import type { ILogger } from '@/core/types/common';
 
 import type { FormulaCopyFormat } from './FormulaCopyService';
 
+type TemmlModule = (typeof import('temml'))['default'];
+
+let loadedTemml: TemmlModule | null = null;
+let loadingTemml: Promise<TemmlModule> | null = null;
+
+/** Start fetching the Word MathML renderer (~202 KB) only when `unicodemath` is selected. */
+async function loadTemml(): Promise<TemmlModule> {
+  if (loadedTemml) return loadedTemml;
+  loadingTemml ??= (async () => {
+    const mod = await import('temml');
+    loadedTemml = mod.default;
+    return loadedTemml;
+  })().catch((error: unknown) => {
+    loadingTemml = null;
+    throw error;
+  });
+  return loadingTemml;
+}
+
+export function preloadTemml(): void {
+  void loadTemml().catch(() => {
+    /* The copy action retries and handles a failed import. */
+  });
+}
+
+export type FormulaPayload = { text: string; html?: string };
+
 export const MATHML_NS = 'http://www.w3.org/1998/Math/MathML';
 
+function renderWordMathML(
+  temml: TemmlModule,
+  formula: string,
+  isDisplayMode: boolean,
+  logger: ILogger,
+): { text: string; html?: string } {
+  try {
+    const strippedFormula = stripMathDelimiters(formula);
+    const rawMathML = temml.renderToString(strippedFormula, {
+      displayMode: isDisplayMode,
+      xml: true,
+      annotate: false,
+      throwOnError: true,
+      colorIsTextColor: true,
+      trust: false,
+    });
+    const sanitizedMathML = stripMathMLAnnotations(rawMathML);
+    const namespacedMathML = ensureMathMLNamespace(sanitizedMathML);
+    const wordMathML = toWordMathML(namespacedMathML);
+    const htmlWrapped = wrapMathMLForWordHtml(wordMathML);
+
+    return { text: wordMathML, html: htmlWrapped };
+  } catch (error) {
+    logger.error('MathML conversion failed', { error });
+    return { text: formula };
+  }
+}
+
 /**
- * Wrap formula with appropriate delimiters based on format
- * @param formula - Raw LaTeX formula
- * @param isDisplayMode - Whether formula is in display mode
- * @returns Object containing text and optional html
+ * Wrap formula with appropriate delimiters based on format.
+ * Returns synchronously for all non-MathML formats (and once Temml is warm),
+ * or a Promise on the very first Word MathML copy before Temml finishes loading.
  */
 export function formatFormula(
   formula: string,
   isDisplayMode: boolean,
   format: FormulaCopyFormat,
   logger: ILogger,
-): { text: string; html?: string } {
+): { text: string; html?: string } | Promise<{ text: string; html?: string }> {
   if (format === 'unicodemath') {
-    // Convert to Word-friendly MathML (replaces previous UnicodeMath)
-    try {
-      const strippedFormula = stripMathDelimiters(formula);
-      const rawMathML = temml.renderToString(strippedFormula, {
-        displayMode: isDisplayMode,
-        xml: true,
-        annotate: false,
-        throwOnError: true,
-        colorIsTextColor: true,
-        trust: false,
-      });
-      const sanitizedMathML = stripMathMLAnnotations(rawMathML);
-      const namespacedMathML = ensureMathMLNamespace(sanitizedMathML);
-      const wordMathML = toWordMathML(namespacedMathML);
-      const htmlWrapped = wrapMathMLForWordHtml(wordMathML);
-
-      return { text: wordMathML, html: htmlWrapped };
-    } catch (error) {
-      logger.error('MathML conversion failed', { error });
-      return { text: formula };
+    if (loadedTemml) {
+      return renderWordMathML(loadedTemml, formula, isDisplayMode, logger);
     }
+    return loadTemml()
+      .then((temml) => renderWordMathML(temml, formula, isDisplayMode, logger))
+      .catch((error) => {
+        logger.error('MathML renderer failed to load', { error });
+        return { text: formula };
+      });
   }
 
   if (format === 'no-dollar') {

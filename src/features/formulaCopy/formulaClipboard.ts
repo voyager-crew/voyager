@@ -1,32 +1,51 @@
 import type { ILogger } from '@/core/types/common';
 
-import { MATHML_NS } from './formulaCopyPayload';
+import { type FormulaPayload, MATHML_NS } from './formulaCopyPayload';
 
 /**
  * Copy text to clipboard using modern API with fallback
  */
 export async function copyFormulaToClipboard(
-  text: string,
-  html: string | undefined,
+  payload: FormulaPayload | Promise<FormulaPayload>,
   logger: ILogger,
+  current: () => boolean,
 ): Promise<boolean> {
-  // Try modern Clipboard API first (supports MIME types)
   if (navigator.clipboard?.write) {
-    const items: Record<string, Blob> = {
-      'text/plain': new Blob([text], { type: 'text/plain' }),
-    };
-
-    if (html) {
-      items['text/html'] = new Blob([html], { type: 'text/html' });
-      if (html.includes(`xmlns:mml="${MATHML_NS}"`)) {
-        items['application/mathml+xml'] = new Blob([text], { type: 'application/mathml+xml' });
-      }
-    }
-
     try {
+      let items: Record<string, Blob | Promise<Blob>>;
+      if (payload instanceof Promise) {
+        // Register the write during the click, including on Safari. Only the blobs wait for Temml.
+        items = {
+          'text/plain': payload.then(({ text }) => new Blob([text], { type: 'text/plain' })),
+          'text/html': payload.then(({ html, text }) => {
+            const fallback = document.createElement('span');
+            fallback.textContent = text;
+            return new Blob([html ?? fallback.outerHTML], { type: 'text/html' });
+          }),
+        };
+        if (ClipboardItem.supports?.('application/mathml+xml') !== false) {
+          items['application/mathml+xml'] = payload.then(
+            ({ text }) => new Blob([text], { type: 'application/mathml+xml' }),
+          );
+        }
+      } else {
+        const { text, html } = payload;
+        items = { 'text/plain': new Blob([text], { type: 'text/plain' }) };
+        if (html) {
+          items['text/html'] = new Blob([html], { type: 'text/html' });
+          if (
+            html.includes(`xmlns:mml="${MATHML_NS}"`) &&
+            ClipboardItem.supports?.('application/mathml+xml') !== false
+          ) {
+            items['application/mathml+xml'] = new Blob([text], { type: 'application/mathml+xml' });
+          }
+        }
+      }
       await navigator.clipboard.write([new ClipboardItem(items)]);
       return true;
     } catch (error) {
+      const { text } = payload instanceof Promise ? await payload : payload;
+      if (!current()) return false;
       if (isMathMLClipboardUnsupported(error)) {
         return copyToClipboardLegacy(text, logger);
       }
@@ -36,6 +55,8 @@ export async function copyFormulaToClipboard(
     }
   }
 
+  const { text, html } = payload instanceof Promise ? await payload : payload;
+  if (!current()) return false;
   // Fallback: If only writeText is available (no MIME support)
   if (navigator.clipboard?.writeText && !html) {
     try {
@@ -43,7 +64,7 @@ export async function copyFormulaToClipboard(
       return true;
     } catch (error) {
       logger.error('Clipboard API failed, trying fallback', { error });
-      return copyToClipboardLegacy(text, logger);
+      return current() && copyToClipboardLegacy(text, logger);
     }
   }
 
