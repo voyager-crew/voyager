@@ -16,7 +16,7 @@ export function PopupSubView({
   onManageHighlights,
 }: {
   view: 'starred' | 'storage';
-  style: CSSProperties;
+  style?: CSSProperties;
   sourceTabId?: number;
   onClose: () => void;
   onManageHighlights: () => void;
