@@ -106,6 +106,7 @@ async function admit(): Promise<void> {
   const { createGeminiBuiltinStartup } = await import('../geminiBuiltinStartup');
   await createGeminiBuiltinStartup(admission, cleanup).startTimeline();
   admission.close();
+  await host?.whenSettled();
   await settle();
 }
 

@@ -42,6 +42,7 @@ function cache(percent: number, accountKey: string): UsageSnapshot {
 
 async function flush(): Promise<void> {
   for (let i = 0; i < 60; i++) await Promise.resolve();
+  await host?.whenSettled();
 }
 
 function flip(enabled: boolean): void {
@@ -154,7 +155,7 @@ describe('usage through its registered official plugin', () => {
     harness.emitStorageChange({ [StorageKeys.USAGE_STATUS_ENABLED]: { newValue: true } }, 'sync');
     await flush();
     expect(host!.getStatuses().find((entry) => entry.id === ID)?.kind).toBe('mounted');
-    expect(percent()).toMatch(/^12%/);
+    await vi.waitFor(() => expect(percent()).toMatch(/^12%/));
     expect(document.querySelectorAll('#gv-usage-pill')).toHaveLength(1);
     document.querySelector<HTMLButtonElement>('.gv-coach-dismiss')!.click();
     await vi.advanceTimersByTimeAsync(500);

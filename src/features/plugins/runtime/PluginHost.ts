@@ -33,6 +33,7 @@ import {
   openLegacySnapshotFeed,
 } from './legacySnapshotFeed';
 import { mountOrUpdate, unmountWhere } from './mountedSettings';
+import { getNativeHandler } from './nativeHandlers';
 import { CLOSED_ADMISSION, type OfficialAdmission } from './officialAdmission';
 import { OpChain } from './opChain';
 import { evaluatePlugin, resolveRunSettings, targetsPage } from './pluginEligibility';
@@ -148,6 +149,16 @@ export class PluginHost {
     return this.engine?.getScopeLedgers() ?? {};
   }
 
+  /** Wait for queued eligibility changes and their active handler imports, outside the operation queue. */
+  async whenSettled(): Promise<void> {
+    await this.enqueue(async () => {});
+    await Promise.allSettled(
+      this.pageManifests
+        .filter((m) => this.engine?.isActive(m.id))
+        .map((m) => getNativeHandler(m.id)?.loading),
+    );
+  }
+
   async start(): Promise<void> {
     if (this.started) return;
     this.started = true;
@@ -233,6 +244,8 @@ export class PluginHost {
         // swapped the site adapter this engine was built with: replay it.
         if (catalogChangedBeforeEngine) await this.reloadCatalog(gen);
       });
+      if (this.generation !== gen) return;
+      await this.whenSettled();
       if (this.generation !== gen) return;
       logger.info('PluginHost started', {
         site: this.adapter?.id ?? 'unknown',

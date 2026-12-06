@@ -53,6 +53,7 @@ function result(keys: unknown): Record<string, unknown> {
 
 async function flush(): Promise<void> {
   for (let i = 0; i < 30; i++) await Promise.resolve();
+  await host?.whenSettled();
 }
 
 function conversation(): void {

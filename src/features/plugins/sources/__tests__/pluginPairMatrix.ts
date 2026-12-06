@@ -249,6 +249,7 @@ export function definePluginPairMatrix(siteId: string, options: PairMatrixOption
     };
     const enable = async (engine: DeclarativeEngine, plugin: PluginCase): Promise<void> => {
       engine.mount(plugin.manifest, defaultSettings(plugin.manifest));
+      await vi.dynamicImportSettled();
       await settle();
     };
     const disable = async (engine: DeclarativeEngine, plugin: PluginCase): Promise<void> => {
