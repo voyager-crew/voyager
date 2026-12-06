@@ -117,8 +117,12 @@ export function createImportDialog(actions: ImportDialogActions): HTMLElement {
 
   const dialog = document.createElement('div');
   dialog.className = 'gv-folder-import-dialog';
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-modal', 'true');
+  dialog.setAttribute('aria-labelledby', 'gv-folder-import-dialog-title');
 
   const dialogTitle = document.createElement('div');
+  dialogTitle.id = 'gv-folder-import-dialog-title';
   dialogTitle.className = 'gv-folder-dialog-title';
   dialogTitle.textContent = t('folder_import_title');
 
@@ -130,6 +134,7 @@ export function createImportDialog(actions: ImportDialogActions): HTMLElement {
   buttonsContainer.className = 'gv-folder-dialog-buttons';
 
   const importBtn = document.createElement('button');
+  importBtn.type = 'button';
   importBtn.className = 'gv-folder-dialog-btn gv-folder-dialog-btn-primary';
   importBtn.textContent = t('pm_import');
   importBtn.addEventListener('click', async () => {
@@ -148,10 +153,18 @@ export function createImportDialog(actions: ImportDialogActions): HTMLElement {
   });
 
   const cancelBtn = document.createElement('button');
+  cancelBtn.type = 'button';
   cancelBtn.className = 'gv-folder-dialog-btn gv-folder-dialog-btn-secondary';
   cancelBtn.textContent = t('pm_cancel');
   cancelBtn.addEventListener('click', () => {
     actions.close();
+  });
+
+  overlay.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      actions.close();
+    }
   });
 
   buttonsContainer.appendChild(cancelBtn);

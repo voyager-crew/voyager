@@ -4,6 +4,7 @@
  */
 import { getTranslationSync } from '@/utils/i18n';
 
+import { literalSearchPattern } from './timelineSearchHighlight';
 import type { PreviewMarkerData } from './types';
 
 const SUMMARY_MAX_LENGTH = 80;
@@ -30,8 +31,9 @@ export function renderPreviewList(listEl: HTMLElement, view: PreviewListView): v
   }
 
   const fragment = document.createDocumentFragment();
+  const pattern = view.query ? literalSearchPattern(view.query) : null;
   for (const marker of view.markers) {
-    fragment.appendChild(createItem(marker, view));
+    fragment.appendChild(createItem(marker, view, pattern));
   }
   listEl.appendChild(fragment);
 }
@@ -53,10 +55,17 @@ export function isolateListScroll(listEl: HTMLElement): void {
   );
 }
 
-function createItem(marker: PreviewMarkerData, view: PreviewListView): HTMLElement {
+function createItem(
+  marker: PreviewMarkerData,
+  view: PreviewListView,
+  pattern: RegExp | null,
+): HTMLElement {
   const item = document.createElement('div');
   item.className = 'timeline-preview-item';
   item.dataset.turnId = marker.id;
+  item.tabIndex = 0;
+  item.setAttribute('role', 'option');
+  item.setAttribute('aria-selected', String(marker.id === view.activeTurnId));
 
   if (marker.starred) {
     item.classList.add('starred');
@@ -74,8 +83,8 @@ function createItem(marker: PreviewMarkerData, view: PreviewListView): HTMLEleme
   text.className = 'timeline-preview-text';
   text.setAttribute('dir', 'auto');
   const displayText = truncateText(marker.summary, SUMMARY_MAX_LENGTH);
-  if (view.query) {
-    appendHighlighted(text, displayText, view.query);
+  if (pattern) {
+    appendHighlighted(text, displayText, pattern);
   } else {
     text.textContent = displayText;
   }
@@ -87,21 +96,15 @@ function createItem(marker: PreviewMarkerData, view: PreviewListView): HTMLEleme
 }
 
 /** Split text around case-insensitive query matches and wrap each match in <mark>. */
-function appendHighlighted(container: HTMLElement, text: string, query: string): void {
-  const lowerText = text.toLowerCase();
-  const lowerQuery = query.toLowerCase();
+function appendHighlighted(container: HTMLElement, text: string, pattern: RegExp): void {
   let cursor = 0;
-  let idx = lowerText.indexOf(lowerQuery, cursor);
-  while (idx !== -1) {
-    if (idx > cursor) {
-      container.appendChild(document.createTextNode(text.slice(cursor, idx)));
-    }
+  for (const match of text.matchAll(pattern)) {
+    container.append(text.slice(cursor, match.index));
     const mark = document.createElement('mark');
     mark.className = 'timeline-preview-highlight';
-    mark.textContent = text.slice(idx, idx + query.length);
-    container.appendChild(mark);
-    cursor = idx + query.length;
-    idx = lowerText.indexOf(lowerQuery, cursor);
+    mark.textContent = match[0];
+    container.append(mark);
+    cursor = match.index + match[0].length;
   }
   if (cursor < text.length) {
     container.appendChild(document.createTextNode(text.slice(cursor)));
@@ -111,4 +114,28 @@ function appendHighlighted(container: HTMLElement, text: string, query: string):
 function truncateText(text: string, maxLen: number): string {
   if (text.length <= maxLen) return text;
   return text.slice(0, maxLen - 1) + '…';
+}
+
+export function handlePreviewListKey(
+  e: KeyboardEvent,
+  list: HTMLElement,
+  search: HTMLInputElement | null,
+): void {
+  const target = (e.target as HTMLElement | null)?.closest<HTMLElement>('.timeline-preview-item');
+  if (!target) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const items = Array.from(list.querySelectorAll<HTMLElement>('.timeline-preview-item'));
+    const idx = items.indexOf(target);
+    if (idx === -1) return;
+    if (e.key === 'ArrowDown' && idx + 1 < items.length) {
+      items[idx + 1].focus();
+    } else if (e.key === 'ArrowUp') {
+      if (idx > 0) items[idx - 1].focus();
+      else search?.focus();
+    }
+  } else if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    target.click();
+  }
 }

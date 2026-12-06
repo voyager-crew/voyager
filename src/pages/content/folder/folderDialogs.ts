@@ -172,17 +172,25 @@ export function createFolderDialogs(): FolderDialogs {
     openMenu: (event, items, kind = 'folder') => {
       event.stopPropagation();
       if (kind === 'conversation') conversationMenu?.close();
+      const previousFocus =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const menu = document.createElement('div');
       menu.className =
         kind === 'conversation' ? 'gv-folder-menu gv-folder-conversation-menu' : 'gv-folder-menu';
+      menu.setAttribute('role', 'menu');
       menu.style.position = 'fixed';
       menu.style.left = `${event.clientX}px`;
       menu.style.top = `${event.clientY}px`;
-      const view = own(menu);
+      const restoreFocus = () => {
+        if (previousFocus?.isConnected) previousFocus.focus();
+      };
+      const view = own(menu, false, restoreFocus);
       if (kind === 'conversation') conversationMenu = view;
       for (const item of items) {
         const button = document.createElement('button');
+        button.type = 'button';
         button.className = 'gv-folder-menu-item';
+        button.setAttribute('role', 'menuitem');
         button.textContent = item.label;
         button.addEventListener(
           'click',
@@ -196,6 +204,25 @@ export function createFolderDialogs(): FolderDialogs {
         menu.appendChild(button);
       }
       document.body.appendChild(menu);
+      // Clamp within the viewport so menus triggered near the screen edge never clip offscreen.
+      const rect = menu.getBoundingClientRect();
+      if (rect.width > 0 || rect.height > 0) {
+        const margin = 8;
+        const maxLeft = Math.max(margin, window.innerWidth - rect.width - margin);
+        const maxTop = Math.max(margin, window.innerHeight - rect.height - margin);
+        menu.style.left = `${Math.min(Math.max(margin, event.clientX), maxLeft)}px`;
+        menu.style.top = `${Math.min(Math.max(margin, event.clientY), maxTop)}px`;
+      }
+      document.addEventListener(
+        'keydown',
+        (keyEvent) => {
+          if (keyEvent.key === 'Escape') {
+            keyEvent.preventDefault();
+            view.close();
+          }
+        },
+        { signal: view.signal },
+      );
       dismissOnOutsideClick(view);
     },
 

@@ -25,7 +25,7 @@ import {
   type LegacyWriteBackCheck,
   startLegacyWriteBack,
 } from '@/features/plugins/runtime/legacyWriteBack';
-import type { Dispose, PluginScope } from '@/features/plugins/runtime/pluginScope';
+import type { PluginScope } from '@/features/plugins/runtime/pluginScope';
 import type { PluginSettings } from '@/features/plugins/types';
 
 import { buildEditInputWidthCss } from './editInputWidthCss';
@@ -70,7 +70,8 @@ export function activateGeminiEditInputWidth(scope: PluginScope, settings: Plugi
   style.id = EDIT_INPUT_WIDTH_STYLE_ID;
 
   const apply = (): void => {
-    style.textContent = buildEditInputWidthCss(widthPercent);
+    const nextCss = buildEditInputWidthCss(widthPercent);
+    if (style.textContent !== nextCss) style.textContent = nextCss;
     // Gemini's own head rewrites can drop the node; the next pass restores it.
     if (!style.isConnected) (document.head ?? document.documentElement).appendChild(style);
   };
@@ -80,22 +81,14 @@ export function activateGeminiEditInputWidth(scope: PluginScope, settings: Plugi
     return () => style.remove();
   }, 'edit-input-width:style');
 
-  const main = document.querySelector('main');
-  if (main) {
-    let pending: Dispose | null = null;
-    // Entering edit mode toggles a class, so class changes count as well as new nodes.
-    scope.observe(
-      main,
-      { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] },
-      () => {
-        if (scope.isDisposed) return;
-        void pending?.();
-        pending = scope.timer(() => {
-          pending = null;
-          apply();
-        }, REAPPLY_DEBOUNCE_MS);
-      },
-    );
+  const styleParent = document.head ?? document.documentElement;
+  if (styleParent) {
+    const scheduleReapply = scope.debounce(() => {
+      if (!style.isConnected) apply();
+    }, REAPPLY_DEBOUNCE_MS);
+    scope.observe(styleParent, { childList: true }, () => {
+      if (!style.isConnected) scheduleReapply();
+    });
   }
 
   const writeBack = startLegacyWriteBack(scope, {

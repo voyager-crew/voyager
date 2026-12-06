@@ -80,6 +80,8 @@ export class VirtualizedTimelineNavigation {
     this.clearPendingNavigation();
     for (const id of this.timers) window.clearTimeout(id);
     this.timers.clear();
+    this.stopScrollListener?.();
+    this.stopScrollListener = null;
     this.scrollTarget = null;
   }
 
@@ -172,10 +174,10 @@ export class VirtualizedTimelineNavigation {
 
   private setScrollTarget(target: HTMLElement | Window | null): void {
     if (this.scrollTarget === target) return;
-    void this.stopScrollListener?.();
+    this.stopScrollListener?.();
     this.stopScrollListener = null;
     this.scrollTarget = target;
-    if (target && !this.disposed) {
+    if (target) {
       this.stopScrollListener = this.on(target, 'scroll', this.updateActiveFromScroll, {
         passive: true,
       });

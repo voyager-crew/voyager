@@ -91,8 +91,8 @@ type Entry = {
   anchor: HTMLElement | null;
   anchorToggles: boolean;
   place: () => void;
-  close: () => void;
-  dismiss: () => void;
+  close: (restoreFocus?: boolean) => void;
+  dismiss: (restoreFocus?: boolean) => void;
 };
 
 const stack: Entry[] = [];
@@ -103,10 +103,20 @@ const VIEWPORT_PAD = 8;
 
 const topEntry = (): Entry | undefined => stack[stack.length - 1];
 
+function deepActiveElement(root: Document | ShadowRoot = document): Element | null {
+  let active: Element | null = root.activeElement;
+  while (active?.shadowRoot?.activeElement) {
+    active = active.shadowRoot.activeElement;
+  }
+  return active;
+}
+
 function focusableIn(root: ShadowRoot): HTMLElement[] {
   return Array.from(
-    root.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled])'),
-  );
+    root.querySelectorAll<HTMLElement>(
+      'button:not([disabled]):not([hidden]), [href]:not([hidden]), input:not([disabled]):not([hidden]), textarea:not([disabled]):not([hidden]), select:not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"]):not([hidden])',
+    ),
+  ).filter((el) => !el.closest('[hidden]'));
 }
 
 function onPointerDown(event: Event): void {
@@ -115,7 +125,8 @@ function onPointerDown(event: Event): void {
   const path = event.composedPath();
   if (path.includes(top.layer.host)) return;
   if (top.anchorToggles && top.anchor && path.includes(top.anchor)) return;
-  top.dismiss();
+  // Outside pointer press moves focus to the clicked target; do not yank focus back.
+  top.dismiss(false);
 }
 
 function onKeyDown(event: KeyboardEvent): void {
@@ -198,7 +209,11 @@ function listen(on: boolean): void {
   const method = on ? 'addEventListener' : 'removeEventListener';
   window[method]('pointerdown', onPointerDown, true);
   window[method]('keydown', onKeyDown as EventListener, true);
-  window[method]('scroll', onScroll, true);
+  if (on) {
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+  } else {
+    window.removeEventListener('scroll', onScroll, true);
+  }
   window[method]('resize', onResize);
   detachWatcher?.disconnect();
   detachWatcher = null;
@@ -257,29 +272,33 @@ function placeCentred(size: { width: number; height: number }): { left: number; 
  * into `root`, then calls the returned `place()` once the content is in.
  */
 export function openPopover(options: PopoverOptions): Popover & { place: () => void } {
-  // Without an anchor, focus goes back where it was: a centred popover must not strand it on body.
-  const opener = document.activeElement;
+  // Without an anchor, focus goes back where it was (even across Shadow DOM).
+  const opener = deepActiveElement();
   const returnFocus =
     options.anchor ?? (opener instanceof HTMLElement && opener !== document.body ? opener : null);
   const layer = mountLayerHost('popover', options.css);
 
-  const close = (): void => {
+  const close = (restoreFocus = true): void => {
     const index = stack.indexOf(entry);
     if (index === -1) return;
     stack.splice(index, 1);
     if (stack.length === 0) listen(false);
-    options.signal?.removeEventListener('abort', dismiss);
+    options.signal?.removeEventListener('abort', onAbort);
     const active = document.activeElement;
     const heldFocus = active === layer.host || active === document.body || active === null;
     layer.remove();
-    if (heldFocus && returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+    if (restoreFocus && heldFocus && returnFocus?.isConnected) {
+      returnFocus.focus({ preventScroll: true });
+    }
   };
 
-  const dismiss = (): void => {
+  const dismiss = (restoreFocus = true): void => {
     if (!stack.includes(entry)) return;
-    close();
+    close(restoreFocus);
     options.onDismiss();
   };
+
+  const onAbort = (): void => dismiss(true);
 
   const place = (): void => {
     const rect = layer.host.getBoundingClientRect();
@@ -307,7 +326,7 @@ export function openPopover(options: PopoverOptions): Popover & { place: () => v
   };
   if (stack.length === 0) listen(true);
   stack.push(entry);
-  options.signal?.addEventListener('abort', dismiss, { once: true });
+  options.signal?.addEventListener('abort', onAbort, { once: true });
 
-  return { host: layer.host, root: layer.root, close, place };
+  return { host: layer.host, root: layer.root, close: () => close(true), place };
 }

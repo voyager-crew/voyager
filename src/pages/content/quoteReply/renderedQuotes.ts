@@ -6,6 +6,7 @@ import { getBundledGeminiSelectorView, getGeminiSelectorView } from '@/core/gemi
 import { CHAT_INPUT_SELECTOR, findChatInput } from '../chatInput/index';
 
 const USER_LINE_SELECTOR = getBundledGeminiSelectorView().profiles['userLatex.lines'].join(',');
+const QUOTE_CONTAINER_CLASS = 'gv-rendered-quote-container';
 const QUOTE_LINE_CLASS = 'gv-rendered-quote-line';
 const QUOTE_START_CLASS = 'gv-rendered-quote-start';
 const QUOTE_END_CLASS = 'gv-rendered-quote-end';
@@ -36,6 +37,7 @@ const OBSERVER_DEBOUNCE_MS = 80;
 const owned = {
   markers: new Set<HTMLElement>(),
   lines: new Set<HTMLElement>(),
+  containers: new Set<HTMLElement>(),
   composerLines: new Set<HTMLElement>(),
 };
 
@@ -89,7 +91,9 @@ function clearQuoteLine(line: HTMLElement): void {
  */
 function decorateContainer(container: HTMLElement, lines: ReadonlySet<HTMLElement>): void {
   let run: HTMLElement[] = [];
+  let hasQuotedLine = false;
   const flush = (): void => {
+    if (run.length > 0) hasQuotedLine = true;
     const visible = run.filter((line) => !isEmptyQuoteLine(line));
     run.forEach((line) => {
       owned.lines.add(line);
@@ -111,6 +115,13 @@ function decorateContainer(container: HTMLElement, lines: ReadonlySet<HTMLElemen
     if (child instanceof HTMLElement && owned.lines.has(child)) clearQuoteLine(child);
   });
   flush();
+  if (hasQuotedLine) {
+    owned.containers.add(container);
+    container.classList.add(QUOTE_CONTAINER_CLASS);
+  } else if (owned.containers.has(container)) {
+    owned.containers.delete(container);
+    container.classList.remove(QUOTE_CONTAINER_CLASS);
+  }
 }
 
 function collectUserLineContainers(lines: ReadonlySet<HTMLElement>): Set<HTMLElement> {
@@ -145,7 +156,9 @@ function renderQuotedComposerLines(): void {
 export function renderQuotedUserMessages(): void {
   restoreOwnedNodes((node) => !node.isConnected);
   const lines = new Set(resolveGeminiUserLatexLines(document).value);
-  collectUserLineContainers(lines).forEach((container) => decorateContainer(container, lines));
+  const containers = collectUserLineContainers(lines);
+  for (const previous of owned.containers) containers.add(previous);
+  containers.forEach((container) => decorateContainer(container, lines));
 
   renderQuotedComposerLines();
 }
@@ -153,7 +166,7 @@ export function renderQuotedUserMessages(): void {
 // The body observer sees every record Gemini produces, including each row the
 // sidebar appends while paginating. Match by selector only: resolving the live
 // input measures layout, and doing that per record slows long histories (#1040).
-const QUOTE_RELEVANT_SELECTOR = `${USER_LINE_SELECTOR}, .${QUOTE_LINE_CLASS}, ${CHAT_INPUT_SELECTOR}`;
+const QUOTE_RELEVANT_SELECTOR = `${USER_LINE_SELECTOR}, .${QUOTE_LINE_CLASS}, .${QUOTE_CONTAINER_CLASS}, ${CHAT_INPUT_SELECTOR}`;
 
 const NATIVE_EDITABLE_SELECTOR =
   'textarea, [contenteditable="true"], [contenteditable="plaintext-only"]';
@@ -186,6 +199,12 @@ function restoreOwnedNodes(select: (node: HTMLElement) => boolean): void {
       // A marker another renderer saved while it was detached can come back into the line.
       line.querySelectorAll<HTMLElement>(`.${QUOTE_MARKER_CLASS}`).forEach(restoreMarker);
     });
+  Array.from(owned.containers)
+    .filter(select)
+    .forEach((container) => {
+      owned.containers.delete(container);
+      container.classList.remove(QUOTE_CONTAINER_CLASS);
+    });
   Array.from(owned.composerLines)
     .filter(select)
     .forEach((line) => {
@@ -198,8 +217,19 @@ export function startRenderedQuoteStyling(): () => void {
   renderQuotedUserMessages();
 
   const handleInput = (event: Event) => {
+    const target = event.target;
+    if (
+      !(target instanceof HTMLElement) ||
+      (!target.isContentEditable &&
+        !target.hasAttribute('contenteditable') &&
+        target.tagName !== 'TEXTAREA' &&
+        target.tagName !== 'INPUT' &&
+        !target.closest('[contenteditable]'))
+    ) {
+      return;
+    }
     const input = findChatInput({ requireVisible: false, online: true });
-    if (!input || !(event.target instanceof Node) || !input.contains(event.target)) return;
+    if (!input || !input.contains(target)) return;
     renderQuotedComposerLines();
   };
   document.addEventListener('input', handleInput, true);

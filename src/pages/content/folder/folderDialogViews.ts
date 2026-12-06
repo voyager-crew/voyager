@@ -84,13 +84,19 @@ export function openColorPicker(
   event: MouseEvent,
   onSelect: (color: string) => void,
 ): DialogView {
+  const previousFocus =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const dialog = document.createElement('div');
   dialog.className = 'gv-color-picker-dialog';
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-label', t('folder_color_custom'));
   dialog.style.position = 'fixed';
   dialog.style.left = `${event.clientX + 10}px`;
   dialog.style.top = `${event.clientY}px`;
   dialog.style.zIndex = '10001';
-  const view = own(dialog);
+  const view = own(dialog, false, () => {
+    if (previousFocus?.isConnected) previousFocus.focus();
+  });
   const select = (color: string) => {
     view.close();
     onSelect(color);
@@ -98,8 +104,10 @@ export function openColorPicker(
   const dark = isDarkMode();
   for (const color of FOLDER_COLORS) {
     const button = document.createElement('button');
+    button.type = 'button';
     button.className = 'gv-color-picker-item';
     button.title = t(color.nameKey);
+    button.setAttribute('aria-label', t(color.nameKey));
     button.style.backgroundColor = getFolderColor(color.id, dark);
     if (currentColor === color.id || (!currentColor && color.id === 'default')) {
       button.classList.add('selected');
@@ -109,6 +117,25 @@ export function openColorPicker(
   }
   dialog.appendChild(createCustomColorButton(view, currentColor, select));
   document.body.appendChild(dialog);
+  // Clamp to the viewport so color pickers opened near an edge remain fully reachable.
+  const rect = dialog.getBoundingClientRect();
+  if (rect.width > 0 || rect.height > 0) {
+    const margin = 8;
+    const maxLeft = Math.max(margin, window.innerWidth - rect.width - margin);
+    const maxTop = Math.max(margin, window.innerHeight - rect.height - margin);
+    dialog.style.left = `${Math.min(Math.max(margin, event.clientX + 10), maxLeft)}px`;
+    dialog.style.top = `${Math.min(Math.max(margin, event.clientY), maxTop)}px`;
+  }
+  document.addEventListener(
+    'keydown',
+    (keyEvent) => {
+      if (keyEvent.key === 'Escape') {
+        keyEvent.preventDefault();
+        view.close();
+      }
+    },
+    { signal: view.signal },
+  );
   dismissOnOutsideClick(view);
   return view;
 }
@@ -242,7 +269,10 @@ export function openMoveDialog(
   overlay.addEventListener(
     'keydown',
     (event) => {
-      if (event.key === 'Escape') view.close();
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        view.close();
+      }
     },
     { signal: view.signal },
   );
@@ -255,10 +285,19 @@ export function openInstructionsDialog(
   instructions: string | undefined,
   onSave: (instructions: string | undefined) => Promise<boolean>,
 ): void {
+  const previousFocus =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const maxChars = 10000;
   const overlay = document.createElement('div');
   overlay.className = 'gv-fi-overlay';
-  const view = own(overlay, false, undefined, true);
+  const view = own(
+    overlay,
+    false,
+    () => {
+      if (previousFocus?.isConnected) previousFocus.focus();
+    },
+    true,
+  );
   const dialog = document.createElement('div');
   dialog.className = 'gv-fi-dialog';
   dialog.setAttribute('role', 'dialog');
@@ -318,7 +357,13 @@ export function openInstructionsDialog(
   overlay.addEventListener(
     'keydown',
     (event) => {
-      if (event.key === 'Escape') view.close();
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        view.close();
+      } else if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && !save.disabled) {
+        event.preventDefault();
+        save.click();
+      }
     },
     { signal: view.signal },
   );

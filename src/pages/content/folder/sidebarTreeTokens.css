@@ -72,7 +72,9 @@
   /* A chat's star and remove buttons: grey until hovered; a set star stays gold. */
   --gv-folder-tree-conv-button-radius: 6px;
   --gv-folder-tree-conv-button-color: #9ca3af;
-  --gv-folder-tree-conv-button-transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  --gv-folder-tree-conv-button-transition:
+    opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   --gv-folder-tree-reveal-display: inline-flex;
   --gv-folder-tree-reveal-opacity: 0;
   --gv-folder-tree-star: #fbbf24;

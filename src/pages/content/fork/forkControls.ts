@@ -218,6 +218,10 @@ export function createForkControls({
   const ownButtons = new Set<HTMLElement>();
 
   function injectForkButtons(): void {
+    // Prune buttons from detached SPA conversation trees so old turns can be GC'd.
+    for (const btn of ownButtons) {
+      if (!btn.isConnected) ownButtons.delete(btn);
+    }
     const pairs = collectForkChatPairs();
 
     pairs.forEach((pair, index) => {

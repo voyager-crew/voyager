@@ -58,9 +58,12 @@ export interface SentPromptChipsController {
 export function startSentPromptChips(options: SentPromptChipsOptions): SentPromptChipsController {
   const root = options.root ?? document;
   let compiled = compilePrompts(options.prompts);
+  let promptGen = 0;
   let destroyed = false;
 
   const mounted = new Map<HTMLElement, HTMLElement>();
+  /** Per-bubble cache of last checked text & prompt catalog generation to avoid rescanning unchanged turns. */
+  const scanned = new WeakMap<HTMLElement, { text: string; promptGen: number }>();
 
   /**
    * Turns the reader has opened, keyed by their own text.
@@ -176,8 +179,15 @@ export function startSentPromptChips(options: SentPromptChipsOptions): SentPromp
       event.preventDefault();
       event.stopPropagation();
       const open = body.hidden;
-      if (open) opened.add(key);
-      else opened.delete(key);
+      if (open) {
+        if (opened.size >= 200) {
+          const oldest = opened.values().next().value;
+          if (oldest !== undefined) opened.delete(oldest);
+        }
+        opened.add(key);
+      } else {
+        opened.delete(key);
+      }
       setOpen(open);
     });
 
@@ -192,10 +202,25 @@ export function startSentPromptChips(options: SentPromptChipsOptions): SentPromp
 
   function refresh(): void {
     if (destroyed) return;
+    // Prune bubbles detached by SPA conversation switches so old DOM subtrees can be GC'd.
+    for (const bubble of mounted.keys()) {
+      if (!bubble.isConnected) {
+        release(bubble);
+        scanned.delete(bubble);
+      }
+    }
+    if (compiled.length === 0 && mounted.size === 0) return;
     for (const { bubble, lines: lineEls, anchor, toggle } of readSentChipTargets(root)) {
       const message = lineEls.map((line) => line.textContent ?? '').join('\n');
-      const match = lineEls.length > 0 ? matchCompiledPrompt(message, compiled) : null;
       const already = bubble.getAttribute(MARKED_ATTR);
+      const cached = scanned.get(bubble);
+      if (cached && cached.promptGen === promptGen && cached.text === message && already === null) {
+        continue;
+      }
+
+      const match = lineEls.length > 0 ? matchCompiledPrompt(message, compiled) : null;
+      if (!match) scanned.set(bubble, { text: message, promptGen });
+      else scanned.delete(bubble);
 
       if (!match) {
         if (already !== null) release(bubble);
@@ -227,6 +252,7 @@ export function startSentPromptChips(options: SentPromptChipsOptions): SentPromp
   return {
     setPrompts: (prompts: PromptIdentity[]) => {
       compiled = compilePrompts(prompts);
+      promptGen += 1;
       // A renamed or deleted prompt must stop labelling turns it no longer
       // explains, so every mount is torn down before rescanning. Deleting the
       // current key during Map iteration is well defined.

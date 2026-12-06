@@ -56,6 +56,19 @@ describe('HighlightEditor', () => {
     document.body.innerHTML = '';
   });
 
+  it('discards a cancelled edit but keeps an accidentally dismissed draft', () => {
+    editor.open(record, anchor, palette);
+    controls().note.value = 'draft';
+    controls().note.dispatchEvent(new Event('input'));
+    editor.close();
+    editor.open(record, anchor, palette);
+    expect(controls().note.value).toBe('draft');
+    controls().cancel.click();
+    editor.open(record, anchor, palette);
+    expect(controls().note.value).toBe(record.note ?? '');
+    expect(actions.save).not.toHaveBeenCalled();
+  });
+
   it('saves the edited note and color once, disables controls while saving, and restores focus', async () => {
     let finishSave = () => {};
     actions.save.mockImplementationOnce(

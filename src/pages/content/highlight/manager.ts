@@ -55,6 +55,7 @@ export class HighlightManager {
   );
   private destroyed = false;
   private observer: MutationObserver | null = null;
+  private observingCharacterData = false;
   private renderTimer: number | null = null;
   private reloadTimer: number | null = null;
   private currentRoute = '';
@@ -392,17 +393,31 @@ export class HighlightManager {
         return;
       }
       if (this.checkAccount()) return;
+      if (this.records.size === 0 && this.marks.elements.size === 0) return;
       this.renderAll();
     }, RENDER_DEBOUNCE_MS);
   }
 
   private observeDocument(): void {
     if (!this.observer || this.destroyed || !document.body) return;
-    this.observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    const needCharacterData = this.records.size > 0;
+    this.observingCharacterData = needCharacterData;
+    this.observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: needCharacterData,
+    });
   }
 
   private renderAll(): void {
     if (this.destroyed) return;
+    if (this.records.size === 0 && this.marks.elements.size === 0) {
+      if (this.observingCharacterData) {
+        this.observer?.disconnect();
+        this.observeDocument();
+      }
+      return;
+    }
     this.observer?.disconnect();
     try {
       this.marks.render(this.records);

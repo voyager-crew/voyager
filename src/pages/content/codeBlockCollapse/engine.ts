@@ -41,13 +41,25 @@ export interface CodeBlockCollapseSite extends Omit<
 
 export type CodeBlockCollapse = CollapseEngine;
 
-function lineCount(text: string): number {
-  if (!text) return 0;
-  return text.split(/\r\n?|\n/).length;
+function hasAtLeastLines(text: string, minLines: number): boolean {
+  if (!text) return false;
+  let lines = 1;
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code === 10) {
+      lines += 1;
+      if (lines >= minLines) return true;
+    } else if (code === 13) {
+      lines += 1;
+      if (lines >= minLines) return true;
+      if (text.charCodeAt(i + 1) === 10) i += 1;
+    }
+  }
+  return lines >= minLines;
 }
 
 export function isLongCodeBlock(code: HTMLElement): boolean {
-  if (lineCount(code.textContent ?? '') >= LONG_CODE_BLOCK_MIN_LINES) return true;
+  if (hasAtLeastLines(code.textContent ?? '', LONG_CODE_BLOCK_MIN_LINES)) return true;
 
   const pre = code.closest('pre');
   const renderedHeight = Math.max(

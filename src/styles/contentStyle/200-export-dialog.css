@@ -55,6 +55,7 @@
   width: min(440px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 20px;
   border: 1px solid var(--gv-theme-border, var(--gv-ui-border));
   border-radius: 12px;

@@ -24,7 +24,7 @@ import {
   type LegacyWriteBackCheck,
   startLegacyWriteBack,
 } from '@/features/plugins/runtime/legacyWriteBack';
-import type { Dispose, PluginScope } from '@/features/plugins/runtime/pluginScope';
+import type { PluginScope } from '@/features/plugins/runtime/pluginScope';
 import type { PluginSettings } from '@/features/plugins/types';
 
 import { buildChatWidthCss, chatWidthPx } from './chatWidthCss';
@@ -75,7 +75,8 @@ export function activateGeminiChatWidth(scope: PluginScope, settings: PluginSett
   style.id = STYLE_ID;
 
   const apply = (): void => {
-    style.textContent = buildChatWidthCss(chatWidthPx(widthPercent));
+    const nextCss = buildChatWidthCss(chatWidthPx(widthPercent));
+    if (style.textContent !== nextCss) style.textContent = nextCss;
     // Gemini's own head rewrites can drop the node; the next pass restores it.
     if (!style.isConnected) (document.head ?? document.documentElement).appendChild(style);
   };
@@ -87,18 +88,18 @@ export function activateGeminiChatWidth(scope: PluginScope, settings: PluginSett
   scope.effect(() => () => probe.reset(), 'chat-width:health');
   probe.check();
 
+  const scheduleReapply = scope.debounce(() => {
+    apply();
+    probe.check();
+  }, REAPPLY_DEBOUNCE_MS);
+  if (document.head) {
+    scope.observe(document.head, { childList: true }, () => {
+      if (!style.isConnected) apply();
+    });
+  }
   const main = document.querySelector('main');
   if (main) {
-    let pending: Dispose | null = null;
-    scope.observe(main, { childList: true, subtree: true }, () => {
-      if (scope.isDisposed) return;
-      void pending?.();
-      pending = scope.timer(() => {
-        pending = null;
-        apply();
-        probe.check();
-      }, REAPPLY_DEBOUNCE_MS);
-    });
+    scope.observe(main, { childList: true, subtree: true }, scheduleReapply);
   }
 
   const writeBack = startLegacyWriteBack(scope, {

@@ -18,6 +18,7 @@ import {
   normalizeSpeakerLabelOverrides,
 } from '../types/export';
 import type { ExportDialogOptions } from './exportDialogOptions';
+import { createSpeakerNamesSection } from './exportSpeakerFields';
 import { createMarkdownSwitchSection } from './markdownSwitchSection';
 
 export type { ExportDialogOptions };
@@ -35,6 +36,8 @@ const IMAGE_MAX = 28;
 
 export class ExportDialog {
   private overlay: HTMLElement | null = null;
+  private onKeyDown: ((e: KeyboardEvent) => void) | null = null;
+  private returnFocus: HTMLElement | null = null;
   private selectedFormat: ExportFormat = 'markdown' as ExportFormat;
   private fontSize: number = PDF_DEFAULT_FONT_SIZE;
   private imageWidth: ImageExportWidth = DEFAULT_IMAGE_EXPORT_WIDTH;
@@ -46,6 +49,9 @@ export class ExportDialog {
    * Show export dialog
    */
   show(options: ExportDialogOptions): void {
+    this.hide();
+    this.returnFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.imageWidth = normalizeImageExportWidth(options.initialImageWidth);
     this.usePromptAsTurnHeading = false;
     this.markdownTextOnly = false;
@@ -68,9 +74,22 @@ export class ExportDialog {
    * Hide and cleanup dialog
    */
   hide(): void {
+    if (this.onKeyDown) {
+      document.removeEventListener('keydown', this.onKeyDown);
+      this.onKeyDown = null;
+    }
     if (this.overlay) {
       this.overlay.remove();
       this.overlay = null;
+    }
+    const opener = this.returnFocus;
+    this.returnFocus = null;
+    if (opener?.isConnected) {
+      try {
+        opener.focus({ preventScroll: true });
+      } catch {
+        opener.focus();
+      }
     }
   }
 
@@ -84,9 +103,13 @@ export class ExportDialog {
     const dialog = document.createElement('div');
     dialog.className = 'gv-export-dialog';
     dialog.tabIndex = -1;
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.setAttribute('aria-labelledby', 'gv-export-dialog-title');
 
     // Title
     const title = document.createElement('div');
+    title.id = 'gv-export-dialog-title';
     title.className = 'gv-export-dialog-title';
     title.textContent = options.translations.title;
 
@@ -138,7 +161,7 @@ export class ExportDialog {
         this.markdownTextOnly = checked;
       },
     );
-    const speakerNamesSection = this.createSpeakerNamesSection(options);
+    const speakerNamesSection = createSpeakerNamesSection(options, this.speakerLabelOverrides);
 
     // Buttons
     const buttons = document.createElement('div');
@@ -234,80 +257,39 @@ export class ExportDialog {
       }
     });
 
-    // Close on Escape key
-    const handleEscape = (e: KeyboardEvent) => {
+    // Close on Escape and trap Tab focus within the modal dialog
+    this.onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
         options.onCancel();
         this.hide();
-        document.removeEventListener('keydown', handleEscape);
+        return;
+      }
+      if (e.key === 'Tab') {
+        const focusable = Array.from(
+          dialog.querySelectorAll<HTMLElement>(
+            'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+          ),
+        ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+        if (focusable.length === 0) {
+          e.preventDefault();
+          dialog.focus();
+          return;
+        }
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
-    document.addEventListener('keydown', handleEscape);
+    document.addEventListener('keydown', this.onKeyDown);
 
     return overlay;
-  }
-
-  private createSpeakerNamesSection(options: ExportDialogOptions): HTMLElement | null {
-    const speakerNames = options.speakerNames;
-    const speakerLabelOverrides = this.speakerLabelOverrides;
-    if (!speakerNames || options.speakerLabelsEnabled === false || !speakerLabelOverrides) {
-      return null;
-    }
-
-    const section = document.createElement('div');
-    section.className = 'gv-export-speakers-section';
-
-    const title = document.createElement('div');
-    title.className = 'gv-export-speakers-title';
-    title.textContent = speakerNames.title;
-
-    const fields = document.createElement('div');
-    fields.className = 'gv-export-speakers-fields';
-
-    const createField = (
-      id: string,
-      labelText: string,
-      key: keyof ExportSpeakerLabels,
-    ): HTMLElement => {
-      const field = document.createElement('div');
-      field.className = 'gv-export-speaker-field';
-
-      const label = document.createElement('label');
-      label.className = 'gv-export-speaker-label';
-      label.htmlFor = id;
-      label.textContent = labelText;
-
-      const input = document.createElement('input');
-      input.id = id;
-      input.type = 'text';
-      input.className = 'gv-export-speaker-input';
-      input.autocomplete = 'off';
-      const defaultValue =
-        key === 'user' ? speakerNames.userDefault : speakerNames.assistantDefault;
-      input.value = speakerLabelOverrides[key] ?? defaultValue;
-      input.addEventListener('input', () => {
-        const normalized = input.value.trim();
-        if (!normalized) {
-          delete speakerLabelOverrides[key];
-        } else {
-          speakerLabelOverrides[key] = normalized;
-        }
-        options.onSpeakerLabelOverridesChange?.({ ...speakerLabelOverrides });
-      });
-
-      field.appendChild(label);
-      field.appendChild(input);
-      return field;
-    };
-
-    fields.appendChild(createField('gv-export-speaker-user', speakerNames.userLabel, 'user'));
-    fields.appendChild(
-      createField('gv-export-speaker-assistant', speakerNames.assistantLabel, 'assistant'),
-    );
-
-    section.appendChild(title);
-    section.appendChild(fields);
-    return section;
   }
 
   /**

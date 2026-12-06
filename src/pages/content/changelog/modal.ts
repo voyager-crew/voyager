@@ -53,8 +53,14 @@ function getSponsorUrl(lang: AppLanguage): string {
  * Show a full-screen lightbox preview for the given image.
  */
 function showImageLightbox(src: string, alt: string): void {
+  const previousFocus =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const lightbox = document.createElement('div');
   lightbox.className = 'gv-changelog-lightbox';
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', alt || 'Image preview');
+  lightbox.tabIndex = -1;
 
   const img = document.createElement('img');
   img.src = src;
@@ -63,14 +69,20 @@ function showImageLightbox(src: string, alt: string): void {
 
   lightbox.appendChild(img);
   document.body.appendChild(lightbox);
+  lightbox.focus();
 
   const close = (): void => {
     lightbox.remove();
     document.removeEventListener('keydown', onKeyDown);
+    if (previousFocus?.isConnected) previousFocus.focus();
   };
 
   const onKeyDown = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape') close();
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    }
   };
 
   lightbox.addEventListener('click', close);
@@ -92,17 +104,24 @@ export async function createChangelogModal(
   showNotifyHint: boolean = false,
 ): Promise<HTMLDivElement> {
   await loadTranslations(lang);
+  const previousFocus =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const overlay = document.createElement('div');
   overlay.className = 'gv-changelog-overlay';
 
   const dialog = document.createElement('div');
   dialog.className = 'gv-changelog-dialog';
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-modal', 'true');
+  dialog.setAttribute('aria-labelledby', 'gv-changelog-dialog-title');
+  dialog.tabIndex = -1;
 
   // Header
   const header = document.createElement('div');
   header.className = 'gv-changelog-header';
 
   const title = document.createElement('span');
+  title.id = 'gv-changelog-dialog-title';
   title.className = 'gv-changelog-title';
   title.textContent = t('changelog_title', lang);
 
@@ -315,7 +334,37 @@ export async function createChangelogModal(
     }, 1000);
   }
 
+  const onKeyDown = (e: KeyboardEvent): void => {
+    if (!overlay.isConnected) return;
+    if (e.key === 'Escape') {
+      if (document.querySelector('.gv-changelog-lightbox')) return;
+      if (!readyToClose) return;
+      e.preventDefault();
+      onClose();
+      return;
+    }
+    if (e.key === 'Tab') {
+      const focusables = [
+        ...dialog.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), a[href], input:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        ),
+      ];
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  };
+  document.addEventListener('keydown', onKeyDown);
+
   const onClose = (): void => {
+    document.removeEventListener('keydown', onKeyDown);
     if (countdownTimer !== null) {
       clearInterval(countdownTimer);
       countdownTimer = null;
@@ -323,6 +372,7 @@ export async function createChangelogModal(
     disposeMarks();
     closers.delete(overlay);
     overlay.remove();
+    if (previousFocus?.isConnected) previousFocus.focus();
   };
   closers.set(overlay, onClose);
 

@@ -342,11 +342,16 @@ export function startCollapseSession(allowNotEmpty: boolean): () => void {
     document,
     'keydown',
     (e) => {
+      const isEscape = e.key === 'Escape';
+      const isExpandShortcut = (e.key === 'i' || e.key === 'I') && (e.ctrlKey || e.metaKey);
+      // Fast-path: ignore 99.9% of keystrokes without querying the DOM.
+      if (!isEscape && !isExpandShortcut) return;
+
       const container = getInputContainer();
       if (!container) return;
 
       // ESC key - collapse input
-      if (e.key === 'Escape') {
+      if (isEscape) {
         // Only respond when focus is within the input container
         const active = document.activeElement;
         if (active && container.contains(active)) {
@@ -358,16 +363,10 @@ export function startCollapseSession(allowNotEmpty: boolean): () => void {
       }
 
       // Ctrl+I - expand input and focus with cursor at end
-      if (e.key === 'i' || e.key === 'I') {
-        if (e.ctrlKey || e.metaKey) {
-          // Only respond when input is collapsed
-          if (container.classList.contains(COLLAPSED_CLASS)) {
-            e.preventDefault();
-            e.stopPropagation();
-            expand(container, true);
-          }
-        }
-        return;
+      if (container.classList.contains(COLLAPSED_CLASS)) {
+        e.preventDefault();
+        e.stopPropagation();
+        expand(container, true);
       }
     },
     { capture: true }, // capture phase to ensure we intercept before other handlers

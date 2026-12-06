@@ -21,7 +21,7 @@ interface TimelineMarkerInteractionOptions {
 
 /** Owns marker gestures and their menu for one mounted timeline bar. */
 export class TimelineMarkerInteractions {
-  private menu: { element: HTMLElement; turnId: string } | null = null;
+  private menu: { element: HTMLElement; turnId: string; opener: DotElement | null } | null = null;
   private pressTargetDot: DotElement | null = null;
   private pressStartPos: { x: number; y: number } | null = null;
   private longPressTimer: number | null = null;
@@ -37,6 +37,8 @@ export class TimelineMarkerInteractions {
     bar.addEventListener('click', this.onClick);
     bar.addEventListener('mouseover', this.onMouseOver);
     bar.addEventListener('mouseout', this.onMouseOut);
+    bar.addEventListener('focusin', this.onFocusIn);
+    bar.addEventListener('focusout', this.onFocusOut);
     bar.addEventListener('contextmenu', this.onContextMenu);
     bar.addEventListener('pointerdown', this.onPointerDown);
     bar.addEventListener('pointerleave', this.onPointerLeave);
@@ -44,15 +46,18 @@ export class TimelineMarkerInteractions {
     window.addEventListener('pointerup', this.onPointerUp, { passive: true });
     window.addEventListener('pointercancel', this.onPointerUp, { passive: true });
     document.addEventListener('click', this.onDocumentClick);
+    document.addEventListener('keydown', this.onDocumentKeyDown);
   }
 
   destroy(): void {
     this.cancelLongPress();
-    this.closeMenu();
+    this.closeMenu(false);
     this.tooltip.hide(true);
     this.bar.removeEventListener('click', this.onClick);
     this.bar.removeEventListener('mouseover', this.onMouseOver);
     this.bar.removeEventListener('mouseout', this.onMouseOut);
+    this.bar.removeEventListener('focusin', this.onFocusIn);
+    this.bar.removeEventListener('focusout', this.onFocusOut);
     this.bar.removeEventListener('contextmenu', this.onContextMenu);
     this.bar.removeEventListener('pointerdown', this.onPointerDown);
     this.bar.removeEventListener('pointerleave', this.onPointerLeave);
@@ -60,12 +65,15 @@ export class TimelineMarkerInteractions {
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('pointercancel', this.onPointerUp);
     document.removeEventListener('click', this.onDocumentClick);
+    document.removeEventListener('keydown', this.onDocumentKeyDown);
   }
 
-  closeMenu(): void {
+  closeMenu(restoreFocus = false): void {
+    const opener = this.menu?.opener ?? null;
     this.menu?.element.removeEventListener('click', this.onMenuClick);
     this.menu?.element.remove();
     this.menu = null;
+    if (restoreFocus && opener?.isConnected) opener.focus();
   }
 
   private readonly onClick = (event: MouseEvent): void => {
@@ -90,23 +98,44 @@ export class TimelineMarkerInteractions {
     const toDot = (event.relatedTarget as HTMLElement | null)?.closest?.('.timeline-dot');
     if (fromDot && !toDot) {
       this.tooltip.cancelPending();
-      if (!this.bar.querySelector('.timeline-dot:hover')) this.tooltip.hide();
+      if (!this.bar.querySelector('.timeline-dot:hover, .timeline-dot:focus')) this.tooltip.hide();
+    }
+  };
+
+  private readonly onFocusIn = (event: FocusEvent): void => {
+    const dot = (event.target as HTMLElement).closest<DotElement>('.timeline-dot');
+    if (dot) this.tooltip.show(dot);
+  };
+
+  private readonly onFocusOut = (event: FocusEvent): void => {
+    const fromDot = (event.target as HTMLElement).closest('.timeline-dot');
+    const toDot = (event.relatedTarget as HTMLElement | null)?.closest?.('.timeline-dot');
+    if (fromDot && !toDot) {
+      this.tooltip.cancelPending();
+      if (!this.bar.querySelector('.timeline-dot:hover, .timeline-dot:focus')) this.tooltip.hide();
     }
   };
 
   private readonly onContextMenu = (event: MouseEvent): void => {
     const dot = (event.target as HTMLElement).closest<DotElement>('.timeline-dot');
     const turnId = dot?.dataset.targetTurnId;
-    if (!turnId) return;
+    if (!dot || !turnId) return;
     const state = this.options.getHierarchy(turnId);
     if (!state) return;
     event.preventDefault();
     event.stopPropagation();
-    this.openMenu(turnId, state, event.clientX, event.clientY);
+    this.openMenu(turnId, state, event.clientX, event.clientY, dot);
   };
 
   private readonly onDocumentClick = (event: MouseEvent): void => {
     if (this.menu && !this.menu.element.contains(event.target as Node)) this.closeMenu();
+  };
+
+  private readonly onDocumentKeyDown = (event: KeyboardEvent): void => {
+    if (!this.menu || event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.closeMenu(true);
   };
 
   private readonly onPointerDown = (event: PointerEvent): void => {
@@ -162,10 +191,18 @@ export class TimelineMarkerInteractions {
     this.closeMenu();
   };
 
-  private openMenu(turnId: string, state: MarkerHierarchyState, x: number, y: number): void {
+  private openMenu(
+    turnId: string,
+    state: MarkerHierarchyState,
+    x: number,
+    y: number,
+    opener: DotElement | null,
+  ): void {
     this.closeMenu();
     const menu = document.createElement('div');
     menu.className = 'timeline-context-menu';
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-label', getTranslationSync('timelineLevelTitle'));
     const title = document.createElement('div');
     title.className = 'timeline-context-menu-title';
     title.textContent = getTranslationSync('timelineLevelTitle');
@@ -221,7 +258,7 @@ export class TimelineMarkerInteractions {
 
     menu.addEventListener('click', this.onMenuClick);
     document.body.appendChild(menu);
-    this.menu = { element: menu, turnId };
+    this.menu = { element: menu, turnId, opener };
     const width = menu.offsetWidth;
     const height = menu.offsetHeight;
     const left = x + width > window.innerWidth - 10 ? window.innerWidth - width - 10 : x;

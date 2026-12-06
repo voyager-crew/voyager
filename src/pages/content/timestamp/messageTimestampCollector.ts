@@ -73,6 +73,9 @@ export class MessageTimestampCollector {
         this.stop();
         return;
       }
+      // Already scheduled to scan within SCAN_THROTTLE_MS: avoid refreshing root and
+      // walking .closest('.gv-timestamp') on every streamed token.
+      if (this.scanTimer !== null) return;
       const root = this.source.root;
       this.source.refresh();
       const relevant = records.filter((record) => !isTimestampMutation(record));

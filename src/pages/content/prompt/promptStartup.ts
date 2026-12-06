@@ -32,36 +32,40 @@ export async function readPromptStartupSettings(): Promise<PromptStartupSettings
     changelogBadgeActive: false,
   };
 
-  try {
-    const result = await browser.storage.sync.get({ gvHidePromptManager: false });
-    settings.hiddenByUser = result?.gvHidePromptManager === true;
-  } catch (error) {
-    pmLogger.warn('Failed to check hide prompt manager setting, continuing with default behavior', {
-      error,
-    });
-  }
+  const [hideResult, behaviorResult, changelogBadgeActive] = await Promise.all([
+    browser.storage.sync.get({ gvHidePromptManager: false }).catch((error: unknown) => {
+      pmLogger.warn(
+        'Failed to check hide prompt manager setting, continuing with default behavior',
+        {
+          error,
+        },
+      );
+      return null;
+    }),
+    browser.storage.sync
+      .get({
+        [StorageKeys.PROMPT_INSERT_ON_CLICK]: false,
+        [StorageKeys.PROMPT_ROW_DRAG]: false,
+        [StorageKeys.PROMPT_TRIGGER_MASCOT_LOGO]: false,
+      })
+      .catch((error: unknown) => {
+        pmLogger.warn('Failed to check prompt click mode setting, falling back to copy behavior', {
+          error,
+        });
+        return null;
+      }),
+    isChangelogBadgeDue().catch(() => false),
+  ]);
 
-  try {
-    const result = await browser.storage.sync.get({
-      [StorageKeys.PROMPT_INSERT_ON_CLICK]: false,
-      [StorageKeys.PROMPT_ROW_DRAG]: false,
-      [StorageKeys.PROMPT_TRIGGER_MASCOT_LOGO]: false,
-    });
-    settings.insertOnClick = result?.[StorageKeys.PROMPT_INSERT_ON_CLICK] === true;
-    settings.rowDrag = result?.[StorageKeys.PROMPT_ROW_DRAG] === true;
-    settings.mascotLogo = mascotLogoFromRecord(result);
-  } catch (error) {
-    pmLogger.warn('Failed to check prompt click mode setting, falling back to copy behavior', {
-      error,
-    });
+  if (hideResult) {
+    settings.hiddenByUser = hideResult.gvHidePromptManager === true;
   }
-
-  // Check changelog badge mode
-  try {
-    settings.changelogBadgeActive = await isChangelogBadgeDue();
-  } catch {
-    // Ignore errors
+  if (behaviorResult) {
+    settings.insertOnClick = behaviorResult[StorageKeys.PROMPT_INSERT_ON_CLICK] === true;
+    settings.rowDrag = behaviorResult[StorageKeys.PROMPT_ROW_DRAG] === true;
+    settings.mascotLogo = mascotLogoFromRecord(behaviorResult);
   }
+  settings.changelogBadgeActive = changelogBadgeActive;
 
   return settings;
 }

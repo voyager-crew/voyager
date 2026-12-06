@@ -31,6 +31,8 @@ const ASSISTANT_PREVIEW_CONTENT_SELECTOR =
   GEMINI_PACKAGED_CONTENT['content.timelinePreview'].join(',');
 const ASSISTANT_PREVIEW_EXCLUDED_SELECTOR =
   'model-thoughts, .thoughts-container, .thoughts-content, deep-research-immersive-panel';
+const ASSISTANT_PREVIEW_SKIP_SELECTOR = `${ASSISTANT_PREVIEW_EXCLUDED_SELECTOR}, ${INJECTED_UI_SELECTOR}, button, [role="button"]`;
+const ASSISTANT_PREVIEW_CHAR_BUDGET = 600;
 
 /** Reads Gemini turn text and preserves identity across DOM remounts. */
 export class TimelineTurns {
@@ -190,19 +192,41 @@ export class TimelineTurns {
 
   private extractAssistantText(element: HTMLElement): string {
     try {
-      const preferred = Array.from(
-        element.querySelectorAll<HTMLElement>(ASSISTANT_PREVIEW_CONTENT_SELECTOR),
-      ).find((candidate) => !candidate.closest(ASSISTANT_PREVIEW_EXCLUDED_SELECTOR));
-      const clone = (preferred ?? element).cloneNode(true) as HTMLElement;
-      clone
-        .querySelectorAll(
-          `${ASSISTANT_PREVIEW_EXCLUDED_SELECTOR}, ${INJECTED_UI_SELECTOR}, button, [role="button"]`,
-        )
-        .forEach((node) => node.remove());
-      clone.querySelectorAll('*').forEach((node) => {
-        if (this.hasVisuallyHiddenClass(node)) node.remove();
-      });
-      return this.normalizeText(clone.textContent || '');
+      const firstPreferred = element.querySelector<HTMLElement>(ASSISTANT_PREVIEW_CONTENT_SELECTOR);
+      const preferred =
+        firstPreferred && !firstPreferred.closest(ASSISTANT_PREVIEW_EXCLUDED_SELECTOR)
+          ? firstPreferred
+          : Array.from(
+              element.querySelectorAll<HTMLElement>(ASSISTANT_PREVIEW_CONTENT_SELECTOR),
+            ).find((candidate) => !candidate.closest(ASSISTANT_PREVIEW_EXCLUDED_SELECTOR));
+      const root = preferred ?? element;
+      const chunks: string[] = [];
+      let collected = 0;
+      const walk = (node: Node): void => {
+        if (collected >= ASSISTANT_PREVIEW_CHAR_BUDGET) return;
+        if (node.nodeType === Node.TEXT_NODE) {
+          const text = node.nodeValue;
+          if (text) {
+            chunks.push(text);
+            collected += text.length;
+          }
+          return;
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) return;
+        const el = node as Element;
+        if (
+          el !== root &&
+          (this.hasVisuallyHiddenClass(el) || el.matches(ASSISTANT_PREVIEW_SKIP_SELECTOR))
+        ) {
+          return;
+        }
+        for (let child = el.firstChild; child; child = child.nextSibling) {
+          walk(child);
+          if (collected >= ASSISTANT_PREVIEW_CHAR_BUDGET) return;
+        }
+      };
+      walk(root);
+      return this.normalizeText(chunks.join(''));
     } catch {
       return this.normalizeText(element.textContent || '');
     }
@@ -218,14 +242,23 @@ export class TimelineTurns {
     const summaries = new Map<HTMLElement, string>();
     if (!conversationContainer || userTurns.length === 0) return summaries;
 
+    const userTurnSet = new Set<Node>(userTurns);
+    const isInsideUserTurn = (node: Element): boolean => {
+      let current: Node | null = node;
+      while (current && current !== conversationContainer) {
+        if (userTurnSet.has(current)) return true;
+        current = current.parentNode;
+      }
+      return false;
+    };
+
     const assistantCandidates = Array.from(
       conversationContainer.querySelectorAll<HTMLElement>(
         getGeminiTurnSelectors('turn.assistant', view).join(','),
       ),
     ).filter(
       (candidate) =>
-        !candidate.closest('deep-research-immersive-panel') &&
-        !userTurns.some((userTurn) => userTurn.contains(candidate)),
+        !candidate.closest('deep-research-immersive-panel') && !isInsideUserTurn(candidate),
     );
     const assistants = this.filterTopLevel(assistantCandidates);
     let assistantIndex = 0;
