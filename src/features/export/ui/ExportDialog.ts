@@ -266,24 +266,17 @@ export class ExportDialog {
         return;
       }
       if (e.key === 'Tab') {
-        const focusable = Array.from(
-          dialog.querySelectorAll<HTMLElement>(
-            'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
-          ),
-        ).filter((el) => el.offsetParent !== null || el === document.activeElement);
-        if (focusable.length === 0) {
+        // The formats form one Tab stop, including when arrow keys move focus within the group.
+        if (
+          e.shiftKey &&
+          (formatsList.contains(document.activeElement) || document.activeElement === dialog)
+        ) {
           e.preventDefault();
-          dialog.focus();
-          return;
-        }
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (e.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+          exportBtn.focus();
+        } else if (!e.shiftKey && document.activeElement === exportBtn) {
           e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
+          const checked = formatsList.querySelector<HTMLInputElement>('input:checked');
+          (checked ?? dialog).focus();
         }
       }
     };

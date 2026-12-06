@@ -67,6 +67,34 @@ describe('ExportDialog', () => {
     ).toBe('none');
   });
 
+  it('wraps Tab between Export and the currently checked format', () => {
+    const dialog = new ExportDialog();
+    dialog.show({ onExport: vi.fn(), onCancel: vi.fn(), translations: translations() });
+    try {
+      const exportButton = document.querySelector<HTMLButtonElement>(
+        '.gv-export-dialog-btn-primary',
+      )!;
+      for (const format of ['markdown', 'pdf']) {
+        const radio = document.querySelector<HTMLInputElement>(`input[value="${format}"]`)!;
+        if (!radio.checked) radio.click();
+        // Cover both normal entry and focus moved within the group without selecting it.
+        const focused =
+          format === 'markdown'
+            ? radio
+            : document.querySelector<HTMLInputElement>('input[value="json"]')!;
+        focused.focus();
+        focused.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }),
+        );
+        expect(document.activeElement).toBe(exportButton);
+        exportButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+        expect(document.activeElement).toBe(radio);
+      }
+    } finally {
+      dialog.hide();
+    }
+  });
+
   it('does not render warning block when warning is empty', () => {
     const dialog = new ExportDialog();
     dialog.show({
