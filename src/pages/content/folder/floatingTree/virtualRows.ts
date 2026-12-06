@@ -70,7 +70,7 @@ export type RowVirtualizer = {
   }) => void;
   window: () => RowWindow;
   /** After a render: finds the scroller and the list's offset in it; re-renders if either moved. */
-  attach: (list: HTMLElement | null) => void;
+  attach: (list: HTMLElement | null, remeasureLayout?: boolean) => void;
   /** Ref for each rendered row, which carries `data-index`. */
   measure: (element: Element | null) => void;
   destroy: () => void;
@@ -89,6 +89,7 @@ export function createRowVirtualizer(onChange: () => void): RowVirtualizer {
   let destroyed = false;
   let observer: ResizeObserver | null = null;
   let observedList: HTMLElement | null = null;
+  let layoutDirty = true;
 
   const rangeExtractor = (range: Range): number[] => {
     const indexes = defaultRangeExtractor(range);
@@ -110,10 +111,23 @@ export function createRowVirtualizer(onChange: () => void): RowVirtualizer {
       instance.scrollElement instanceof Window
         ? observeWindowRect(instance as Virtualizer<Window, Element>, cb)
         : observeElementRect(instance as Virtualizer<Element, Element>, cb),
-    observeElementOffset: (instance, cb) =>
-      instance.scrollElement instanceof Window
-        ? observeWindowOffset(instance as Virtualizer<Window, Element>, cb)
-        : observeElementOffset(instance as Virtualizer<Element, Element>, cb),
+    observeElementOffset: (instance, cb) => {
+      // A host header can move the list without resizing it. Read the live margin
+      // before a scroll updates the row window, while the DOM is still untouched.
+      const onOffset: typeof cb = (offset, scrolling) => {
+        if (observedList && scroller) {
+          const margin = Math.round(listOffset(observedList, scroller));
+          if (margin !== scrollMargin) {
+            scrollMargin = margin;
+            setOptions({ scrollMargin });
+          }
+        }
+        cb(offset, scrolling);
+      };
+      return instance.scrollElement instanceof Window
+        ? observeWindowOffset(instance as Virtualizer<Window, Element>, onOffset)
+        : observeElementOffset(instance as Virtualizer<Element, Element>, onOffset);
+    },
   });
   const unmount = virtualizer._didMount();
   let options = virtualizer.options;
@@ -168,28 +182,38 @@ export function createRowVirtualizer(onChange: () => void): RowVirtualizer {
       };
     },
 
-    attach: (list) => {
+    attach: (list, remeasureLayout = false) => {
       if (destroyed) return;
       if (list !== observedList) {
         observer?.disconnect();
         observer = null;
         observedList = list;
+        layoutDirty = true;
         // Attaching, showing or resizing the tree changes its scroller or offset.
         if (list && typeof ResizeObserver === 'function') {
           observer = new ResizeObserver(() => {
+            layoutDirty = true;
             if (!destroyed) onChange();
           });
           observer.observe(list);
         }
       }
-      const nextScroller = list?.isConnected ? findScroller(list) : null;
-      const nextMargin = list && nextScroller ? Math.round(listOffset(list, nextScroller)) : 0;
-      const moved = nextScroller !== scroller || nextMargin !== scrollMargin;
-      scroller = nextScroller;
-      scrollMargin = nextMargin;
-      if (moved) setOptions({ scrollMargin });
+      const scrollerDetached = scroller instanceof Element && !scroller.isConnected;
+      const needsMeasure =
+        remeasureLayout || layoutDirty || scrollerDetached || (list !== null && scroller === null);
+      if (needsMeasure) {
+        layoutDirty = false;
+        const nextScroller = list?.isConnected ? findScroller(list) : null;
+        const nextMargin = list && nextScroller ? Math.round(listOffset(list, nextScroller)) : 0;
+        const moved = nextScroller !== scroller || nextMargin !== scrollMargin;
+        scroller = nextScroller;
+        scrollMargin = nextMargin;
+        if (moved) setOptions({ scrollMargin });
+        virtualizer._willUpdate();
+        if (moved) onChange();
+        return;
+      }
       virtualizer._willUpdate();
-      if (moved) onChange();
     },
 
     measure: (element) => virtualizer.measureElement(element),

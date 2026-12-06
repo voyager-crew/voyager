@@ -1,6 +1,6 @@
 /** @jsxImportSource preact */
 import { type ComponentChild, render } from 'preact';
-import { useLayoutEffect, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 import { ContextMenu } from './ContextMenu';
 import { ConversationRow } from './conversationRow';
@@ -15,13 +15,18 @@ type ViewProps = { tree: ProjectedTree; container: HTMLElement };
 function FolderTreeView({ tree, container }: ViewProps) {
   const [, setTick] = useState(0);
   const [view] = useState(() => createTreeView(() => setTick((tick) => tick + 1)));
+  const lastTreeRef = useRef<ProjectedTree | null>(null);
   const { frame: layOut, listRef, committed, destroy } = view;
   const frame = layOut(tree);
   const { rows, slots, measure } = frame;
 
   useLayoutEffect(() => retainTreeStyle(container), [container]);
   useLayoutEffect(() => destroy, [destroy]);
-  useLayoutEffect(() => committed());
+  useLayoutEffect(() => {
+    const treeChanged = lastTreeRef.current !== tree;
+    lastTreeRef.current = tree;
+    committed(treeChanged);
+  });
 
   const renderRow = (row: Row, index: number): ComponentChild => {
     switch (row.kind) {

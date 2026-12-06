@@ -52,6 +52,20 @@ describe('readPlatformFormFactor', () => {
     expect(await readPlatformFormFactor()).toBe('mobile');
   });
 
+  it('retries a failed platform lookup and persists only the system answer', async () => {
+    runtime.getPlatformInfo = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('unavailable'))
+      .mockResolvedValueOnce({ os: 'android' });
+    const { CACHED_FORM_FACTOR_KEY, formFactorResponse } = await load();
+    const write = vi.mocked(chrome.storage.local.set);
+    write.mockClear();
+    expect((await formFactorResponse()).formFactor).toBe('desktop');
+    expect(write).not.toHaveBeenCalled();
+    expect((await formFactorResponse()).formFactor).toBe('mobile');
+    expect(write).toHaveBeenCalledWith({ [CACHED_FORM_FACTOR_KEY]: 'mobile' });
+  });
+
   it('calls every other system a desktop', async () => {
     for (const os of ['mac', 'win', 'linux', 'cros']) {
       runtime.getPlatformInfo = vi.fn().mockResolvedValue({ os });
