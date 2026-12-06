@@ -31,6 +31,7 @@ function safariClassicBackground(): Plugin {
         format: 'iife',
         platform: 'browser',
         target: 'safari14',
+        charset: 'utf8',
         minify: true,
       });
       await rename(bundledPath, entryPath);

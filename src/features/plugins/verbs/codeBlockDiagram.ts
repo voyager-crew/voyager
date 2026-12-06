@@ -30,10 +30,11 @@ import {
   type DiagramToolbarIcon,
   setDiagramToolbarButton,
 } from '@/core/ui/diagramToolbar';
-import { SCHEME_ATTR, type Scheme, getScheme } from '@/pages/content/platformTheme/scheme';
+import { type Scheme, getScheme } from '@/pages/content/platformTheme/scheme';
 
 import type { Dispose, PluginScope } from '../runtime/pluginScope';
 import { startDiagramDraw } from './codeBlockDiagramDraw';
+import { getSharedDiagramObserverHub } from './codeBlockDiagramObservers';
 import { querySafe, readCodeBlock } from './codeBlockDiagramRead';
 import { HIDDEN_ATTR, PAGE_CSS, PANEL_CLASS, SHADOW_CSS } from './codeBlockDiagramStyles';
 import {
@@ -441,30 +442,22 @@ export function activateCodeBlockDiagram(
     },
     `${diagram.name}:remove-panels`,
   );
-  let rescan: Dispose | null = null;
-  const scheduleScan = (): void => {
-    if (scope.isDisposed) return;
-    void rescan?.();
-    rescan = scope.timer(scan, RESCAN_DELAY_MS);
-  };
-  scope.observe(doc.body, { childList: true, subtree: true, characterData: true }, scheduleScan);
-  scope.observe(
-    doc.body,
-    { attributes: true, subtree: true, attributeFilter: [OWNER_ATTR] },
-    (records) => {
-      // A claim dropped before its first draw leaves no panel to remove, so only the attribute says the block is free.
-      const freed = records.some(
-        ({ target }) => target instanceof Element && !target.hasAttribute(OWNER_ATTR),
-      );
-      if (freed) scheduleScan();
-    },
+  const scheduleScan = scope.debounce(scan, RESCAN_DELAY_MS);
+  const hub = getSharedDiagramObserverHub(doc);
+  scope.effect(
+    () =>
+      hub.subscribe({
+        onContent: scheduleScan,
+        onOwnerFreed: scheduleScan,
+        onScheme: () => {
+          // Before the first draw there is nothing to redo; that draw reads the scheme.
+          if (!ready || scope.isDisposed) return;
+          ready = null;
+          panels.forEach((panel) => (panel.source = null));
+          scan();
+        },
+      }),
+    `${diagram.name}:observe`,
   );
-  scope.observe(doc.documentElement, { attributes: true, attributeFilter: [SCHEME_ATTR] }, () => {
-    // Before the first draw there is nothing to redo; that draw reads the scheme.
-    if (!ready || scope.isDisposed) return;
-    ready = null;
-    panels.forEach((panel) => (panel.source = null));
-    scan();
-  });
   scan();
 }

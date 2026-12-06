@@ -97,11 +97,19 @@ export class TimelineView {
   }
   measureMarkers(elements: HTMLElement[]): void {
     this.dotLayer.measureMarkerTops(elements);
-    this.firstUserTurnOffset = elements[0].offsetTop;
-    this.contentSpanPx = Math.max(
-      1,
-      elements[elements.length - 1].offsetTop - elements[0].offsetTop,
-    );
+    const tops = this.dotLayer.markerTops;
+    const measuredSpan =
+      tops.length === elements.length && tops.length >= 2 ? tops[tops.length - 1] - tops[0] : 0;
+    if (measuredSpan > 0) {
+      this.firstUserTurnOffset = tops[0];
+      this.contentSpanPx = measuredSpan;
+    } else {
+      this.firstUserTurnOffset = elements[0].offsetTop;
+      this.contentSpanPx = Math.max(
+        1,
+        elements[elements.length - 1].offsetTop - elements[0].offsetTop,
+      );
+    }
   }
   updateTimelineGeometry(): void {
     if (!this.ui.timelineBar || !this.ui.trackContent) return;
@@ -252,7 +260,7 @@ export class TimelineView {
       'wheel',
       (event) => {
         if (this.scrollContainer) this.scrollContainer.scrollTop += event.deltaY;
-        this.slider?.show();
+        this.slider?.nudgeVisible();
         event.preventDefault();
       },
       { passive: false, signal },

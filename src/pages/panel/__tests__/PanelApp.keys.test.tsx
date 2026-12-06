@@ -54,6 +54,20 @@ async function type(text: string): Promise<void> {
 const quiet = (element: Element) => element.hasAttribute(QUIET_FOCUS_ATTRIBUTE);
 
 describe('keyboard', () => {
+  it('preserves focus moved by the user before the opening frame', async () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) =>
+      frames.push(callback),
+    );
+    await mount();
+    const button = searchButton();
+    button.focus();
+    await act(async () => {
+      frames.splice(0).forEach((callback) => callback(performance.now()));
+    });
+    expect(document.activeElement).toBe(button);
+  });
+
   it('focuses the active tab without a ring until a key is pressed', async () => {
     await mount();
     await frame();

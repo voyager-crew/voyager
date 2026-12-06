@@ -142,6 +142,12 @@ export function createHoverIntent(callbacks: HoverIntentCallbacks) {
 
   function handlePredictiveMouseMove(e: MouseEvent): void {
     if (!callbacks.isEnabled()) return;
+    if (isPaused()) return;
+
+    const now = performance.now();
+    if (now - lastMoveProcessedTime < PREDICTIVE_THROTTLE_MS) return;
+    lastMoveProcessedTime = now;
+
     if (!isSidebarCollapsed()) return;
     // If the sidebar is collapsed while the flag is still set, it was collapsed
     // by an external path (manual toggle, full-hide sync, etc.) that did not
@@ -150,11 +156,6 @@ export function createHoverIntent(callbacks: HoverIntentCallbacks) {
       resetPredictiveState();
       return;
     }
-    if (isPaused()) return;
-
-    const now = performance.now();
-    if (now - lastMoveProcessedTime < PREDICTIVE_THROTTLE_MS) return;
-    lastMoveProcessedTime = now;
 
     const x = e.clientX;
 

@@ -97,6 +97,8 @@ export function createCollapseEngine(
   const observed = new Set<HTMLElement>();
   const pending = new Set<HTMLElement>();
   const pendingMutations: MutationRecord[] = [];
+  let pendingFullRescan = false;
+  const MAX_PENDING_MUTATIONS = 64;
   let defaultCollapsed = site.collapseByDefault ?? false;
   let observer: MutationObserver | null = null;
   let resizeObserver: ResizeObserver | null = null;
@@ -232,7 +234,9 @@ export function createCollapseEngine(
 
   const process = (root: ParentNode = site.root()): void => {
     const read = readSession(root);
-    read.hosts.forEach((host) => apply(measure(host, read)));
+    // Batch all layout reads (measure) before DOM writes (apply) to avoid N forced reflows.
+    const measurements = read.hosts.map((host) => measure(host, read));
+    measurements.forEach(apply);
     releaseRejectedHosts(read, root);
     cleanupDisconnectedBlocks();
     site.onChange?.();
@@ -240,9 +244,15 @@ export function createCollapseEngine(
 
   const flushPending = (): void => {
     const read = readSession(site.root());
-    for (const record of pendingMutations.splice(0)) {
-      collectContaining(record.target, read);
-      record.addedNodes.forEach((node) => collectAdded(node, read));
+    if (pendingFullRescan) {
+      pendingFullRescan = false;
+      pendingMutations.length = 0;
+      for (const host of read.hosts) pending.add(host);
+    } else {
+      for (const record of pendingMutations.splice(0)) {
+        collectContaining(record.target, read);
+        record.addedNodes.forEach((node) => collectAdded(node, read));
+      }
     }
     const measurements = [...pending]
       .filter((host) => host.isConnected && (!site.resolveHosts || read.matches(host)))
@@ -283,8 +293,16 @@ export function createCollapseEngine(
 
   const onMutations = (records: MutationRecord[]): void => {
     // Resolve after the whole mutation burst, so a rejected tier never leaves queued hosts behind.
-    if (site.resolveHosts) pendingMutations.push(...records);
-    else {
+    if (site.resolveHosts) {
+      if (!pendingFullRescan) {
+        if (pendingMutations.length + records.length > MAX_PENDING_MUTATIONS) {
+          pendingFullRescan = true;
+          pendingMutations.length = 0;
+        } else {
+          pendingMutations.push(...records);
+        }
+      }
+    } else {
       const read = readSession(site.root());
       for (const record of records) {
         collectContaining(record.target, read);
@@ -307,6 +325,7 @@ export function createCollapseEngine(
     }
     pending.clear();
     pendingMutations.length = 0;
+    pendingFullRescan = false;
     observed.clear();
     for (const host of Array.from(managed.keys())) removeEnhancement(host);
   };

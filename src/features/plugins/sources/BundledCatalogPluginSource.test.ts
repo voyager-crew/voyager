@@ -27,6 +27,14 @@ const diskPlugins = readdirSync(sitesDir, { recursive: true, encoding: 'utf8' })
   }));
 
 describe('BundledCatalogPluginSource', () => {
+  it('shares one validated catalog across concurrent readers', async () => {
+    const [first, second] = await Promise.all([
+      new BundledCatalogPluginSource().list(),
+      new BundledCatalogPluginSource().list(),
+    ]);
+    expect(second).toBe(first);
+  });
+
   it('loads the bundled official declarative plugins with resolved CSS', async () => {
     const manifests = await new BundledCatalogPluginSource().list();
 

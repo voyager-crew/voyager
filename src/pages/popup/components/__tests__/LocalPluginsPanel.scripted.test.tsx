@@ -202,9 +202,9 @@ describe('creations that run code in My creations', () => {
     const row = container.querySelector('[data-testid="scripted-row"]');
     expect(row?.querySelector('[data-testid="scripted-source"]')?.textContent).toBe(SOURCE);
     await click(button(container, 'scriptedTurnOn'));
-    expect(state()?.enabled[ID]?.reviewHash).toBe(await hash());
-    // The row repaints after the stored state lands, later than `settle` on a loaded runner.
+    // The row reports success after the asynchronous registration and storage write.
     await vi.waitFor(() => expect(text('[data-testid="scripted-state"]')).toBe('scriptedStateOn'));
+    expect(state()?.enabled[ID]?.reviewHash).toBe(await hash());
   });
 
   it('stops every creation that runs code, then resumes them', async () => {

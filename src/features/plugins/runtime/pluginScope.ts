@@ -225,6 +225,31 @@ export class PluginScope {
   }
 
   /**
+   * Reusable trailing debounce backed by one ledger slot, avoiding per-call
+   * LedgerEntry + Promise + splice churn inside high-frequency MutationObservers.
+   */
+  debounce(fn: () => void, ms: number): () => void {
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    this.effect(
+      () => () => {
+        if (timerId !== null) {
+          clearTimeout(timerId);
+          timerId = null;
+        }
+      },
+      `debounce(${ms}ms)`,
+    );
+    return () => {
+      if (this.disposed) return;
+      if (timerId !== null) clearTimeout(timerId);
+      timerId = setTimeout(() => {
+        timerId = null;
+        if (!this.disposed) fn();
+      }, ms);
+    };
+  }
+
+  /**
    * requestAnimationFrame (one-shot or loop) with automatic cancel. A
    * one-shot frame releases its ledger slot after it runs.
    */

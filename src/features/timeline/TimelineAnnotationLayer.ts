@@ -25,11 +25,13 @@ export class TimelineAnnotationLayer {
   render(): void {
     const content = this.content;
     if (!content) return;
+    const entries = timelineAnnotations.snapshot();
+    if (entries.length === 0 && this.ticks.size === 0) return;
     const rail = this.dots.railLayout();
     // Compact hides its track from assistive technology and navigates from the preview panel.
     const tabIndex = this.isCompact() ? -1 : 0;
     const placed = new Set<string>();
-    for (const { source, annotation } of timelineAnnotations.snapshot()) {
+    for (const { source, annotation } of entries) {
       const position = placeAnnotation(rail, annotation.turnId, annotation.progress);
       if (position === null || !Number.isFinite(position)) continue;
       const key = `${source}\u0000${annotation.id}`;

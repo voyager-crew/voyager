@@ -152,6 +152,11 @@ describe('when this browser cannot run it yet', () => {
     await click(button(en.panelCreateInstall));
     expect(storedManifest()).toBeDefined();
     const fake = allowUserScripts();
+    // The manifest write can finish before the setup controls switch to the installed state.
+    await vi.waitFor(async () => {
+      await settle();
+      expect(button(en.scriptedSetupDone)).not.toBeNull();
+    });
     await click(button(en.scriptedSetupDone));
     // The recheck and the registrar pass take a variable number of turns under load.
     await vi.waitFor(async () => {

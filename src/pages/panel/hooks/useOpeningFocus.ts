@@ -13,6 +13,14 @@ export function useOpeningFocus(target: () => HTMLElement | null | undefined): v
     let element: HTMLElement | null = null;
     const wake = () => element?.removeAttribute(QUIET_FOCUS_ATTRIBUTE);
     const frame = requestAnimationFrame(() => {
+      // If the user already focused a control before the opening frame ran, do not steal focus.
+      if (
+        document.activeElement &&
+        document.activeElement !== document.body &&
+        document.activeElement !== document.documentElement
+      ) {
+        return;
+      }
       element = target() ?? null;
       if (!element) return;
       element.setAttribute(QUIET_FOCUS_ATTRIBUTE, '');
