@@ -5,7 +5,6 @@ import { DefaultStars } from './defaultStars';
 import { startModelMenuDiagnostics } from './menuDiagnostics';
 import { ModelPicker } from './modelPicker';
 import { DefaultModelPreferences } from './preferences';
-import './styles.css';
 
 type SessionState = 'idle' | 'starting' | 'running' | 'stopped';
 

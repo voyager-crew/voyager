@@ -25,7 +25,6 @@ const STYLESHEETS = [
   'src/features/timeline/timelinePreview.css',
   'src/pages/content/selectionToolbar/selectionToolbar.css',
   'src/pages/content/highlight/highlight.css',
-  'src/pages/content/defaultModel/styles.css',
   'src/pages/content/folder/floatingPanel.css',
   'src/pages/content/folder/floatingPanelPolish.css',
   'src/pages/content/folder/floatingPanelPolishSchemes.css',
