@@ -45,7 +45,12 @@ const VOYAGER_UI_SELECTOR =
 /** Whether an element belongs to Voyager's own injected UI overlay/panel. */
 export function isVoyagerUiElement(element: Element): boolean {
   if (element.closest(VOYAGER_UI_SELECTOR)) return true;
-  for (let node: Element | null = element; node; node = node.parentElement) {
+  const doc = element.ownerDocument;
+  for (
+    let node: Element | null = element;
+    node && node !== doc.body && node !== doc.documentElement;
+    node = node.parentElement
+  ) {
     if (node.id.startsWith('gv-')) return true;
     for (const cls of node.classList) {
       if (cls.startsWith('gv-')) return true;

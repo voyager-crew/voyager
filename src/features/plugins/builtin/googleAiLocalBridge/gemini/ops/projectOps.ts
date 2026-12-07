@@ -23,7 +23,10 @@ import {
 const NOTEBOOK_LINK_SELECTOR = 'project-sidenav-list a[href*="/notebook/"], a[href*="/notebook/"]';
 const NOTEBOOK_EXPAND_SELECTOR =
   'button[aria-label*="展开/收起“笔记本”"][aria-expanded="false"], button[aria-label*="Notebooks" i][aria-expanded="false"]';
-const PROJECT_LIST_TIMEOUT_MS = 6_000;
+const NOTEBOOK_EXPAND_ANY_SELECTOR =
+  'button[aria-label*="展开/收起“笔记本”"], button[aria-label*="Notebooks" i]';
+const NOTEBOOK_EXPAND_FALLBACK_AFTER_MS = 2_000;
+const PROJECT_LIST_TIMEOUT_MS = 10_000;
 const OPEN_TIMEOUT_MS = 15_000;
 
 function extractNotebookId(href: string | null): string | null {
@@ -61,6 +64,7 @@ function isNotebookWindowReady(): boolean {
 export async function runGeminiProjectList({ ctx }: SiteOpContext): Promise<ProjectListResult> {
   let entries = readNotebookLinks();
   if (entries.length === 0) {
+    const startedAt = ctx.now();
     let sidebarClicked = false;
     let sectionClicked = false;
     const hydrated = await ctx.waitFor(
@@ -75,9 +79,15 @@ export async function runGeminiProjectList({ ctx }: SiteOpContext): Promise<Proj
           }
         }
         if (!sectionClicked) {
-          const expandBtn = queryAll<HTMLButtonElement>(document, NOTEBOOK_EXPAND_SELECTOR).find(
-            isButtonClickable,
-          );
+          const expandBtn =
+            queryAll<HTMLButtonElement>(document, NOTEBOOK_EXPAND_SELECTOR).find(
+              isButtonClickable,
+            ) ??
+            (ctx.now() - startedAt >= NOTEBOOK_EXPAND_FALLBACK_AFTER_MS
+              ? queryAll<HTMLButtonElement>(document, NOTEBOOK_EXPAND_ANY_SELECTOR).find(
+                  (btn) => btn.getAttribute('aria-expanded') !== 'true' && isButtonClickable(btn),
+                )
+              : undefined);
           if (expandBtn) {
             sectionClicked = true;
             ctx.click(expandBtn);
@@ -85,7 +95,7 @@ export async function runGeminiProjectList({ ctx }: SiteOpContext): Promise<Proj
         }
         return null;
       },
-      { timeoutMs: budgetRemaining(ctx, PROJECT_LIST_TIMEOUT_MS) },
+      { timeoutMs: budgetRemaining(ctx, PROJECT_LIST_TIMEOUT_MS), recheckMs: 500 },
     );
     if (hydrated) entries = hydrated;
   }

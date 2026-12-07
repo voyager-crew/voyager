@@ -219,10 +219,38 @@ describe('Gemini bridge ops: conversation.ready, model, tools, projects', () => 
     // When no notebooks ever appear, project.list returns [] cleanly after timeout
     page.historyEl.ownerDocument.querySelector('project-sidenav-list')!.innerHTML = '';
     bridge.start('project.list', { site: 'gemini' });
-    await vi.advanceTimersByTimeAsync(6_500);
+    await vi.advanceTimersByTimeAsync(10_500);
     expect(bridge.outcome()).toMatchObject({
       ok: true,
       data: { projects: [] },
+    });
+  });
+
+  it('project.list clicks Notebooks toggle without aria-expanded after 2s when links have not appeared', async () => {
+    mountGeminiPage({ notebooks: [] });
+    const nbFallback = '33333333-4444-5555-6666-777777777777';
+    const toggle = document.createElement('button');
+    toggle.setAttribute('aria-label', 'Notebooks');
+    let toggleClicks = 0;
+    toggle.addEventListener('click', () => {
+      toggleClicks += 1;
+      const link = document.createElement('a');
+      link.href = `/notebook/${nbFallback}`;
+      link.textContent = 'Fallback Notebook';
+      document.querySelector('project-sidenav-list')!.appendChild(link);
+    });
+    document.body.appendChild(toggle);
+
+    bridge = createGeminiHarness();
+    bridge.start('project.list', { site: 'gemini' });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(toggleClicks).toBe(0);
+
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(toggleClicks).toBe(1);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { projects: [{ projectId: nbFallback, name: 'Fallback Notebook' }] },
     });
   });
 

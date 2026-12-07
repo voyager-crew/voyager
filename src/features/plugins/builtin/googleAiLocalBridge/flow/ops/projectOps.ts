@@ -24,6 +24,7 @@ import {
 import { dismissFlowChangelogIfPresent } from './conversationReady';
 
 const PROJECT_LINK_SELECTOR = 'flow-projects-grid a[href^="/project/"], a[href*="/project/"]';
+const GENERIC_PROJECT_LABEL_RE = /^(?:打开项目|open\s*project)$/i;
 const PROJECT_LIST_TIMEOUT_MS = 6_000;
 const OPEN_TIMEOUT_MS = 15_000;
 
@@ -48,9 +49,14 @@ function readFlowProjectLinks(): { projectId: string; name: string; link: HTMLAn
   for (const anchor of queryAll<HTMLAnchorElement>(document, PROJECT_LINK_SELECTOR)) {
     const projectId = extractUuid(anchor.getAttribute('href'));
     if (!projectId || byId.has(projectId)) continue;
+    const anchorText = cleanTextWithoutIcons(anchor);
+    const ariaOrTitle = [anchor.getAttribute('aria-label'), anchor.getAttribute('title')]
+      .map((v) => normalizeForCompare(v ?? ''))
+      .find((v) => v && !GENERIC_PROJECT_LABEL_RE.test(v));
     const direct =
-      cleanTextWithoutIcons(anchor) ||
-      normalizeForCompare(anchor.getAttribute('aria-label') || anchor.getAttribute('title') || '');
+      (anchorText && !GENERIC_PROJECT_LABEL_RE.test(anchorText) ? anchorText : '') ||
+      ariaOrTitle ||
+      '';
     const parent = anchor.parentElement;
     const fromParent =
       !direct && parent && parent.querySelectorAll('a[href*="/project/"]').length === 1

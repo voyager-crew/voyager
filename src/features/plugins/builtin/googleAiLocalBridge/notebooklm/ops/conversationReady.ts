@@ -9,6 +9,7 @@ import type { SiteOpContext } from '../../shared/runtime';
 import { hasGoogleLoginControl } from '../../shared/siteHelpers';
 import {
   findNotebookLmComposerField,
+  hasNotebookLmBusy,
   isNotebookLmHomePage,
   readNotebookLmId,
 } from '../pageReaders';
@@ -60,9 +61,14 @@ export async function runNotebookLmConversationReady(
     };
   }
 
-  const field = await ctx.waitFor(() => findNotebookLmComposerField(), {
-    timeoutMs: budgetRemaining(ctx, SHELL_TIMEOUT_MS),
-  });
+  let field = await ctx.waitFor(
+    () => {
+      const candidate = findNotebookLmComposerField();
+      return candidate && !hasNotebookLmBusy() ? candidate : null;
+    },
+    { timeoutMs: budgetRemaining(ctx, SHELL_TIMEOUT_MS) },
+  );
+  if (!field) field = findNotebookLmComposerField();
   if (!field) return ctx.fail('selector-missing', 'NotebookLM query composer did not appear.');
 
   return {

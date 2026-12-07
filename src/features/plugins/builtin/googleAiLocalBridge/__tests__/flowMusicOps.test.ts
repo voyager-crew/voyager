@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FLOWMUSIC_BRIDGE_CONFIG } from '../flowmusic';
+import { DEFAULT_FLOWMUSIC_CONVERSATION_ID, flowMusicRouteMatches } from '../flowmusic/pageReaders';
 import { encodeBase64, sha256OfBytes } from '../shared/blobRelay';
 import {
   FakeDataTransfer,
@@ -392,5 +393,74 @@ describe('Flow Music bridge ops', () => {
       },
     });
     expect(location.pathname).toBe('/session/sess-999');
+  });
+
+  it('composer.send waits for delayed /session/<id> pushState and DEFAULT_FLOWMUSIC_CONVERSATION_ID matches /session/<id>', async () => {
+    expect(flowMusicRouteMatches(DEFAULT_FLOWMUSIC_CONVERSATION_ID, '/')).toBe(true);
+    expect(flowMusicRouteMatches(DEFAULT_FLOWMUSIC_CONVERSATION_ID, '/session/delayed-99')).toBe(
+      true,
+    );
+    expect(flowMusicRouteMatches('other-id', '/session/delayed-99')).toBe(false);
+
+    mountFlowMusicPage();
+    const textarea = document.querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="Chat message"]',
+    )!;
+    const oldSend = document.querySelector<HTMLButtonElement>('button[aria-label="Send message"]')!;
+    const sendBtn = oldSend.cloneNode(true) as HTMLButtonElement;
+    oldSend.replaceWith(sendBtn);
+    const stream = document.querySelector('.chat-stream')!;
+    sendBtn.addEventListener('click', () => {
+      const prompt = textarea.value;
+      textarea.value = '';
+      const userTurn = document.createElement('div');
+      userTurn.setAttribute('data-role', 'user');
+      userTurn.id = 'fm-u-delayed';
+      userTurn.textContent = prompt;
+      const assistantTurn = document.createElement('div');
+      assistantTurn.setAttribute('data-role', 'assistant');
+      assistantTurn.id = 'fm-a-delayed';
+      assistantTurn.innerHTML = `<div role="progressbar">Composing...</div>`;
+      stream.append(userTurn, assistantTurn);
+      // URL navigates after started=true
+      setTimeout(() => {
+        history.pushState(null, '', '/session/delayed-99');
+      }, 600);
+    });
+
+    bridge = createSiteHarness(FLOWMUSIC_BRIDGE_CONFIG);
+    bridge.start('composer.send', { text: 'Delayed route session' });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        conversationId: 'delayed-99',
+        userTurnKey: 'fm-u-delayed',
+      },
+    });
+
+    // turns.waitReply and turns.read with DEFAULT_FLOWMUSIC_CONVERSATION_ID still match on /session/delayed-99
+    bridge.start('turns.waitReply', {
+      conversationId: DEFAULT_FLOWMUSIC_CONVERSATION_ID,
+      afterUserTurnKey: 'fm-u-delayed',
+      stableMs: 200,
+    });
+    await vi.advanceTimersByTimeAsync(400);
+    document.querySelector('#fm-a-delayed')!.innerHTML = `<p>Track ready on delayed session.</p>`;
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { assistantTurnKey: 'fm-a-delayed', status: 'complete' },
+    });
+
+    bridge.start('turns.read', {
+      conversationId: DEFAULT_FLOWMUSIC_CONVERSATION_ID,
+      assistantTurnKey: 'fm-a-delayed',
+    });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { turnKey: 'fm-a-delayed' },
+    });
   });
 });

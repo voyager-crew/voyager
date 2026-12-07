@@ -321,4 +321,20 @@ describe('googleAiLocalBridge shared runtime', () => {
     expect(cleanTextWithoutIcons(document.querySelector('#dropdown-btn')!)).toBe('16:9');
     expect(cleanTextWithoutIcons(document.querySelector('#nano-btn')!)).toBe('🍌 Nano Banana 2.1');
   });
+
+  it('isVoyagerUiElement ignores gv-* classes on <html> and <body> while matching #gv-pm-panel descendants', () => {
+    document.documentElement.classList.add('gv-formula-copy-enabled');
+    document.body.classList.add('gv-host-active');
+    try {
+      document.body.innerHTML = `
+        <div id="gv-pm-panel"><button id="panel-btn">Panel</button></div>
+        <main><button id="gemini-btn">Gemini</button></main>
+      `;
+      expect(isVoyagerUiElement(document.querySelector('#gemini-btn')!)).toBe(false);
+      expect(isVoyagerUiElement(document.querySelector('#panel-btn')!)).toBe(true);
+    } finally {
+      document.documentElement.classList.remove('gv-formula-copy-enabled');
+      document.body.classList.remove('gv-host-active');
+    }
+  });
 });

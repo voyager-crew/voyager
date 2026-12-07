@@ -31,7 +31,8 @@ import {
 export const RECENT_INPUT_MS = 8_000;
 const COMPOSER_TIMEOUT_MS = 10_000;
 const FILL_CONFIRM_MS = 1_500;
-const SEND_ENABLED_TIMEOUT_MS = 5_000;
+const SEND_NUDGE_AFTER_MS = 1_000;
+const SEND_ENABLED_TIMEOUT_MS = 8_000;
 const CONFIRM_MIN_MS = 5_000;
 const CONFIRM_MAX_MS = 60_000;
 const PROMPT_PREFIX_CHARS = 120;
@@ -139,13 +140,29 @@ export async function runGeminiComposerSend(
       });
     }
 
-    const candidate = await ctx.waitFor(
-      () => {
-        const btn = findGeminiSendControl(field);
-        return isButtonClickable(btn) ? btn : null;
-      },
-      { timeoutMs: budgetRemaining(ctx, SEND_ENABLED_TIMEOUT_MS) },
-    );
+    const waitEnabledStart = ctx.now();
+    const probeSendButton = (): HTMLElement | null => {
+      const btn = findGeminiSendControl(field);
+      return isButtonClickable(btn) ? btn : null;
+    };
+    let candidate = await ctx.waitFor(probeSendButton, {
+      timeoutMs: Math.min(SEND_NUDGE_AFTER_MS, budgetRemaining(ctx, SEND_ENABLED_TIMEOUT_MS)),
+    });
+    if (!candidate) {
+      const remaining = Math.min(
+        Math.max(0, SEND_ENABLED_TIMEOUT_MS - (ctx.now() - waitEnabledStart)),
+        budgetRemaining(ctx, SEND_ENABLED_TIMEOUT_MS),
+      );
+      if (remaining > 0) {
+        if (readComposerDraft(field) === wanted) {
+          ctx.dispatch(
+            field,
+            new InputEvent('input', { bubbles: true, inputType: 'insertText', data: '' }),
+          );
+        }
+        candidate = await ctx.waitFor(probeSendButton, { timeoutMs: remaining });
+      }
+    }
     if (!candidate)
       return ctx.fail('selector-missing', 'The Gemini send button did not become enabled.');
     button = candidate;

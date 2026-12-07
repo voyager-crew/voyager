@@ -98,15 +98,19 @@ function matchOption(
   );
 }
 
+function normalizeModelQuery(s: string): string {
+  return s.trim().toLowerCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ');
+}
+
 function modelMatchesQuery(label: string, el: HTMLElement, normalizedQuery: string): boolean {
-  const lower = label.toLowerCase();
-  const id = (
-    el.getAttribute('data-model-id') ??
-    el.getAttribute('data-test-id') ??
-    ''
-  ).toLowerCase();
+  const normLabel = normalizeModelQuery(label);
+  const normId = normalizeModelQuery(
+    el.getAttribute('data-model-id') ?? el.getAttribute('data-test-id') ?? '',
+  );
   return (
-    lower === normalizedQuery || lower.includes(normalizedQuery) || id.includes(normalizedQuery)
+    normLabel === normalizedQuery ||
+    normLabel.includes(normalizedQuery) ||
+    normId.includes(normalizedQuery)
   );
 }
 
@@ -289,9 +293,9 @@ export async function runFlowModelSelect(
   }
 
   const isCurrent = rawModel.trim().toLowerCase() === 'current';
-  const normalizedQuery = (
-    MODEL_ALIASES[rawModel.trim().toLowerCase()] ?? rawModel.trim()
-  ).toLowerCase();
+  const normalizedQuery = normalizeModelQuery(
+    MODEL_ALIASES[rawModel.trim().toLowerCase()] ?? rawModel,
+  );
   let modelOpt: HTMLElement | null = isCurrent
     ? matchOption(
         surface,
@@ -311,7 +315,7 @@ export async function runFlowModelSelect(
       if (dropdownBtn) chosenModelLabel = visibleOptionText(dropdownBtn) || chosenModelLabel;
     } else if (dropdownBtn) {
       const btnLabel = visibleOptionText(dropdownBtn);
-      if (btnLabel.toLowerCase().includes(normalizedQuery)) {
+      if (modelMatchesQuery(btnLabel, dropdownBtn, normalizedQuery)) {
         modelOpt = dropdownBtn;
         chosenModelLabel = btnLabel;
       } else {

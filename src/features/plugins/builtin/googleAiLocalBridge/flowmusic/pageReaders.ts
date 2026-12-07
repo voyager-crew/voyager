@@ -21,9 +21,8 @@ export function flowMusicRouteMatches(
   expectedId: string,
   pathname: string = location.pathname,
 ): boolean {
-  const current = readFlowMusicConversationId(pathname);
-  if (current === expectedId) return true;
-  return expectedId === DEFAULT_FLOWMUSIC_CONVERSATION_ID && current === null;
+  if (expectedId === DEFAULT_FLOWMUSIC_CONVERSATION_ID) return true;
+  return readFlowMusicConversationId(pathname) === expectedId;
 }
 
 export function findFlowMusicComposerField(): HTMLElement | null {

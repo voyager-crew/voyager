@@ -353,4 +353,76 @@ describe('Gemini bridge ops: composer, turns, and files.download', () => {
       },
     });
   });
+
+  it('turns.read ignores idle chat-loading-animation and composer.send nudges throttled Quill + falls back to document send button', async () => {
+    const page = mountGeminiPage({
+      route: '/app/conv-idle-loader',
+      turns: [
+        {
+          id: 'r-idle',
+          userText: 'Say hello',
+          assistantText: 'Hello there!',
+          loading: true,
+          actions: true,
+        },
+      ],
+    });
+    bridge = createGeminiHarness();
+
+    // Idle chat-loading-animation without visible stop button must not block turns.read
+    bridge.start('turns.read', { conversationId: 'conv-idle-loader', latest: true });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        turnKey: 'r-idle:assistant',
+        markdown: 'Hello there!',
+      },
+    });
+
+    // Move send button outside composer root and add Voyager fake send button
+    page.sendBtn.parentElement?.remove();
+    const voyagerWrap = document.createElement('div');
+    voyagerWrap.id = 'gv-pm-panel';
+    const fakeBtn = document.createElement('button');
+    fakeBtn.setAttribute('aria-label', '发送');
+    voyagerWrap.appendChild(fakeBtn);
+    document.body.appendChild(voyagerWrap);
+
+    const externalSend = document.createElement('button');
+    externalSend.setAttribute('aria-label', '发送');
+    externalSend.disabled = true;
+    externalSend.addEventListener('click', () => {
+      const promptText = (page.editor.textContent ?? '').trim();
+      page.editor.textContent = '';
+      setTimeout(() => {
+        page.appendTurn({ id: 'turn-nudged', userText: promptText });
+      }, 20);
+    });
+    document.body.appendChild(externalSend);
+
+    let inputEvents = 0;
+    page.editor.addEventListener('input', (e) => {
+      if (e instanceof InputEvent && e.inputType === 'insertText' && e.data === '') {
+        inputEvents += 1;
+        setTimeout(() => {
+          externalSend.disabled = false;
+        }, 5_200);
+      }
+    });
+
+    bridge.start('composer.send', {
+      text: 'Test Quill nudge',
+      expect: { conversationId: 'conv-idle-loader' },
+    });
+    await vi.advanceTimersByTimeAsync(7_000);
+    expect(inputEvents).toBe(1);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        conversationId: 'conv-idle-loader',
+        userTurnKey: 'turn-nudged:user',
+      },
+    });
+  });
 });

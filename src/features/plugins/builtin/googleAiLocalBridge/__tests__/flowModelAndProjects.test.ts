@@ -141,7 +141,7 @@ describe('Google Flow nested dropdowns, Voyager UI exclusion, and async project.
 
     // 1. Selecting already-active model & ratio via nested buttons avoids redundant clicks
     bridge.start('model.select', {
-      target: { mode: 'chat', model: 'Nano Banana 2.1' },
+      target: { mode: 'chat', model: 'nano-banana-2.1' },
       options: { mediaMode: 'image', aspectRatio: '16:9', count: 1 },
     });
     await untilSettled(() => Boolean(bridge.outcome()));
@@ -153,9 +153,9 @@ describe('Google Flow nested dropdowns, Voyager UI exclusion, and async project.
       data: { changed: false, observed: { modelLabel: '🍌 Nano Banana 2.1' } },
     });
 
-    // 2. Switching mediaMode, model, aspectRatio, and count opens nested dropdowns cleanly
+    // 2. Switching mediaMode, hyphenated model query, aspectRatio, and count opens nested dropdowns cleanly
     bridge.start('model.select', {
-      target: { mode: 'chat', model: 'Veo 3.1' },
+      target: { mode: 'chat', model: 'veo-3.1-lite' },
       options: { mediaMode: 'video', aspectRatio: '9:16', count: 2 },
     });
     await untilSettled(() => Boolean(bridge.outcome()));
@@ -172,8 +172,9 @@ describe('Google Flow nested dropdowns, Voyager UI exclusion, and async project.
     });
   });
 
-  it('project.list waits for async hydration, strips card edit/delete buttons, and returns [] on timeout', async () => {
+  it('project.list waits for async hydration, ignores generic Open project labels, strips card buttons, and returns [] on timeout', async () => {
     const projId = '33333333-4444-5555-6666-777777777777';
+    const projIdEn = '44444444-5555-6666-7777-888888888888';
     document.body.innerHTML = `<flow-projects-page><flow-projects-grid></flow-projects-grid></flow-projects-page>`;
     history.replaceState(null, '', '/');
     bridge = createSiteHarness(FLOW_BRIDGE_CONFIG);
@@ -183,19 +184,30 @@ describe('Google Flow nested dropdowns, Voyager UI exclusion, and async project.
       const card = document.createElement('div');
       card.className = 'project-card';
       card.innerHTML = `
-        <a href="/project/${projId}"></a>
+        <a href="/project/${projId}" aria-label="打开项目"></a>
         <span>12月 07 - 22:19</span>
         <button type="button"><mat-icon>edit</mat-icon>edit</button>
         <button type="button"><mat-icon>delete</mat-icon>delete</button>
       `;
-      grid.appendChild(card);
+      const cardEn = document.createElement('div');
+      cardEn.className = 'project-card';
+      cardEn.innerHTML = `
+        <a href="/project/${projIdEn}" aria-label="Open project"></a>
+        <span>Second Flow Project</span>
+      `;
+      grid.append(card, cardEn);
     }, 300);
 
     bridge.start('project.list', { site: 'flow' });
     await vi.advanceTimersByTimeAsync(1_000);
     expect(bridge.outcome()).toMatchObject({
       ok: true,
-      data: { projects: [{ projectId: projId, name: '12月 07 - 22:19' }] },
+      data: {
+        projects: [
+          { projectId: projId, name: '12月 07 - 22:19' },
+          { projectId: projIdEn, name: 'Second Flow Project' },
+        ],
+      },
     });
 
     // Empty grid returns [] cleanly after timeout

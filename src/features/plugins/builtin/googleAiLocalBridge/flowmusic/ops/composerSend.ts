@@ -30,6 +30,7 @@ const COMPOSER_TIMEOUT_MS = 10_000;
 const FILL_CONFIRM_MS = 1_500;
 const SEND_ENABLED_TIMEOUT_MS = 5_000;
 const CONFIRM_TIMEOUT_MS = 15_000;
+const SESSION_ID_WAIT_MS = 2_500;
 
 export async function runFlowMusicComposerSend(
   { ctx, activity }: SiteOpContext,
@@ -128,7 +129,7 @@ export async function runFlowMusicComposerSend(
         ? readTurnKey(newest, 'fm-user', users.length - 1)
         : `fm-batch-${baselineUsers}-${baselineAudio}`;
       return {
-        conversationId: readFlowMusicConversationId() ?? DEFAULT_FLOWMUSIC_CONVERSATION_ID,
+        conversationId: readFlowMusicConversationId(),
         userTurnKey,
       };
     },
@@ -143,8 +144,21 @@ export async function runFlowMusicComposerSend(
     );
   }
 
+  let conversationId = confirmed.conversationId ?? readFlowMusicConversationId();
+  if (!conversationId) {
+    const settledId = await ctx.waitFor(
+      () => {
+        const id = readFlowMusicConversationId();
+        if (id) ctx.allowRoute(location.pathname);
+        return id;
+      },
+      { timeoutMs: budgetRemaining(ctx, SESSION_ID_WAIT_MS), recheckMs: 250 },
+    );
+    conversationId = settledId ?? DEFAULT_FLOWMUSIC_CONVERSATION_ID;
+  }
+
   return {
-    conversationId: confirmed.conversationId,
+    conversationId,
     url: location.href,
     userTurnKey: confirmed.userTurnKey,
   };

@@ -138,7 +138,14 @@ export function findGeminiSendControl(field: HTMLElement): HTMLElement | null {
       .toLowerCase();
     if (iconName === 'send') return btn;
   }
-  return null;
+  return (
+    queryAll<HTMLElement>(
+      document,
+      'button[aria-label="发送"], button[aria-label="Send message"], button.send-button',
+    ).find(
+      (btn) => isVisuallyVisible(btn) && !isGeminiStopButton(btn) && !isVoyagerUiElement(btn),
+    ) ?? null
+  );
 }
 
 export function isGeminiStopButton(el: Element): boolean {
@@ -160,10 +167,8 @@ export function hasGeminiStopControl(): boolean {
   const field = findGeminiComposerField();
   const root = field ? geminiComposerRootOf(field) : document;
   const buttons = queryAll<HTMLElement>(root, 'button, .send-button.stop');
-  if (buttons.some((btn) => isRendered(btn) && isGeminiStopButton(btn))) return true;
-  return queryAll<HTMLElement>(document, 'chat-loading-animation, .send-button.stop button').some(
-    isRendered,
-  );
+  if (buttons.some((btn) => isVisuallyVisible(btn) && isGeminiStopButton(btn))) return true;
+  return queryAll<HTMLElement>(document, '.send-button.stop button').some(isVisuallyVisible);
 }
 
 export interface GeminiModeButtons {

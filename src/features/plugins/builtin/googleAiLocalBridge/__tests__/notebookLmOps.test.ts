@@ -363,4 +363,41 @@ describe('NotebookLM bridge ops', () => {
       data: { projects: [] },
     });
   });
+
+  it('conversation.ready waits for initial notebook hydration spinner to clear and still resolves if busy persists at timeout', async () => {
+    const nbHydrate = '55555555-6666-7777-8888-999999999999';
+    mountNotebookWorkspace(nbHydrate, 'Hydrating Notebook');
+    const spinner = document.createElement('mat-progress-spinner');
+    document.querySelector('chat-panel')!.appendChild(spinner);
+
+    bridge = createSiteHarness(NOTEBOOKLM_BRIDGE_CONFIG);
+    bridge.start('conversation.ready', { expect: { conversationId: nbHydrate } });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(bridge.outcome()).toBeUndefined();
+
+    spinner.remove();
+    await vi.advanceTimersByTimeAsync(400);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        loggedIn: true,
+        conversationId: nbHydrate,
+        evidence: { onHome: false },
+      },
+    });
+
+    // If spinner persists through budget timeout while composer is mounted, still return ready
+    const persistentSpinner = document.createElement('mat-progress-spinner');
+    document.querySelector('chat-panel')!.appendChild(persistentSpinner);
+    bridge.start(
+      'conversation.ready',
+      { expect: { conversationId: nbHydrate } },
+      { deadline: Date.now() + 2_500 },
+    );
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { loggedIn: true, conversationId: nbHydrate },
+    });
+  });
 });
