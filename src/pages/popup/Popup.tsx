@@ -372,10 +372,10 @@ export default function Popup({ sourceTabId }: PopupProps = {}) {
         />
         {!isPluginSite && <TopicCardsCreateLine sections={sections} dir={rtl} t={t} />}
         {/* Gemini / AI Studio have no plugin page; My creations gets one section here. */}
-        {!isPluginSite && !sections.hasSettingsSearch && (
+        {!isPluginSite && !isAIStudio && !sections.hasSettingsSearch && (
           <>
             <ChatGptBridgeCard t={t} />
-            <GoogleAiBridgeCard t={t} order={-1} />
+            <GoogleAiBridgeCard t={t} order={100} />
           </>
         )}
         {wrapSection(
