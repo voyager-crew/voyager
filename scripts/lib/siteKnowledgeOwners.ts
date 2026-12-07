@@ -10,6 +10,12 @@ export const SITE_KNOWLEDGE_OWNERS: readonly SiteKnowledgeOwner[] = [
   },
   {
     kind: 'directory',
+    path: 'src/features/plugins/builtin/googleAiLocalBridge/gemini',
+    site: 'gemini',
+    reason: 'Gemini Web local bridge DOM ops and selector policies.',
+  },
+  {
+    kind: 'directory',
     path: 'src/features/timeline/adapters/gemini',
     site: 'gemini',
     reason: 'Gemini native timeline activation and identity.',

@@ -1,6 +1,14 @@
+/**
+ * Entry point for Google AI Local Bridge builtin plugins (`gemini`, `flow`,
+ * `flowmusic`, `notebooklm`). Exports manifests, the shared runtime/activator
+ * primitives for Stage A2-2, and each site's plugin activator.
+ */
 import { getVoyagerBuildTarget } from '@/core/utils/browser';
 import type { PluginScope } from '@/features/plugins/runtime/pluginScope';
 import type { PluginSettings, SiteAdapter } from '@/features/plugins/types';
+
+import { GEMINI_BRIDGE_CONFIG } from './gemini';
+import { createSiteBridgeActivator } from './shared/runtime';
 
 export {
   FLOW_LOCAL_BRIDGE_MANIFEST,
@@ -13,6 +21,49 @@ export {
   NOTEBOOKLM_LOCAL_BRIDGE_MANIFEST,
   NOTEBOOKLM_LOCAL_BRIDGE_PLUGIN_ID,
 } from './manifests';
+
+export {
+  DETACH_GRACE_MS,
+  createGoogleAiBridgeRuntime,
+  createSiteBridgeActivator,
+} from './shared/runtime';
+export type {
+  BridgeRuntime,
+  ComposerActivity,
+  GoogleAiBridgeRuntimeOptions,
+  PageHandledOp,
+  SiteBridgeConfig,
+  SiteOpContext,
+  SiteOpHandlers,
+} from './shared/runtime';
+export {
+  createBlobChunkReader,
+  createBlobWriter,
+  downloadUrlToBlob,
+  fetchBlobFile,
+  sha256OfBytes,
+  uploadBlob,
+} from './shared/blobRelay';
+export type {
+  BlobChunkReader,
+  BlobWriter,
+  RuntimeSend,
+  UploadedFileMeta,
+} from './shared/blobRelay';
+export {
+  GRANT_MARGIN_MS,
+  OpFailure,
+  OpTermination,
+  budgetRemaining,
+  createSiteOpContext,
+  defaultSiteOpEnvironment,
+} from './shared/opContext';
+export type { ChallengeKind, OpContext, OpEnvironment } from './shared/opContext';
+
+const activateGeminiRuntime = createSiteBridgeActivator(
+  'gemini-local-bridge',
+  GEMINI_BRIDGE_CONFIG,
+);
 
 function activateStub(scope: PluginScope, key: string, adapter: SiteAdapter | null): void {
   if (getVoyagerBuildTarget() === 'safari') return;
@@ -27,7 +78,7 @@ export function activateGeminiLocalBridge(
   _settings: PluginSettings = {},
   adapter: SiteAdapter | null = null,
 ): void {
-  activateStub(scope, 'gemini-local-bridge', adapter);
+  activateGeminiRuntime(scope, adapter);
 }
 
 export function activateFlowLocalBridge(

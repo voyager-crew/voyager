@@ -1,0 +1,244 @@
+/**
+ * `turns.waitReply` (passive) for Gemini Web (`gemini.google.com`):
+ * watches for the assistant response to settle (stop control absent, no loading/
+ * thinking spinner, stable body + action row or stable quiet window), supports
+ * `autoConfirmResearch` to click the Deep Research plan confirmation button
+ * (`/开始研究|start research/i`), and reports progress every 15 s.
+ */
+import { isDeepResearchReportOpen } from '@/core/gemini/deepResearch/reportSurface';
+import { getGeminiSelectorView } from '@/core/gemini/selectors';
+import {
+  type TurnsWaitReplyParams,
+  type TurnsWaitReplyResult,
+  WAIT_REPLY_DEFAULT_STABLE_MS,
+  WAIT_REPLY_DEFAULT_STALL_MS,
+  WAIT_REPLY_DEFAULT_TIMEOUT_MS,
+  type WaitReplyProgress,
+} from '@/features/bridge/protocol';
+
+import { isEnabledButton, isRendered, normalizeForCompare, queryAll } from '../../shared/domUtils';
+import type { SiteOpContext } from '../../shared/runtime';
+import {
+  findAssistantTurnAfterUserKey,
+  findDeepResearchPanel,
+  hasGeminiStopControl,
+  queryGeminiMediaImages,
+  readAssistantTurnKey,
+  readGeminiConversationId,
+  stripGeminiThoughtsAndActions,
+} from '../pageReaders';
+
+export const PROGRESS_EVERY_MS = 15_000;
+const CYCLE_MS = 500;
+const RESEARCH_CONFIRM_PATTERN = /开始研究|start\s*research/i;
+const ERROR_COPY_PATTERN =
+  /something went wrong|unable to generate|an error occurred|出错了|出了点问题|无法生成/i;
+const LOADING_SELECTOR =
+  'chat-loading-animation, mat-progress-spinner, mat-progress-bar, .loading-indicator, [aria-busy="true"], bard-avatar.thinking';
+
+function hasThinkingOrLoading(turn: HTMLElement): boolean {
+  if (queryAll<HTMLElement>(turn, LOADING_SELECTOR).some(isRendered)) return true;
+  const thoughts = queryAll<HTMLElement>(turn, 'model-thoughts, [data-test-id*="thought"]').find(
+    isRendered,
+  );
+  if (thoughts && thoughts.getAttribute('data-thinking') === 'true') return true;
+  return false;
+}
+
+function hasActionRow(turn: HTMLElement): boolean {
+  const actionSelector = [
+    ...getGeminiSelectorView().profiles['responseActions.bars'],
+    '.response-footer',
+    'button[aria-label*="复制"]',
+    'button[aria-label*="Copy" i]',
+    'button[aria-label*="Good response" i]',
+    'button[aria-label*="赞同"]',
+  ].join(', ');
+  return queryAll<HTMLElement>(turn, actionSelector).some(isRendered);
+}
+
+function extractBodyText(turn: HTMLElement): string {
+  const clone = turn.cloneNode(true) as HTMLElement;
+  stripGeminiThoughtsAndActions(clone);
+  const answerSelector = getGeminiSelectorView().profiles['content.answer'].join(', ');
+  const primary = clone.querySelector(answerSelector) ?? clone;
+  const body = normalizeForCompare(primary.textContent ?? '');
+  if (body) return body;
+  if (isDeepResearchReportOpen()) {
+    const panel = findDeepResearchPanel();
+    if (panel) return normalizeForCompare(panel.textContent ?? '');
+  }
+  return '';
+}
+
+function mediaSourcesInTurn(turn: HTMLElement): string[] {
+  const mediaEls = [
+    ...queryGeminiMediaImages(turn),
+    ...queryAll<HTMLElement>(turn, 'audio, video, audio source, video source').filter(isRendered),
+  ];
+  return mediaEls.map((el) => el.getAttribute('src') ?? '').filter(Boolean);
+}
+
+function findResearchConfirmButton(turn: HTMLElement): HTMLButtonElement | null {
+  for (const btn of queryAll<HTMLButtonElement>(turn, 'button')) {
+    if (!isRendered(btn) || !isEnabledButton(btn)) continue;
+    const text = normalizeForCompare(
+      [btn.textContent, btn.getAttribute('aria-label')].filter(Boolean).join(' '),
+    );
+    if (RESEARCH_CONFIRM_PATTERN.test(text)) return btn;
+  }
+  return null;
+}
+
+function findTurnError(turn: HTMLElement): string | null {
+  for (const el of queryAll<HTMLElement>(turn, '.error-message, [role="alert"], .response-error')) {
+    if (!isRendered(el)) continue;
+    const text = normalizeForCompare(el.textContent ?? '');
+    if (text && ERROR_COPY_PATTERN.test(text)) return text;
+  }
+  return null;
+}
+
+export async function runGeminiTurnsWaitReply(
+  { ctx }: SiteOpContext,
+  params: TurnsWaitReplyParams,
+): Promise<TurnsWaitReplyResult> {
+  const startedAt = ctx.now();
+  const timeoutMs = params.timeoutMs ?? WAIT_REPLY_DEFAULT_TIMEOUT_MS;
+  const stableMs = params.stableMs ?? WAIT_REPLY_DEFAULT_STABLE_MS;
+  const stallMs = params.stallMs ?? WAIT_REPLY_DEFAULT_STALL_MS;
+
+  const onRoute = (): boolean => readGeminiConversationId() === params.conversationId;
+  if (!onRoute()) {
+    ctx.fail('unverified', 'The tab shows another conversation.', {
+      expected: params.conversationId,
+      actual: readGeminiConversationId(),
+    });
+  }
+
+  let contentKey = '';
+  let changedAt = startedAt;
+  let lastProgressAt = startedAt;
+  let activeAt = startedAt;
+  let sawStop = false;
+  let researchConfirmed = false;
+  let phase: WaitReplyProgress['phase'] = 'thinking';
+  let textLength = 0;
+
+  const look = (): { readonly result: TurnsWaitReplyResult } | null => {
+    const now = ctx.now();
+    if (!onRoute()) {
+      ctx.fail('cancelled', 'The tab left the conversation.', {
+        reason: 'route-changed',
+        conversationId: params.conversationId,
+      });
+    }
+
+    const target = findAssistantTurnAfterUserKey(params.afterUserTurnKey);
+    const reply = target?.assistant ?? null;
+
+    if (reply && params.autoConfirmResearch && !researchConfirmed) {
+      const confirmBtn = findResearchConfirmButton(reply);
+      if (confirmBtn) {
+        ctx.click(confirmBtn);
+        researchConfirmed = true;
+        activeAt = now;
+        changedAt = now;
+      }
+    }
+
+    if (reply) {
+      const err = findTurnError(reply);
+      if (err) {
+        ctx.fail('reply-failed', 'Gemini could not finish the reply.', {
+          conversationId: params.conversationId,
+          errorText: err,
+        });
+      }
+    }
+
+    const stop = hasGeminiStopControl();
+    sawStop ||= stop;
+    const loading = reply ? hasThinkingOrLoading(reply) : false;
+    const bodyText = reply ? extractBodyText(reply) : '';
+    const media = reply ? mediaSourcesInTurn(reply) : [];
+    const hasBody = bodyText.length > 0 || media.length > 0;
+    const actions = reply ? hasActionRow(reply) : false;
+    const nextKey = reply ? `${bodyText.length}:${bodyText.slice(-80)}:${media.join('|')}` : '';
+    const changed = nextKey !== contentKey;
+
+    if (changed) {
+      contentKey = nextKey;
+      changedAt = now;
+    }
+    textLength = bodyText.length;
+    if (changed || stop || loading) activeAt = now;
+
+    const quiet = !stop && !loading;
+    if (reply && target && hasBody && quiet && now - changedAt >= stableMs) {
+      const assistantTurnKey = readAssistantTurnKey(reply, target.assistantIndex);
+      return {
+        result: {
+          assistantTurnKey,
+          status: 'complete',
+          elapsedMs: now - startedAt,
+          evidence: {
+            sawStop,
+            hasActions: actions,
+            stableForMs: now - changedAt,
+            researchConfirmed,
+            deepResearchPanel: isDeepResearchReportOpen(),
+          },
+        },
+      };
+    }
+
+    phase =
+      !reply || !hasBody || loading ? 'thinking' : actions && quiet ? 'finalizing' : 'streaming';
+    if (now - lastProgressAt >= PROGRESS_EVERY_MS) {
+      lastProgressAt = now;
+      ctx.progress({ phase, textLength, elapsedMs: now - startedAt });
+    }
+    if (now - activeAt >= stallMs) {
+      ctx.fail('reply-stalled', 'The Gemini reply showed no activity for too long.', {
+        conversationId: params.conversationId,
+        phase,
+        textLength,
+        stalledForMs: now - activeAt,
+      });
+    }
+    if (now - startedAt >= timeoutMs) {
+      ctx.fail('timeout', 'The Gemini reply did not finish in time.', {
+        conversationId: params.conversationId,
+        phase,
+        textLength,
+      });
+    }
+    return null;
+  };
+
+  const onResume = (): void => {
+    activeAt = ctx.now();
+  };
+  document.addEventListener('resume', onResume);
+  try {
+    for (;;) {
+      const now = ctx.now();
+      const stableAt = changedAt + stableMs;
+      const dueAt = Math.min(
+        lastProgressAt + PROGRESS_EVERY_MS,
+        activeAt + stallMs,
+        startedAt + timeoutMs,
+        stableAt > now ? stableAt : Number.POSITIVE_INFINITY,
+      );
+      const found = await ctx.waitFor(look, {
+        timeoutMs: Math.max(0, dueAt - now),
+        minGapMs: CYCLE_MS,
+        recheckMs: CYCLE_MS,
+      });
+      if (found) return found.result;
+    }
+  } finally {
+    document.removeEventListener('resume', onResume);
+  }
+}

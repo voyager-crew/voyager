@@ -1,0 +1,291 @@
+/**
+ * `model.inspect` & `model.select` for Gemini Web (`gemini.google.com`).
+ * Grounded on `bard-mode-switcher` / `button[data-test-id="bard-mode-menu-button"]`
+ * and `gem-menu-item[role="menuitemradio"]` (models + `思考等级` / `Thinking level`).
+ */
+import { getGeminiSelectorView } from '@/core/gemini/selectors';
+import type {
+  ModelInspectResult,
+  ModelSelectParams,
+  ModelSelectResult,
+  ModelSelection,
+} from '@/features/bridge/protocol';
+
+import { isRendered, normalizeForCompare, pressEscape, queryAll } from '../../shared/domUtils';
+import { budgetRemaining } from '../../shared/opContext';
+import type { SiteOpContext } from '../../shared/runtime';
+import { findGeminiModeButtons, findGeminiOverlayMenuItems, readGeminiMode } from '../pageReaders';
+
+const MENU_TIMEOUT_MS = 5_000;
+
+const THINKING_PATTERNS: readonly { index: number; pattern: RegExp }[] = [
+  { index: 0, pattern: /^(?:低|low)$/i },
+  { index: 1, pattern: /^(?:中|medium)$/i },
+  { index: 2, pattern: /^(?:高|high)$/i },
+];
+
+const PRESET_TO_QUERY: Readonly<Record<string, { model: string; thinking?: string }>> = {
+  auto: { model: 'auto' },
+  fast: { model: 'flash' },
+  flash: { model: 'flash' },
+  thinking: { model: 'thinking' },
+  pro: { model: 'pro' },
+  hydrogen: { model: 'hydrogen' },
+  neon: { model: 'neon' },
+  carbon: { model: 'carbon' },
+};
+
+function findPickerTrigger(): HTMLButtonElement | null {
+  const selectors = [
+    ...getGeminiSelectorView().profiles['modelPicker.trigger'],
+    'bard-mode-switcher button',
+  ];
+  for (const selector of selectors) {
+    for (const el of queryAll<HTMLElement>(document, selector)) {
+      const btn = el.closest('button') ?? el;
+      if (btn instanceof HTMLButtonElement && isRendered(btn)) return btn;
+    }
+  }
+  return null;
+}
+
+function visibleMenuItems(): HTMLElement[] {
+  return findGeminiOverlayMenuItems('[role="menuitemradio"]');
+}
+
+function itemLabel(item: Element): string {
+  const labelSelector = [
+    ...getGeminiSelectorView().profiles['modelPicker.modelLabel'],
+    '.title',
+    '[data-test-id="mode-title"]',
+  ].join(', ');
+  const primary = item.querySelector(labelSelector);
+  return normalizeForCompare((primary ?? item).textContent ?? '');
+}
+
+function isThinkingItem(item: Element): boolean {
+  const label = itemLabel(item);
+  return THINKING_PATTERNS.some(({ pattern }) => pattern.test(label));
+}
+
+function splitMenuItems(): { models: HTMLElement[]; thinking: HTMLElement[] } {
+  const all = visibleMenuItems();
+  const thinking = all.filter(isThinkingItem);
+  const models = all.filter(
+    (item) =>
+      !isThinkingItem(item) &&
+      (item.getAttribute('data-test-id')?.startsWith('bard-mode-option-') ||
+        itemLabel(item) !== ''),
+  );
+  return { models, thinking };
+}
+
+function readCheckedIndex(items: readonly HTMLElement[]): number | null {
+  const idx = items.findIndex((item) => item.getAttribute('aria-checked') === 'true');
+  return idx >= 0 ? idx : null;
+}
+
+function readSelectionSnapshot(trigger: HTMLElement): ModelSelection {
+  const { models, thinking } = splitMenuItems();
+  const selectedModel = models.find((item) => item.getAttribute('aria-checked') === 'true');
+  const effortIndex = readCheckedIndex(thinking);
+  return {
+    modelId: selectedModel?.getAttribute('data-test-id') ?? null,
+    modelLabel: selectedModel
+      ? itemLabel(selectedModel)
+      : normalizeForCompare(trigger.textContent ?? ''),
+    effortIndex,
+    effortMax: thinking.length > 0 ? thinking.length - 1 : null,
+  };
+}
+
+function matchesModel(item: HTMLElement, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  const testId = (item.getAttribute('data-test-id') ?? '').toLowerCase();
+  const slug = testId.replace(/^bard-mode-option-/, '');
+  const label = itemLabel(item).toLowerCase();
+  const fullText = normalizeForCompare(item.textContent ?? '').toLowerCase();
+  if (q === 'auto' || q === '自动') {
+    return slug === 'auto' || label === 'auto' || label === '自动' || label.includes('自动');
+  }
+  return (
+    slug === q || slug.endsWith(`-${q}`) || label === q || label.includes(q) || fullText.includes(q)
+  );
+}
+
+function resolveThinkingIndex(raw: string | number | undefined): number | null {
+  if (typeof raw === 'number') return raw >= 0 && raw <= 2 ? raw : null;
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim().toLowerCase();
+  const match = THINKING_PATTERNS.find(({ pattern }) => pattern.test(trimmed));
+  return match ? match.index : null;
+}
+
+async function ensureMenuOpen(
+  ctx: SiteOpContext['ctx'],
+  trigger: HTMLButtonElement,
+): Promise<void> {
+  if (visibleMenuItems().length > 0) return;
+  ctx.click(trigger);
+  const opened = await ctx.waitFor(() => (visibleMenuItems().length > 0 ? true : null), {
+    timeoutMs: budgetRemaining(ctx, MENU_TIMEOUT_MS),
+  });
+  if (!opened) ctx.fail('menu-not-found', 'Gemini model picker menu did not open.');
+}
+
+async function closeMenu(ctx: SiteOpContext['ctx'], trigger: HTMLButtonElement): Promise<void> {
+  if (visibleMenuItems().length === 0) return;
+  pressEscape(document);
+  const closedByEsc = await ctx.waitFor(() => (visibleMenuItems().length === 0 ? true : null), {
+    timeoutMs: budgetRemaining(ctx, 1_500),
+  });
+  if (!closedByEsc && isRendered(trigger)) {
+    ctx.click(trigger);
+    await ctx.waitFor(() => (visibleMenuItems().length === 0 ? true : null), {
+      timeoutMs: budgetRemaining(ctx, 1_500),
+    });
+  }
+}
+
+export async function runGeminiModelInspect(): Promise<ModelInspectResult> {
+  const trigger = findPickerTrigger();
+  return {
+    triggerText: trigger ? normalizeForCompare(trigger.textContent ?? '') : '',
+    triggerEffortAttr: trigger?.getAttribute('data-selected-thinking-level') ?? null,
+    triggerExpanded: trigger?.getAttribute('aria-expanded') === 'true',
+    mode: readGeminiMode(),
+  };
+}
+
+export async function runGeminiModelSelect(
+  { ctx }: SiteOpContext,
+  params: ModelSelectParams,
+): Promise<ModelSelectResult> {
+  const target = params.target;
+  const requestedMode = 'mode' in target ? target.mode : undefined;
+  if (requestedMode && readGeminiMode() !== requestedMode) {
+    const modeBtn = findGeminiModeButtons()[requestedMode];
+    if (!modeBtn) {
+      return ctx.fail('mode-unavailable', `Gemini ${requestedMode} mode button was not found.`);
+    }
+    ctx.click(modeBtn);
+    const switched = await ctx.waitFor(() => (readGeminiMode() === requestedMode ? true : null), {
+      timeoutMs: budgetRemaining(ctx, MENU_TIMEOUT_MS),
+    });
+    if (!switched) {
+      return ctx.fail('mode-unavailable', `Gemini did not switch to ${requestedMode} mode.`);
+    }
+  }
+
+  const trigger = findPickerTrigger();
+  if (!trigger) return ctx.fail('selector-missing', 'Gemini model picker button was not found.');
+
+  await ensureMenuOpen(ctx, trigger);
+  const previous = readSelectionSnapshot(trigger);
+
+  let modelQuery: string;
+  let thinkingQuery: string | number | undefined;
+  if ('preset' in target) {
+    const mapped = PRESET_TO_QUERY[target.preset.toLowerCase()];
+    modelQuery = mapped?.model ?? target.preset;
+    thinkingQuery = mapped?.thinking;
+  } else {
+    modelQuery = target.model;
+    thinkingQuery =
+      target.thinking ??
+      ('effort' in target ? target.effort : undefined) ??
+      ('effortIndex' in target ? target.effortIndex : undefined);
+  }
+
+  const { models } = splitMenuItems();
+  const modelItem = models.find((item) => matchesModel(item, modelQuery));
+  if (!modelItem) {
+    await closeMenu(ctx, trigger);
+    return ctx.fail('model-not-found', `Model "${modelQuery}" was not found in Gemini picker.`, {
+      model: modelQuery,
+      available: models.map(itemLabel),
+    });
+  }
+
+  let changed = false;
+  if (modelItem.getAttribute('aria-checked') !== 'true') {
+    const targetId = modelItem.getAttribute('data-test-id');
+    const targetLabel = itemLabel(modelItem);
+    ctx.click(modelItem);
+    changed = true;
+    await ctx.waitFor(
+      () => {
+        const items = visibleMenuItems();
+        if (items.length === 0) return true;
+        const checked = items.find((i) => i.getAttribute('aria-checked') === 'true');
+        if (!checked) return null;
+        return (targetId && checked.getAttribute('data-test-id') === targetId) ||
+          itemLabel(checked) === targetLabel
+          ? true
+          : null;
+      },
+      { timeoutMs: budgetRemaining(ctx, MENU_TIMEOUT_MS) },
+    );
+  }
+
+  if (thinkingQuery !== undefined) {
+    const desiredIdx = resolveThinkingIndex(thinkingQuery);
+    if (desiredIdx === null) {
+      await closeMenu(ctx, trigger);
+      return ctx.fail(
+        'effort-unavailable',
+        `Unsupported thinking level "${String(thinkingQuery)}".`,
+      );
+    }
+    await ensureMenuOpen(ctx, trigger);
+    const { thinking } = splitMenuItems();
+    const pattern = THINKING_PATTERNS[desiredIdx]?.pattern;
+    const thinkingItem =
+      thinking.find((item) => pattern?.test(itemLabel(item))) ?? thinking[desiredIdx];
+    if (!thinkingItem) {
+      await closeMenu(ctx, trigger);
+      return ctx.fail(
+        'effort-unavailable',
+        'Thinking level options are unavailable for this model.',
+        {
+          requested: thinkingQuery,
+        },
+      );
+    }
+    if (thinkingItem.getAttribute('aria-checked') !== 'true') {
+      ctx.click(thinkingItem);
+      changed = true;
+      await ctx.waitFor(
+        () =>
+          visibleMenuItems().length === 0 || thinkingItem.getAttribute('aria-checked') === 'true'
+            ? true
+            : null,
+        { timeoutMs: budgetRemaining(ctx, MENU_TIMEOUT_MS) },
+      );
+    }
+  }
+
+  // Ensure snapshot is read while open if possible, then close menu cleanly.
+  let observed: ModelSelection;
+  if (visibleMenuItems().length > 0) {
+    observed = readSelectionSnapshot(trigger);
+    await closeMenu(ctx, trigger);
+  } else {
+    observed = {
+      modelId: modelItem.getAttribute('data-test-id') ?? null,
+      modelLabel: normalizeForCompare(trigger.textContent ?? '') || itemLabel(modelItem),
+      effortIndex: resolveThinkingIndex(thinkingQuery) ?? previous.effortIndex,
+      effortMax: previous.effortMax,
+    };
+  }
+
+  return {
+    changed,
+    ...(params.capturePrevious ? { previous } : {}),
+    observed,
+    evidence: {
+      triggerText: normalizeForCompare(trigger.textContent ?? ''),
+      mode: readGeminiMode(),
+    },
+  };
+}

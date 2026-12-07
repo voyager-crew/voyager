@@ -1,0 +1,213 @@
+/**
+ * `composer.send` (leased) for Gemini Web (`gemini.google.com`):
+ * verifies the composer is free, inserts text into `.ql-editor`, waits for
+ * the send button to enable, clicks once, and confirms both the new user
+ * turn in the DOM and the settled conversationId in the URL.
+ */
+import {
+  type BridgeError,
+  type ComposerSendParams,
+  type ComposerSendResult,
+  bridgeError,
+} from '@/features/bridge/protocol';
+
+import { normalizeForCompare } from '../../shared/domUtils';
+import { OpFailure, OpTermination, budgetRemaining } from '../../shared/opContext';
+import type { SiteOpContext } from '../../shared/runtime';
+import {
+  findGeminiComposerField,
+  findGeminiSendControl,
+  geminiComposerRootOf,
+  hasGeminiStopControl,
+  isButtonClickable,
+  readComposerDraft,
+  readGeminiAttachmentChips,
+  readGeminiConversationId,
+  readGeminiMode,
+  readGeminiUserTurns,
+  readUserTurnKey,
+} from '../pageReaders';
+
+export const RECENT_INPUT_MS = 8_000;
+const COMPOSER_TIMEOUT_MS = 10_000;
+const FILL_CONFIRM_MS = 1_500;
+const SEND_ENABLED_TIMEOUT_MS = 5_000;
+const CONFIRM_MIN_MS = 5_000;
+const CONFIRM_MAX_MS = 60_000;
+const PROMPT_PREFIX_CHARS = 120;
+
+function sendUnverified(cause: BridgeError | null, details: Record<string, unknown>): never {
+  throw new OpFailure(
+    bridgeError('send-unverified', 'The send was pressed but could not be confirmed.', {
+      sent: 'unknown',
+      ...details,
+      ...(cause ? { cause: cause.code } : {}),
+    }),
+  );
+}
+
+function attachmentMatches(chips: readonly HTMLElement[], name: string): boolean {
+  const needle = normalizeForCompare(name).toLowerCase();
+  return chips.some((chip) =>
+    normalizeForCompare(
+      [chip.textContent, chip.getAttribute('aria-label'), chip.getAttribute('title')]
+        .filter(Boolean)
+        .join(' '),
+    )
+      .toLowerCase()
+      .includes(needle),
+  );
+}
+
+export async function runGeminiComposerSend(
+  { ctx, activity }: SiteOpContext,
+  params: ComposerSendParams,
+): Promise<ComposerSendResult> {
+  if (params.expect && readGeminiConversationId() !== params.expect.conversationId) {
+    ctx.fail('unverified', 'The tab shows another conversation.', {
+      reason: 'conversation-mismatch',
+      expected: params.expect.conversationId,
+      actual: readGeminiConversationId(),
+    });
+  }
+
+  const field = await ctx.waitFor(() => findGeminiComposerField(), {
+    timeoutMs: budgetRemaining(ctx, COMPOSER_TIMEOUT_MS),
+  });
+  if (!field) return ctx.fail('selector-missing', 'The Gemini composer was not found.');
+
+  const root = geminiComposerRootOf(field);
+  const expected = params.expectAttachments ?? [];
+
+  if (readComposerDraft(field) !== '') {
+    ctx.fail('composer-busy', 'The composer holds a draft.', { reason: 'draft' });
+  }
+  const checkAttachments = (): void => {
+    const chips = readGeminiAttachmentChips(root);
+    if (expected.length === 0) {
+      if (chips.length > 0) {
+        ctx.fail('composer-busy', 'The composer holds attachments.', { reason: 'attachments' });
+      }
+      return;
+    }
+    const missing = expected.filter((name) => !attachmentMatches(chips, name));
+    if (missing.length > 0) {
+      ctx.fail('attachment-rejected', 'An expected attachment is not in the composer.', {
+        missing,
+      });
+    }
+    if (chips.length > expected.length) {
+      ctx.fail('composer-busy', 'The composer holds extra attachments.', {
+        reason: 'attachments',
+        expected: expected.length,
+        observed: chips.length,
+      });
+    }
+  };
+  checkAttachments();
+
+  if (activity.hadRecentUserInput(RECENT_INPUT_MS)) {
+    ctx.fail('composer-busy', 'The person is using the composer.', { reason: 'recent-input' });
+  }
+  if (hasGeminiStopControl()) {
+    ctx.fail('composer-busy', 'Gemini is still writing a reply.', { reason: 'generating' });
+  }
+
+  const baseline = new Set(readGeminiUserTurns().map((el, i) => readUserTurnKey(el, i)));
+  const wanted = normalizeForCompare(params.text);
+  const startId = readGeminiConversationId();
+
+  ctx.insertText(field, params.text);
+  const takeBackPrompt = (): void => {
+    if (activity.hadRecentUserInput(RECENT_INPUT_MS)) return;
+    if (readComposerDraft(field) !== wanted) return;
+    try {
+      ctx.clearText(field);
+    } catch {
+      // Terminated op may not touch page.
+    }
+  };
+
+  let button: HTMLElement;
+  try {
+    const filled = await ctx.waitFor(() => (readComposerDraft(field) === wanted ? true : null), {
+      timeoutMs: budgetRemaining(ctx, FILL_CONFIRM_MS),
+    });
+    if (!filled) {
+      ctx.fail('unverified', 'The Gemini composer did not take the prompt as written.', {
+        stage: 'fill',
+      });
+    }
+
+    const candidate = await ctx.waitFor(
+      () => {
+        const btn = findGeminiSendControl(field);
+        return isButtonClickable(btn) ? btn : null;
+      },
+      { timeoutMs: budgetRemaining(ctx, SEND_ENABLED_TIMEOUT_MS) },
+    );
+    if (!candidate)
+      return ctx.fail('selector-missing', 'The Gemini send button did not become enabled.');
+    button = candidate;
+
+    if (activity.hadRecentUserInput(RECENT_INPUT_MS) || readComposerDraft(field) !== wanted) {
+      ctx.fail('composer-busy', 'The person is using the composer.', { reason: 'recent-input' });
+    }
+    checkAttachments();
+  } catch (error) {
+    takeBackPrompt();
+    throw error;
+  }
+
+  ctx.click(button);
+  ctx.endPageEvents();
+
+  const prefix = wanted.slice(0, PROMPT_PREFIX_CHARS);
+  let userTurnKey: string | null = null;
+  let conversationId: string | null = null;
+  const confirmMs = Math.min(
+    CONFIRM_MAX_MS,
+    Math.max(CONFIRM_MIN_MS, ctx.grant.deadline - ctx.now()),
+  );
+
+  try {
+    const confirmed = await ctx.waitFor(
+      () => {
+        const currentId = readGeminiConversationId();
+        if (startId !== null && currentId !== startId) {
+          return { left: true as const };
+        }
+        conversationId = currentId;
+        const users = readGeminiUserTurns();
+        const lastIdx = users.length - 1;
+        const newest = lastIdx >= 0 ? users[lastIdx] : null;
+        const key = newest ? readUserTurnKey(newest, lastIdx) : '';
+        const text = newest ? normalizeForCompare(newest.textContent ?? '') : '';
+        const ours = Boolean(newest && key && !baseline.has(key) && text.startsWith(prefix));
+        if (ours && userTurnKey === null) userTurnKey = key;
+        const holds = ours && key === userTurnKey;
+        const fresh = startId !== null || users.length === 1;
+        return holds && fresh && conversationId
+          ? { left: false as const, userTurnKey: key, conversationId }
+          : null;
+      },
+      { timeoutMs: confirmMs },
+    );
+    if (confirmed && !confirmed.left) {
+      return {
+        conversationId: confirmed.conversationId,
+        url: location.href,
+        userTurnKey: confirmed.userTurnKey,
+      };
+    }
+    return sendUnverified(null, {
+      userTurnKey,
+      conversationId,
+      mode: readGeminiMode(),
+      ...(confirmed?.left ? { reason: 'conversation-changed' } : {}),
+    });
+  } catch (error) {
+    const cause = error instanceof OpTermination || error instanceof OpFailure ? error.error : null;
+    return sendUnverified(cause, { userTurnKey, conversationId });
+  }
+}
