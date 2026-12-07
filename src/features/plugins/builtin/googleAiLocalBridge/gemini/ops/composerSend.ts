@@ -182,8 +182,15 @@ export async function runGeminiComposerSend(
         const lastIdx = users.length - 1;
         const newest = lastIdx >= 0 ? users[lastIdx] : null;
         const key = newest ? readUserTurnKey(newest, lastIdx) : '';
-        const text = newest ? normalizeForCompare(newest.textContent ?? '') : '';
-        const ours = Boolean(newest && key && !baseline.has(key) && text.startsWith(prefix));
+        const rawText = newest
+          ? (newest.querySelector('.query-text, .query-text-line')?.textContent ??
+            newest.textContent ??
+            '')
+          : '';
+        const text = normalizeForCompare(rawText);
+        const ours = Boolean(
+          newest && key && !baseline.has(key) && (text.startsWith(prefix) || text.includes(prefix)),
+        );
         if (ours && userTurnKey === null) userTurnKey = key;
         const holds = ours && key === userTurnKey;
         const fresh = startId !== null || users.length === 1;

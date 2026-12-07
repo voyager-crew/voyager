@@ -329,4 +329,38 @@ describe('NotebookLM bridge ops', () => {
       data: { blobId: 'srv-nb-1', mime: 'audio/wav' },
     });
   });
+
+  it('project.list waits for async hydration, strips mat-icon/button text, and returns [] on timeout', async () => {
+    const nbAsync = '44444444-5555-6666-7777-888888888888';
+    document.body.innerHTML = `<welcome-page><project-grid></project-grid></welcome-page>`;
+    history.replaceState(null, '', '/');
+    bridge = createSiteHarness(NOTEBOOKLM_BRIDGE_CONFIG);
+
+    setTimeout(() => {
+      const grid = document.querySelector('project-grid')!;
+      const card = document.createElement('project-button');
+      card.setAttribute('data-notebook-id', nbAsync);
+      card.innerHTML = `
+        <mat-icon>menu_book</mat-icon>
+        <span>Clean Notebook Title</span>
+        <button type="button"><mat-icon>more_vert</mat-icon>more_vert</button>
+      `;
+      grid.appendChild(card);
+    }, 300);
+
+    bridge.start('project.list', { site: 'notebooklm' });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { projects: [{ projectId: nbAsync, name: 'Clean Notebook Title' }] },
+    });
+
+    document.querySelector('project-grid')!.innerHTML = '';
+    bridge.start('project.list', { site: 'notebooklm' });
+    await vi.advanceTimersByTimeAsync(6_500);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { projects: [] },
+    });
+  });
 });

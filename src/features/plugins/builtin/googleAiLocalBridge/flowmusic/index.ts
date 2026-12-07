@@ -32,6 +32,9 @@ export const FLOWMUSIC_BRIDGE_CONFIG: SiteBridgeConfig = {
   handlers: flowMusicOpHandlers,
   isComposerInput: (target) => isFlowMusicComposerElement(target),
   sameRoute: (allowedRoutes, pathname) => {
+    if (allowedRoutes.has('/session') && pathname.startsWith('/session')) {
+      return true;
+    }
     const current = readFlowMusicConversationId(pathname);
     return [...allowedRoutes].some((route) => readFlowMusicConversationId(route) === current);
   },

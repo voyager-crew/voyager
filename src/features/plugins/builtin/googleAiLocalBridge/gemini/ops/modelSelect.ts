@@ -14,14 +14,17 @@ import type {
 import { isRendered, normalizeForCompare, pressEscape, queryAll } from '../../shared/domUtils';
 import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
+import { cleanTextWithoutIcons } from '../../shared/siteHelpers';
 import { findGeminiModeButtons, findGeminiOverlayMenuItems, readGeminiMode } from '../pageReaders';
 
 const MENU_TIMEOUT_MS = 5_000;
+const RECLICK_INTERVAL_MS = 600;
+const THINKING_SUBMENU_PATTERN = /思考等级|thinking\s*level/i;
 
 const THINKING_PATTERNS: readonly { index: number; pattern: RegExp }[] = [
-  { index: 0, pattern: /^(?:低|low)$/i },
-  { index: 1, pattern: /^(?:中|medium)$/i },
-  { index: 2, pattern: /^(?:高|high)$/i },
+  { index: 0, pattern: /^(?:低|low)(?:\s|$)/i },
+  { index: 1, pattern: /^(?:中|medium)(?:\s|$)/i },
+  { index: 2, pattern: /^(?:高|high)(?:\s|$)/i },
 ];
 
 const PRESET_TO_QUERY: Readonly<Record<string, { model: string; thinking?: string }>> = {
@@ -60,7 +63,7 @@ function itemLabel(item: Element): string {
     '[data-test-id="mode-title"]',
   ].join(', ');
   const primary = item.querySelector(labelSelector);
-  return normalizeForCompare((primary ?? item).textContent ?? '');
+  return cleanTextWithoutIcons(primary ?? item);
 }
 
 function isThinkingItem(item: Element): boolean {
@@ -91,9 +94,7 @@ function readSelectionSnapshot(trigger: HTMLElement): ModelSelection {
   const effortIndex = readCheckedIndex(thinking);
   return {
     modelId: selectedModel?.getAttribute('data-test-id') ?? null,
-    modelLabel: selectedModel
-      ? itemLabel(selectedModel)
-      : normalizeForCompare(trigger.textContent ?? ''),
+    modelLabel: selectedModel ? itemLabel(selectedModel) : cleanTextWithoutIcons(trigger),
     effortIndex,
     effortMax: thinking.length > 0 ? thinking.length - 1 : null,
   };
@@ -126,11 +127,37 @@ async function ensureMenuOpen(
   trigger: HTMLButtonElement,
 ): Promise<void> {
   if (visibleMenuItems().length > 0) return;
+  let lastClickAt = ctx.now();
   ctx.click(trigger);
-  const opened = await ctx.waitFor(() => (visibleMenuItems().length > 0 ? true : null), {
+  const opened = await ctx.waitFor(
+    () => {
+      if (visibleMenuItems().length > 0) return true;
+      if (
+        trigger.getAttribute('aria-expanded') !== 'true' &&
+        ctx.now() - lastClickAt >= RECLICK_INTERVAL_MS
+      ) {
+        ctx.guard();
+        lastClickAt = ctx.now();
+        ctx.click(trigger);
+      }
+      return null;
+    },
+    { timeoutMs: budgetRemaining(ctx, MENU_TIMEOUT_MS), recheckMs: 300 },
+  );
+  if (!opened) ctx.fail('menu-not-found', 'Gemini model picker menu did not open.');
+}
+
+async function ensureThinkingSubmenuOpen(ctx: SiteOpContext['ctx']): Promise<void> {
+  if (splitMenuItems().thinking.length > 0) return;
+  const submenuTrigger = findGeminiOverlayMenuItems('[role="menuitem"]').find((item) =>
+    THINKING_SUBMENU_PATTERN.test(cleanTextWithoutIcons(item)),
+  );
+  if (!submenuTrigger) return;
+  const target = submenuTrigger.querySelector<HTMLElement>('button') ?? submenuTrigger;
+  ctx.click(target);
+  await ctx.waitFor(() => (splitMenuItems().thinking.length > 0 ? true : null), {
     timeoutMs: budgetRemaining(ctx, MENU_TIMEOUT_MS),
   });
-  if (!opened) ctx.fail('menu-not-found', 'Gemini model picker menu did not open.');
 }
 
 async function closeMenu(ctx: SiteOpContext['ctx'], trigger: HTMLButtonElement): Promise<void> {
@@ -150,7 +177,7 @@ async function closeMenu(ctx: SiteOpContext['ctx'], trigger: HTMLButtonElement):
 export async function runGeminiModelInspect(): Promise<ModelInspectResult> {
   const trigger = findPickerTrigger();
   return {
-    triggerText: trigger ? normalizeForCompare(trigger.textContent ?? '') : '',
+    triggerText: trigger ? cleanTextWithoutIcons(trigger) : '',
     triggerEffortAttr: trigger?.getAttribute('data-selected-thinking-level') ?? null,
     triggerExpanded: trigger?.getAttribute('aria-expanded') === 'true',
     mode: readGeminiMode(),
@@ -231,6 +258,7 @@ export async function runGeminiModelSelect(
     );
   }
 
+  let observedEffortMax = previous.effortMax;
   if (thinkingQuery !== undefined) {
     const desiredIdx = resolveThinkingIndex(thinkingQuery);
     if (desiredIdx === null) {
@@ -241,7 +269,9 @@ export async function runGeminiModelSelect(
       );
     }
     await ensureMenuOpen(ctx, trigger);
+    await ensureThinkingSubmenuOpen(ctx);
     const { thinking } = splitMenuItems();
+    if (thinking.length > 0) observedEffortMax = thinking.length - 1;
     const pattern = THINKING_PATTERNS[desiredIdx]?.pattern;
     const thinkingItem =
       thinking.find((item) => pattern?.test(itemLabel(item))) ?? thinking[desiredIdx];
@@ -277,10 +307,9 @@ export async function runGeminiModelSelect(
     observed = {
       modelId: modelItem?.getAttribute('data-test-id') ?? previous.modelId,
       modelLabel:
-        normalizeForCompare(trigger.textContent ?? '') ||
-        (modelItem ? itemLabel(modelItem) : previous.modelLabel),
+        cleanTextWithoutIcons(trigger) || (modelItem ? itemLabel(modelItem) : previous.modelLabel),
       effortIndex: resolveThinkingIndex(thinkingQuery) ?? previous.effortIndex,
-      effortMax: previous.effortMax,
+      effortMax: observedEffortMax,
     };
   }
 
@@ -289,7 +318,7 @@ export async function runGeminiModelSelect(
     ...(params.capturePrevious ? { previous } : {}),
     observed,
     evidence: {
-      triggerText: normalizeForCompare(trigger.textContent ?? ''),
+      triggerText: cleanTextWithoutIcons(trigger),
       mode: readGeminiMode(),
     },
   };

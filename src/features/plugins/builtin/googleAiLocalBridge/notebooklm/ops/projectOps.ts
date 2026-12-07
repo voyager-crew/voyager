@@ -14,6 +14,7 @@ import {
 import { isRendered, normalizeForCompare, queryAll } from '../../shared/domUtils';
 import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
+import { cleanTextWithoutIcons } from '../../shared/siteHelpers';
 import {
   findNewNotebookButton,
   findNotebookLmComposerField,
@@ -21,6 +22,7 @@ import {
   readNotebookLmId,
 } from '../pageReaders';
 
+const PROJECT_LIST_TIMEOUT_MS = 6_000;
 const OPEN_TIMEOUT_MS = 15_000;
 
 interface NotebookEntry {
@@ -37,6 +39,18 @@ function extractNotebookUuid(raw: string | null): string | null {
   return match && NOTEBOOK_ID_PATTERN.test(match[1]) ? match[1] : null;
 }
 
+function extractCardTitle(el: HTMLElement): string {
+  const titleEl = el.querySelector('.project-button-title, .notebook-title, h3, h4') ?? el;
+  const clone = titleEl.cloneNode(true) as Element;
+  for (const btn of clone.querySelectorAll('button, [role="button"]')) {
+    btn.remove();
+  }
+  return (
+    cleanTextWithoutIcons(clone) ||
+    normalizeForCompare(el.getAttribute('aria-label') ?? el.getAttribute('title') ?? '')
+  );
+}
+
 function readNotebookEntries(): NotebookEntry[] {
   const byId = new Map<string, NotebookEntry>();
   for (const el of queryAll<HTMLElement>(
@@ -50,18 +64,24 @@ function readNotebookEntries(): NotebookEntry[] {
       extractNotebookUuid(anchor?.getAttribute('href') ?? null) ??
       extractNotebookUuid(el.id || null);
     if (!id || byId.has(id)) continue;
-    const titleEl = el.querySelector('.project-button-title, .notebook-title, h3, h4') ?? el;
-    const name =
-      normalizeForCompare(
-        titleEl.textContent || el.getAttribute('aria-label') || el.getAttribute('title') || '',
-      ) || `Notebook ${id.slice(0, 8)}`;
+    const name = extractCardTitle(el) || `Notebook ${id.slice(0, 8)}`;
     byId.set(id, { projectId: id, name, trigger: (anchor as HTMLElement | null) ?? el });
   }
   return [...byId.values()];
 }
 
-export async function runNotebookLmProjectList(): Promise<ProjectListResult> {
-  const entries = readNotebookEntries();
+export async function runNotebookLmProjectList({ ctx }: SiteOpContext): Promise<ProjectListResult> {
+  let entries = readNotebookEntries();
+  if (entries.length === 0) {
+    const hydrated = await ctx.waitFor(
+      () => {
+        const found = readNotebookEntries();
+        return found.length > 0 ? found : null;
+      },
+      { timeoutMs: budgetRemaining(ctx, PROJECT_LIST_TIMEOUT_MS) },
+    );
+    if (hydrated) entries = hydrated;
+  }
   const projects: ProjectSummary[] = entries.map(({ projectId, name }) => ({ projectId, name }));
   return {
     projects,

@@ -20,6 +20,7 @@ import { buildGeminiAdapter } from '@/pages/content/export/adapter/platform/gemi
 import { generatedImageOwner } from '@/pages/content/watermarkRemover/generatedImageOwner';
 
 import { isRendered, normalizeForCompare, queryAll, sha256Hex } from '../../shared/domUtils';
+import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
 import {
   findAssistantTurnByKey,
@@ -32,6 +33,7 @@ import {
   stripGeminiThoughtsAndActions,
 } from '../pageReaders';
 
+const TURN_HYDRATE_TIMEOUT_MS = 8_000;
 const THOUGHTS_SELECTOR = 'model-thoughts, [data-test-id*="thought"]';
 const THOUGHTS_HEADER_NOISE =
   /^(?:显示思路|隐藏思路|show thinking|hide thinking|thinking process)\s*[:：]?\s*/i;
@@ -193,22 +195,31 @@ export async function runGeminiTurnsRead(
     });
   }
 
-  let turn: HTMLElement;
-  let turnKey: string;
-  if ('latest' in params) {
-    const assistants = readGeminiAssistantTurns();
-    const last = assistants.at(-1);
-    if (!last)
-      return ctx.fail('selector-missing', 'The Gemini conversation shows no assistant turns.');
-    turn = last;
-    turnKey = readAssistantTurnKey(last, assistants.length - 1);
-  } else {
-    const found = findAssistantTurnByKey(params.assistantTurnKey);
-    if (!found)
-      return ctx.fail('selector-missing', 'The requested Gemini reply is not on the page.');
-    turn = found.element;
-    turnKey = found.turnKey;
+  const findRequestedTurn = (): { element: HTMLElement; turnKey: string } | null => {
+    if ('latest' in params) {
+      const assistants = readGeminiAssistantTurns();
+      const last = assistants.at(-1);
+      if (!last) return null;
+      return { element: last, turnKey: readAssistantTurnKey(last, assistants.length - 1) };
+    }
+    return findAssistantTurnByKey(params.assistantTurnKey);
+  };
+
+  let matched = findRequestedTurn();
+  if (!matched && readGeminiConversationId() !== null) {
+    matched = await ctx.waitFor(() => findRequestedTurn(), {
+      timeoutMs: budgetRemaining(ctx, TURN_HYDRATE_TIMEOUT_MS),
+    });
   }
+  if (!matched) {
+    return ctx.fail(
+      'selector-missing',
+      'latest' in params
+        ? 'The Gemini conversation shows no assistant turns.'
+        : 'The requested Gemini reply is not on the page.',
+    );
+  }
+  const { element: turn, turnKey } = matched;
 
   if (hasGeminiStopControl()) {
     ctx.fail('unverified', 'The Gemini reply is still being written.', {

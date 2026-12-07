@@ -6,13 +6,15 @@
  */
 import type { ConversationReadyParams, ConversationReadyResult } from '@/features/bridge/protocol';
 
-import { isRendered, queryAll } from '../../shared/domUtils';
+import { isVisuallyVisible, queryAll } from '../../shared/domUtils';
 import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
 import {
   findGeminiComposerField,
   findGeminiModeButtons,
+  findGeminiSidebarOpenToggle,
   hasGeminiLoginControl,
+  isButtonClickable,
   readGeminiConversationId,
   readGeminiMode,
 } from '../pageReaders';
@@ -23,10 +25,10 @@ const TEMP_CHAT_TIMEOUT_MS = 5_000;
 
 function findTempChatButton(): HTMLButtonElement | null {
   for (const btn of queryAll<HTMLButtonElement>(document, 'temp-chat-button button')) {
-    if (isRendered(btn)) return btn;
+    if (isVisuallyVisible(btn)) return btn;
   }
   for (const btn of queryAll<HTMLButtonElement>(document, 'button')) {
-    if (!isRendered(btn)) continue;
+    if (!isVisuallyVisible(btn)) continue;
     const label = btn.getAttribute('aria-label') ?? '';
     if (/临时对话|temporary\s*chat/i.test(label)) return btn;
   }
@@ -74,7 +76,25 @@ export async function runGeminiConversationReady(
 
   let tempChatActivated = false;
   if (params.tempChat) {
-    const tempBtn = findTempChatButton();
+    let tempBtn = findTempChatButton();
+    if (!tempBtn) {
+      let sidebarClicked = false;
+      tempBtn = await ctx.waitFor(
+        () => {
+          const btn = findTempChatButton();
+          if (btn) return btn;
+          if (!sidebarClicked) {
+            const toggle = findGeminiSidebarOpenToggle();
+            if (toggle && isButtonClickable(toggle)) {
+              sidebarClicked = true;
+              ctx.click(toggle);
+            }
+          }
+          return null;
+        },
+        { timeoutMs: budgetRemaining(ctx, TEMP_CHAT_TIMEOUT_MS) },
+      );
+    }
     if (!tempBtn) {
       return ctx.fail('mode-unavailable', 'The Temporary Chat button was not found on Gemini.');
     }

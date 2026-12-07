@@ -167,4 +167,202 @@ describe('Gemini bridge ops: conversation.ready, model, tools, projects', () => 
     });
     expect(location.pathname).toBe(`/notebook/${nb2}`);
   });
+
+  it('conversation.ready expands collapsed sidebar for tempChat and project.list hydrates/returns empty cleanly', async () => {
+    const page = mountGeminiPage({ includeTempChat: false, notebooks: [] });
+    const sidebarToggle = document.createElement('button');
+    sidebarToggle.setAttribute('aria-label', '打开边栏');
+    sidebarToggle.setAttribute('aria-expanded', 'false');
+    let tempActivated = false;
+    const nbAsync = '22222222-3333-4444-5555-666666666666';
+    sidebarToggle.addEventListener('click', () => {
+      sidebarToggle.setAttribute('aria-expanded', 'true');
+      const tempBtn = document.createElement('button');
+      tempBtn.setAttribute('aria-label', '开启临时对话');
+      tempBtn.addEventListener('click', () => {
+        tempActivated = true;
+        tempBtn.setAttribute('aria-pressed', 'true');
+      });
+      document.body.appendChild(tempBtn);
+
+      const expandNb = document.createElement('button');
+      expandNb.setAttribute('aria-label', '展开/收起“笔记本”');
+      expandNb.setAttribute('aria-expanded', 'false');
+      expandNb.addEventListener('click', () => {
+        expandNb.setAttribute('aria-expanded', 'true');
+        const link = document.createElement('a');
+        link.href = `/notebook/${nbAsync}`;
+        link.textContent = 'Hydrated Notebook';
+        document.querySelector('project-sidenav-list')!.appendChild(link);
+      });
+      document.body.appendChild(expandNb);
+    });
+    document.body.appendChild(sidebarToggle);
+
+    bridge = createGeminiHarness();
+    bridge.start('conversation.ready', { ensureMode: 'chat', tempChat: true });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { loggedIn: true, evidence: { tempChat: true } },
+    });
+    expect(tempActivated).toBe(true);
+
+    // project.list expands collapsed notebook section and returns hydrated notebooks
+    bridge.start('project.list', { site: 'gemini' });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { projects: [{ projectId: nbAsync, name: 'Hydrated Notebook' }] },
+    });
+
+    // When no notebooks ever appear, project.list returns [] cleanly after timeout
+    page.historyEl.ownerDocument.querySelector('project-sidenav-list')!.innerHTML = '';
+    bridge.start('project.list', { site: 'gemini' });
+    await vi.advanceTimersByTimeAsync(6_500);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { projects: [] },
+    });
+  });
+
+  it('model.select handles SSR re-click, 0x0 closed submenu + gv-pm-panel exclusion, and 思考等级 submenu', async () => {
+    const page = mountGeminiPage({ activeModel: '4 Carbon' });
+    vi.spyOn(document.documentElement, 'getBoundingClientRect').mockReturnValue({
+      width: 1280,
+      height: 720,
+      top: 0,
+      left: 0,
+      right: 1280,
+      bottom: 720,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    const sizedRect = (): DOMRect =>
+      ({
+        width: 180,
+        height: 36,
+        top: 0,
+        left: 0,
+        right: 180,
+        bottom: 36,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const zeroRect = (): DOMRect =>
+      ({
+        width: 0,
+        height: 0,
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    // Voyager UI menu that must be ignored
+    const voyagerMenu = document.createElement('div');
+    voyagerMenu.id = 'gv-pm-panel';
+    voyagerMenu.innerHTML = `<div role="menu"><div role="menuitemradio" data-test-id="bard-mode-option-fake">Fake</div></div>`;
+    voyagerMenu.getBoundingClientRect = sizedRect;
+    voyagerMenu.querySelector('[role="menu"]')!.getBoundingClientRect = sizedRect;
+    voyagerMenu.querySelector('[role="menuitemradio"]')!.getBoundingClientRect = sizedRect;
+    document.body.appendChild(voyagerMenu);
+
+    // Replace trigger with one that ignores first click (SSR hydration) and renders submenu-based 思考等级
+    const freshTrigger = page.modelTrigger.cloneNode(true) as HTMLButtonElement;
+    page.modelTrigger.replaceWith(freshTrigger);
+    freshTrigger.getBoundingClientRect = sizedRect;
+    let triggerClicks = 0;
+    let selectedThinking = '高 超级详尽';
+    freshTrigger.addEventListener('click', () => {
+      triggerClicks += 1;
+      if (triggerClicks === 1) return; // Simulate SSR pre-hydration missed click
+      freshTrigger.setAttribute('aria-expanded', 'true');
+      page.overlay.innerHTML = '';
+      const menu = document.createElement('gem-popover-menu');
+      menu.setAttribute('role', 'menu');
+      menu.getBoundingClientRect = sizedRect;
+
+      const modelOpt = document.createElement('gem-menu-item');
+      modelOpt.setAttribute('role', 'menuitemradio');
+      modelOpt.setAttribute('data-test-id', 'bard-mode-option-4-hydrogen');
+      modelOpt.setAttribute('aria-checked', 'false');
+      modelOpt.textContent = '4 Hydrogen';
+      modelOpt.getBoundingClientRect = sizedRect;
+      modelOpt.addEventListener('click', () => {
+        modelOpt.setAttribute('aria-checked', 'true');
+        freshTrigger.textContent = '4 Hydrogen';
+      });
+      menu.appendChild(modelOpt);
+
+      // Closed 0x0 thinking submenu in DOM before opening 思考等级
+      const closedSubmenu = document.createElement('gem-menu');
+      closedSubmenu.setAttribute('role', 'menu');
+      closedSubmenu.getBoundingClientRect = zeroRect;
+      const hiddenRadio = document.createElement('gem-menu-item');
+      hiddenRadio.setAttribute('role', 'menuitemradio');
+      hiddenRadio.textContent = '低 快速、高效';
+      hiddenRadio.getBoundingClientRect = zeroRect;
+      closedSubmenu.appendChild(hiddenRadio);
+      menu.appendChild(closedSubmenu);
+
+      // Submenu trigger: 思考等级
+      const subTrigger = document.createElement('gem-menu-item');
+      subTrigger.setAttribute('role', 'menuitem');
+      subTrigger.getBoundingClientRect = sizedRect;
+      const subBtn = document.createElement('button');
+      subBtn.textContent = '思考等级';
+      subBtn.getBoundingClientRect = sizedRect;
+      subBtn.addEventListener('click', () => {
+        const subPane = document.createElement('gem-menu');
+        subPane.setAttribute('role', 'menu');
+        subPane.getBoundingClientRect = sizedRect;
+        for (const label of ['低 快速、高效', '中 深度适中', '高 超级详尽']) {
+          const item = document.createElement('gem-menu-item');
+          item.setAttribute('role', 'menuitemradio');
+          item.setAttribute('aria-checked', String(label === selectedThinking));
+          item.textContent = label;
+          item.getBoundingClientRect = sizedRect;
+          item.addEventListener('click', () => {
+            selectedThinking = label;
+            for (const sib of subPane.querySelectorAll('gem-menu-item')) {
+              sib.setAttribute('aria-checked', String(sib === item));
+            }
+          });
+          subPane.appendChild(item);
+        }
+        page.overlay.appendChild(subPane);
+      });
+      subTrigger.appendChild(subBtn);
+      menu.appendChild(subTrigger);
+
+      page.overlay.appendChild(menu);
+    });
+
+    bridge = createGeminiHarness();
+    bridge.start('model.select', {
+      target: { mode: 'chat', model: '4 Hydrogen', thinking: 'low' },
+    });
+    await vi.advanceTimersByTimeAsync(3_000);
+
+    expect(triggerClicks).toBeGreaterThanOrEqual(2);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        changed: true,
+        observed: {
+          modelId: 'bard-mode-option-4-hydrogen',
+          modelLabel: '4 Hydrogen',
+          effortIndex: 0,
+          effortMax: 2,
+        },
+      },
+    });
+    expect(selectedThinking).toBe('低 快速、高效');
+  });
 });

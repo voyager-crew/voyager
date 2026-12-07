@@ -5,7 +5,13 @@ import { readComposer } from '@/core/services/composer';
 import { isEditable } from '@/core/services/composer/find';
 import { NOTEBOOK_ID_PATTERN } from '@/features/bridge/protocol';
 
-import { isRendered, normalizeForCompare, queryAll } from '../shared/domUtils';
+import {
+  isRendered,
+  isVisuallyVisible,
+  isVoyagerUiElement,
+  normalizeForCompare,
+  queryAll,
+} from '../shared/domUtils';
 import { buttonLabelText, isButtonClickable } from '../shared/siteHelpers';
 
 const PROJECT_PATH_RE = /\/project\/([A-Za-z0-9_-]{1,128})/i;
@@ -92,22 +98,44 @@ export function readFlowDraft(field: HTMLElement): string {
 }
 
 export function findFlowSettingsTrigger(): HTMLButtonElement | null {
-  const explicit = queryAll<HTMLButtonElement>(
-    document,
-    'button[aria-label="设置触发器"], button[aria-label*="settings" i], button[aria-label*="设置"]',
-  ).find(isRendered);
-  if (explicit) return explicit;
+  const isFlowBtn = (btn: Element): btn is HTMLButtonElement =>
+    btn instanceof HTMLButtonElement && isVisuallyVisible(btn) && !isVoyagerUiElement(btn);
+
+  for (const selector of [
+    'button[aria-label="设置触发器"]',
+    'button[aria-label*="settings trigger" i]',
+  ]) {
+    const match = queryAll<HTMLButtonElement>(document, selector).find(isFlowBtn);
+    if (match) return match;
+  }
+
   const field = findFlowComposerField();
   const root = field ? flowComposerRootOf(field) : document;
+  const modelOrCropRe = /nano\s*banana|omni|veo|crop_16_9|crop_9_16/i;
+  for (const scope of root === document ? [document] : [root, document]) {
+    const match = queryAll<HTMLButtonElement>(scope, 'button').find(
+      (btn) =>
+        isFlowBtn(btn) &&
+        (modelOrCropRe.test(normalizeForCompare(btn.textContent ?? '')) ||
+          modelOrCropRe.test(buttonLabelText(btn))),
+    );
+    if (match) return match;
+  }
+
+  const fallback = queryAll<HTMLButtonElement>(
+    document,
+    'button[aria-label*="settings" i], button[aria-label*="设置"]',
+  ).find(isFlowBtn);
+  if (fallback) return fallback;
+
   return (
     queryAll<HTMLButtonElement>(root, 'button').find((btn) => {
-      if (!isRendered(btn)) return false;
+      if (!isFlowBtn(btn)) return false;
       const icon = btn.querySelector('mat-icon');
       const iconText = normalizeForCompare(
         (icon?.getAttribute('fonticon') ?? icon?.textContent ?? '').toLowerCase(),
       );
-      if (iconText === 'tune' || iconText === 'settings') return true;
-      return /nano\s*banana|omni|veo/i.test(buttonLabelText(btn));
+      return iconText === 'tune' || iconText === 'settings';
     }) ?? null
   );
 }

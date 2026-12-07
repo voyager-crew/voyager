@@ -5,11 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDocNonce } from '../../chatgptLocalBridge/docIdentity';
 import { timerDefer } from '../../chatgptLocalBridge/wake';
 import { createBlobChunkReader, createBlobWriter } from '../shared/blobRelay';
+import { isVisuallyVisible, isVoyagerUiElement } from '../shared/domUtils';
 import {
   DETACH_GRACE_MS,
   createGoogleAiBridgeRuntime,
   type SiteBridgeConfig,
 } from '../shared/runtime';
+import { buttonLabelText, cleanTextWithoutIcons, visibleOptionText } from '../shared/siteHelpers';
 
 function makeConfig(overrides: Partial<SiteBridgeConfig['handlers']> = {}): SiteBridgeConfig {
   return {
@@ -264,5 +266,59 @@ describe('googleAiLocalBridge shared runtime', () => {
       ok: true,
       blobId: 'b-out',
     });
+  });
+
+  it('domUtils and siteHelpers filter Voyager UI, 0x0 rects in active layout, and icon ligatures', () => {
+    document.body.innerHTML = `
+      <div id="gv-pm-panel"><button class="gv-btn">Voyager Panel</button></div>
+      <div data-gv-panel="true"><span class="gv-pm-row">Row</span></div>
+      <div id="real-host">
+        <button id="zero-rect">Hidden</button>
+        <button id="sized-rect" aria-label="图片"><mat-icon>image</mat-icon>图片</button>
+        <button id="dropdown-btn"><mat-icon>crop_16_9</mat-icon><span>16:9</span><mat-icon>arrow_drop_down</mat-icon></button>
+        <button id="nano-btn"><span>🍌 Nano Banana 2.1 </span><gem-icon>arrow_drop_down</gem-icon></button>
+      </div>
+    `;
+
+    expect(isVoyagerUiElement(document.querySelector('.gv-btn')!)).toBe(true);
+    expect(isVoyagerUiElement(document.querySelector('.gv-pm-row')!)).toBe(true);
+    expect(isVoyagerUiElement(document.querySelector('#sized-rect')!)).toBe(false);
+
+    const zeroBtn = document.querySelector('#zero-rect')!;
+    const sizedBtn = document.querySelector('#sized-rect')!;
+    // jsdom 0x0 documentElement keeps isVisuallyVisible permissive
+    expect(isVisuallyVisible(zeroBtn)).toBe(true);
+
+    // Active browser layout enforces non-zero bounding rect
+    vi.spyOn(document.documentElement, 'getBoundingClientRect').mockReturnValue({
+      width: 1280,
+      height: 720,
+      top: 0,
+      left: 0,
+      right: 1280,
+      bottom: 720,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    vi.spyOn(sizedBtn, 'getBoundingClientRect').mockReturnValue({
+      width: 80,
+      height: 32,
+      top: 0,
+      left: 0,
+      right: 80,
+      bottom: 32,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    expect(isVisuallyVisible(zeroBtn)).toBe(false);
+    expect(isVisuallyVisible(sizedBtn)).toBe(true);
+
+    expect(cleanTextWithoutIcons(sizedBtn)).toBe('图片');
+    expect(buttonLabelText(sizedBtn)).toBe('图片');
+    expect(visibleOptionText(sizedBtn)).toBe('图片');
+    expect(cleanTextWithoutIcons(document.querySelector('#dropdown-btn')!)).toBe('16:9');
+    expect(cleanTextWithoutIcons(document.querySelector('#nano-btn')!)).toBe('🍌 Nano Banana 2.1');
   });
 });

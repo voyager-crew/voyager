@@ -108,11 +108,13 @@ export async function runFlowMusicComposerSend(
     throw error;
   }
 
+  ctx.allowRoute('/session');
   ctx.click(sendBtn);
   ctx.endPageEvents();
 
   const confirmed = await ctx.waitFor(
     () => {
+      if (readFlowMusicConversationId()) ctx.allowRoute(location.pathname);
       const users = readFlowMusicUserTurns();
       const hasNewUser = users.length > baselineUsers;
       const started =

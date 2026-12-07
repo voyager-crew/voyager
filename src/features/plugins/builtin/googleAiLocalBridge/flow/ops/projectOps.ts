@@ -14,6 +14,7 @@ import {
 import { isRendered, normalizeForCompare, queryAll } from '../../shared/domUtils';
 import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
+import { cleanTextWithoutIcons } from '../../shared/siteHelpers';
 import {
   findFlowComposerField,
   findFlowNewProjectButton,
@@ -23,6 +24,7 @@ import {
 import { dismissFlowChangelogIfPresent } from './conversationReady';
 
 const PROJECT_LINK_SELECTOR = 'flow-projects-grid a[href^="/project/"], a[href*="/project/"]';
+const PROJECT_LIST_TIMEOUT_MS = 6_000;
 const OPEN_TIMEOUT_MS = 15_000;
 
 function extractUuid(href: string | null): string | null {
@@ -33,25 +35,49 @@ function extractUuid(href: string | null): string | null {
   return match && NOTEBOOK_ID_PATTERN.test(match[1]) ? match[1] : null;
 }
 
+function cleanElementTextExcludingButtons(el: Element): string {
+  const clone = el.cloneNode(true) as Element;
+  for (const btn of clone.querySelectorAll('button, [role="button"]')) {
+    btn.remove();
+  }
+  return cleanTextWithoutIcons(clone);
+}
+
 function readFlowProjectLinks(): { projectId: string; name: string; link: HTMLAnchorElement }[] {
   const byId = new Map<string, { projectId: string; name: string; link: HTMLAnchorElement }>();
   for (const anchor of queryAll<HTMLAnchorElement>(document, PROJECT_LINK_SELECTOR)) {
     const projectId = extractUuid(anchor.getAttribute('href'));
     if (!projectId || byId.has(projectId)) continue;
-    const raw = normalizeForCompare(
-      anchor.textContent || anchor.getAttribute('aria-label') || anchor.getAttribute('title') || '',
-    );
+    const direct =
+      cleanTextWithoutIcons(anchor) ||
+      normalizeForCompare(anchor.getAttribute('aria-label') || anchor.getAttribute('title') || '');
+    const parent = anchor.parentElement;
+    const fromParent =
+      !direct && parent && parent.querySelectorAll('a[href*="/project/"]').length === 1
+        ? cleanElementTextExcludingButtons(parent)
+        : '';
     byId.set(projectId, {
       projectId,
-      name: raw || `Flow Project ${projectId.slice(0, 8)}`,
+      name: direct || fromParent || `Flow Project ${projectId.slice(0, 8)}`,
       link: anchor,
     });
   }
   return [...byId.values()];
 }
 
-export async function runFlowProjectList(): Promise<ProjectListResult> {
-  const projects: ProjectSummary[] = readFlowProjectLinks().map(({ projectId, name }) => ({
+export async function runFlowProjectList({ ctx }: SiteOpContext): Promise<ProjectListResult> {
+  let entries = readFlowProjectLinks();
+  if (entries.length === 0) {
+    const hydrated = await ctx.waitFor(
+      () => {
+        const found = readFlowProjectLinks();
+        return found.length > 0 ? found : null;
+      },
+      { timeoutMs: budgetRemaining(ctx, PROJECT_LIST_TIMEOUT_MS) },
+    );
+    if (hydrated) entries = hydrated;
+  }
+  const projects: ProjectSummary[] = entries.map(({ projectId, name }) => ({
     projectId,
     name,
   }));

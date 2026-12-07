@@ -16,7 +16,14 @@ import { isEditable } from '@/core/services/composer/find';
 import type { ChatMode } from '@/features/bridge/protocol';
 import { generatedImageOwner } from '@/pages/content/watermarkRemover/generatedImageOwner';
 
-import { isEnabledButton, isRendered, normalizeForCompare, queryAll } from '../shared/domUtils';
+import {
+  isEnabledButton,
+  isRendered,
+  isVisuallyVisible,
+  isVoyagerUiElement,
+  normalizeForCompare,
+  queryAll,
+} from '../shared/domUtils';
 
 const CONVERSATION_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const APP_IGNORED_SEGMENTS = new Set(['download', 'new']);
@@ -315,6 +322,20 @@ export function isButtonClickable(btn: HTMLElement | null): btn is HTMLElement {
   return Boolean(btn && isRendered(btn) && isEnabledButton(btn));
 }
 
+const SIDEBAR_OPEN_SELECTOR = [
+  'button[aria-label="打开边栏"]',
+  'button[aria-label*="Open menu" i]',
+  'button[aria-label*="Expand" i]',
+].join(', ');
+
+export function findGeminiSidebarOpenToggle(): HTMLButtonElement | null {
+  return (
+    queryAll<HTMLButtonElement>(document, SIDEBAR_OPEN_SELECTOR).find(
+      (btn) => isVisuallyVisible(btn) && btn.getAttribute('aria-expanded') !== 'true',
+    ) ?? null
+  );
+}
+
 export function findGeminiOverlayMenuItems(itemSelector: string): HTMLElement[] {
   const view = getGeminiSelectorView();
   const containerSelector = [
@@ -325,9 +346,9 @@ export function findGeminiOverlayMenuItems(itemSelector: string): HTMLElement[] 
   const results: HTMLElement[] = [];
   const seen = new Set<HTMLElement>();
   for (const container of queryAll<HTMLElement>(document, containerSelector)) {
-    if (!isRendered(container)) continue;
+    if (!isVisuallyVisible(container) || isVoyagerUiElement(container)) continue;
     for (const item of queryAll<HTMLElement>(container, itemSelector)) {
-      if (isRendered(item) && !seen.has(item)) {
+      if (isVisuallyVisible(item) && !isVoyagerUiElement(item) && !seen.has(item)) {
         seen.add(item);
         results.push(item);
       }

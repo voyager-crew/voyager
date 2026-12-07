@@ -275,4 +275,82 @@ describe('Gemini bridge ops: composer, turns, and files.download', () => {
       },
     });
   });
+
+  it('composer.send matches live user-query with visually-hidden "你说 " prefix and .query-text', async () => {
+    const page = mountGeminiPage({ route: '/app' });
+    page.setSendHandler(() => {
+      const promptText = (page.editor.textContent ?? '').trim();
+      page.editor.textContent = '';
+      page.editor.classList.add('ql-blank');
+      page.sendBtn.disabled = true;
+      setTimeout(() => {
+        history.pushState({}, '', '/app/conv-prefix-1');
+        const container = document.createElement('div');
+        container.className = 'conversation-container';
+        container.id = 'turn-prefix';
+        const uq = document.createElement('user-query');
+        uq.innerHTML = `<span class="cdk-visually-hidden">你说 </span><div class="query-text"><p class="query-text-line">${promptText}</p></div>`;
+        container.appendChild(uq);
+        page.historyEl.appendChild(container);
+      }, 20);
+    });
+    bridge = createGeminiHarness();
+    bridge.start('composer.send', { text: '只用一句话回答：1+1等于几？' });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toEqual({
+      ok: true,
+      data: {
+        conversationId: 'conv-prefix-1',
+        url: expect.any(String),
+        userTurnKey: 'turn-prefix:user',
+      },
+    });
+
+    // Also handles fallback when .query-text is absent and "你说 " is prepended directly
+    page.setSendHandler(() => {
+      const promptText = (page.editor.textContent ?? '').trim();
+      page.editor.textContent = '';
+      page.editor.classList.add('ql-blank');
+      page.sendBtn.disabled = true;
+      setTimeout(() => {
+        page.appendTurn({ id: 'turn-prefix-2', userText: `你说 ${promptText}` });
+      }, 20);
+    });
+    bridge.start('composer.send', {
+      text: 'Second prompt',
+      expect: { conversationId: 'conv-prefix-1' },
+    });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { conversationId: 'conv-prefix-1', userTurnKey: 'turn-prefix-2:user' },
+    });
+  });
+
+  it('turns.read waits for asynchronous Angular turn hydration on existing conversation URLs', async () => {
+    const page = mountGeminiPage({ route: '/app/conv-async-read' });
+    bridge = createGeminiHarness();
+
+    bridge.start('turns.read', { conversationId: 'conv-async-read', latest: true });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(bridge.outcome()).toBeUndefined();
+
+    setTimeout(() => {
+      page.appendTurn({
+        id: 'r-async',
+        userText: 'Explain hydration',
+        assistantText: 'Hydrated reply content.',
+        actions: true,
+      });
+    }, 800);
+
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        turnKey: 'r-async:assistant',
+        markdown: 'Hydrated reply content.',
+      },
+    });
+  });
 });

@@ -11,18 +11,25 @@ import type {
   ModelSelectResult,
 } from '@/features/bridge/protocol';
 
-import { isRendered, normalizeForCompare, pressEscape, queryAll } from '../../shared/domUtils';
+import {
+  isRendered,
+  isVisuallyVisible,
+  isVoyagerUiElement,
+  normalizeForCompare,
+  pressEscape,
+  queryAll,
+} from '../../shared/domUtils';
 import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
-import { buttonLabelText } from '../../shared/siteHelpers';
+import { cleanTextWithoutIcons, visibleOptionText } from '../../shared/siteHelpers';
 import { findFlowAgentToggle, findFlowSettingsTrigger, isFlowAgentActive } from '../pageReaders';
 
 const MENU_TIMEOUT_MS = 5_000;
 
 const THINKING_PATTERNS: readonly { index: number; pattern: RegExp }[] = [
-  { index: 0, pattern: /^(?:低|low)$/i },
-  { index: 1, pattern: /^(?:中|medium)$/i },
-  { index: 2, pattern: /^(?:高|high)$/i },
+  { index: 0, pattern: /^(?:低|low)(?:\s|$)/i },
+  { index: 1, pattern: /^(?:中|medium)(?:\s|$)/i },
+  { index: 2, pattern: /^(?:高|high)(?:\s|$)/i },
 ];
 
 const MODEL_ALIASES: Readonly<Record<string, string>> = {
@@ -33,11 +40,19 @@ const MODEL_ALIASES: Readonly<Record<string, string>> = {
 };
 
 function findSettingsSurface(): HTMLElement | null {
-  for (const el of queryAll<HTMLElement>(
-    document,
-    '[role="menu"], [role="dialog"], [role="listbox"], .flow-settings-popover',
-  )) {
-    if (isRendered(el)) return el;
+  const selectors = [
+    '.cdk-overlay-container [role="menu"]',
+    '.cdk-overlay-container [role="dialog"]',
+    '.cdk-overlay-container .cdk-overlay-pane',
+    '[role="menu"]',
+    '[role="dialog"]',
+    '[role="listbox"]',
+    '.flow-settings-popover',
+  ];
+  for (const selector of selectors) {
+    for (const el of queryAll<HTMLElement>(document, selector)) {
+      if (isVisuallyVisible(el) && !isVoyagerUiElement(el)) return el;
+    }
   }
   return null;
 }
@@ -45,8 +60,20 @@ function findSettingsSurface(): HTMLElement | null {
 function surfaceOptions(surface: HTMLElement): HTMLElement[] {
   return queryAll<HTMLElement>(
     surface,
-    '[role="menuitemradio"], [role="menuitem"], [role="option"], [role="tab"], button',
-  ).filter(isRendered);
+    '[role="menuitemradio"], [role="menuitem"], [role="option"], [role="radio"], [role="tab"], button',
+  ).filter((el) => isVisuallyVisible(el) && !isVoyagerUiElement(el));
+}
+
+function isDropdownTrigger(el: HTMLElement): boolean {
+  if (el.hasAttribute('aria-haspopup') || el.hasAttribute('aria-expanded')) return true;
+  const raw = normalizeForCompare(el.textContent ?? '').toLowerCase();
+  if (raw.includes('arrow_drop_down') || raw.includes('expand_more')) return true;
+  const role = el.getAttribute('role');
+  if (role === 'menuitemradio' || role === 'radio' || role === 'option' || role === 'tab') {
+    return false;
+  }
+  const aria = (el.getAttribute('aria-label') ?? '').toLowerCase();
+  return /选择模型|model|宽高比|aspect/.test(aria);
 }
 
 function isOptionSelected(el: HTMLElement): boolean {
@@ -64,7 +91,91 @@ function matchOption(
   surface: HTMLElement,
   predicate: (label: string, el: HTMLElement) => boolean,
 ): HTMLElement | null {
-  return surfaceOptions(surface).find((el) => predicate(buttonLabelText(el), el)) ?? null;
+  return (
+    surfaceOptions(surface).find(
+      (el) => !isDropdownTrigger(el) && predicate(visibleOptionText(el), el),
+    ) ?? null
+  );
+}
+
+function modelMatchesQuery(label: string, el: HTMLElement, normalizedQuery: string): boolean {
+  const lower = label.toLowerCase();
+  const id = (
+    el.getAttribute('data-model-id') ??
+    el.getAttribute('data-test-id') ??
+    ''
+  ).toLowerCase();
+  return (
+    lower === normalizedQuery || lower.includes(normalizedQuery) || id.includes(normalizedQuery)
+  );
+}
+
+function findModelDropdownButton(surface: HTMLElement): HTMLElement | null {
+  const byAria = queryAll<HTMLElement>(
+    surface,
+    'button[aria-label*="选择模型"], button[aria-label*="model" i]',
+  ).find((el) => isVisuallyVisible(el) && !isVoyagerUiElement(el));
+  if (byAria) return byAria;
+  return (
+    surfaceOptions(surface).find(
+      (el) =>
+        el.tagName.toLowerCase() === 'button' &&
+        /nano\s*banana|omni|veo/i.test(visibleOptionText(el)),
+    ) ?? null
+  );
+}
+
+function findAspectRatioDropdownButton(surface: HTMLElement): HTMLElement | null {
+  const byAria = queryAll<HTMLElement>(
+    surface,
+    'button[aria-label*="宽高比"], button[aria-label*="aspect" i]',
+  ).find((el) => isVisuallyVisible(el) && !isVoyagerUiElement(el));
+  if (byAria) return byAria;
+  return (
+    surfaceOptions(surface).find(
+      (el) => isDropdownTrigger(el) && /\d+:\d+/.test(visibleOptionText(el)),
+    ) ?? null
+  );
+}
+
+async function selectFromNestedOverlay(
+  ctx: SiteOpContext['ctx'],
+  surface: HTMLElement,
+  dropdownBtn: HTMLElement,
+  predicate: (label: string, el: HTMLElement) => boolean,
+): Promise<HTMLElement | null> {
+  ctx.click(dropdownBtn);
+  const overlayScope = document.querySelector('.cdk-overlay-container') ?? document;
+  const findNested = (): HTMLElement | null => {
+    const candidates = queryAll<HTMLElement>(
+      overlayScope,
+      '[role="menuitemradio"], [role="menuitem"], [role="option"], [role="radio"], button',
+    ).filter(
+      (el) =>
+        isVisuallyVisible(el) &&
+        !isVoyagerUiElement(el) &&
+        el !== dropdownBtn &&
+        !isDropdownTrigger(el),
+    );
+    const outside = candidates.filter((el) => !surface.contains(el));
+    return (
+      outside.find((el) => predicate(visibleOptionText(el), el)) ??
+      candidates.find((el) => predicate(visibleOptionText(el), el)) ??
+      null
+    );
+  };
+  const nestedOpt = await ctx.waitFor(findNested, {
+    timeoutMs: budgetRemaining(ctx, MENU_TIMEOUT_MS),
+  });
+  if (!nestedOpt) return null;
+  if (!isOptionSelected(nestedOpt)) {
+    ctx.click(nestedOpt);
+    await ctx.waitFor(
+      () => (!isVisuallyVisible(nestedOpt) || isOptionSelected(nestedOpt) ? true : null),
+      { timeoutMs: budgetRemaining(ctx, MENU_TIMEOUT_MS) },
+    );
+  }
+  return nestedOpt;
 }
 
 async function ensureSettingsOpen(
@@ -112,7 +223,7 @@ export async function runFlowModelInspect(): Promise<ModelInspectResult> {
   const trigger = findFlowSettingsTrigger();
   const agent = findFlowAgentToggle();
   return {
-    triggerText: trigger ? normalizeForCompare(trigger.textContent ?? '') : '',
+    triggerText: trigger ? cleanTextWithoutIcons(trigger) : '',
     triggerEffortAttr: agent ? (isFlowAgentActive(agent) ? 'agent:on' : 'agent:off') : null,
     triggerExpanded: trigger?.getAttribute('aria-expanded') === 'true',
     mode: 'chat',
@@ -145,9 +256,9 @@ export async function runFlowModelSelect(
   const surface = await ensureSettingsOpen(ctx, trigger);
 
   const rawModel = 'preset' in params.target ? params.target.preset : params.target.model;
-  const previousLabel = normalizeForCompare(trigger.textContent ?? '');
+  const previousLabel = cleanTextWithoutIcons(trigger) || visibleOptionText(trigger);
   const thinkingOptions = surfaceOptions(surface).filter((el) =>
-    THINKING_PATTERNS.some(({ pattern }) => pattern.test(buttonLabelText(el))),
+    THINKING_PATTERNS.some(({ pattern }) => pattern.test(visibleOptionText(el))),
   );
   const prevThinkingIdx = thinkingOptions.findIndex(isOptionSelected);
   const previous = {
@@ -181,7 +292,7 @@ export async function runFlowModelSelect(
   const normalizedQuery = (
     MODEL_ALIASES[rawModel.trim().toLowerCase()] ?? rawModel.trim()
   ).toLowerCase();
-  const modelOpt = isCurrent
+  let modelOpt: HTMLElement | null = isCurrent
     ? matchOption(
         surface,
         (label, el) =>
@@ -189,32 +300,51 @@ export async function runFlowModelSelect(
           (Boolean(el.getAttribute('data-model-id') || el.getAttribute('data-test-id')) ||
             /nano\s*banana|omni|veo/i.test(label)),
       )
-    : matchOption(surface, (label, el) => {
-        const lower = label.toLowerCase();
-        const id = (
-          el.getAttribute('data-model-id') ??
-          el.getAttribute('data-test-id') ??
-          ''
-        ).toLowerCase();
-        return (
-          lower === normalizedQuery ||
-          lower.includes(normalizedQuery) ||
-          id.includes(normalizedQuery)
+    : matchOption(surface, (label, el) => modelMatchesQuery(label, el, normalizedQuery));
+
+  let chosenModelLabel = (modelOpt ? visibleOptionText(modelOpt) : '') || previousLabel;
+  if (!isCurrent && modelOpt) {
+    if (clickOptionIfUnselected(ctx, modelOpt)) changed = true;
+  } else {
+    const dropdownBtn = findModelDropdownButton(surface);
+    if (isCurrent) {
+      if (dropdownBtn) chosenModelLabel = visibleOptionText(dropdownBtn) || chosenModelLabel;
+    } else if (dropdownBtn) {
+      const btnLabel = visibleOptionText(dropdownBtn);
+      if (btnLabel.toLowerCase().includes(normalizedQuery)) {
+        modelOpt = dropdownBtn;
+        chosenModelLabel = btnLabel;
+      } else {
+        const nestedOpt = await selectFromNestedOverlay(ctx, surface, dropdownBtn, (label, el) =>
+          modelMatchesQuery(label, el, normalizedQuery),
         );
-      });
-  if (!isCurrent && !modelOpt) {
-    await closeSettings(ctx, trigger);
-    return ctx.fail(
-      'model-not-found',
-      `Model "${rawModel}" was not found in Google Flow settings.`,
-      {
-        model: rawModel,
-        available: surfaceOptions(surface).map(buttonLabelText),
-      },
-    );
+        if (!nestedOpt) {
+          await closeSettings(ctx, trigger);
+          return ctx.fail(
+            'model-not-found',
+            `Model "${rawModel}" was not found in Google Flow settings.`,
+            {
+              model: rawModel,
+              available: surfaceOptions(surface).map(visibleOptionText),
+            },
+          );
+        }
+        modelOpt = nestedOpt;
+        chosenModelLabel = visibleOptionText(nestedOpt) || visibleOptionText(dropdownBtn);
+        changed = true;
+      }
+    } else {
+      await closeSettings(ctx, trigger);
+      return ctx.fail(
+        'model-not-found',
+        `Model "${rawModel}" was not found in Google Flow settings.`,
+        {
+          model: rawModel,
+          available: surfaceOptions(surface).map(visibleOptionText),
+        },
+      );
+    }
   }
-  const chosenModelLabel = (modelOpt ? buttonLabelText(modelOpt) : '') || previousLabel;
-  if (!isCurrent && modelOpt && clickOptionIfUnselected(ctx, modelOpt)) changed = true;
 
   const thinkingQuery =
     'preset' in params.target
@@ -233,11 +363,11 @@ export async function runFlowModelSelect(
       );
     }
     const currentThinking = surfaceOptions(surface).filter((el) =>
-      THINKING_PATTERNS.some(({ pattern }) => pattern.test(buttonLabelText(el))),
+      THINKING_PATTERNS.some(({ pattern }) => pattern.test(visibleOptionText(el))),
     );
     const targetThinking =
       currentThinking.find((el) =>
-        THINKING_PATTERNS[desiredIdx]?.pattern.test(buttonLabelText(el)),
+        THINKING_PATTERNS[desiredIdx]?.pattern.test(visibleOptionText(el)),
       ) ?? currentThinking[desiredIdx];
     if (!targetThinking) {
       await closeSettings(ctx, trigger);
@@ -252,12 +382,26 @@ export async function runFlowModelSelect(
 
   if (opts?.aspectRatio) {
     const ratio = opts.aspectRatio.trim();
-    const opt = matchOption(surface, (label) => label.includes(ratio));
-    if (!opt) {
-      await closeSettings(ctx, trigger);
-      return ctx.fail('bad-request', `Aspect ratio "${ratio}" was not found in Flow settings.`);
+    const directRatio = matchOption(surface, (label) => label.includes(ratio));
+    if (directRatio) {
+      if (clickOptionIfUnselected(ctx, directRatio)) changed = true;
+    } else {
+      const ratioBtn = findAspectRatioDropdownButton(surface);
+      if (!ratioBtn) {
+        await closeSettings(ctx, trigger);
+        return ctx.fail('bad-request', `Aspect ratio "${ratio}" was not found in Flow settings.`);
+      }
+      if (!visibleOptionText(ratioBtn).includes(ratio)) {
+        const nestedRatio = await selectFromNestedOverlay(ctx, surface, ratioBtn, (label) =>
+          label.includes(ratio),
+        );
+        if (!nestedRatio) {
+          await closeSettings(ctx, trigger);
+          return ctx.fail('bad-request', `Aspect ratio "${ratio}" was not found in Flow settings.`);
+        }
+        changed = true;
+      }
     }
-    if (clickOptionIfUnselected(ctx, opt)) changed = true;
   }
 
   if (opts?.duration) {
@@ -299,12 +443,12 @@ export async function runFlowModelSelect(
     observed: {
       modelId:
         modelOpt?.getAttribute('data-model-id') ?? modelOpt?.getAttribute('data-test-id') ?? null,
-      modelLabel: chosenModelLabel || normalizeForCompare(trigger.textContent ?? ''),
+      modelLabel: chosenModelLabel || cleanTextWithoutIcons(trigger),
       effortIndex: chosenEffortIdx,
       effortMax: thinkingOptions.length > 0 ? thinkingOptions.length - 1 : null,
     },
     evidence: {
-      triggerText: normalizeForCompare(trigger.textContent ?? ''),
+      triggerText: cleanTextWithoutIcons(trigger),
       agentMode: isFlowAgentActive(agentBtn),
       ...(opts ? { options: opts } : {}),
     },

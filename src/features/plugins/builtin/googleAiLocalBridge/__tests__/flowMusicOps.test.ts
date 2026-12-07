@@ -353,4 +353,44 @@ describe('Flow Music bridge ops', () => {
       data: { blobId: 'srv-fm-1', mime: 'audio/mpeg' },
     });
   });
+
+  it('composer.send allows "/" -> "/session/<id>" route transition cleanly', async () => {
+    mountFlowMusicPage();
+    const textarea = document.querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="Chat message"]',
+    )!;
+    const oldSend = document.querySelector<HTMLButtonElement>('button[aria-label="Send message"]')!;
+    const sendBtn = oldSend.cloneNode(true) as HTMLButtonElement;
+    oldSend.replaceWith(sendBtn);
+    const stream = document.querySelector('.chat-stream')!;
+    sendBtn.addEventListener('click', () => {
+      const prompt = textarea.value;
+      setTimeout(() => {
+        textarea.value = '';
+        history.pushState(null, '', '/session/sess-999');
+        const userTurn = document.createElement('div');
+        userTurn.setAttribute('data-role', 'user');
+        userTurn.id = 'fm-u-sess';
+        userTurn.textContent = prompt;
+        stream.appendChild(userTurn);
+      }, 30);
+    });
+
+    expect(FLOWMUSIC_BRIDGE_CONFIG.sameRoute!(new Set(['/']), '/session/sess-999')).toBe(false);
+    expect(
+      FLOWMUSIC_BRIDGE_CONFIG.sameRoute!(new Set(['/', '/session']), '/session/sess-999'),
+    ).toBe(true);
+
+    bridge = createSiteHarness(FLOWMUSIC_BRIDGE_CONFIG);
+    bridge.start('composer.send', { text: 'Ambient lo-fi beat' });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        conversationId: 'sess-999',
+        userTurnKey: 'fm-u-sess',
+      },
+    });
+    expect(location.pathname).toBe('/session/sess-999');
+  });
 });
