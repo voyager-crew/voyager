@@ -31,6 +31,7 @@ vi.mock('webextension-polyfill', () => ({
 }));
 
 vi.mock('@/core/utils/browser', () => ({
+  getVoyagerBuildTarget: () => 'chrome',
   isFirefox: () => false,
   browserSupportsDynamicContentScriptRegistration: () => true,
   supportsDynamicContentScriptRegistration: () => true,
@@ -38,6 +39,8 @@ vi.mock('@/core/utils/browser', () => ({
 }));
 
 vi.mock('@/features/plugins/storage/pluginState', () => ({
+  loadPluginState: async () => ({}),
+  subscribePluginState: () => () => {},
   setPluginEnabled: mocks.setPluginEnabled,
 }));
 

@@ -4,7 +4,6 @@ import { Card, CardContent } from '@/components/ui/card';
 import { CHATGPT_EXPORT_PLUGIN_ID } from '@/features/plugins/builtin/chatgptExport/openMessage';
 import type { TranslationKey } from '@/utils/translations';
 
-import { BRIDGE_PLUGIN_IDS } from '../hooks/useBridgeStatus';
 import { popupSectionAnchorId } from '../hooks/usePopupSections';
 import type { PromptDataTransferController } from '../hooks/usePromptDataTransfer';
 import type { PromptSwitch } from '../hooks/usePromptSwitch';
@@ -40,12 +39,10 @@ export function PluginSiteSettings({
 }) {
   // Listed only where the exporter's `matches` cover the active tab (ChatGPT).
   const exportPlugin = plugins.manifests.find((plugin) => plugin.id === CHATGPT_EXPORT_PLUGIN_ID);
-  // Likewise ChatGPT-only; the card itself stays hidden until the builtin is on.
-  const hasBridgePlugin = plugins.manifests.some((plugin) => BRIDGE_PLUGIN_IDS.includes(plugin.id));
   return (
     <>
-      {hasBridgePlugin && <ChatGptBridgeCard t={t} />}
-      {hasBridgePlugin && <GoogleAiBridgeCard t={t} order={0} />}
+      <ChatGptBridgeCard t={t} />
+      <GoogleAiBridgeCard t={t} order={-1} />
       {exportPlugin && exportEntry && (
         <ChatGptExportCard
           plugin={exportPlugin}
