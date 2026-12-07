@@ -3,7 +3,11 @@
  * Reuses `chatgptLocalBridge`'s chunked `blobBytes` + `blobUpload` primitives.
  */
 import { isExtensionContextInvalidatedError } from '@/core/utils/extensionContext';
-import { fetchImageViaExtensionRuntime } from '@/core/utils/runtimeImageFetch';
+import {
+  fetchImageViaExtensionRuntime,
+  fetchLocalBlobUrlBytes,
+  parseAllowedRuntimeImageUrl,
+} from '@/core/utils/runtimeImageFetch';
 import {
   type BridgeError,
   type FilesDownloadResult,
@@ -44,9 +48,67 @@ export {
 export type { BlobChunkReader, BlobWriter, UploadedFileMeta };
 
 export type RuntimeSend = (message: Record<string, unknown>) => Promise<unknown>;
+export type MediaFetcher = (
+  ctx: OpContext,
+  url: string,
+  name: string,
+) => Promise<FilesDownloadResult | null>;
 
 const FALLBACK_MIME = 'application/octet-stream';
 const MAX_MIME = 255;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function parseFilesDownloadResult(raw: unknown): FilesDownloadResult | null {
+  if (!isRecord(raw)) return null;
+  const { name, size, sha256, mime, blobId, path } = raw;
+  if (
+    typeof name !== 'string' ||
+    typeof size !== 'number' ||
+    typeof sha256 !== 'string' ||
+    typeof mime !== 'string'
+  ) {
+    return null;
+  }
+  if (typeof blobId === 'string') return { name, size, sha256, mime, blobId };
+  if (typeof path === 'string') return { name, size, sha256, mime, path };
+  return null;
+}
+
+/** Create a background media fetch relay that downloads remote HTTPS media into a blob. */
+export function createMediaFetcher(send: RuntimeSend, taskId: string): MediaFetcher {
+  return async (ctx, url, name) => {
+    let reply: unknown;
+    try {
+      reply = await send({
+        type: 'gv.bridge.media.fetch',
+        taskId,
+        docNonce: getDocNonce(),
+        url,
+        name,
+      });
+    } catch (error) {
+      if (isExtensionContextInvalidatedError(error)) {
+        ctx.fail('extension-reloaded', 'The extension was reloaded.');
+      }
+      return null;
+    }
+    if (ctx.signal.aborted) ctx.fail('cancelled', 'The download was stopped.');
+    if (!isRecord(reply)) return null;
+    if (reply.ok === true) {
+      return parseFilesDownloadResult(reply.file);
+    }
+    if (reply.ok === false && isRecord(reply.error)) {
+      const { code, message, details } = reply.error;
+      if (typeof code === 'string' && typeof message === 'string') {
+        ctx.fail(code as BridgeError['code'], message, isRecord(details) ? details : undefined);
+      }
+    }
+    return null;
+  };
+}
 
 /** Create a chunk reader that pulls attachment chunks from the background worker. */
 export function createBlobChunkReader(send: RuntimeSend, taskId: string): BlobChunkReader {
@@ -179,8 +241,10 @@ async function canvasImageBytes(
 }
 
 /**
- * Resolve bytes via `data:` decode, extension runtime image relay (`gv.fetchImage` /
- * `gv.fetchImageViaPage`), or loaded `<img>` canvas, then upload as a chunked blob.
+ * Resolve bytes via `data:` decode, in-page `blob:` fetch, extension runtime
+ * image relay (`gv.fetchImage` / `gv.fetchImageViaPage`), background media
+ * fetch (`gv.bridge.media.fetch`), or loaded `<img>` canvas, then upload as a
+ * chunked blob.
  */
 export async function downloadUrlToBlob(
   ctx: OpContext,
@@ -189,6 +253,7 @@ export async function downloadUrlToBlob(
   writer: BlobWriter,
   siteLabel: string,
   sourceElement?: HTMLElement | null,
+  fetchMedia?: MediaFetcher,
 ): Promise<FilesDownloadResult> {
   let bytes: Uint8Array | null = null;
   let mime = FALLBACK_MIME;
@@ -197,13 +262,27 @@ export async function downloadUrlToBlob(
   if (decoded) {
     bytes = decoded.bytes;
     mime = decoded.mime;
+  } else if (url.startsWith('blob:')) {
+    const blobData = await fetchLocalBlobUrlBytes(url);
+    if (ctx.signal.aborted) ctx.fail('cancelled', 'The download was stopped.');
+    if (blobData) {
+      bytes = blobData.bytes;
+      mime = blobData.mime;
+    }
   } else {
-    const fetched = await fetchImageViaExtensionRuntime(url);
+    const tryImageRelay =
+      parseAllowedRuntimeImageUrl(url, location.href) !== null &&
+      !/\.(?:mp4|webm|mp3|wav|ogg|aac|flac|m4a)(?:$|[?#])/i.test(url);
+    const fetched = tryImageRelay ? await fetchImageViaExtensionRuntime(url) : null;
     if (ctx.signal.aborted) ctx.fail('cancelled', 'The download was stopped.');
     if (fetched) {
       bytes = decodeBase64Bytes(fetched.base64);
       mime = fetched.contentType.slice(0, MAX_MIME) || FALLBACK_MIME;
-    } else if (sourceElement instanceof HTMLImageElement) {
+    } else if (fetchMedia) {
+      const relayed = await fetchMedia(ctx, url, fallbackName);
+      if (relayed) return relayed;
+    }
+    if (!bytes && sourceElement instanceof HTMLImageElement) {
       const fromCanvas = await canvasImageBytes(sourceElement);
       if (fromCanvas) {
         bytes = fromCanvas.bytes;

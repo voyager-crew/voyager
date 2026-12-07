@@ -1,0 +1,172 @@
+/**
+ * Read-only DOM and route helpers for Flow Music (`www.flowmusic.app`).
+ */
+import { readComposer } from '@/core/services/composer';
+import { isEditable } from '@/core/services/composer/find';
+
+import { isRendered, normalizeForCompare, queryAll } from '../shared/domUtils';
+import { buttonLabelText, isButtonClickable } from '../shared/siteHelpers';
+
+const CONV_ID_RE = /^\/(?:c|session|chat|track)\/([A-Za-z0-9_-]{1,128})$/i;
+const SINGLE_SEG_RE = /^\/([A-Za-z0-9_-]{4,128})$/;
+
+export const DEFAULT_FLOWMUSIC_CONVERSATION_ID = 'flowmusic-session';
+
+export function readFlowMusicConversationId(pathname: string = location.pathname): string | null {
+  const m = CONV_ID_RE.exec(pathname) ?? SINGLE_SEG_RE.exec(pathname);
+  return m ? m[1] : null;
+}
+
+export function flowMusicRouteMatches(
+  expectedId: string,
+  pathname: string = location.pathname,
+): boolean {
+  const current = readFlowMusicConversationId(pathname);
+  if (current === expectedId) return true;
+  return expectedId === DEFAULT_FLOWMUSIC_CONVERSATION_ID && current === null;
+}
+
+export function findFlowMusicComposerField(): HTMLElement | null {
+  const selectors = [
+    'textarea[aria-label="Chat message"]',
+    'textarea[placeholder*="歌曲"]',
+    'textarea[placeholder*="song" i]',
+    'textarea[placeholder*="music" i]',
+    'textarea',
+    '[role="textbox"]',
+  ];
+  for (const sel of selectors) {
+    for (const el of queryAll<HTMLElement>(document, sel)) {
+      if (isEditable(el) && isRendered(el)) return el;
+    }
+  }
+  return null;
+}
+
+export function flowMusicComposerRootOf(field: HTMLElement): HTMLElement {
+  return (
+    field.closest<HTMLElement>('form, .chat-composer, [data-testid*="composer"], .composer') ??
+    field.parentElement ??
+    field
+  );
+}
+
+export function isFlowMusicComposerElement(target: Element): boolean {
+  if (target.matches('textarea[aria-label="Chat message"], textarea, [role="textbox"]')) {
+    return true;
+  }
+  return Boolean(target.closest('form, .chat-composer, [data-testid*="composer"]'));
+}
+
+export function readFlowMusicDraft(field: HTMLElement): string {
+  return normalizeForCompare(readComposer(field));
+}
+
+export function findFlowMusicSendButton(field: HTMLElement): HTMLElement | null {
+  const root = flowMusicComposerRootOf(field);
+  for (const sel of [
+    'button[aria-label="Send message"]',
+    'button[aria-label*="发送"]',
+    'button[aria-label*="Send" i]',
+    'button[type="submit"]',
+  ]) {
+    const btn = queryAll<HTMLElement>(root, sel).find(
+      (el) => isRendered(el) && !isFlowMusicStopButton(el),
+    );
+    if (btn) return btn;
+  }
+  return (
+    queryAll<HTMLElement>(document, 'button[aria-label="Send message"]').find(
+      (el) => isRendered(el) && !isFlowMusicStopButton(el),
+    ) ?? null
+  );
+}
+
+export function isFlowMusicStopButton(el: Element): boolean {
+  return /\bstop\b|停止/i.test(buttonLabelText(el));
+}
+
+export function hasFlowMusicBusy(): boolean {
+  if (
+    queryAll<HTMLElement>(document, 'button').some((b) => isRendered(b) && isFlowMusicStopButton(b))
+  ) {
+    return true;
+  }
+  return queryAll<HTMLElement>(
+    document,
+    '[role="progressbar"], mat-progress-spinner, [aria-busy="true"], .generating, .loading-track',
+  ).some(isRendered);
+}
+
+export function findFlowMusicSettingsButton(): HTMLButtonElement | null {
+  return (
+    queryAll<HTMLButtonElement>(
+      document,
+      'button[aria-label="Chat settings"], button[aria-label*="settings" i], button[aria-label*="设置"]',
+    ).find(isRendered) ?? null
+  );
+}
+
+export function findFlowMusicFileInput(kind: 'audio' | 'image' | 'any'): HTMLInputElement | null {
+  if (kind === 'audio') {
+    const exact = document.querySelector<HTMLInputElement>(
+      'input[type="file"][aria-label="Upload audio file"]',
+    );
+    if (exact) return exact;
+  }
+  if (kind === 'image') {
+    const exact = document.querySelector<HTMLInputElement>(
+      'input[type="file"][aria-label="Upload image file"]',
+    );
+    if (exact) return exact;
+  }
+  return queryAll<HTMLInputElement>(document, 'input[type="file"]')[0] ?? null;
+}
+
+export function readFlowMusicAttachmentChips(root: HTMLElement): HTMLElement[] {
+  return queryAll<HTMLElement>(
+    root,
+    '.attachment-chip, [data-testid*="attachment"], [data-test-id*="attachment"], .file-chip, mat-chip-row',
+  ).filter(isRendered);
+}
+
+export function readFlowMusicUserTurns(): HTMLElement[] {
+  return queryAll<HTMLElement>(
+    document,
+    '[data-role="user"], [data-message-author="user"], .user-message, .message-user, [data-testid*="user-message"]',
+  ).filter(isRendered);
+}
+
+export function readFlowMusicAssistantTurns(): HTMLElement[] {
+  return queryAll<HTMLElement>(
+    document,
+    '[data-role="assistant"], [data-message-author="assistant"], .assistant-message, .message-assistant, [data-testid*="assistant-message"]',
+  ).filter(isRendered);
+}
+
+export function readTurnKey(el: Element, prefix: string, index: number): string {
+  for (const attr of ['data-turn-key', 'data-message-id', 'id']) {
+    const v = el.getAttribute(attr)?.trim();
+    if (v) return v;
+  }
+  return `${prefix}-${index}`;
+}
+
+export function readAudioElements(scope: ParentNode = document): HTMLAudioElement[] {
+  return queryAll<HTMLAudioElement>(scope, 'audio').filter((el) => {
+    const src =
+      el.getAttribute('src')?.trim() || el.querySelector('source')?.getAttribute('src')?.trim();
+    return Boolean(src) && (isRendered(el) || el.isConnected);
+  });
+}
+
+export function readAudioSrc(audio: HTMLAudioElement): string {
+  return (
+    audio.currentSrc?.trim() ||
+    audio.getAttribute('src')?.trim() ||
+    audio.querySelector('source')?.getAttribute('src')?.trim() ||
+    ''
+  );
+}
+
+export { isButtonClickable };

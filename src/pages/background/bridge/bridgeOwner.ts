@@ -24,6 +24,7 @@ import { createBlobUploadRelay } from './bridgeBlobUpload';
 import { createBridgeClient } from './bridgeClient';
 import { SUPPORTED_BRIDGE_OPS, createBridgeDispatcher } from './bridgeDispatcher';
 import { createLeaseProbe } from './bridgeLeaseProbe';
+import { createMediaFetchRelay } from './bridgeMediaFetch';
 import { createBridgePairing, parsePairing } from './bridgePairing';
 import {
   PARALLEL_CHANGE_RULE,
@@ -161,6 +162,14 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
   });
   const blobRelay = createBlobRelay({ store, client, connection, ready: awaitReady, now });
   const blobUpload = createBlobUploadRelay({ store, client, connection, ready: awaitReady, now });
+  const mediaFetch = createMediaFetchRelay({
+    store,
+    client,
+    connection,
+    ready: awaitReady,
+    fetch: env.fetch,
+    now,
+  });
 
   let loopGeneration = 0;
   let loop: Promise<void> | null = null;
@@ -369,6 +378,7 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
     blobCreate: (sender, message) => blobUpload.create(sender, message),
     blobWrite: (sender, message) => blobUpload.write(sender, message),
     blobCommit: (sender, message) => blobUpload.commit(sender, message),
+    mediaFetch: (sender, message) => mediaFetch.fetchAndUpload(sender, message),
   };
 
   const catalogKeys = new Set(

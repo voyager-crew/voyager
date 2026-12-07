@@ -1,0 +1,161 @@
+/**
+ * `turns.read` (passive) for Flow Music (`www.flowmusic.app`):
+ * returns Markdown summary (lyrics/description/track titles) and `<audio>` /
+ * stem download links as `FileCandidate[]`.
+ */
+import {
+  type FileCandidate,
+  MAX_FILE_CANDIDATES,
+  type TurnsReadParams,
+  type TurnsReadResult,
+} from '@/features/bridge/protocol';
+
+import { isRendered, normalizeForCompare, queryAll, sha256Hex } from '../../shared/domUtils';
+import type { SiteOpContext } from '../../shared/runtime';
+import { buttonLabelText, elementToMarkdown } from '../../shared/siteHelpers';
+import {
+  flowMusicRouteMatches,
+  hasFlowMusicBusy,
+  readAudioElements,
+  readAudioSrc,
+  readFlowMusicAssistantTurns,
+  readTurnKey,
+} from '../pageReaders';
+
+const STEM_LINK_SELECTOR = [
+  'a[download]',
+  'button[aria-label*="Download" i]',
+  'button[aria-label*="下载"]',
+  'a[href*=".mp3"]',
+  'a[href*=".wav"]',
+  'a[href*=".ogg"]',
+].join(', ');
+
+function findTargetTurn(params: TurnsReadParams): {
+  turn: HTMLElement | null;
+  turnKey: string;
+  audios: HTMLAudioElement[];
+} {
+  const assistants = readFlowMusicAssistantTurns();
+  if ('latest' in params) {
+    const last = assistants.at(-1) ?? null;
+    if (last) {
+      return {
+        turn: last,
+        turnKey: readTurnKey(last, 'fm-assistant', assistants.length - 1),
+        audios: readAudioElements(last),
+      };
+    }
+    const allAudio = readAudioElements();
+    return {
+      turn: null,
+      turnKey: `fm-audio-0-${allAudio.length}`,
+      audios: allAudio,
+    };
+  }
+
+  const audioMatch = /^fm-audio-(\d+)-(\d+)$/.exec(params.assistantTurnKey);
+  if (audioMatch) {
+    const start = Number(audioMatch[1]);
+    const end = Number(audioMatch[2]);
+    return {
+      turn: null,
+      turnKey: params.assistantTurnKey,
+      audios: readAudioElements().slice(start, end > start ? end : undefined),
+    };
+  }
+
+  for (let i = 0; i < assistants.length; i += 1) {
+    const key = readTurnKey(assistants[i], 'fm-assistant', i);
+    if (key === params.assistantTurnKey) {
+      return { turn: assistants[i], turnKey: key, audios: readAudioElements(assistants[i]) };
+    }
+  }
+  return { turn: null, turnKey: params.assistantTurnKey, audios: [] };
+}
+
+function discoverAudioCandidates(
+  scope: ParentNode,
+  audios: readonly HTMLAudioElement[],
+): FileCandidate[] {
+  const seenHrefs = new Set<string>();
+  const candidates: FileCandidate[] = [];
+  let mediaIdx = 0;
+  let btnIdx = 0;
+
+  for (const audio of audios) {
+    const src = readAudioSrc(audio);
+    if (!src || seenHrefs.has(src)) continue;
+    seenHrefs.add(src);
+    const titleEl = audio
+      .closest('.track-card, [data-testid*="track"], article, div')
+      ?.querySelector('.track-title, h3, h4');
+    const label =
+      normalizeForCompare(audio.getAttribute('aria-label') || titleEl?.textContent || '') ||
+      `Track ${mediaIdx + 1}`;
+    candidates.push({
+      kind: 'media',
+      label,
+      href: src,
+      controlRef: `fm:audio:${mediaIdx++}`,
+    });
+  }
+
+  for (const el of queryAll<HTMLElement>(scope, STEM_LINK_SELECTOR)) {
+    if (!isRendered(el)) continue;
+    const href = el instanceof HTMLAnchorElement ? el.getAttribute('href')?.trim() : undefined;
+    if (href && seenHrefs.has(href)) continue;
+    if (href) seenHrefs.add(href);
+    candidates.push({
+      kind: href ? 'media' : 'button',
+      label: buttonLabelText(el) || `Stem ${btnIdx + 1}`,
+      ...(href ? { href } : {}),
+      controlRef: `fm:btn:${btnIdx++}`,
+    });
+  }
+
+  return candidates.slice(0, MAX_FILE_CANDIDATES);
+}
+
+export async function runFlowMusicTurnsRead(
+  { ctx }: SiteOpContext,
+  params: TurnsReadParams,
+): Promise<TurnsReadResult> {
+  if (!flowMusicRouteMatches(params.conversationId)) {
+    ctx.fail('unverified', 'The Flow Music tab shows another session.', {
+      expected: params.conversationId,
+    });
+  }
+  if (hasFlowMusicBusy()) {
+    ctx.fail('unverified', 'Flow Music is still generating audio.', { reason: 'still-generating' });
+  }
+
+  const { turn, turnKey, audios } = findTargetTurn(params);
+  if (!turn && audios.length === 0) {
+    return ctx.fail('selector-missing', 'No Flow Music reply or audio track was found.');
+  }
+
+  const scope = turn ?? document.body;
+  const fallbackAudios = audios.length > 0 ? audios : readAudioElements(scope);
+  const files = discoverAudioCandidates(scope, fallbackAudios);
+
+  let markdown = turn ? elementToMarkdown(turn) : '';
+  if (!markdown && files.length > 0) {
+    markdown = [
+      `## Flow Music Generation (${files.length} audio file${files.length === 1 ? '' : 's'})`,
+      '',
+      ...files.map((f, idx) => `${idx + 1}. **${f.label}**`),
+    ].join('\n');
+  }
+
+  if (!markdown && files.length === 0) {
+    ctx.fail('unverified', 'Flow Music rendered an empty reply.', { turnKey });
+  }
+
+  return {
+    markdown,
+    turnKey,
+    textSha256: await sha256Hex(markdown),
+    files,
+  };
+}

@@ -1,7 +1,7 @@
 // Extension-internal messages for the Local Bridge (spec §2.3, §3.1–§3.3).
 // The background owns the lease and the server connection; the ChatGPT content
 // runtime executes ops; the popup only talks to the background.
-import type { BridgeError, BridgeTask, OpName } from './protocol';
+import type { BridgeError, BridgeTask, FilesDownloadResult, OpName } from './protocol';
 
 export const BRIDGE_MESSAGE_PREFIX = 'gv.bridge.';
 
@@ -115,6 +115,23 @@ export type BridgeBlobCommitReply =
   | { ok: true; blobId: string; size: number; sha256: string }
   | { ok: false; error: BridgeError };
 
+/**
+ * Ask the background worker to fetch a remote HTTPS media asset (images, videos,
+ * audio stems on Google CDN / signed storage URLs that block page-origin CORS
+ * redirects) and stream it directly into `voyager serve` blobs for the running
+ * `files.download` task.
+ */
+export interface BridgeMediaFetchMessage {
+  type: 'gv.bridge.media.fetch';
+  taskId: string;
+  docNonce: string;
+  url: string;
+  name?: string;
+}
+export type BridgeMediaFetchReply =
+  | { ok: true; file: FilesDownloadResult }
+  | { ok: false; error: BridgeError };
+
 // background → content (sent with { documentId } where supported)
 export interface BridgeOpStartMessage {
   type: 'gv.bridge.op.start';
@@ -170,7 +187,8 @@ export type BridgeContentToBackgroundMessage =
   | BridgeBlobReadMessage
   | BridgeBlobCreateMessage
   | BridgeBlobWriteMessage
-  | BridgeBlobCommitMessage;
+  | BridgeBlobCommitMessage
+  | BridgeMediaFetchMessage;
 export type BridgeBackgroundToContentMessage =
   | BridgeOpStartMessage
   | BridgeLeaseProbeMessage

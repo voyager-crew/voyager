@@ -107,3 +107,24 @@ export async function fetchImageViaExtensionRuntime(url: string): Promise<Runtim
   if (url.startsWith('blob:')) return null;
   return await sendRuntimeImageRequest('gv.fetchImageViaPage', url);
 }
+
+/** Read a page-local `blob:` object URL into bytes and MIME type without hitting background CORS. */
+export async function fetchLocalBlobUrlBytes(
+  url: string,
+): Promise<{ bytes: Uint8Array; mime: string } | null> {
+  if (!url.startsWith('blob:')) return null;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    if (blob.size === 0) return null;
+    return {
+      bytes: new Uint8Array(await blob.arrayBuffer()),
+      mime:
+        (blob.type || 'application/octet-stream').split(';', 1)[0]?.trim() ||
+        'application/octet-stream',
+    };
+  } catch {
+    return null;
+  }
+}

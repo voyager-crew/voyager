@@ -3,11 +3,13 @@
  * `flowmusic`, `notebooklm`). Exports manifests, the shared runtime/activator
  * primitives for Stage A2-2, and each site's plugin activator.
  */
-import { getVoyagerBuildTarget } from '@/core/utils/browser';
 import type { PluginScope } from '@/features/plugins/runtime/pluginScope';
 import type { PluginSettings, SiteAdapter } from '@/features/plugins/types';
 
+import { FLOW_BRIDGE_CONFIG } from './flow';
+import { FLOWMUSIC_BRIDGE_CONFIG } from './flowmusic';
 import { GEMINI_BRIDGE_CONFIG } from './gemini';
+import { NOTEBOOKLM_BRIDGE_CONFIG } from './notebooklm';
 import { createSiteBridgeActivator } from './shared/runtime';
 
 export {
@@ -39,6 +41,7 @@ export type {
 export {
   createBlobChunkReader,
   createBlobWriter,
+  createMediaFetcher,
   downloadUrlToBlob,
   fetchBlobFile,
   sha256OfBytes,
@@ -47,6 +50,7 @@ export {
 export type {
   BlobChunkReader,
   BlobWriter,
+  MediaFetcher,
   RuntimeSend,
   UploadedFileMeta,
 } from './shared/blobRelay';
@@ -64,14 +68,15 @@ const activateGeminiRuntime = createSiteBridgeActivator(
   'gemini-local-bridge',
   GEMINI_BRIDGE_CONFIG,
 );
-
-function activateStub(scope: PluginScope, key: string, adapter: SiteAdapter | null): void {
-  if (getVoyagerBuildTarget() === 'safari') return;
-  scope.effect(() => {
-    void adapter;
-    return () => {};
-  }, key);
-}
+const activateFlowRuntime = createSiteBridgeActivator('flow-local-bridge', FLOW_BRIDGE_CONFIG);
+const activateFlowMusicRuntime = createSiteBridgeActivator(
+  'flowmusic-local-bridge',
+  FLOWMUSIC_BRIDGE_CONFIG,
+);
+const activateNotebookLmRuntime = createSiteBridgeActivator(
+  'notebooklm-local-bridge',
+  NOTEBOOKLM_BRIDGE_CONFIG,
+);
 
 export function activateGeminiLocalBridge(
   scope: PluginScope,
@@ -86,7 +91,7 @@ export function activateFlowLocalBridge(
   _settings: PluginSettings = {},
   adapter: SiteAdapter | null = null,
 ): void {
-  activateStub(scope, 'flow-local-bridge', adapter);
+  activateFlowRuntime(scope, adapter);
 }
 
 export function activateFlowMusicLocalBridge(
@@ -94,7 +99,7 @@ export function activateFlowMusicLocalBridge(
   _settings: PluginSettings = {},
   adapter: SiteAdapter | null = null,
 ): void {
-  activateStub(scope, 'flowmusic-local-bridge', adapter);
+  activateFlowMusicRuntime(scope, adapter);
 }
 
 export function activateNotebookLmLocalBridge(
@@ -102,5 +107,5 @@ export function activateNotebookLmLocalBridge(
   _settings: PluginSettings = {},
   adapter: SiteAdapter | null = null,
 ): void {
-  activateStub(scope, 'notebooklm-local-bridge', adapter);
+  activateNotebookLmRuntime(scope, adapter);
 }

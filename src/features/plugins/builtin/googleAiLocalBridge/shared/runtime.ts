@@ -38,9 +38,11 @@ import type { Defer, PageWakeSubscribe } from '../../chatgptLocalBridge/wake';
 import {
   type BlobChunkReader,
   type BlobWriter,
+  type MediaFetcher,
   type RuntimeSend,
   createBlobChunkReader,
   createBlobWriter,
+  createMediaFetcher,
 } from './blobRelay';
 import {
   type ChallengeKind,
@@ -69,6 +71,7 @@ export interface SiteOpContext {
   readonly activity: ComposerActivity;
   readonly readChunk: BlobChunkReader;
   readonly blobWriter: BlobWriter;
+  readonly fetchMedia: MediaFetcher;
 }
 
 export type PageHandledOp = Exclude<
@@ -213,6 +216,7 @@ export function createGoogleAiBridgeRuntime(
         activity,
         readChunk: createBlobChunkReader(send, task.taskId),
         blobWriter: createBlobWriter(send, task.taskId),
+        fetchMedia: createMediaFetcher(send, task.taskId),
       },
       task.params,
     );

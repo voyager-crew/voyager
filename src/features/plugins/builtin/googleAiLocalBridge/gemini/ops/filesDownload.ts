@@ -60,7 +60,7 @@ function resolveCandidateSource(
 }
 
 export async function runGeminiFilesDownload(
-  { ctx, blobWriter }: SiteOpContext,
+  { ctx, blobWriter, fetchMedia }: SiteOpContext,
   params: FilesDownloadParams,
 ): Promise<FilesDownloadResult> {
   if (readGeminiConversationId() !== params.conversationId) {
@@ -85,5 +85,13 @@ export async function runGeminiFilesDownload(
     });
   }
 
-  return downloadUrlToBlob(ctx, href, params.candidate.label, blobWriter, 'Gemini', element);
+  return downloadUrlToBlob(
+    ctx,
+    href,
+    params.candidate.label,
+    blobWriter,
+    'Gemini',
+    element,
+    fetchMedia,
+  );
 }
