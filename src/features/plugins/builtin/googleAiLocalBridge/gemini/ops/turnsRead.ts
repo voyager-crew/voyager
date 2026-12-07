@@ -23,8 +23,10 @@ import { isRendered, normalizeForCompare, queryAll, sha256Hex } from '../../shar
 import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
 import {
+  GEMINI_TEMP_CONVERSATION_ID,
   findAssistantTurnByKey,
   findDeepResearchPanel,
+  geminiConversationMatches,
   hasGeminiStopControl,
   queryGeminiMediaImages,
   readAssistantTurnKey,
@@ -188,7 +190,7 @@ export async function runGeminiTurnsRead(
   { ctx, adapter }: SiteOpContext,
   params: TurnsReadParams,
 ): Promise<TurnsReadResult> {
-  if (readGeminiConversationId() !== params.conversationId) {
+  if (!geminiConversationMatches(params.conversationId)) {
     ctx.fail('unverified', 'The tab shows another conversation.', {
       expected: params.conversationId,
       actual: readGeminiConversationId(),
@@ -206,7 +208,10 @@ export async function runGeminiTurnsRead(
   };
 
   let matched = findRequestedTurn();
-  if (!matched && readGeminiConversationId() !== null) {
+  if (
+    !matched &&
+    (readGeminiConversationId() !== null || params.conversationId === GEMINI_TEMP_CONVERSATION_ID)
+  ) {
     matched = await ctx.waitFor(() => findRequestedTurn(), {
       timeoutMs: budgetRemaining(ctx, TURN_HYDRATE_TIMEOUT_MS),
     });

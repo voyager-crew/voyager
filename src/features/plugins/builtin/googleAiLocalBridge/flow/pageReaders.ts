@@ -203,6 +203,20 @@ export function findFlowGenerateButton(field: HTMLElement): HTMLElement | null {
       .toLowerCase();
     if (iconName === 'arrow_forward' || iconName === 'send') return btn;
   }
+  const docFallback = queryAll<HTMLElement>(
+    document,
+    'button[aria-label="开始生成"], button[aria-label*="开始生成"], button[aria-label="Generate"], button[aria-label*="Generate" i]',
+  ).find((btn) => isVisuallyVisible(btn) && !isFlowStopButton(btn) && !isVoyagerUiElement(btn));
+  if (docFallback) return docFallback;
+
+  for (const btn of queryAll<HTMLButtonElement>(document, 'button')) {
+    if (!isVisuallyVisible(btn) || isFlowStopButton(btn) || isVoyagerUiElement(btn)) continue;
+    const icon = btn.querySelector('mat-icon');
+    const iconName = (icon?.getAttribute('fonticon') ?? icon?.textContent ?? '')
+      .trim()
+      .toLowerCase();
+    if (iconName === 'arrow_forward') return btn;
+  }
   return null;
 }
 

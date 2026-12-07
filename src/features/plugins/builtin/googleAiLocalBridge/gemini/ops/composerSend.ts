@@ -15,12 +15,15 @@ import { normalizeForCompare } from '../../shared/domUtils';
 import { OpFailure, OpTermination, budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
 import {
+  GEMINI_TEMP_CONVERSATION_ID,
   findGeminiComposerField,
   findGeminiSendControl,
   geminiComposerRootOf,
+  geminiConversationMatches,
   hasGeminiStopControl,
   isButtonClickable,
   readComposerDraft,
+  readGeminiAssistantTurns,
   readGeminiAttachmentChips,
   readGeminiConversationId,
   readGeminiMode,
@@ -33,9 +36,12 @@ const COMPOSER_TIMEOUT_MS = 10_000;
 const FILL_CONFIRM_MS = 1_500;
 const SEND_NUDGE_AFTER_MS = 1_000;
 const SEND_ENABLED_TIMEOUT_MS = 8_000;
+const TEMP_CHAT_SETTLE_MS = 1_500;
 const CONFIRM_MIN_MS = 5_000;
 const CONFIRM_MAX_MS = 60_000;
 const PROMPT_PREFIX_CHARS = 120;
+
+const isSyntheticUserKey = (k: string): boolean => /^gemini-user-\d+$/.test(k);
 
 function sendUnverified(cause: BridgeError | null, details: Record<string, unknown>): never {
   throw new OpFailure(
@@ -64,7 +70,7 @@ export async function runGeminiComposerSend(
   { ctx, activity }: SiteOpContext,
   params: ComposerSendParams,
 ): Promise<ComposerSendResult> {
-  if (params.expect && readGeminiConversationId() !== params.expect.conversationId) {
+  if (params.expect && !geminiConversationMatches(params.expect.conversationId)) {
     ctx.fail('unverified', 'The tab shows another conversation.', {
       reason: 'conversation-mismatch',
       expected: params.expect.conversationId,
@@ -115,6 +121,7 @@ export async function runGeminiComposerSend(
   }
 
   const baseline = new Set(readGeminiUserTurns().map((el, i) => readUserTurnKey(el, i)));
+  const baselineAssistants = readGeminiAssistantTurns().length;
   const wanted = normalizeForCompare(params.text);
   const startId = readGeminiConversationId();
 
@@ -181,6 +188,7 @@ export async function runGeminiComposerSend(
 
   const prefix = wanted.slice(0, PROMPT_PREFIX_CHARS);
   let userTurnKey: string | null = null;
+  let firstOursAt: number | null = null;
   let conversationId: string | null = null;
   const confirmMs = Math.min(
     CONFIRM_MAX_MS,
@@ -208,14 +216,40 @@ export async function runGeminiComposerSend(
         const ours = Boolean(
           newest && key && !baseline.has(key) && (text.startsWith(prefix) || text.includes(prefix)),
         );
-        if (ours && userTurnKey === null) userTurnKey = key;
+        if (ours) {
+          if (firstOursAt === null) firstOursAt = ctx.now();
+          if (
+            userTurnKey === null ||
+            (isSyntheticUserKey(userTurnKey) && !isSyntheticUserKey(key))
+          ) {
+            userTurnKey = key;
+          }
+        }
         const holds = ours && key === userTurnKey;
-        const fresh = startId !== null || users.length === 1;
-        return holds && fresh && conversationId
-          ? { left: false as const, userTurnKey: key, conversationId }
-          : null;
+        const fresh =
+          startId !== null ||
+          params.expect?.conversationId === GEMINI_TEMP_CONVERSATION_ID ||
+          users.length === 1;
+        if (!holds || !fresh) return null;
+        if (conversationId) {
+          return { left: false as const, userTurnKey: key, conversationId };
+        }
+        if (
+          startId === null &&
+          firstOursAt !== null &&
+          (ctx.now() - firstOursAt >= TEMP_CHAT_SETTLE_MS ||
+            hasGeminiStopControl() ||
+            readGeminiAssistantTurns().length > baselineAssistants)
+        ) {
+          return {
+            left: false as const,
+            userTurnKey: key,
+            conversationId: GEMINI_TEMP_CONVERSATION_ID,
+          };
+        }
+        return null;
       },
-      { timeoutMs: confirmMs },
+      { timeoutMs: confirmMs, recheckMs: 300 },
     );
     if (confirmed && !confirmed.left) {
       return {

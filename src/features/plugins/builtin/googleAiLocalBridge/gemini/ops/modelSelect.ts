@@ -17,8 +17,8 @@ import type { SiteOpContext } from '../../shared/runtime';
 import { cleanTextWithoutIcons } from '../../shared/siteHelpers';
 import { findGeminiModeButtons, findGeminiOverlayMenuItems, readGeminiMode } from '../pageReaders';
 
-const MENU_TIMEOUT_MS = 5_000;
-const RECLICK_INTERVAL_MS = 600;
+const MENU_TIMEOUT_MS = 10_000;
+const RECLICK_INTERVAL_MS = 700;
 const THINKING_SUBMENU_PATTERN = /思考等级|thinking\s*level/i;
 
 const THINKING_PATTERNS: readonly { index: number; pattern: RegExp }[] = [
@@ -52,8 +52,9 @@ function findPickerTrigger(): HTMLButtonElement | null {
   return null;
 }
 
-function visibleMenuItems(): HTMLElement[] {
-  return findGeminiOverlayMenuItems('[role="menuitemradio"]');
+function visibleMenuItems(controlledId?: string | null): HTMLElement[] {
+  const resolvedId = controlledId ?? findPickerTrigger()?.getAttribute('aria-controls') ?? null;
+  return findGeminiOverlayMenuItems('[role="menuitemradio"]', resolvedId);
 }
 
 function itemLabel(item: Element): string {
@@ -125,32 +126,51 @@ function resolveThinkingIndex(raw: string | number | undefined): number | null {
 async function ensureMenuOpen(
   ctx: SiteOpContext['ctx'],
   trigger: HTMLButtonElement,
-): Promise<void> {
-  if (visibleMenuItems().length > 0) return;
-  let lastClickAt = ctx.now();
-  ctx.click(trigger);
+): Promise<HTMLButtonElement> {
+  const resolveLive = (): HTMLButtonElement => findPickerTrigger() ?? trigger;
+  let live = resolveLive();
+  if (visibleMenuItems(live.getAttribute('aria-controls')).length > 0) return live;
+  let lastClickAt = Number.NEGATIVE_INFINITY;
+  if (live.isConnected) {
+    lastClickAt = ctx.now();
+    ctx.click(live);
+  }
   const opened = await ctx.waitFor(
     () => {
-      if (visibleMenuItems().length > 0) return true;
+      live = resolveLive();
+      const controls = live.getAttribute('aria-controls');
+      if (visibleMenuItems(controls).length > 0) return live;
+      if (!live.isConnected) return null;
       if (
-        trigger.getAttribute('aria-expanded') !== 'true' &&
+        live.getAttribute('aria-expanded') !== 'true' &&
         ctx.now() - lastClickAt >= RECLICK_INTERVAL_MS
       ) {
         ctx.guard();
         lastClickAt = ctx.now();
-        ctx.click(trigger);
+        ctx.click(live);
       }
       return null;
     },
     { timeoutMs: budgetRemaining(ctx, MENU_TIMEOUT_MS), recheckMs: 300 },
   );
-  if (!opened) ctx.fail('menu-not-found', 'Gemini model picker menu did not open.');
+  if (!opened) {
+    live = resolveLive();
+    ctx.fail('menu-not-found', 'Gemini model picker menu did not open.', {
+      triggerConnected: live.isConnected,
+      expanded: live.getAttribute('aria-expanded'),
+      controls: live.getAttribute('aria-controls'),
+      menuCount: queryAll(document, '[role="menu"]').length,
+      rawRadioCount: queryAll(document, '[role="menuitemradio"]').length,
+    });
+  }
+  return opened;
 }
 
 async function ensureThinkingSubmenuOpen(ctx: SiteOpContext['ctx']): Promise<void> {
   if (splitMenuItems().thinking.length > 0) return;
-  const submenuTrigger = findGeminiOverlayMenuItems('[role="menuitem"]').find((item) =>
-    THINKING_SUBMENU_PATTERN.test(cleanTextWithoutIcons(item)),
+  const controlledId = findPickerTrigger()?.getAttribute('aria-controls') ?? null;
+  const submenuTrigger = findGeminiOverlayMenuItems('[role="menuitem"]', controlledId).find(
+    (item) => THINKING_SUBMENU_PATTERN.test(cleanTextWithoutIcons(item)),
   );
   if (!submenuTrigger) return;
   const target = submenuTrigger.querySelector<HTMLElement>('button') ?? submenuTrigger;
@@ -166,8 +186,9 @@ async function closeMenu(ctx: SiteOpContext['ctx'], trigger: HTMLButtonElement):
   const closedByEsc = await ctx.waitFor(() => (visibleMenuItems().length === 0 ? true : null), {
     timeoutMs: budgetRemaining(ctx, 1_500),
   });
-  if (!closedByEsc && isRendered(trigger)) {
-    ctx.click(trigger);
+  const liveTrigger = findPickerTrigger() ?? trigger;
+  if (!closedByEsc && isRendered(liveTrigger)) {
+    ctx.click(liveTrigger);
     await ctx.waitFor(() => (visibleMenuItems().length === 0 ? true : null), {
       timeoutMs: budgetRemaining(ctx, 1_500),
     });
@@ -207,8 +228,8 @@ export async function runGeminiModelSelect(
   const trigger = findPickerTrigger();
   if (!trigger) return ctx.fail('selector-missing', 'Gemini model picker button was not found.');
 
-  await ensureMenuOpen(ctx, trigger);
-  const previous = readSelectionSnapshot(trigger);
+  let liveTrigger = await ensureMenuOpen(ctx, trigger);
+  const previous = readSelectionSnapshot(liveTrigger);
 
   let modelQuery: string;
   let thinkingQuery: string | number | undefined;
@@ -230,7 +251,7 @@ export async function runGeminiModelSelect(
     ? (models.find((item) => item.getAttribute('aria-checked') === 'true') ?? null)
     : (models.find((item) => matchesModel(item, modelQuery)) ?? null);
   if (!isCurrent && !modelItem) {
-    await closeMenu(ctx, trigger);
+    await closeMenu(ctx, liveTrigger);
     return ctx.fail('model-not-found', `Model "${modelQuery}" was not found in Gemini picker.`, {
       model: modelQuery,
       available: models.map(itemLabel),
@@ -262,13 +283,13 @@ export async function runGeminiModelSelect(
   if (thinkingQuery !== undefined) {
     const desiredIdx = resolveThinkingIndex(thinkingQuery);
     if (desiredIdx === null) {
-      await closeMenu(ctx, trigger);
+      await closeMenu(ctx, liveTrigger);
       return ctx.fail(
         'effort-unavailable',
         `Unsupported thinking level "${String(thinkingQuery)}".`,
       );
     }
-    await ensureMenuOpen(ctx, trigger);
+    liveTrigger = await ensureMenuOpen(ctx, liveTrigger);
     await ensureThinkingSubmenuOpen(ctx);
     const { thinking } = splitMenuItems();
     if (thinking.length > 0) observedEffortMax = thinking.length - 1;
@@ -276,7 +297,7 @@ export async function runGeminiModelSelect(
     const thinkingItem =
       thinking.find((item) => pattern?.test(itemLabel(item))) ?? thinking[desiredIdx];
     if (!thinkingItem) {
-      await closeMenu(ctx, trigger);
+      await closeMenu(ctx, liveTrigger);
       return ctx.fail(
         'effort-unavailable',
         'Thinking level options are unavailable for this model.',
@@ -299,26 +320,29 @@ export async function runGeminiModelSelect(
   }
 
   // Ensure snapshot is read while open if possible, then close menu cleanly.
+  liveTrigger = findPickerTrigger() ?? liveTrigger;
   let observed: ModelSelection;
   if (visibleMenuItems().length > 0) {
-    observed = readSelectionSnapshot(trigger);
-    await closeMenu(ctx, trigger);
+    observed = readSelectionSnapshot(liveTrigger);
+    await closeMenu(ctx, liveTrigger);
   } else {
     observed = {
       modelId: modelItem?.getAttribute('data-test-id') ?? previous.modelId,
       modelLabel:
-        cleanTextWithoutIcons(trigger) || (modelItem ? itemLabel(modelItem) : previous.modelLabel),
+        cleanTextWithoutIcons(liveTrigger) ||
+        (modelItem ? itemLabel(modelItem) : previous.modelLabel),
       effortIndex: resolveThinkingIndex(thinkingQuery) ?? previous.effortIndex,
       effortMax: observedEffortMax,
     };
   }
 
+  liveTrigger = findPickerTrigger() ?? liveTrigger;
   return {
     changed,
     ...(params.capturePrevious ? { previous } : {}),
     observed,
     evidence: {
-      triggerText: cleanTextWithoutIcons(trigger),
+      triggerText: cleanTextWithoutIcons(liveTrigger),
       mode: readGeminiMode(),
     },
   };

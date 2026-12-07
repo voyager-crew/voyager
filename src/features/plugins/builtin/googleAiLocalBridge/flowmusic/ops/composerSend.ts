@@ -22,6 +22,7 @@ import {
   readFlowMusicAttachmentChips,
   readFlowMusicConversationId,
   readFlowMusicDraft,
+  readFlowMusicTrackCards,
   readFlowMusicUserTurns,
   readTurnKey,
 } from '../pageReaders';
@@ -76,6 +77,7 @@ export async function runFlowMusicComposerSend(
 
   const baselineUsers = readFlowMusicUserTurns().length;
   const baselineAudio = readAudioElements().length;
+  const baselineTracks = readFlowMusicTrackCards().length;
   const wanted = normalizeForCompare(params.text);
 
   ctx.insertText(field, params.text);
@@ -122,12 +124,13 @@ export async function runFlowMusicComposerSend(
         hasNewUser ||
         readFlowMusicDraft(field) === '' ||
         hasFlowMusicBusy() ||
-        readAudioElements().length > baselineAudio;
+        readAudioElements().length > baselineAudio ||
+        readFlowMusicTrackCards().length > baselineTracks;
       if (!started) return null;
       const newest = users.at(-1);
       const userTurnKey = newest
         ? readTurnKey(newest, 'fm-user', users.length - 1)
-        : `fm-batch-${baselineUsers}-${baselineAudio}`;
+        : `fm-batch-${baselineUsers}-${baselineAudio}-${baselineTracks}`;
       return {
         conversationId: readFlowMusicConversationId(),
         userTurnKey,

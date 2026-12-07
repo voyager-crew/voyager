@@ -425,4 +425,96 @@ describe('Gemini bridge ops: composer, turns, and files.download', () => {
       },
     });
   });
+
+  it('composer.send upgrades synthetic gemini-user-0 key to real exchange owner key when hydrated', async () => {
+    const page = mountGeminiPage({ route: '/app' });
+    page.setSendHandler(() => {
+      const promptText = (page.editor.textContent ?? '').trim();
+      page.editor.textContent = '';
+      page.editor.classList.add('ql-blank');
+      page.sendBtn.disabled = true;
+      // Frame 1: user-query appears without exchange owner id -> synthetic gemini-user-0
+      const container = document.createElement('div');
+      container.className = 'conversation-container';
+      const uq = document.createElement('user-query');
+      uq.innerHTML = `<div class="query-text"><p class="query-text-line">${promptText}</p></div>`;
+      container.appendChild(uq);
+      page.historyEl.appendChild(container);
+      // 500ms later: Angular assigns exchange owner id + /app/<conversationId>
+      setTimeout(() => {
+        container.id = 'deadbeef01';
+        history.pushState({}, '', '/app/conv-upgraded-1');
+      }, 500);
+    });
+
+    bridge = createGeminiHarness();
+    bridge.start('composer.send', { text: 'Test synthetic key upgrade' });
+    await vi.advanceTimersByTimeAsync(1_200);
+    expect(bridge.outcome()).toEqual({
+      ok: true,
+      data: {
+        conversationId: 'conv-upgraded-1',
+        url: expect.stringContaining('/app/conv-upgraded-1'),
+        userTurnKey: 'deadbeef01:user',
+      },
+    });
+  });
+
+  it('composer.send, turns.waitReply, and turns.read support Temporary Chat staying on /app with gemini-temp', async () => {
+    const page = mountGeminiPage({ route: '/app' });
+    page.setSendHandler(() => {
+      const promptText = (page.editor.textContent ?? '').trim();
+      page.editor.textContent = '';
+      page.editor.classList.add('ql-blank');
+      page.sendBtn.disabled = true;
+      // Temp chat stays at /app without pushing /app/<id>
+      setTimeout(() => {
+        page.appendTurn({ id: 'temp-t1', userText: promptText });
+      }, 50);
+    });
+
+    bridge = createGeminiHarness();
+    bridge.start('composer.send', { text: 'Temp chat hello' });
+    await vi.advanceTimersByTimeAsync(2_200);
+    expect(bridge.outcome()).toEqual({
+      ok: true,
+      data: {
+        conversationId: 'gemini-temp',
+        url: expect.stringContaining('/app'),
+        userTurnKey: 'temp-t1:user',
+      },
+    });
+
+    bridge.start('turns.waitReply', {
+      conversationId: 'gemini-temp',
+      afterUserTurnKey: 'temp-t1:user',
+      stableMs: 200,
+    });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(bridge.outcome()).toBeUndefined();
+
+    const turnEl = page.historyEl.querySelector('#temp-t1')!;
+    const mr = document.createElement('model-response');
+    mr.innerHTML = `<structured-content-container class="model-response-text"><message-content><p>Temporary reply ready.</p></message-content></structured-content-container><message-actions><button aria-label="复制"></button></message-actions>`;
+    turnEl.appendChild(mr);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { assistantTurnKey: 'temp-t1:assistant', status: 'complete' },
+    });
+
+    bridge.start('turns.read', {
+      conversationId: 'gemini-temp',
+      assistantTurnKey: 'temp-t1:assistant',
+    });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        turnKey: 'temp-t1:assistant',
+        markdown: 'Temporary reply ready.',
+      },
+    });
+  });
 });

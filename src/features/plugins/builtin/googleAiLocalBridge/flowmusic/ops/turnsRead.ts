@@ -14,11 +14,13 @@ import { isRendered, normalizeForCompare, queryAll, sha256Hex } from '../../shar
 import type { SiteOpContext } from '../../shared/runtime';
 import { buttonLabelText, elementToMarkdown } from '../../shared/siteHelpers';
 import {
+  type FlowMusicTrackCard,
   flowMusicRouteMatches,
   hasFlowMusicBusy,
   readAudioElements,
   readAudioSrc,
   readFlowMusicAssistantTurns,
+  readFlowMusicTrackCards,
   readTurnKey,
 } from '../pageReaders';
 
@@ -35,6 +37,7 @@ function findTargetTurn(params: TurnsReadParams): {
   turn: HTMLElement | null;
   turnKey: string;
   audios: HTMLAudioElement[];
+  tracks: FlowMusicTrackCard[];
 } {
   const assistants = readFlowMusicAssistantTurns();
   if ('latest' in params) {
@@ -44,13 +47,31 @@ function findTargetTurn(params: TurnsReadParams): {
         turn: last,
         turnKey: readTurnKey(last, 'fm-assistant', assistants.length - 1),
         audios: readAudioElements(last),
+        tracks: readFlowMusicTrackCards(last),
       };
     }
     const allAudio = readAudioElements();
+    const allTracks = readFlowMusicTrackCards();
     return {
       turn: null,
-      turnKey: `fm-audio-0-${allAudio.length}`,
+      turnKey:
+        allAudio.length > 0 ? `fm-audio-0-${allAudio.length}` : `fm-tracks-0-${allTracks.length}`,
       audios: allAudio,
+      tracks: allTracks,
+    };
+  }
+
+  const trackMatch = /^fm-tracks-(\d+)-(\d+)$/.exec(params.assistantTurnKey);
+  if (trackMatch) {
+    const start = Number(trackMatch[1]);
+    const end = Number(trackMatch[2]);
+    const allTracks = readFlowMusicTrackCards();
+    const sliced = allTracks.slice(start, end > start ? end : undefined);
+    return {
+      turn: null,
+      turnKey: params.assistantTurnKey,
+      audios: readAudioElements(),
+      tracks: sliced.length > 0 ? sliced : allTracks,
     };
   }
 
@@ -62,16 +83,22 @@ function findTargetTurn(params: TurnsReadParams): {
       turn: null,
       turnKey: params.assistantTurnKey,
       audios: readAudioElements().slice(start, end > start ? end : undefined),
+      tracks: readFlowMusicTrackCards(),
     };
   }
 
   for (let i = 0; i < assistants.length; i += 1) {
     const key = readTurnKey(assistants[i], 'fm-assistant', i);
     if (key === params.assistantTurnKey) {
-      return { turn: assistants[i], turnKey: key, audios: readAudioElements(assistants[i]) };
+      return {
+        turn: assistants[i],
+        turnKey: key,
+        audios: readAudioElements(assistants[i]),
+        tracks: readFlowMusicTrackCards(assistants[i]),
+      };
     }
   }
-  return { turn: null, turnKey: params.assistantTurnKey, audios: [] };
+  return { turn: null, turnKey: params.assistantTurnKey, audios: [], tracks: [] };
 }
 
 function discoverAudioCandidates(
@@ -130,16 +157,32 @@ export async function runFlowMusicTurnsRead(
     ctx.fail('unverified', 'Flow Music is still generating audio.', { reason: 'still-generating' });
   }
 
-  const { turn, turnKey, audios } = findTargetTurn(params);
-  if (!turn && audios.length === 0) {
+  const { turn, turnKey, audios, tracks } = findTargetTurn(params);
+  const scope = turn ?? document.body;
+  const trackCards = tracks.length > 0 ? tracks : readFlowMusicTrackCards(scope);
+  if (!turn && audios.length === 0 && trackCards.length === 0) {
     return ctx.fail('selector-missing', 'No Flow Music reply or audio track was found.');
   }
 
-  const scope = turn ?? document.body;
   const fallbackAudios = audios.length > 0 ? audios : readAudioElements(scope);
   const files = discoverAudioCandidates(scope, fallbackAudios);
 
   let markdown = turn ? elementToMarkdown(turn) : '';
+  if (trackCards.length > 0) {
+    const missing = trackCards.filter((t) => !markdown.includes(t.title));
+    const cardsToRender = markdown ? missing : trackCards;
+    if (cardsToRender.length > 0) {
+      const trackMd = cardsToRender
+        .map((t) => {
+          const lines = [`## ${t.title}`];
+          if (t.description) lines.push(t.description);
+          lines.push(`Session: ${location.href}`);
+          return lines.join('\n');
+        })
+        .join('\n\n');
+      markdown = markdown ? `${markdown}\n\n${trackMd}` : trackMd;
+    }
+  }
   if (!markdown && files.length > 0) {
     markdown = [
       `## Flow Music Generation (${files.length} audio file${files.length === 1 ? '' : 's'})`,

@@ -4,7 +4,13 @@
 import { readComposer } from '@/core/services/composer';
 import { isEditable } from '@/core/services/composer/find';
 
-import { isRendered, normalizeForCompare, queryAll } from '../shared/domUtils';
+import {
+  isRendered,
+  isVisuallyVisible,
+  isVoyagerUiElement,
+  normalizeForCompare,
+  queryAll,
+} from '../shared/domUtils';
 import { buttonLabelText, isButtonClickable } from '../shared/siteHelpers';
 
 const CONV_ID_RE = /^\/(?:c|session|chat|track)\/([A-Za-z0-9_-]{1,128})$/i;
@@ -166,6 +172,61 @@ export function readAudioSrc(audio: HTMLAudioElement): string {
     audio.querySelector('source')?.getAttribute('src')?.trim() ||
     ''
   );
+}
+
+export interface FlowMusicTrackCard {
+  readonly title: string;
+  readonly description: string;
+  readonly card: HTMLElement;
+  readonly playButton: HTMLElement;
+}
+
+/**
+ * Live Flow Music (`/session/<uuid>`) renders generated tracks as cards with
+ * `button[aria-label^="Play "]` instead of `<audio>` or `<article>` elements.
+ */
+export function readFlowMusicTrackCards(root: ParentNode = document): FlowMusicTrackCard[] {
+  const results: FlowMusicTrackCard[] = [];
+  const seen = new Map<HTMLElement, Set<string>>();
+
+  for (const playButton of queryAll<HTMLElement>(root, 'button[aria-label^="Play "]')) {
+    if (!isVisuallyVisible(playButton) || isVoyagerUiElement(playButton)) continue;
+    const rawLabel = playButton.getAttribute('aria-label') ?? '';
+    const title = normalizeForCompare(rawLabel.replace(/^Play\s+/i, ''));
+    if (!title) continue;
+
+    const card =
+      playButton.closest<HTMLElement>('div.group') ??
+      playButton.parentElement?.parentElement ??
+      playButton.parentElement ??
+      playButton;
+
+    let titles = seen.get(card);
+    if (titles?.has(title)) continue;
+    if (!titles) {
+      titles = new Set<string>();
+      seen.set(card, titles);
+    }
+    titles.add(title);
+
+    const clone = card.cloneNode(true) as HTMLElement;
+    for (const noise of clone.querySelectorAll(
+      'button, svg, mat-icon, gem-icon, [aria-hidden="true"]',
+    )) {
+      noise.remove();
+    }
+    let description = normalizeForCompare(clone.textContent ?? '');
+    if (description.toLowerCase().startsWith(title.toLowerCase())) {
+      description = description
+        .slice(title.length)
+        .replace(/^[\s·•\-:|–—]+/, '')
+        .trim();
+    }
+
+    results.push({ title, description, card, playButton });
+  }
+
+  return results;
 }
 
 export { isButtonClickable };

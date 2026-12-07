@@ -12,6 +12,7 @@ import { isRendered, queryAll } from '../../shared/domUtils';
 import type { SiteOpContext } from '../../shared/runtime';
 import {
   findAssistantTurnByKey,
+  geminiConversationMatches,
   queryGeminiMediaImages,
   readGeminiConversationId,
 } from '../pageReaders';
@@ -63,7 +64,7 @@ export async function runGeminiFilesDownload(
   { ctx, blobWriter, fetchMedia }: SiteOpContext,
   params: FilesDownloadParams,
 ): Promise<FilesDownloadResult> {
-  if (readGeminiConversationId() !== params.conversationId) {
+  if (!geminiConversationMatches(params.conversationId)) {
     ctx.fail('unverified', 'The tab shows another conversation.', {
       expected: params.conversationId,
       actual: readGeminiConversationId(),

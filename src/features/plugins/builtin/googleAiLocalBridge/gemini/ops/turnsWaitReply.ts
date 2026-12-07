@@ -21,6 +21,7 @@ import type { SiteOpContext } from '../../shared/runtime';
 import {
   findAssistantTurnAfterUserKey,
   findDeepResearchPanel,
+  geminiConversationMatches,
   hasGeminiStopControl,
   queryGeminiMediaImages,
   readAssistantTurnKey,
@@ -108,7 +109,7 @@ export async function runGeminiTurnsWaitReply(
   const stableMs = params.stableMs ?? WAIT_REPLY_DEFAULT_STABLE_MS;
   const stallMs = params.stallMs ?? WAIT_REPLY_DEFAULT_STALL_MS;
 
-  const onRoute = (): boolean => readGeminiConversationId() === params.conversationId;
+  const onRoute = (): boolean => geminiConversationMatches(params.conversationId);
   if (!onRoute()) {
     ctx.fail('unverified', 'The tab shows another conversation.', {
       expected: params.conversationId,

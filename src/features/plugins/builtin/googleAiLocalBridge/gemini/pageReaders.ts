@@ -28,6 +28,21 @@ import {
 const CONVERSATION_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const APP_IGNORED_SEGMENTS = new Set(['download', 'new']);
 
+/** Synthetic conversation id returned when Temporary Chat stays on `/app` or `/temp`. */
+export const GEMINI_TEMP_CONVERSATION_ID = 'gemini-temp';
+
+/** Whether the active Gemini route matches `expectedId`, including Temporary Chat (`gemini-temp`). */
+export function geminiConversationMatches(
+  expectedId: string,
+  pathname: string = location.pathname,
+): boolean {
+  const actual = readGeminiConversationId(pathname);
+  if (expectedId === GEMINI_TEMP_CONVERSATION_ID) {
+    return actual === null && /(?:^|\/)(?:app|temp)(?:\/|$)/.test(pathname);
+  }
+  return actual === expectedId;
+}
+
 function getComposerOuterRootSelector(): string {
   const view = getGeminiSelectorView();
   return [...view.profiles['vim.host'], '.input-area-container', 'project-chat-window'].join(', ');
@@ -341,16 +356,27 @@ export function findGeminiSidebarOpenToggle(): HTMLButtonElement | null {
   );
 }
 
-export function findGeminiOverlayMenuItems(itemSelector: string): HTMLElement[] {
+export function findGeminiOverlayMenuItems(
+  itemSelector: string,
+  controlledId?: string | null,
+): HTMLElement[] {
   const view = getGeminiSelectorView();
   const containerSelector = [
     ...view.profiles['modelPicker.container'],
     'gem-popover-menu',
+    'gem-menu[role="menu"]',
     '[role="menu"]',
   ].join(', ');
+  const containers = queryAll<HTMLElement>(document, containerSelector);
+  if (controlledId) {
+    const controlled = document.getElementById(controlledId);
+    if (controlled && !containers.includes(controlled)) {
+      containers.push(controlled);
+    }
+  }
   const results: HTMLElement[] = [];
   const seen = new Set<HTMLElement>();
-  for (const container of queryAll<HTMLElement>(document, containerSelector)) {
+  for (const container of containers) {
     if (!isVisuallyVisible(container) || isVoyagerUiElement(container)) continue;
     for (const item of queryAll<HTMLElement>(container, itemSelector)) {
       if (isVisuallyVisible(item) && !isVoyagerUiElement(item) && !seen.has(item)) {

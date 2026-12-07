@@ -21,6 +21,7 @@ import {
   readAudioElements,
   readAudioSrc,
   readFlowMusicAssistantTurns,
+  readFlowMusicTrackCards,
   readFlowMusicUserTurns,
   readTurnKey,
 } from '../pageReaders';
@@ -32,8 +33,9 @@ function findTurnAfter(afterUserTurnKey: string): {
   turn: HTMLElement | null;
   turnIndex: number;
   audioBaseline: number;
+  trackBaseline: number;
 } {
-  const batchMatch = /^fm-batch-(\d+)-(\d+)$/.exec(afterUserTurnKey);
+  const batchMatch = /^fm-batch-(\d+)-(\d+)(?:-(\d+))?$/.exec(afterUserTurnKey);
   if (batchMatch) {
     const assistants = readFlowMusicAssistantTurns();
     const idx = assistants.length > Number(batchMatch[1]) ? assistants.length - 1 : -1;
@@ -41,6 +43,7 @@ function findTurnAfter(afterUserTurnKey: string): {
       turn: idx >= 0 ? assistants[idx] : null,
       turnIndex: idx,
       audioBaseline: Number(batchMatch[2]),
+      trackBaseline: batchMatch[3] ? Number(batchMatch[3]) : 0,
     };
   }
   const users = readFlowMusicUserTurns();
@@ -59,6 +62,7 @@ function findTurnAfter(afterUserTurnKey: string): {
       turn: idx >= 0 ? assistants[idx] : null,
       turnIndex: idx,
       audioBaseline: 0,
+      trackBaseline: 0,
     };
   }
   const lastIdx = assistants.length - 1;
@@ -66,6 +70,7 @@ function findTurnAfter(afterUserTurnKey: string): {
     turn: lastIdx >= 0 ? assistants[lastIdx] : null,
     turnIndex: lastIdx,
     audioBaseline: 0,
+    trackBaseline: 0,
   };
 }
 
@@ -112,24 +117,36 @@ export async function runFlowMusicTurnsWaitReply(
     const busy = hasFlowMusicBusy();
     sawBusy ||= busy;
 
-    const { turn, turnIndex, audioBaseline } = findTurnAfter(params.afterUserTurnKey);
+    const { turn, turnIndex, audioBaseline, trackBaseline } = findTurnAfter(
+      params.afterUserTurnKey,
+    );
     const audios = turn ? readAudioElements(turn) : readAudioElements().slice(audioBaseline);
+    const tracks = readFlowMusicTrackCards(turn ?? document);
+    const relevantTracks = turn ? tracks : tracks.slice(trackBaseline);
+    const sigTracks = relevantTracks.length > 0 ? relevantTracks : tracks;
     const bodyText = turn ? normalizeForCompare(turn.textContent ?? '') : '';
     const audioUrls = audios.map(readAudioSrc).filter(Boolean);
-    const hasContent = bodyText.length > 0 || audioUrls.length > 0;
-    const nextSig = `${bodyText.length}:${bodyText.slice(-80)}:${audioUrls.join('|')}`;
+    const trackSig = sigTracks.map((t) => `${t.title}:${t.description}`).join('|');
+    const hasContent =
+      bodyText.length > 0 ||
+      audioUrls.length > 0 ||
+      tracks.length > trackBaseline ||
+      (tracks.length > 0 && sawBusy && !busy);
+    const nextSig = `${bodyText.length}:${bodyText.slice(-80)}:${audioUrls.join('|')}:${trackSig}`;
 
     if (nextSig !== signature) {
       signature = nextSig;
       changedAt = now;
+      activeAt = now;
     }
-    if (nextSig !== signature || busy) activeAt = now;
     if (busy) activeAt = now;
 
     if (hasContent && !busy && now - changedAt >= stableMs) {
       const assistantTurnKey = turn
         ? readTurnKey(turn, 'fm-assistant', turnIndex)
-        : `fm-audio-${audioBaseline}-${readAudioElements().length}`;
+        : audioUrls.length === 0 && tracks.length > 0
+          ? `fm-tracks-${trackBaseline}-${tracks.length}`
+          : `fm-audio-${audioBaseline}-${readAudioElements().length}`;
       return {
         result: {
           assistantTurnKey,
@@ -138,6 +155,7 @@ export async function runFlowMusicTurnsWaitReply(
           evidence: {
             sawBusy,
             audioCount: audioUrls.length,
+            trackCount: tracks.length,
             stableForMs: now - changedAt,
           },
         },
@@ -151,7 +169,11 @@ export async function runFlowMusicTurnsWaitReply(
         : 'finalizing';
     if (now - lastProgressAt >= PROGRESS_EVERY_MS) {
       lastProgressAt = now;
-      ctx.progress({ phase, textLength: bodyText.length, elapsedMs: now - startedAt });
+      ctx.progress({
+        phase,
+        textLength: Math.max(bodyText.length, trackSig.length),
+        elapsedMs: now - startedAt,
+      });
     }
     if (now - activeAt >= stallMs) {
       ctx.fail('reply-stalled', 'Flow Music showed no activity for too long.', { phase });

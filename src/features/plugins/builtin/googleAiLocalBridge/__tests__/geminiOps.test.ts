@@ -17,6 +17,7 @@ beforeEach(() => {
 afterEach(() => {
   const running = bridge?.runtime.runningTaskId;
   if (running) bridge.runtime.abort(running);
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -392,5 +393,81 @@ describe('Gemini bridge ops: conversation.ready, model, tools, projects', () => 
       },
     });
     expect(selectedThinking).toBe('低 快速、高效');
+  });
+
+  it('model.select re-queries replaced SSR trigger, supports aria-controls + gem-menu[role="menu"], and returns diagnostics on failure', async () => {
+    const page = mountGeminiPage({ activeModel: '4 Carbon' });
+    const switcher = page.modelTrigger.parentElement!;
+
+    // Simulate SSR trigger detached/replaced during Angular hydration + aria-controls menu outside standard container
+    const ssrTrigger = page.modelTrigger.cloneNode(true) as HTMLButtonElement;
+    page.modelTrigger.replaceWith(ssrTrigger);
+
+    ssrTrigger.addEventListener('click', () => {
+      // SSR button gets detached, then replaced 350ms later by hydrated button
+      ssrTrigger.remove();
+      setTimeout(() => {
+        const hydrated = document.createElement('button');
+        hydrated.setAttribute('data-test-id', 'bard-mode-menu-button');
+        hydrated.setAttribute('aria-expanded', 'false');
+        hydrated.setAttribute('aria-controls', 'custom-gemini-menu');
+        hydrated.textContent = '4 Carbon';
+        hydrated.addEventListener('click', () => {
+          hydrated.setAttribute('aria-expanded', 'true');
+          const controlled = document.createElement('div');
+          controlled.id = 'custom-gemini-menu';
+          const menu = document.createElement('gem-menu');
+          menu.setAttribute('role', 'menu');
+          const opt = document.createElement('gem-menu-item');
+          opt.setAttribute('role', 'menuitemradio');
+          opt.setAttribute('data-test-id', 'bard-mode-option-4-neon');
+          opt.setAttribute('aria-checked', 'false');
+          opt.textContent = '4 Neon';
+          opt.addEventListener('click', () => {
+            opt.setAttribute('aria-checked', 'true');
+            hydrated.textContent = '4 Neon';
+          });
+          menu.appendChild(opt);
+          controlled.appendChild(menu);
+          page.overlay.appendChild(controlled);
+        });
+        switcher.appendChild(hydrated);
+      }, 350);
+    });
+
+    bridge = createGeminiHarness();
+    bridge.start('model.select', { target: { mode: 'chat', model: '4 Neon' } });
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        changed: true,
+        observed: { modelId: 'bard-mode-option-4-neon', modelLabel: '4 Neon' },
+        evidence: { triggerText: '4 Neon' },
+      },
+    });
+
+    // Verify menu-not-found includes diagnostic details
+    const brokenPage = mountGeminiPage({ activeModel: '4 Carbon' });
+    const deadTrigger = brokenPage.modelTrigger.cloneNode(true) as HTMLButtonElement;
+    deadTrigger.setAttribute('aria-controls', 'missing-menu-id');
+    brokenPage.modelTrigger.replaceWith(deadTrigger);
+
+    bridge = createGeminiHarness();
+    bridge.start('model.select', { target: { mode: 'chat', model: '4 Neon' } });
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: false,
+      error: {
+        code: 'menu-not-found',
+        details: {
+          triggerConnected: true,
+          expanded: 'false',
+          controls: 'missing-menu-id',
+          menuCount: 0,
+          rawRadioCount: 0,
+        },
+      },
+    });
   });
 });

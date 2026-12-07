@@ -446,4 +446,53 @@ describe('Google Flow bridge ops', () => {
       data: { projectId: proj1 },
     });
   });
+
+  it('composer.send falls back to document-level 开始生成 button outside field.parentElement and nudges throttled input', async () => {
+    const proj1 = '11111111-2222-3333-4444-555555555555';
+    history.replaceState(null, '', `/project/${proj1}`);
+    document.body.innerHTML = `
+      <main><flow-asset-grid></flow-asset-grid></main>
+      <div class="outer-shell">
+        <div class="textarea-wrap">
+          <textarea aria-label="您希望创作什么？" placeholder="您希望创作什么？"></textarea>
+        </div>
+        <div class="actions-bar">
+          <button type="button" aria-label="开始生成" disabled><mat-icon>arrow_forward</mat-icon></button>
+        </div>
+      </div>
+      <div id="gv-pm-panel"><button type="button" aria-label="开始生成">Fake</button></div>
+    `;
+
+    const field = document.querySelector<HTMLTextAreaElement>('textarea')!;
+    const genBtn = document.querySelector<HTMLButtonElement>(
+      '.actions-bar button[aria-label="开始生成"]',
+    )!;
+
+    let inputNudges = 0;
+    field.addEventListener('input', (e) => {
+      if (e instanceof InputEvent && e.inputType === 'insertText' && e.data === '') {
+        inputNudges += 1;
+        setTimeout(() => {
+          genBtn.disabled = false;
+        }, 4_500);
+      }
+    });
+
+    genBtn.addEventListener('click', () => {
+      field.value = '';
+      const card = document.createElement('flow-asset-card');
+      card.innerHTML = '<div role="progressbar">Generating...</div>';
+      document.querySelector('flow-asset-grid')!.appendChild(card);
+    });
+
+    bridge = createSiteHarness(FLOW_BRIDGE_CONFIG);
+    bridge.start('composer.send', { text: 'Golden hour forest drone shot' });
+    await vi.advanceTimersByTimeAsync(7_000);
+
+    expect(inputNudges).toBe(1);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { conversationId: proj1, userTurnKey: 'flow-batch-0' },
+    });
+  });
 });
