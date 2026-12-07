@@ -229,6 +229,7 @@ export interface BridgePolicyDeps {
 
 export interface BridgePolicy {
   status(): Promise<BridgeGateStatus>;
+  observeCatalogEntry(site: BridgeSite, entry: HostCatalogCacheEntry | null): Promise<void>;
   checkOp(op: OpName, site?: BridgeSite): Promise<{ code: ErrorCode; message: string } | null>;
   refresh(): Promise<void>;
   refreshIfOld(site?: BridgeSite): Promise<void>;
@@ -246,6 +247,7 @@ function selectSummaryVerdict(sites: Readonly<Record<BridgeSite, SiteGateStatus>
 export function createBridgePolicy(deps: BridgePolicyDeps): BridgePolicy {
   const now = deps.now ?? (() => Date.now());
   let highWaterWrite: Promise<unknown> = Promise.resolve();
+  let catalogObservations: Promise<void> = Promise.resolve();
   const acceptedHighWater = new Map<BridgeSite, PolicyHighWater>();
   const higher = (a: PolicyHighWater | null, b: PolicyHighWater | null): PolicyHighWater | null => {
     if (!a) return b;
@@ -314,7 +316,19 @@ export function createBridgePolicy(deps: BridgePolicyDeps): BridgePolicy {
     return checks.some(Boolean);
   };
 
+  // Consume the event snapshot in arrival order. Reading storage again after an
+  // await could miss a briefly published revocation that a stale copy replaced.
+  const observeCatalogEntry = (site: BridgeSite, entry: HostCatalogCacheEntry | null) => {
+    const observe = async () => {
+      await evaluateSite(site, entry);
+    };
+    const pending = catalogObservations.then(observe, observe);
+    catalogObservations = pending.catch(() => undefined);
+    return pending;
+  };
+
   const status = async (): Promise<BridgeGateStatus> => {
+    await catalogObservations;
     const [stateRaw, onlineRaw, loopback, chatgptVerdict, ...otherSiteResults] = await Promise.all([
       readLocal(StorageKeys.PLUGINS_STATE),
       deps.loadOnlineUpdatesEnabled().catch(() => true),
@@ -360,6 +374,7 @@ export function createBridgePolicy(deps: BridgePolicyDeps): BridgePolicy {
 
   return {
     status,
+    observeCatalogEntry,
     checkOp: async (op, site) => {
       const gate = await status();
       if (isPolicyExemptOp(op)) {

@@ -10,7 +10,10 @@ import {
  * the send button to enable, clicks once, and confirms both the new user
  * turn in the DOM and the settled conversationId in the URL.
  */
-import { readVerifiedGeminiSentText } from '@/features/timeline/userTextProof';
+import {
+  readVerifiedGeminiSentLines,
+  USER_TEXT_ATTACHMENT_PREVIEW,
+} from '@/features/timeline/userTextProof';
 
 import { normalizeForCompare } from '../../shared/domUtils';
 import { OpFailure, OpTermination, budgetRemaining } from '../../shared/opContext';
@@ -39,7 +42,34 @@ const SEND_ENABLED_TIMEOUT_MS = 8_000;
 const TEMP_CHAT_SETTLE_MS = 4_000;
 const CONFIRM_MIN_MS = 5_000;
 const CONFIRM_MAX_MS = 60_000;
-const PROMPT_PREFIX_CHARS = 120;
+
+/** Confirm authored content only, including when Gemini has no native text wrapper. */
+function isSentPrompt(turn: HTMLElement, wanted: string): boolean {
+  const excluded = [
+    USER_TEXT_ATTACHMENT_PREVIEW,
+    'button',
+    '[role="button"]',
+    'mat-icon',
+    'svg',
+    'input',
+    'textarea',
+    '[aria-hidden="true"]',
+    '.cdk-visually-hidden',
+  ].join(', ');
+  const readText = (root: HTMLElement) => {
+    const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let text = '';
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.parentElement?.closest(excluded)) text += node.textContent ?? '';
+    }
+    return text;
+  };
+  const lines = readVerifiedGeminiSentLines(turn);
+  const text = normalizeForCompare(lines.length ? lines.map(readText).join(' ') : readText(turn));
+  if (text === wanted) return true;
+  // Some legacy turns render the speaker label directly in their text.
+  return !lines.length && (text === `你说 ${wanted}` || text === `You said ${wanted}`);
+}
 
 const isSyntheticUserKey = (k: string): boolean => /^gemini-user-\d+$/.test(k);
 
@@ -185,7 +215,6 @@ export async function runGeminiComposerSend(
   ctx.click(button);
   ctx.endPageEvents();
 
-  const prefix = wanted.slice(0, PROMPT_PREFIX_CHARS);
   let userTurnKey: string | null = null;
   let firstOursAt: number | null = null;
   let conversationId: string | null = null;
@@ -206,11 +235,7 @@ export async function runGeminiComposerSend(
         const lastIdx = users.length - 1;
         const newest = lastIdx >= 0 ? users[lastIdx] : null;
         const key = newest ? readUserTurnKey(newest, lastIdx) : '';
-        const rawText = newest ? readVerifiedGeminiSentText(newest) : '';
-        const text = normalizeForCompare(rawText);
-        const ours = Boolean(
-          newest && key && !baseline.has(key) && (text.startsWith(prefix) || text.includes(prefix)),
-        );
+        const ours = Boolean(newest && key && !baseline.has(key) && isSentPrompt(newest, wanted));
         if (ours) {
           if (firstOursAt === null) firstOursAt = ctx.now();
           if (

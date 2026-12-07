@@ -189,6 +189,7 @@ async function ensureThinkingSubmenuOpen(
   );
   if (!submenuTrigger) return;
   const target = submenuTrigger.querySelector<HTMLElement>('button') ?? submenuTrigger;
+  readMenu.captureSubmenu(target);
   ctx.click(target);
   await ctx.waitFor(() => (splitMenuItems(readMenu).thinking.length > 0 ? true : null), {
     timeoutMs: budgetRemaining(ctx, MENU_TIMEOUT_MS),

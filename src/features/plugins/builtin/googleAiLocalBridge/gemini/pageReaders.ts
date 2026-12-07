@@ -366,16 +366,26 @@ export function findGeminiSidebarOpenToggle(): HTMLButtonElement | null {
   );
 }
 
-export type GeminiOverlayMenuReader = (
-  itemSelector: string,
-  trigger: HTMLElement | null,
-) => HTMLElement[];
+export interface GeminiOverlayMenuReader {
+  (itemSelector: string, trigger: HTMLElement | null): HTMLElement[];
+  captureSubmenu(trigger: HTMLElement): void;
+}
 
-/**
- * A picker operation captures the native menus already visible before its first click.
- * Explicit aria-controls takes precedence; without it, only newly visible native
- * menu roots can belong to the click. Remote Canvas selectors cannot establish ownership.
- */
+interface MenuScope {
+  readonly previous: ReadonlySet<HTMLElement>;
+  claimed: HTMLElement | null;
+}
+
+/** Distance between two rectangles, including their overlap. */
+function menuAnchorDistance(trigger: HTMLElement, menu: HTMLElement): number {
+  const anchor = trigger.getBoundingClientRect();
+  const rect = menu.getBoundingClientRect();
+  const dx = Math.max(anchor.left - rect.right, rect.left - anchor.right, 0);
+  const dy = Math.max(anchor.top - rect.bottom, rect.top - anchor.bottom, 0);
+  return dx * dx + dy * dy;
+}
+
+/** Resolve explicit ownership first, then a single newly visible native menu. */
 export function createGeminiOverlayMenuReader(): GeminiOverlayMenuReader {
   const bundle = getBundledGeminiSelectorView();
   const containerSelector = [
@@ -384,35 +394,86 @@ export function createGeminiOverlayMenuReader(): GeminiOverlayMenuReader {
     ...bundle.profiles['canvasEntry.menus'],
     '[role="menu"]',
   ].join(', ');
+  const anyItemSelector = [
+    ...bundle.profiles['modelPicker.thinkingItems'],
+    '[role="menuitemradio"]',
+    '[role="menuitemcheckbox"]',
+  ].join(', ');
   const visible = (element: HTMLElement) =>
     isVisuallyVisible(element) && !isVoyagerUiElement(element);
   const nativeMenus = () => queryAll<HTMLElement>(document, containerSelector).filter(visible);
-  const previouslyVisible = new Set(nativeMenus());
-  return (itemSelector, trigger) => {
-    if (
-      !trigger?.isConnected ||
-      (trigger.getAttribute('aria-expanded') === 'false' && trigger.hasAttribute('aria-controls'))
-    )
-      return [];
+  const capture = (): MenuScope => ({ previous: new Set(nativeMenus()), claimed: null });
+  const main = capture();
+  const submenus = new Map<HTMLElement, MenuScope>();
+
+  const resolve = (trigger: HTMLElement, scope: MenuScope): HTMLElement | null => {
+    if (!trigger.isConnected || !visible(trigger)) return null;
     const controlledId = trigger.getAttribute('aria-controls');
-    const controlled = controlledId ? document.getElementById(controlledId) : null;
-    if (controlledId && (!controlled || !visible(controlled))) return [];
-    const containers = controlled
-      ? [controlled]
-      : nativeMenus().filter((menu) => !previouslyVisible.has(menu));
+    if (controlledId) {
+      const controlled = document.getElementById(controlledId);
+      return controlled && visible(controlled) && trigger.getAttribute('aria-expanded') !== 'false'
+        ? controlled
+        : null;
+    }
+    if (scope.claimed && visible(scope.claimed)) return scope.claimed;
+    const fresh = nativeMenus().filter((menu) => !scope.previous.has(menu));
+    // Ignore broad overlay wrappers unless they directly own menu items.
+    const owners = fresh.filter((menu) =>
+      queryAll<HTMLElement>(menu, anyItemSelector).some(
+        (item) => visible(item) && item.closest(containerSelector) === menu,
+      ),
+    );
+    const roots = owners.filter(
+      (menu) => !owners.some((other) => other !== menu && other.contains(menu)),
+    );
+    const linked = roots.filter(
+      (menu) =>
+        trigger.contains(menu) ||
+        (!!trigger.id &&
+          fresh.some(
+            (candidate) =>
+              candidate.contains(menu) &&
+              candidate.getAttribute('aria-labelledby')?.split(/\s+/).includes(trigger.id),
+          )),
+    );
+    const candidates = linked.length
+      ? linked
+      : roots.filter(
+          (menu) =>
+            // A menu explicitly labelled by another trigger cannot belong to this one.
+            !fresh.some(
+              (candidate) => candidate.contains(menu) && candidate.hasAttribute('aria-labelledby'),
+            ),
+        );
+    const ranked = candidates
+      .map((menu) => ({ menu, distance: menuAnchorDistance(trigger, menu) }))
+      .sort((a, b) => a.distance - b.distance);
+    // If layout and ownership do not distinguish the candidates, fail closed.
+    if (!ranked.length || ranked[0].distance === ranked[1]?.distance) return null;
+    scope.claimed = ranked[0].menu;
+    return scope.claimed;
+  };
+
+  const read = ((itemSelector: string, trigger: HTMLElement | null) => {
+    if (!trigger) return [];
+    const root = resolve(trigger, main);
+    if (!root) return [];
+    const containers = [root];
+    for (const [submenuTrigger, scope] of submenus) {
+      if (!root.contains(submenuTrigger)) continue;
+      const submenu = resolve(submenuTrigger, scope);
+      if (submenu) containers.push(submenu);
+    }
     const results = new Set<HTMLElement>();
     for (const container of containers) {
       for (const item of queryAll<HTMLElement>(container, itemSelector)) {
-        if (!visible(item)) continue;
-        if (!controlled) {
-          const owner = item.closest<HTMLElement>(containerSelector);
-          if (!owner || previouslyVisible.has(owner) || !visible(owner)) continue;
-        }
-        results.add(item);
+        if (visible(item)) results.add(item);
       }
     }
     return [...results];
-  };
+  }) as GeminiOverlayMenuReader;
+  read.captureSubmenu = (trigger) => submenus.set(trigger, capture());
+  return read;
 }
 
 export function queryGeminiMediaImages(root: HTMLElement): HTMLImageElement[] {

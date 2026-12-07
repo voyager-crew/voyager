@@ -16,6 +16,7 @@ import { BUNDLED_SITE_ADAPTERS } from '@/features/plugins/catalog/sites';
 import {
   hostCatalogStorageKey,
   loadHostCatalogCache,
+  normalizeHostCatalogCacheEntry,
 } from '@/features/plugins/remote/hostCatalogCache';
 import type { HostCatalogRefreshResult } from '@/features/plugins/remote/hostCatalogRefresh';
 
@@ -381,9 +382,10 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
     mediaFetch: (sender, message) => mediaFetch.fetchAndUpload(sender, message),
   };
 
-  const catalogKeys = new Set(
-    BRIDGE_SITE_METAS.map((meta) => hostCatalogStorageKey(meta.catalogHost)),
+  const catalogKeys = new Map(
+    BRIDGE_SITE_METAS.map((meta) => [hostCatalogStorageKey(meta.catalogHost), meta] as const),
   );
+  let catalogChangeWork: Promise<void> = Promise.resolve();
 
   let engaged: Promise<boolean> | null = null;
   const isEngaged = (): Promise<boolean> =>
@@ -453,8 +455,22 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
           void wake();
         }
       }
-      if (Object.keys(changes).some((key) => catalogKeys.has(key))) {
-        void dispatcher.recheckPolicy();
+      const observations = Object.entries(changes).flatMap(([key, change]) => {
+        const meta = catalogKeys.get(key);
+        if (!meta) return [];
+        return [
+          policy.observeCatalogEntry(
+            meta.site,
+            normalizeHostCatalogCacheEntry(change.newValue, meta.catalogHost),
+          ),
+        ];
+      });
+      if (observations.length) {
+        catalogChangeWork = Promise.all([catalogChangeWork, ...observations])
+          .then(() => dispatcher.recheckPolicy())
+          .catch((error: unknown) =>
+            logger.warn('Bridge catalog policy observation failed', { error: String(error) }),
+          );
       }
     },
     onPermissionsAdded: (origins) => {
@@ -479,6 +495,7 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
       void isEngaged().then((on) => (on ? dispatcher.onTabRemoved(tabId) : undefined)),
     idle: async () => {
       await loop;
+      await catalogChangeWork;
     },
   };
 }

@@ -130,6 +130,7 @@ async function expandMoreTools(
   const more = findMoreToolsTrigger(readMenu);
   if (!more) return false;
   const beforeSize = visibleCheckboxes(readMenu).size;
+  readMenu.captureSubmenu(more);
   ctx.click(more);
   await ctx.waitFor(
     () => {
