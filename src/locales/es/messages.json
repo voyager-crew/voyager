@@ -4629,5 +4629,32 @@
   "scriptedCrashMany": {
     "message": "Voyager desactivó {names} porque esta página dejó de responder mientras se ejecutaban. Cualquiera de ellas puede ser la causa. Revísalas en Mis creaciones antes de volver a activarlas.",
     "description": "Page notice after a freeze: several creations that run code were turned off; {names} lists them"
+  },
+  "bridgeGoogleAiTitle": {
+    "message": "Puentes locales de Google AI"
+  },
+  "bridgeGoogleAiHint": {
+    "message": "Activa el control del puente local para las aplicaciones web de Google AI y concede acceso a los sitios."
+  },
+  "bridgeSiteGemini": {
+    "message": "Gemini"
+  },
+  "bridgeSiteFlow": {
+    "message": "Google Flow"
+  },
+  "bridgeSiteFlowMusic": {
+    "message": "Flow Music"
+  },
+  "bridgeSiteNotebookLm": {
+    "message": "NotebookLM"
+  },
+  "bridgeSitePermissionNeeded": {
+    "message": "Se requiere acceso al sitio"
+  },
+  "bridgeSiteGrantAccess": {
+    "message": "Conceder acceso"
+  },
+  "bridgeSiteReady": {
+    "message": "Listo"
   }
 }

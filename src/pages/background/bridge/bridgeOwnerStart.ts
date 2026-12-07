@@ -62,7 +62,7 @@ export function startBridgeOwner(options: {
     fetch: (...args) => fetch(...args),
     hasOrigin: async (pattern) =>
       (await chrome.permissions?.contains({ origins: [pattern] })) === true,
-    refreshCatalog: () => options.refreshCatalog(BRIDGE_POLICY_HOST),
+    refreshCatalog: (host) => options.refreshCatalog(host ?? BRIDGE_POLICY_HOST),
     refreshCatalogNow: options.refreshCatalogNow,
     loadOnlineUpdatesEnabled: async () => (await loadPluginCatalogSettings()).onlineUpdatesEnabled,
     saveOnlineUpdatesEnabled: (enabled) =>

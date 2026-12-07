@@ -1,26 +1,11 @@
 /**
  * Bridge policy (spec §3.5): whether an op may run right now. Recomputed before
  * every dispatch from storage, never from an adapter snapshot a handler holds.
- *
- * An op is allowed only when ALL of these hold:
- *   1. the `voyager.chatgpt-local-bridge` builtin is on and the chatgpt.com and
- *      127.0.0.1 host permissions are granted;
- *   2. the cached chatgpt.com catalog entry was fetched by this extension
- *      version and carries a valid site with a valid `bridge` section;
- *   3. its revision is stamped and not older than the packaged site (the
- *      packaged copy itself never authorizes a production build; an equal
- *      revision is the catalog published from the same commit) and not older
- *      than the highest revision accepted so far (the high-water mark);
- *   4. it was fetched within the last 24 h (the accepted revocation delay);
- *   5. the op is in `bridge.allow`.
- * Anything else denies. `POLICY_EXEMPT_OPS` need only the builtin on and the
- * 127.0.0.1 permission. A deny is never undone by a 404, bad data or the
- * packaged copy: those only ever deny themselves. Unstamped builds (packaged
- * revision 0: dev and tests) also accept the packaged section when no remote
- * policy applies, so the bridge can be developed before it is published.
  */
 import { StorageKeys } from '@/core/types/common';
 import {
+  BRIDGE_SITES,
+  type BridgeSite,
   type ErrorCode,
   type OpName,
   isOpName,
@@ -34,6 +19,12 @@ import {
 import { isPluginEnabled } from '@/features/plugins/storage/pluginDefaults';
 import type { SiteAdapter } from '@/features/plugins/types';
 
+import {
+  BRIDGE_SITE_TABLE,
+  type BridgeSiteMeta,
+  pluginStateEntries,
+  resolveBridgeSite,
+} from './bridgeSites';
 import type { StorageAreaLike } from './bridgeTaskStore';
 
 export const BRIDGE_PLUGIN_ID = CHATGPT_LOCAL_BRIDGE_PLUGIN_ID;
@@ -41,7 +32,6 @@ export const BRIDGE_POLICY_HOST = 'chatgpt.com';
 export const CHATGPT_ORIGIN_PATTERN = 'https://chatgpt.com/*';
 export const LOOPBACK_ORIGIN_PATTERN = 'http://127.0.0.1/*';
 export const POLICY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-/** A job that starts with an older policy asks for a catalog check first. */
 export const POLICY_REFRESH_AGE_MS = 6 * 60 * 60 * 1000;
 
 export interface PolicyHighWater {
@@ -68,17 +58,14 @@ export type PolicyVerdict =
 export interface PolicyEvaluationInput {
   readonly entry: HostCatalogCacheEntry | null;
   readonly extensionVersion: string;
-  /** The packaged chatgpt adapter; its `catalogRevision` is the floor for remote data. */
   readonly packaged: SiteAdapter | null;
   readonly highWater: PolicyHighWater | null;
   readonly now: number;
-  /** A Chrome dev build never fetches the catalog, so its cached policy cannot be refreshed. */
   readonly neverExpires?: boolean;
 }
 
 export interface PolicyEvaluation {
   readonly verdict: PolicyVerdict;
-  /** Set when this evaluation raised the high-water mark; the caller persists it. */
   readonly nextHighWater?: PolicyHighWater;
 }
 
@@ -101,7 +88,7 @@ function packagedFallback(
   return { state: 'allowed', source: 'packaged', revision: 0, fetchedAt: null, allow };
 }
 
-/** The rules above as a pure function; storage I/O stays in `createBridgePolicy`. */
+/** ChatGPT bridge policy evaluation (remote catalog with high-water mark). */
 export function evaluateBridgePolicy(input: PolicyEvaluationInput): PolicyEvaluation {
   const { entry, highWater, now } = input;
   const floor = input.packaged?.catalogRevision ?? 0;
@@ -121,8 +108,6 @@ export function evaluateBridgePolicy(input: PolicyEvaluationInput): PolicyEvalua
 
   const revision = site.catalogRevision ?? 0;
   const fetchedAt = entry.fetchedAt;
-  // A release and its catalog share one revision, so `<=` turned every first bridge build off.
-  // Unstamped remote data (0) still never passes for published policy.
   if (revision === 0 || revision < floor) {
     return {
       verdict: packagedFallback(
@@ -138,7 +123,6 @@ export function evaluateBridgePolicy(input: PolicyEvaluationInput): PolicyEvalua
   const published = site.bridge?.allow ?? [];
   const raised = !highWater || revision > highWater.revision;
   const nextHighWater = raised ? { revision, allow: [...published] } : undefined;
-  // At the same revision only what both copies allow survives.
   const allow = raised ? published : published.filter((op) => highWater.allow.includes(op));
 
   let verdict: PolicyVerdict;
@@ -154,6 +138,44 @@ export function evaluateBridgePolicy(input: PolicyEvaluationInput): PolicyEvalua
   return nextHighWater ? { verdict, nextHighWater } : { verdict };
 }
 
+/** Google AI sites use a fresh remote `bridge` section when published, else bundled ops. */
+export function evaluateSiteBridgePolicy(
+  meta: BridgeSiteMeta,
+  entry: HostCatalogCacheEntry | null,
+  extensionVersion: string,
+): PolicyVerdict {
+  if (entry?.status === 'ok' && entry.extensionVersion === extensionVersion) {
+    const site = siteAdapterFromEntry(entry, extensionVersion);
+    const revision = site?.catalogRevision ?? 1;
+    if (site?.bridge) {
+      if (site.bridge.allow.length === 0) {
+        return deny('policy-denied', 'policy allows nothing', revision, entry.fetchedAt);
+      }
+      return {
+        state: 'allowed',
+        source: 'remote',
+        revision,
+        fetchedAt: entry.fetchedAt,
+        allow: site.bridge.allow,
+      };
+    }
+    return {
+      state: 'allowed',
+      source: 'packaged',
+      revision,
+      fetchedAt: entry.fetchedAt,
+      allow: meta.bundledAllow,
+    };
+  }
+  return {
+    state: 'allowed',
+    source: 'packaged',
+    revision: 1,
+    fetchedAt: entry?.fetchedAt ?? null,
+    allow: meta.bundledAllow,
+  };
+}
+
 export function parseHighWater(raw: unknown): PolicyHighWater | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const { revision, allow } = raw as { revision?: unknown; allow?: unknown };
@@ -161,21 +183,29 @@ export function parseHighWater(raw: unknown): PolicyHighWater | null {
   return { revision, allow: Array.isArray(allow) ? allow.filter(isOpName) : [] };
 }
 
+export interface SiteGateStatus {
+  readonly enabled: boolean;
+  readonly hostPermission: boolean;
+  readonly verdict: PolicyVerdict;
+}
+
 export interface BridgeGateStatus {
   readonly enabled: boolean;
   readonly permissions: { readonly chatgpt: boolean; readonly loopback: boolean };
   readonly verdict: PolicyVerdict;
   readonly onlineUpdatesEnabled: boolean;
+  readonly sites: Readonly<Record<BridgeSite, SiteGateStatus>>;
 }
 
 export interface BridgePolicyDeps {
   readonly local: StorageAreaLike;
   readonly loadEntry: () => Promise<HostCatalogCacheEntry | null>;
+  readonly loadSiteEntry?: (host: string) => Promise<HostCatalogCacheEntry | null>;
   readonly packaged: SiteAdapter | null;
   readonly extensionVersion: string;
   readonly hasOrigin: (pattern: string) => Promise<boolean>;
-  /** Ask the catalog refresher for chatgpt.com; it honours the online-update switch. */
   readonly refreshCatalog: () => Promise<unknown>;
+  readonly refreshSiteCatalog?: (host: string) => Promise<unknown>;
   readonly loadOnlineUpdatesEnabled: () => Promise<boolean>;
   readonly now?: () => number;
   readonly neverExpires?: boolean;
@@ -183,24 +213,30 @@ export interface BridgePolicyDeps {
 
 export interface BridgePolicy {
   status(): Promise<BridgeGateStatus>;
-  /** The error that stops `op` now, or null when it may run. */
-  checkOp(op: OpName): Promise<{ code: ErrorCode; message: string } | null>;
+  checkOp(op: OpName, site?: BridgeSite): Promise<{ code: ErrorCode; message: string } | null>;
   refresh(): Promise<void>;
-  /** Refresh first when the cached policy is older than `POLICY_REFRESH_AGE_MS`. */
-  refreshIfOld(): Promise<void>;
+  refreshIfOld(site?: BridgeSite): Promise<void>;
+}
+
+function selectSummaryVerdict(sites: Readonly<Record<BridgeSite, SiteGateStatus>>): PolicyVerdict {
+  const enabledSites = BRIDGE_SITES.filter((site) => sites[site].enabled);
+  const allowedEnabled = enabledSites.find((site) => sites[site].verdict.state === 'allowed');
+  if (allowedEnabled) return sites[allowedEnabled].verdict;
+  if (sites.chatgpt.enabled) return sites.chatgpt.verdict;
+  if (enabledSites.length > 0) return sites[enabledSites[0]].verdict;
+  return sites.chatgpt.verdict;
 }
 
 export function createBridgePolicy(deps: BridgePolicyDeps): BridgePolicy {
   const now = deps.now ?? (() => Date.now());
   let highWaterWrite: Promise<unknown> = Promise.resolve();
-  /** The highest mark this worker accepted, kept even when storing it failed. */
   let acceptedHighWater: PolicyHighWater | null = null;
   const higher = (a: PolicyHighWater | null, b: PolicyHighWater | null) =>
     !a ? b : !b || a.revision >= b.revision ? a : b;
 
   const readLocal = async (key: string): Promise<unknown> => (await deps.local.get(key))[key];
 
-  const evaluate = async (): Promise<PolicyVerdict> => {
+  const evaluateChatGpt = async (): Promise<PolicyVerdict> => {
     const [entry, rawHighWater] = await Promise.all([
       deps.loadEntry(),
       readLocal(StorageKeys.BRIDGE_POLICY_HIGH_WATER),
@@ -209,7 +245,6 @@ export function createBridgePolicy(deps: BridgePolicyDeps): BridgePolicy {
       entry,
       extensionVersion: deps.extensionVersion,
       packaged: deps.packaged,
-      // A revoke whose write failed still counts: the stored mark alone may be behind.
       highWater: higher(parseHighWater(rawHighWater), acceptedHighWater),
       now: now(),
       neverExpires: deps.neverExpires,
@@ -217,13 +252,11 @@ export function createBridgePolicy(deps: BridgePolicyDeps): BridgePolicy {
     const next = evaluation.nextHighWater;
     if (next) {
       acceptedHighWater = higher(acceptedHighWater, next);
-      // Raise only: a concurrent evaluation that saw an older entry must not lower the mark.
       const write = async () => {
         const stored = parseHighWater(await readLocal(StorageKeys.BRIDGE_POLICY_HIGH_WATER));
         if (stored && stored.revision >= next.revision) return;
         await deps.local.set({ [StorageKeys.BRIDGE_POLICY_HIGH_WATER]: next });
       };
-      // Run after a failed write too: a rejected chain would silently skip every later raise.
       const run = highWaterWrite.then(write, write);
       highWaterWrite = run.catch(() => undefined);
       await highWaterWrite;
@@ -231,23 +264,46 @@ export function createBridgePolicy(deps: BridgePolicyDeps): BridgePolicy {
     return evaluation.verdict;
   };
 
+  const hasAnyOrigin = async (patterns: readonly string[]): Promise<boolean> => {
+    const checks = await Promise.all(
+      patterns.map((pattern) => deps.hasOrigin(pattern).catch(() => false)),
+    );
+    return checks.some(Boolean);
+  };
+
   const status = async (): Promise<BridgeGateStatus> => {
-    const [stateRaw, onlineRaw, chatgpt, loopback, verdict] = await Promise.all([
+    const [stateRaw, onlineRaw, loopback, chatgptVerdict, ...otherSiteResults] = await Promise.all([
       readLocal(StorageKeys.PLUGINS_STATE),
       deps.loadOnlineUpdatesEnabled().catch(() => true),
-      deps.hasOrigin(CHATGPT_ORIGIN_PATTERN).catch(() => false),
       deps.hasOrigin(LOOPBACK_ORIGIN_PATTERN).catch(() => false),
-      evaluate(),
+      evaluateChatGpt(),
+      ...BRIDGE_SITES.map(async (site) => {
+        const meta = BRIDGE_SITE_TABLE[site];
+        const [hostPermission, entry] = await Promise.all([
+          hasAnyOrigin(meta.hostPatterns),
+          meta.policyMode === 'remote-catalog'
+            ? Promise.resolve(null)
+            : (deps.loadSiteEntry?.(meta.catalogHost) ?? Promise.resolve(null)),
+        ]);
+        return { site, meta, hostPermission, entry };
+      }),
     ]);
-    const state =
-      typeof stateRaw === 'object' && stateRaw !== null && !Array.isArray(stateRaw)
-        ? (stateRaw as Record<string, { enabled?: unknown } | undefined>)
-        : {};
+    const state = pluginStateEntries(stateRaw);
+    const sites = {} as Record<BridgeSite, SiteGateStatus>;
+    for (const item of otherSiteResults) {
+      const enabled = isPluginEnabled(state, item.meta.pluginId);
+      const verdict =
+        item.meta.policyMode === 'remote-catalog'
+          ? chatgptVerdict
+          : evaluateSiteBridgePolicy(item.meta, item.entry, deps.extensionVersion);
+      sites[item.site] = { enabled, hostPermission: item.hostPermission, verdict };
+    }
     return {
-      enabled: isPluginEnabled(state, BRIDGE_PLUGIN_ID),
-      permissions: { chatgpt, loopback },
-      verdict,
+      enabled: BRIDGE_SITES.some((site) => sites[site].enabled),
+      permissions: { chatgpt: sites.chatgpt.hostPermission, loopback },
+      verdict: selectSummaryVerdict(sites),
       onlineUpdatesEnabled: onlineRaw,
+      sites,
     };
   };
 
@@ -255,25 +311,32 @@ export function createBridgePolicy(deps: BridgePolicyDeps): BridgePolicy {
     try {
       await deps.refreshCatalog();
     } catch {
-      // A failed check leaves the cached policy as it was; the verdict says what it is worth.
+      // A failed check leaves the cached policy as it was.
     }
   };
 
   return {
     status,
-    checkOp: async (op) => {
+    checkOp: async (op, site) => {
       const gate = await status();
-      if (!gate.enabled) return { code: 'bridge-disabled', message: 'The ChatGPT bridge is off.' };
-      // The policy comes from the catalog `catalog.refresh` fetches: gating it locks a stale one in.
       if (isPolicyExemptOp(op)) {
+        if (!gate.enabled) return { code: 'bridge-disabled', message: 'The local bridge is off.' };
         return gate.permissions.loopback
           ? null
           : { code: 'permission-missing', message: 'Missing 127.0.0.1 access.' };
       }
-      if (!gate.permissions.chatgpt || !gate.permissions.loopback) {
-        return { code: 'permission-missing', message: 'Missing chatgpt.com or 127.0.0.1 access.' };
+      const target = resolveBridgeSite(site);
+      const siteGate = gate.sites[target];
+      if (!siteGate.enabled) {
+        return { code: 'bridge-disabled', message: `The ${target} bridge is off.` };
       }
-      const verdict = gate.verdict;
+      if (!siteGate.hostPermission || !gate.permissions.loopback) {
+        return {
+          code: 'permission-missing',
+          message: `Missing ${BRIDGE_SITE_TABLE[target].catalogHost} or 127.0.0.1 access.`,
+        };
+      }
+      const verdict = siteGate.verdict;
       if (verdict.state === 'denied') {
         const hint =
           verdict.code === 'policy-stale' && !gate.onlineUpdatesEnabled
@@ -287,9 +350,23 @@ export function createBridgePolicy(deps: BridgePolicyDeps): BridgePolicy {
       return null;
     },
     refresh,
-    refreshIfOld: async () => {
-      const entry = await deps.loadEntry();
-      if (!entry || now() - entry.fetchedAt > POLICY_REFRESH_AGE_MS) await refresh();
+    refreshIfOld: async (site) => {
+      const target = resolveBridgeSite(site);
+      if (target === 'chatgpt') {
+        const entry = await deps.loadEntry();
+        if (!entry || now() - entry.fetchedAt > POLICY_REFRESH_AGE_MS) await refresh();
+        return;
+      }
+      if (!deps.loadSiteEntry || !deps.refreshSiteCatalog) return;
+      const host = BRIDGE_SITE_TABLE[target].catalogHost;
+      const entry = await deps.loadSiteEntry(host);
+      if (!entry || now() - entry.fetchedAt > POLICY_REFRESH_AGE_MS) {
+        try {
+          await deps.refreshSiteCatalog(host);
+        } catch {
+          // Google AI sites keep working on bundled policy when offline/404.
+        }
+      }
     },
   };
 }

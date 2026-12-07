@@ -9,6 +9,7 @@
  */
 import { logger } from '@/core/services/LoggerService';
 import {
+  type BridgeSite,
   type Envelope,
   type ErrorCode,
   type OpName,
@@ -49,7 +50,24 @@ export interface BridgeStatusData {
   /** How many at once while `parallel` is on; kept while it is off. */
   readonly parallelJobs: number;
   /** Every task in flight, oldest first: one per running job. */
-  readonly activeTasks: readonly { readonly jobId: string; readonly op: OpName }[];
+  readonly activeTasks: readonly {
+    readonly jobId: string;
+    readonly op: OpName;
+    readonly site?: BridgeSite;
+  }[];
+  /** Per-site enablement, host permission, and policy state. */
+  readonly sites?: Readonly<
+    Partial<
+      Record<
+        BridgeSite,
+        {
+          readonly enabled: boolean;
+          readonly permission: boolean;
+          readonly policy: 'allowed' | 'denied' | 'stale' | 'unknown';
+        }
+      >
+    >
+  >;
   /** Kept until the next successful poll or pairing. */
   readonly lastError?: { readonly code: ErrorCode; readonly upgrade?: UpgradeSide };
 }

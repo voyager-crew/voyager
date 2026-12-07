@@ -1,31 +1,16 @@
 /**
- * Local Bridge owner in the background (spec §2.6, §3.1): wires the pieces,
- * runs the long poll against `voyager serve`, and answers the popup.
- *
- * Listeners are registered synchronously at worker start, as every owner here
- * does. Every handler first awaits `ready` (the session state has been read
- * back), so a message that wakes a fresh worker is judged against the stored
- * task, never against empty memory.
- *
- * The poll loop runs while the builtin is on, a pairing exists and the
- * 127.0.0.1 permission is granted. It keeps polling when the policy denies, so
- * the server can tell `voyager` callers why (`policy-denied` / `policy-stale`)
- * instead of reporting the extension offline; tasks are then refused one by
- * one. The `gv-bridge-wake` alarm restarts the loop after the worker was
- * stopped, and takes over after the unreachable-server backoff reaches 60 s.
+ * Local Bridge owner in the background (spec §2.6, §3.1).
  */
 import { logger } from '@/core/services/LoggerService';
 import { StorageKeys } from '@/core/types/common';
 import { EXTENSION_VERSION } from '@/core/utils/version';
 import { DEFAULT_PARALLEL_JOBS } from '@/features/bridge/parallelJobs';
 import {
+  BRIDGE_SITES,
   type BridgeBrowser,
   type ErrorCode,
-  OP_VERSIONS,
-  bridgeError,
-  type OpCapability,
   type OpName,
-  isPolicyExemptOp,
+  bridgeError,
 } from '@/features/bridge/protocol';
 import { BUNDLED_SITE_ADAPTERS } from '@/features/plugins/catalog/sites';
 import {
@@ -33,7 +18,6 @@ import {
   loadHostCatalogCache,
 } from '@/features/plugins/remote/hostCatalogCache';
 import type { HostCatalogRefreshResult } from '@/features/plugins/remote/hostCatalogRefresh';
-import { isPluginEnabled } from '@/features/plugins/storage/pluginDefaults';
 
 import { createBlobRelay } from './bridgeBlobRelay';
 import { createBlobUploadRelay } from './bridgeBlobUpload';
@@ -48,18 +32,20 @@ import {
   readBridgeParallel,
   writeBridgeParallel,
 } from './bridgeParallel';
-import {
-  BRIDGE_PLUGIN_ID,
-  BRIDGE_POLICY_HOST,
-  LOOPBACK_ORIGIN_PATTERN,
-  createBridgePolicy,
-} from './bridgePolicy';
+import { BRIDGE_POLICY_HOST, LOOPBACK_ORIGIN_PATTERN, createBridgePolicy } from './bridgePolicy';
+import { buildPollCapabilities, buildPopupSitesStatus } from './bridgePollCapabilities';
 import { isUpgradeSide, policyLabel, readPolledAccount, refusedOps } from './bridgePollReplies';
 import {
   type BridgeMessageOwner,
   type BridgeStatusData,
   createBridgeRuntimeMessageHandler,
 } from './bridgeRuntimeMessages';
+import {
+  BRIDGE_SITE_METAS,
+  DEFAULT_BRIDGE_SITE,
+  anyBridgeSiteEnabledIn,
+  isBridgeSiteEnabledIn,
+} from './bridgeSites';
 import { type TabsApi, createBridgeTabs } from './bridgeTabs';
 import { type StorageAreaLike, createBridgeTaskStore } from './bridgeTaskStore';
 import { createCatalogRefreshRunner } from './catalogRefreshOp';
@@ -75,11 +61,9 @@ export interface BridgeOwnerEnv {
   readonly tabs: TabsApi;
   readonly fetch: typeof fetch;
   readonly hasOrigin: (pattern: string) => Promise<boolean>;
-  readonly refreshCatalog: () => Promise<unknown>;
-  /** A forced catalog check of any host, for the `catalog.refresh` op. */
+  readonly refreshCatalog: (host?: string) => Promise<unknown>;
   readonly refreshCatalogNow: (host: string) => Promise<HostCatalogRefreshResult>;
   readonly loadOnlineUpdatesEnabled: () => Promise<boolean>;
-  /** Write the "plugin online updates" switch the catalog refresher obeys. */
   readonly saveOnlineUpdatesEnabled: (enabled: boolean) => Promise<void>;
   readonly alarms?: {
     get(name: string): Promise<unknown>;
@@ -96,14 +80,12 @@ export interface BridgeOwner {
     message: unknown,
     sender: chrome.runtime.MessageSender,
   ) => Promise<unknown> | null;
-  /** Start the poll loop when its conditions hold (alarm, startup, grants). */
   wake(): Promise<void>;
   onAlarm(name: string): void;
   onStorageChanged(changes: Record<string, chrome.storage.StorageChange>, area: string): void;
   onPermissionsAdded(origins: readonly string[] | undefined): void;
   onPermissionsRemoved(): void;
   onTabRemoved(tabId: number): void;
-  /** Resolves when the current poll loop has exited (tests). */
   idle(): Promise<void>;
 }
 
@@ -113,7 +95,6 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
   const store = createBridgeTaskStore({ session: env.session, local: env.local });
   const client = createBridgeClient(env.fetch);
   const tabs = createBridgeTabs({ store, api: env.tabs, now });
-  // Hydrate: read the session state back before any handler acts on it.
   const ready = Promise.all([store.listTasks(), store.listTabs()]).then(
     () => undefined,
     (error: unknown) => logger.warn('Bridge session state unreadable', { error: String(error) }),
@@ -122,13 +103,17 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
 
   const probe = createLeaseProbe(tabs, env.tabs);
   const lease = createPageLeaseArbiter({ area: env.session, ready: awaitReady, probe, now });
+  const chatgptPackaged =
+    BUNDLED_SITE_ADAPTERS.find((site) => site.id === DEFAULT_BRIDGE_SITE) ?? null;
   const policy = createBridgePolicy({
     local: env.local,
     loadEntry: () => loadHostCatalogCache(BRIDGE_POLICY_HOST),
-    packaged: BUNDLED_SITE_ADAPTERS.find((site) => site.id === 'chatgpt') ?? null,
+    loadSiteEntry: (host) => loadHostCatalogCache(host),
+    packaged: chatgptPackaged,
     extensionVersion: EXTENSION_VERSION,
     hasOrigin: env.hasOrigin,
-    refreshCatalog: env.refreshCatalog,
+    refreshCatalog: () => env.refreshCatalog(BRIDGE_POLICY_HOST),
+    refreshSiteCatalog: (host) => env.refreshCatalog(host),
     loadOnlineUpdatesEnabled: env.loadOnlineUpdatesEnabled,
     now,
     neverExpires: import.meta.env.VOYAGER_DEV_BRIDGE_POLICY_NO_EXPIRY,
@@ -201,7 +186,6 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
   const runLoop = async (generation: number): Promise<void> => {
     await ready;
     let backoff = 0;
-    /** Ops this serve refused to hear of: an older CLI rejects a poll naming an op it does not know. */
     let unknownToServer = new Set<OpName>();
     while (generation === loopGeneration) {
       const record = await pairing.load();
@@ -210,22 +194,17 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
       if (!gate.enabled || !gate.permissions.loopback) return;
       await ensureAlarm();
       await dispatcher.drainOutbox();
-      const verdict = gate.verdict;
-      const allowed = verdict.state === 'allowed' ? verdict.allow : [];
-      // Offered under a denying policy too: they are how a stale or broken policy gets fixed.
-      const ops: OpCapability[] = [...SUPPORTED_BRIDGE_OPS]
-        .filter((op) => isPolicyExemptOp(op) || (gate.permissions.chatgpt && allowed.includes(op)))
-        .filter((op) => !unknownToServer.has(op))
-        .map((name) => ({ name, v: OP_VERSIONS[name] }));
+      const pollCaps = buildPollCapabilities(gate, SUPPORTED_BRIDGE_OPS, unknownToServer);
       pollAbort = new AbortController();
       const reply = await client.poll(
         record,
         {
-          capabilities: { ops },
+          capabilities: { ops: pollCaps.ops },
           inflight: await dispatcher.inflight(),
-          policy: { revision: verdict.revision ?? 0, state: policyLabel(verdict) },
+          policy: pollCaps.policy,
           account: await readPolledAccount(env.local),
           maxTasks: await dispatcher.capacity(),
+          sites: pollCaps.sites,
         },
         pollAbort.signal,
       );
@@ -233,22 +212,20 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
       if (generation !== loopGeneration) return;
       if (!reply.ok) {
         if (reply.error.code === 'cancelled') return;
-        const refused = refusedOps(reply.error, ops);
+        const refused = refusedOps(reply.error, pollCaps.ops);
         if (refused.length > 0) {
-          // CLI 0.1.0 drops the whole poll over one new op: offer the rest without it.
           unknownToServer = new Set([...unknownToServer, ...refused]);
           continue;
         }
         noteError(reply.error);
         if (reply.error.code !== 'server-unreachable') {
           server = 'online';
-          return; // unauthorized or protocol-mismatch: wait for the person
+          return;
         }
         server = 'offline';
-        // The serve that comes back may be a newer one.
         unknownToServer = new Set();
         backoff = backoff === 0 ? BACKOFF_START_MS : backoff * 2;
-        if (backoff > BACKOFF_MAX_MS) return; // the wake alarm takes over
+        if (backoff > BACKOFF_MAX_MS) return;
         await sleep(backoff);
         continue;
       }
@@ -264,7 +241,6 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
         await store.clearOutbox();
         return;
       }
-      // Tagged with the pairing this poll used: a reply of a replaced pairing runs nothing.
       if (message.kind === 'abort')
         await dispatcher.onAbort(message.taskId, message.reason, record);
       else await dispatcher.onTask(message.task, record);
@@ -272,7 +248,6 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
   };
 
   const wake = async (): Promise<void> => {
-    // A loop told to stop may still be finishing its poll; start the next one after it.
     if (loop && loopRunsGeneration !== loopGeneration) return loop.then(() => wake());
     if (loop) return loop;
     const generation = loopGeneration;
@@ -288,9 +263,7 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
   const shutDown = async (code: 'bridge-disabled' | 'not-paired', message: string) => {
     stop();
     clearAlarm();
-    // The stopped tasks' results get their one delivery try first.
     await dispatcher.stopAll(code, message);
-    // Results wait only for the server they belong to; reply text must not outlive the pairing.
     await store.clearOutbox();
   };
 
@@ -312,7 +285,12 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
       onlineUpdatesEnabled: gate.onlineUpdatesEnabled,
       parallel: parallel.enabled,
       parallelJobs: parallel.jobs,
-      activeTasks: tasks.map((task) => ({ jobId: task.jobId, op: task.op })),
+      activeTasks: tasks.map((task) => ({
+        jobId: task.jobId,
+        op: task.op,
+        ...(task.site ? { site: task.site } : {}),
+      })),
+      sites: buildPopupSitesStatus(gate),
       ...(lastError ? { lastError } : {}),
     };
   };
@@ -360,7 +338,6 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
       return { ok: true, data: { unpaired: true } };
     },
     enableRefresh: async () => {
-      // The refresher obeys the switch, so it has to be on before the check can run.
       try {
         await env.saveOnlineUpdatesEnabled(true);
       } catch (error) {
@@ -380,7 +357,6 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
         return { ok: false, error: bridgeError('bad-request', PARALLEL_CHANGE_RULE) };
       }
       await writeBridgeParallel(env.local, change);
-      // Poll again now, so the server hears the new capacity instead of after its hold.
       stop();
       void wake();
       const kept = await readBridgeParallel(env.local);
@@ -395,14 +371,10 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
     blobCommit: (sender, message) => blobUpload.commit(sender, message),
   };
 
-  const catalogKey = hostCatalogStorageKey(BRIDGE_POLICY_HOST);
-  const enabledIn = (value: unknown): boolean =>
-    typeof value === 'object' && value !== null && !Array.isArray(value)
-      ? isPluginEnabled(value as Record<string, { enabled?: unknown }>, BRIDGE_PLUGIN_ID)
-      : isPluginEnabled({}, BRIDGE_PLUGIN_ID);
+  const catalogKeys = new Set(
+    BRIDGE_SITE_METAS.map((meta) => hostCatalogStorageKey(meta.catalogHost)),
+  );
 
-  // Every tab the browser closes lands in `onTabRemoved`: while unpaired or off, skip its
-  // session reads. A tab record or lease left behind is replaced or probed away later.
   let engaged: Promise<boolean> | null = null;
   const isEngaged = (): Promise<boolean> =>
     (engaged ??= env.local
@@ -410,7 +382,7 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
       .then(
         (values) =>
           parsePairing(values[StorageKeys.BRIDGE_PAIRING]) !== null &&
-          enabledIn(values[StorageKeys.PLUGINS_STATE]),
+          anyBridgeSiteEnabledIn(values[StorageKeys.PLUGINS_STATE]),
       )
       .catch(() => {
         engaged = null;
@@ -430,10 +402,29 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
       if (changes[StorageKeys.PLUGINS_STATE] || changes[StorageKeys.BRIDGE_PAIRING]) engaged = null;
       const state = changes[StorageKeys.PLUGINS_STATE];
       if (state) {
-        const was = enabledIn(state.oldValue);
-        const is = enabledIn(state.newValue);
-        if (!was && is) void policy.refresh().then(() => wake());
-        if (was && !is) void shutDown('bridge-disabled', 'The ChatGPT bridge was turned off.');
+        const was = anyBridgeSiteEnabledIn(state.oldValue);
+        const is = anyBridgeSiteEnabledIn(state.newValue);
+        if (!was && is) {
+          void policy.refresh().then(() => wake());
+        } else if (was && !is) {
+          void shutDown('bridge-disabled', 'The local bridge was turned off.');
+        } else if (is) {
+          const siteDisabled = BRIDGE_SITES.some(
+            (site) =>
+              isBridgeSiteEnabledIn(state.oldValue, site) &&
+              !isBridgeSiteEnabledIn(state.newValue, site),
+          );
+          const siteEnabled = BRIDGE_SITES.some(
+            (site) =>
+              !isBridgeSiteEnabledIn(state.oldValue, site) &&
+              isBridgeSiteEnabledIn(state.newValue, site),
+          );
+          if (siteDisabled) void dispatcher.recheckPolicy();
+          if (siteDisabled || siteEnabled) {
+            stop();
+            void wake();
+          }
+        }
       }
       const paired = changes[StorageKeys.BRIDGE_PAIRING];
       if (paired && paired.newValue === undefined) {
@@ -442,23 +433,25 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
         const was = parsePairing(paired.oldValue);
         const is = parsePairing(paired.newValue);
         if (was && is && was.serverId !== is.serverId) {
-          // Another server: the old poll and the task it sent must not carry over to it.
           void shutDown('not-paired', 'The bridge was paired with another server.').then(() =>
             wake(),
           );
         } else if (was && is && was.token !== is.token) {
-          stop(); // the old poll's token is gone; poll again with the new one
+          stop();
           void wake();
         } else {
           void wake();
         }
       }
-      if (changes[catalogKey]) void dispatcher.recheckPolicy();
+      if (Object.keys(changes).some((key) => catalogKeys.has(key))) {
+        void dispatcher.recheckPolicy();
+      }
     },
     onPermissionsAdded: (origins) => {
       if (origins?.includes(LOOPBACK_ORIGIN_PATTERN)) {
         void pairing.completeIntent().then(() => wake());
       } else {
+        stop();
         void wake();
       }
     },
@@ -466,6 +459,10 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
       void dispatcher.recheckPolicy();
       void env.hasOrigin(LOOPBACK_ORIGIN_PATTERN).then((granted) => {
         if (!granted) stop();
+        else {
+          stop();
+          void wake();
+        }
       });
     },
     onTabRemoved: (tabId) =>

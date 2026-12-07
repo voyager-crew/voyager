@@ -4629,5 +4629,32 @@
   "scriptedCrashMany": {
     "message": "{names} の実行中にこのページが応答しなくなったため、Voyager がオフにしました。どれが原因かはわかりません。もう一度オンにする前に、マイ作品で確認してください。",
     "description": "Page notice after a freeze: several creations that run code were turned off; {names} lists them"
+  },
+  "bridgeGoogleAiTitle": {
+    "message": "Google AI ローカルブリッジ"
+  },
+  "bridgeGoogleAiHint": {
+    "message": "Google AI Web アプリのローカルブリッジ制御を有効にし、サイト権限を許可します。"
+  },
+  "bridgeSiteGemini": {
+    "message": "Gemini"
+  },
+  "bridgeSiteFlow": {
+    "message": "Google Flow"
+  },
+  "bridgeSiteFlowMusic": {
+    "message": "Flow Music"
+  },
+  "bridgeSiteNotebookLm": {
+    "message": "NotebookLM"
+  },
+  "bridgeSitePermissionNeeded": {
+    "message": "サイト権限が必要です"
+  },
+  "bridgeSiteGrantAccess": {
+    "message": "アクセスを許可"
+  },
+  "bridgeSiteReady": {
+    "message": "準備完了"
   }
 }

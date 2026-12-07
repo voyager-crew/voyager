@@ -82,6 +82,11 @@ describe('manifest permissions', () => {
     // figure sandbox is asked for by the first report export that needs it.
     expect(manifestChrome.optional_host_permissions).toEqual([
       'https://chatgpt.com/*',
+      'https://flow.google.com/*',
+      'https://www.flowmusic.app/*',
+      'https://flowmusic.app/*',
+      'https://notebook.google.com/*',
+      'https://notebooklm.google.com/*',
       'https://*.scf.usercontent.goog/*',
       'http://127.0.0.1/*',
       '<all_urls>',

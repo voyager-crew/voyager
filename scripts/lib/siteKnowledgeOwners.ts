@@ -231,10 +231,28 @@ export const SITE_KNOWLEDGE_OWNERS: readonly SiteKnowledgeOwner[] = [
     reason: 'Packaged timeline text profile registration.',
   },
   {
+    kind: 'table',
+    path: 'src/pages/background/bridge/bridgeSites.ts',
+    sites: ['chatgpt', 'gemini'],
+    reason: 'Local bridge site registry and metadata table.',
+  },
+  {
+    kind: 'table',
+    path: 'src/pages/background/bridge/bridgeTabs.ts',
+    sites: ['chatgpt', 'gemini'],
+    reason: 'Local bridge per-site URL routing and sender verification.',
+  },
+  {
     kind: 'file',
     path: 'src/pages/background/bridge/bridgePolicy.ts',
     site: 'chatgpt',
     reason: 'Local bridge host and permission policy.',
+  },
+  {
+    kind: 'table',
+    path: 'src/pages/popup/hooks/useGoogleAiBridgeAccess.ts',
+    sites: ['chatgpt', 'gemini'],
+    reason: 'Popup Google AI bridge host permission and plugin enablement controls.',
   },
   {
     kind: 'file',

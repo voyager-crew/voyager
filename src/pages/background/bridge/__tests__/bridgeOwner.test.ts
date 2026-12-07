@@ -188,6 +188,13 @@ describe('bridge owner', () => {
         parallel: false,
         parallelJobs: 3,
         activeTasks: [],
+        sites: {
+          chatgpt: { enabled: false, permission: true, policy: 'allowed' },
+          gemini: { enabled: false, permission: false, policy: 'allowed' },
+          flow: { enabled: false, permission: false, policy: 'allowed' },
+          flowmusic: { enabled: false, permission: false, policy: 'allowed' },
+          notebooklm: { enabled: false, permission: false, policy: 'allowed' },
+        },
       },
     });
   });

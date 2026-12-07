@@ -1,11 +1,10 @@
 /**
- * The ChatGPT tabs the bridge works in (spec §3.1). Only the background opens
- * and closes them, so the page itself never navigates with `location.*`. Each
- * job works in the tab its own `conversation.open` created (`gvBridgeTabs` in
- * session storage), so jobs that run side by side never share a page; a tab's
- * document is identified by the `docNonce` its content script reports in
- * `gv.bridge.hello`, plus Chrome's `documentId` where the browser has one.
+ * The bridge tabs the background manages across all supported sites (spec §3.1).
+ * Only the background opens and closes them, so pages never navigate via `location.*`.
  */
+import type { BridgeSite, ConversationOpenParams } from '@/features/bridge/protocol';
+
+import { bridgeSiteForHost, bridgeSiteMeta, resolveBridgeSite } from './bridgeSites';
 import type { BridgeTabRecord, BridgeTaskStore } from './bridgeTaskStore';
 
 export const CHATGPT_BRIDGE_ORIGIN = 'https://chatgpt.com';
@@ -25,39 +24,102 @@ export interface ContentHolder {
   readonly documentId?: string;
 }
 
-export function conversationUrl(conversationId?: string): string {
-  return conversationId
-    ? `${CHATGPT_BRIDGE_ORIGIN}/c/${encodeURIComponent(conversationId)}`
-    : `${CHATGPT_BRIDGE_ORIGIN}/`;
+const seg = (id: string): string => encodeURIComponent(id);
+
+export function conversationUrl(conversationIdOrParams?: string | ConversationOpenParams): string {
+  if (typeof conversationIdOrParams === 'string' || conversationIdOrParams === undefined) {
+    return conversationIdOrParams
+      ? `${CHATGPT_BRIDGE_ORIGIN}/c/${seg(conversationIdOrParams)}`
+      : `${CHATGPT_BRIDGE_ORIGIN}/`;
+  }
+  const params = conversationIdOrParams;
+  const site = resolveBridgeSite(params.site);
+  const origin = bridgeSiteMeta(site).origin;
+  const conversationId = 'conversationId' in params ? params.conversationId : undefined;
+  const projectId = params.projectId;
+  const gemId = params.gemId;
+  const notebookId = 'notebookId' in params ? params.notebookId : undefined;
+
+  if (site === 'chatgpt') {
+    if (projectId && conversationId)
+      return `${origin}/g/${seg(projectId)}/c/${seg(conversationId)}`;
+    if (projectId) return `${origin}/g/${seg(projectId)}/project`;
+    return conversationId ? `${origin}/c/${seg(conversationId)}` : `${origin}/`;
+  }
+  if (site === 'gemini') {
+    if (gemId) {
+      return conversationId
+        ? `${origin}/gem/${seg(gemId)}/${seg(conversationId)}`
+        : `${origin}/gem/${seg(gemId)}`;
+    }
+    const nb = notebookId ?? projectId;
+    if (nb) return `${origin}/notebook/${seg(nb)}`;
+    return conversationId ? `${origin}/app/${seg(conversationId)}` : `${origin}/app`;
+  }
+  if (site === 'flow') {
+    const id = projectId ?? conversationId;
+    return id ? `${origin}/project/${seg(id)}` : `${origin}/`;
+  }
+  if (site === 'flowmusic') {
+    return conversationId ? `${origin}/${seg(conversationId)}` : `${origin}/`;
+  }
+  // notebooklm
+  const nb = notebookId ?? projectId ?? conversationId;
+  return nb ? `${origin}/notebook/${seg(nb)}` : `${origin}/`;
 }
 
-export function isChatGptPageUrl(url: string | undefined): boolean {
+export function isSitePageUrl(url: string | undefined, site: BridgeSite): boolean {
   if (!url) return false;
   try {
     const parsed = new URL(url);
-    return parsed.protocol === 'https:' && parsed.hostname === 'chatgpt.com' && !parsed.port;
+    return (
+      parsed.protocol === 'https:' &&
+      !parsed.port &&
+      bridgeSiteMeta(site).hostnames.includes(parsed.hostname.toLowerCase())
+    );
   } catch {
     return false;
   }
 }
 
-/** Our own content script in the top frame of a chatgpt.com tab. */
-export function isBridgeContentSender(sender: chrome.runtime.MessageSender): boolean {
+export function isAnyBridgePageUrl(url: string | undefined): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.protocol === 'https:' && !parsed.port && bridgeSiteForHost(parsed.hostname) !== null
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function isChatGptPageUrl(url: string | undefined): boolean {
+  return isSitePageUrl(url, 'chatgpt');
+}
+
+/** Our own content script in the top frame of a bridge tab (optionally restricted to `site`). */
+export function isBridgeContentSender(
+  sender: chrome.runtime.MessageSender,
+  site?: BridgeSite,
+): boolean {
+  const url = sender.tab?.url ?? sender.url;
   return (
     sender.id === chrome.runtime.id &&
     sender.frameId === 0 &&
     typeof sender.tab?.id === 'number' &&
-    isChatGptPageUrl(sender.tab.url ?? sender.url)
+    (site ? isSitePageUrl(url, site) : isAnyBridgePageUrl(url))
   );
 }
 
-/** The sender is the document that holds the task (tab, nonce, and documentId when both know it). */
+/** The sender is the document that holds the task (tab, nonce, documentId, and site). */
 export function senderIsHolder(
   sender: chrome.runtime.MessageSender,
   docNonce: unknown,
   holder: Partial<ContentHolder>,
+  site: BridgeSite = 'chatgpt',
 ): boolean {
-  if (!isBridgeContentSender(sender)) return false;
+  if (!isBridgeContentSender(sender, site)) return false;
   if (holder.tabId === undefined || sender.tab?.id !== holder.tabId) return false;
   if (typeof docNonce !== 'string' || docNonce !== holder.docNonce) return false;
   const documentId = (sender as { documentId?: string }).documentId;
@@ -65,28 +127,17 @@ export function senderIsHolder(
 }
 
 export interface BridgeTabs {
-  /**
-   * Open a fresh tab for `jobId` and record it as that job's current tab; `parallel`: the
-   * job was admitted beside other jobs.
-   */
   open(
     jobId: string,
     url: string,
     active: boolean,
-    options?: { readonly parallel?: boolean },
+    options?: { readonly parallel?: boolean; readonly site?: BridgeSite },
   ): Promise<number>;
-  /** False when the tab was already gone. */
   close(tabId: number): Promise<boolean>;
   exists(tabId: number): Promise<boolean>;
-  /** The browser froze the tab (it runs no task until it thaws); false where it cannot say. */
   isFrozen(tabId: number): Promise<boolean>;
   send(holder: ContentHolder, message: unknown): Promise<unknown>;
-  /** Ask whatever document the tab holds to say hello again; never throws. */
   requestHello(tabId: number): Promise<void>;
-  /**
-   * A hello from a recorded bridge tab: store its document identity. Returns
-   * the record as it was before, or null when the sender is not a bridge tab.
-   */
   acceptHello(
     sender: chrome.runtime.MessageSender,
     docNonce: string,
@@ -112,7 +163,15 @@ export function createBridgeTabs(deps: {
     open: async (jobId, url, active, options) => {
       const tab = await api.create({ url, active });
       if (typeof tab?.id !== 'number') throw new Error('The browser did not open a tab.');
-      await store.setTab({ tabId: tab.id, jobId, openedAt: now() }, options);
+      await store.setTab(
+        {
+          tabId: tab.id,
+          jobId,
+          openedAt: now(),
+          ...(options?.site ? { site: options.site } : {}),
+        },
+        options,
+      );
       return tab.id;
     },
     close: async (tabId) => {
@@ -142,12 +201,11 @@ export function createBridgeTabs(deps: {
     },
     acceptHello: async (sender, docNonce) => {
       const tabId = sender.tab?.id;
-      if (!isBridgeContentSender(sender) || tabId === undefined) return null;
+      if (tabId === undefined) return null;
       const previous = await store.getTab(tabId);
       if (!previous) return null;
+      if (!isBridgeContentSender(sender, resolveBridgeSite(previous.site))) return null;
       const documentId = (sender as { documentId?: string }).documentId;
-      // Only the document identity changes; the tab's own state (restoreMode) outlives a
-      // remount's hello, or the close would skip switching the mode back.
       const { docNonce: _oldNonce, documentId: _oldDocumentId, ...tabState } = previous;
       const current: BridgeTabRecord = {
         ...tabState,

@@ -67,5 +67,24 @@
       ],
       "default": "above-recents"
     }
+  },
+  "bridge": {
+    "format": 1,
+    "allow": [
+      "conversation.open",
+      "conversation.close",
+      "conversation.ready",
+      "model.inspect",
+      "model.select",
+      "tools.select",
+      "composer.attach",
+      "composer.send",
+      "turns.waitReply",
+      "turns.read",
+      "files.download",
+      "project.list",
+      "project.open",
+      "catalog.refresh"
+    ]
   }
 }

@@ -26,6 +26,7 @@ import type {
 } from '@/features/bridge/runtimeMessages';
 
 import type { BridgeClient, PairedConnection } from './bridgeClient';
+import { resolveBridgeSite } from './bridgeSites';
 import { senderIsHolder } from './bridgeTabs';
 import type { BridgeTaskRecord, BridgeTaskStore } from './bridgeTaskStore';
 
@@ -92,7 +93,7 @@ export function createBlobUploadRelay(deps: BlobUploadDeps): BlobUploadRelay {
       record.op !== 'files.download' ||
       record.state !== 'running' ||
       record.cancelling !== undefined ||
-      !senderIsHolder(sender, request.docNonce, record)
+      !senderIsHolder(sender, request.docNonce, record, resolveBridgeSite(record.site))
     ) {
       return refuse(bridgeError('unauthorized', 'No running download holds this page.'));
     }

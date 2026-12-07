@@ -127,6 +127,26 @@ export const NATIVE_HANDLER_BINDINGS: Readonly<Record<string, NativeHandler>> = 
       activate: m.activateChatGptLocalBridge,
     })),
   ),
+  'voyager.gemini-local-bridge': lazyNativeHandler(() =>
+    import('@/features/plugins/builtin/googleAiLocalBridge').then((m) => ({
+      activate: m.activateGeminiLocalBridge,
+    })),
+  ),
+  'voyager.flow-local-bridge': lazyNativeHandler(() =>
+    import('@/features/plugins/builtin/googleAiLocalBridge').then((m) => ({
+      activate: m.activateFlowLocalBridge,
+    })),
+  ),
+  'voyager.flowmusic-local-bridge': lazyNativeHandler(() =>
+    import('@/features/plugins/builtin/googleAiLocalBridge').then((m) => ({
+      activate: m.activateFlowMusicLocalBridge,
+    })),
+  ),
+  'voyager.notebooklm-local-bridge': lazyNativeHandler(() =>
+    import('@/features/plugins/builtin/googleAiLocalBridge').then((m) => ({
+      activate: m.activateNotebookLmLocalBridge,
+    })),
+  ),
   // Bound only where its manifest is listed, or the binding check reports a stray handler.
   ...(isChatGptProUsageSupported()
     ? {

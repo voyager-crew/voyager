@@ -4629,5 +4629,32 @@
   "scriptedCrashMany": {
     "message": "Voyager turned off {names} because this page stopped responding while they ran. Any one of them may be the cause. Review them in My creations before you turn them on again.",
     "description": "Page notice after a freeze: several creations that run code were turned off; {names} lists them"
+  },
+  "bridgeGoogleAiTitle": {
+    "message": "Google AI Local Bridges"
+  },
+  "bridgeGoogleAiHint": {
+    "message": "Enable local bridge control for Google AI web apps and grant host access."
+  },
+  "bridgeSiteGemini": {
+    "message": "Gemini"
+  },
+  "bridgeSiteFlow": {
+    "message": "Google Flow"
+  },
+  "bridgeSiteFlowMusic": {
+    "message": "Flow Music"
+  },
+  "bridgeSiteNotebookLm": {
+    "message": "NotebookLM"
+  },
+  "bridgeSitePermissionNeeded": {
+    "message": "Needs host access"
+  },
+  "bridgeSiteGrantAccess": {
+    "message": "Grant access"
+  },
+  "bridgeSiteReady": {
+    "message": "Ready"
   }
 }
