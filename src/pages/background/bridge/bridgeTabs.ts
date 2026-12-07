@@ -61,7 +61,7 @@ export function conversationUrl(conversationIdOrParams?: string | ConversationOp
     return id ? `${origin}/project/${seg(id)}` : `${origin}/`;
   }
   if (site === 'flowmusic') {
-    return conversationId ? `${origin}/${seg(conversationId)}` : `${origin}/`;
+    return conversationId ? `${origin}/session/${seg(conversationId)}` : `${origin}/`;
   }
   // notebooklm
   const nb = notebookId ?? projectId ?? conversationId;

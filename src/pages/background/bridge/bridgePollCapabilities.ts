@@ -15,6 +15,7 @@ import {
 import type { BridgeGateStatus } from './bridgePolicy';
 import { policyLabel } from './bridgePollReplies';
 import type { BridgeStatusData } from './bridgeRuntimeMessages';
+import { DEFAULT_BRIDGE_SITE } from './bridgeSites';
 
 export interface PollCapabilitiesSnapshot {
   readonly ops: readonly OpCapability[];
@@ -28,7 +29,6 @@ export function buildPollCapabilities(
   unknownToServer: ReadonlySet<OpName>,
 ): PollCapabilitiesSnapshot {
   const sites = {} as Record<BridgeSite, SiteBridgeStatus>;
-  const unionOps = new Set<OpName>();
 
   for (const site of BRIDGE_SITES) {
     const siteGate = gate.sites[site];
@@ -39,7 +39,6 @@ export function buildPollCapabilities(
           .filter((op) => !unknownToServer.has(op))
           .map((name) => ({ name, v: OP_VERSIONS[name] }))
       : [];
-    for (const op of ops) unionOps.add(op.name);
     sites[site] = {
       enabled: siteGate.enabled,
       policy: {
@@ -50,13 +49,16 @@ export function buildPollCapabilities(
     };
   }
 
-  const ops: OpCapability[] = [...supportedOps]
-    .filter((op) => unionOps.has(op))
-    .map((name) => ({ name, v: OP_VERSIONS[name] }));
-
+  // Older peers only understand the default (ChatGPT) site. Do not advertise
+  // another site's availability or policy through the legacy fields.
+  const legacy = sites[DEFAULT_BRIDGE_SITE];
+  const legacyGate = gate.sites[DEFAULT_BRIDGE_SITE];
   return {
-    ops,
-    policy: { revision: gate.verdict.revision ?? 0, state: policyLabel(gate.verdict) },
+    ops: legacy.ops,
+    policy:
+      legacyGate.enabled && legacyGate.hostPermission
+        ? legacy.policy
+        : { revision: legacy.policy.revision, state: 'denied' },
     sites,
   };
 }

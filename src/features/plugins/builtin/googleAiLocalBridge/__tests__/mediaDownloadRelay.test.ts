@@ -7,7 +7,10 @@ import { MAX_ATTACHMENT_BYTES, type ValidatedBridgeTask } from '@/features/bridg
 import { fakeServer, fakeTabs, testArea } from '@/pages/background/bridge/__tests__/bridgeTestKit';
 import { createBlobUploadRelay } from '@/pages/background/bridge/bridgeBlobUpload';
 import { createBridgeDispatcher } from '@/pages/background/bridge/bridgeDispatcher';
-import { createMediaFetchRelay } from '@/pages/background/bridge/bridgeMediaFetch';
+import {
+  createMediaFetchRelay,
+  readBoundedBytes,
+} from '@/pages/background/bridge/bridgeMediaFetch';
 import { createBridgeTabs } from '@/pages/background/bridge/bridgeTabs';
 import { createBridgeTaskStore } from '@/pages/background/bridge/bridgeTaskStore';
 import { createPageLeaseArbiter } from '@/pages/background/bridge/pageLease';
@@ -279,60 +282,37 @@ describe('Background media fetch & shared downloadUrlToBlob', () => {
       redirect: 'manual',
     });
 
-    // (d) Chrome MV3 opaqueredirect falls back to redirect: 'follow' with credentials: 'omit' + post-check
-    const opaqueOkFetch = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
-      if (init?.redirect === 'manual') {
-        return { type: 'opaqueredirect', status: 0, headers: new Headers() } as unknown as Response;
-      }
-      const res = new Response(mp4Bytes, { status: 200, headers: { 'Content-Type': 'video/mp4' } });
-      Object.defineProperty(res, 'url', {
-        value: 'https://storage.googleapis.com/flow-assets/final.mp4',
-      });
-      return res;
-    });
-    const opaqueOkCase = await setupBackgroundRelay(opaqueOkFetch as unknown as typeof fetch);
-    const opaqueOkReply = await opaqueOkCase.relay.fetchAndUpload(opaqueOkCase.sender, {
+    // (d) Chrome MV3 opaque redirects have no pre-validatable Location.
+    const opaqueFetch = vi.fn(
+      async (_url: string | URL | Request, _init?: RequestInit) =>
+        ({ type: 'opaqueredirect', status: 0, headers: new Headers() }) as unknown as Response,
+    );
+    const opaqueCase = await setupBackgroundRelay(opaqueFetch as unknown as typeof fetch);
+    const opaqueReply = await opaqueCase.relay.fetchAndUpload(opaqueCase.sender, {
       taskId: 'T-media-1',
       docNonce: 'doc-1',
       url: 'https://flow.google.com/media/opaque',
     });
-    expect(opaqueOkReply).toMatchObject({ ok: true, file: { name: 'final.mp4', sha256: sha } });
-    expect(opaqueOkFetch.mock.calls[1]?.[1]).toMatchObject({
-      credentials: 'omit',
-      redirect: 'follow',
-    });
-
-    const opaqueBlockedFetch = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
-      if (init?.redirect === 'manual') {
-        return { type: 'opaqueredirect', status: 0, headers: new Headers() } as unknown as Response;
-      }
-      const res = new Response(mp4Bytes, { status: 200, headers: { 'Content-Type': 'video/mp4' } });
-      Object.defineProperty(res, 'url', { value: 'https://127.0.0.1/secret.mp4' });
-      return res;
-    });
-    const opaqueBlockedCase = await setupBackgroundRelay(
-      opaqueBlockedFetch as unknown as typeof fetch,
-    );
-    const opaqueBlockedReply = await opaqueBlockedCase.relay.fetchAndUpload(
-      opaqueBlockedCase.sender,
-      {
-        taskId: 'T-media-1',
-        docNonce: 'doc-1',
-        url: 'https://flow.google.com/media/opaque-bad',
+    expect(opaqueReply).toMatchObject({
+      ok: false,
+      error: {
+        code: 'unsupported-data',
+        message: 'Opaque media redirect target cannot be verified.',
       },
-    );
-    expect(!opaqueBlockedReply.ok && opaqueBlockedReply.error.code).toBe('unsupported-data');
+    });
+    expect(opaqueFetch).toHaveBeenCalledTimes(1);
+    expect(opaqueFetch.mock.calls[0]?.[1]?.redirect).toBe('manual');
+    expect(opaqueCase.client.blobCreate).not.toHaveBeenCalled();
 
-    // (e) Redirect to *.googlevideo.com (e.g. Flow video /asb/...=mm,22,15) is allowed
-    const googlevideoFetch = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
-      if (init?.redirect === 'manual') {
-        return { type: 'opaqueredirect', status: 0, headers: new Headers() } as unknown as Response;
+    // (e) A readable, validated redirect to the Google video CDN is allowed.
+    const googlevideoFetch = vi.fn(async (url: string | URL | Request) => {
+      if (String(url).startsWith('https://flow.google.com/')) {
+        return new Response(null, {
+          status: 302,
+          headers: { Location: 'https://media.googlevideo.com/videoplayback?id=abc' },
+        });
       }
-      const res = new Response(mp4Bytes, { status: 200, headers: { 'Content-Type': 'video/mp4' } });
-      Object.defineProperty(res, 'url', {
-        value: 'https://rr1---sn-4g5e6nsz.googlevideo.com/videoplayback?id=abc',
-      });
-      return res;
+      return new Response(mp4Bytes, { status: 200, headers: { 'Content-Type': 'video/mp4' } });
     });
     const gvCase = await setupBackgroundRelay(googlevideoFetch as unknown as typeof fetch);
     const gvReply = await gvCase.relay.fetchAndUpload(gvCase.sender, {
@@ -344,6 +324,30 @@ describe('Background media fetch & shared downloadUrlToBlob', () => {
       ok: true,
       file: { mime: 'video/mp4', sha256: sha, blobId: 'blob-media-1' },
     });
+  });
+
+  it('reuses a single body chunk without a second payload buffer and enforces the stream cap', async () => {
+    const chunk = new Uint8Array([1, 2, 3]);
+    const response = new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(chunk);
+          controller.close();
+        },
+      }),
+    );
+    expect(await readBoundedBytes(response)).toBe(chunk);
+    const large = new Uint8Array(MAX_ATTACHMENT_BYTES);
+    const overflow = new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(large);
+          controller.enqueue(chunk);
+          controller.close();
+        },
+      }),
+    );
+    expect(await readBoundedBytes(overflow)).toBe('too-large');
   });
 
   it('downloadUrlToBlob handles blob: URLs in page context and https: URLs via gv.bridge.media.fetch', async () => {

@@ -191,7 +191,9 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function readBoundedBytes(response: Response): Promise<Uint8Array | 'too-large' | null> {
+export async function readBoundedBytes(
+  response: Response,
+): Promise<Uint8Array | 'too-large' | null> {
   const declared = Number(response.headers.get('Content-Length') || '0');
   if (Number.isFinite(declared) && declared > MAX_ATTACHMENT_BYTES) return 'too-large';
 
@@ -216,6 +218,8 @@ async function readBoundedBytes(response: Response): Promise<Uint8Array | 'too-l
     chunks.push(value);
   }
   if (total === 0) return null;
+  // A single stream chunk already owns the complete payload. Avoid duplicating it.
+  if (chunks.length === 1) return chunks[0];
   const bytes = new Uint8Array(total);
   let offset = 0;
   for (const chunk of chunks) {
@@ -247,19 +251,7 @@ async function fetchWithValidatedRedirects(
       return { kind: 'network-error' };
     }
     if (response.type === 'opaqueredirect') {
-      let followed: Response;
-      try {
-        followed = await fetchImpl(currentUrl.href, { credentials: 'omit', redirect: 'follow' });
-      } catch {
-        return { kind: 'network-error' };
-      }
-      const resolvedUrl = followed.url
-        ? parseAllowedMediaFetchUrl(followed.url, senderPageUrl)
-        : currentUrl;
-      if (!resolvedUrl) {
-        return { kind: 'blocked', reason: 'The media redirect target host is not allowed.' };
-      }
-      return { kind: 'response', response: followed, finalUrl: resolvedUrl };
+      return { kind: 'blocked', reason: 'Opaque media redirect target cannot be verified.' };
     }
     if (!REDIRECT_STATUSES.has(response.status)) {
       return { kind: 'response', response, finalUrl: currentUrl };

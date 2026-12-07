@@ -67,6 +67,8 @@ export const PLUGIN_STORAGE_KEYS = {
   // Highest bridge policy revision accepted so far: { revision, allow: OpName[] }.
   // Lets a later, older catalog never re-allow what a newer one denied.
   BRIDGE_POLICY_HIGH_WATER: 'gvBridgePolicyHighWater',
+  // Independent high-water marks for the other bridge sites (suffix: BridgeSite).
+  BRIDGE_SITE_POLICY_HIGH_WATER_PREFIX: 'gvBridgeSitePolicyHighWater:',
   // Op results the server could not take yet (JSON only, at most 16 / 1 MiB).
   BRIDGE_OUTBOX: 'gvBridgeOutbox',
   // true once the person allowed jobs to run side by side (popup bridge card); absent: one at a time.

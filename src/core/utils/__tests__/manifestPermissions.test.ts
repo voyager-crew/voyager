@@ -88,6 +88,8 @@ describe('manifest permissions', () => {
       'https://notebook.google.com/*',
       'https://notebooklm.google.com/*',
       'https://*.scf.usercontent.goog/*',
+      'https://*.googlevideo.com/*',
+      'https://*.gvt1.com/*',
       'http://127.0.0.1/*',
       '<all_urls>',
     ]);

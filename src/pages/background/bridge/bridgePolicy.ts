@@ -62,6 +62,8 @@ export interface PolicyEvaluationInput {
   readonly highWater: PolicyHighWater | null;
   readonly now: number;
   readonly neverExpires?: boolean;
+  readonly revisionFloor?: number;
+  readonly pluginId?: string;
 }
 
 export interface PolicyEvaluation {
@@ -91,7 +93,7 @@ function packagedFallback(
 /** ChatGPT bridge policy evaluation (remote catalog with high-water mark). */
 export function evaluateBridgePolicy(input: PolicyEvaluationInput): PolicyEvaluation {
   const { entry, highWater, now } = input;
-  const floor = input.packaged?.catalogRevision ?? 0;
+  const floor = input.revisionFloor ?? input.packaged?.catalogRevision ?? 0;
   if (!entry || entry.status === 'unknown') {
     return { verdict: packagedFallback(input, deny('policy-stale', 'no catalog fetched yet')) };
   }
@@ -120,7 +122,8 @@ export function evaluateBridgePolicy(input: PolicyEvaluationInput): PolicyEvalua
     return { verdict: deny('policy-stale', 'catalog revision went back', revision, fetchedAt) };
   }
 
-  const published = site.bridge?.allow ?? [];
+  const revoked = entry.revoked?.includes(input.pluginId ?? BRIDGE_PLUGIN_ID) ?? false;
+  const published = revoked ? [] : (site.bridge?.allow ?? []);
   const raised = !highWater || revision > highWater.revision;
   const nextHighWater = raised ? { revision, allow: [...published] } : undefined;
   const allow = raised ? published : published.filter((op) => highWater.allow.includes(op));
@@ -128,6 +131,8 @@ export function evaluateBridgePolicy(input: PolicyEvaluationInput): PolicyEvalua
   let verdict: PolicyVerdict;
   if (!input.neverExpires && (now - fetchedAt > POLICY_MAX_AGE_MS || fetchedAt > now + 60_000)) {
     verdict = deny('policy-stale', 'policy older than 24 hours', revision, fetchedAt);
+  } else if (revoked) {
+    verdict = deny('policy-denied', 'bridge plugin was revoked', revision, fetchedAt);
   } else if (!site.bridge) {
     verdict = deny('policy-denied', 'catalog has no valid bridge policy', revision, fetchedAt);
   } else if (allow.length === 0) {
@@ -138,41 +143,42 @@ export function evaluateBridgePolicy(input: PolicyEvaluationInput): PolicyEvalua
   return nextHighWater ? { verdict, nextHighWater } : { verdict };
 }
 
-/** Google AI sites use a fresh remote `bridge` section when published, else bundled ops. */
+/** Google AI can use bundled ops until the maintainer publishes a bridge policy.
+ * Once a remote policy is supplied, it is authoritative, including invalid or
+ * empty policies, expiry, and rollback. A missing section after publication
+ * must not restore bundled permissions.
+ */
 export function evaluateSiteBridgePolicy(
   meta: BridgeSiteMeta,
   entry: HostCatalogCacheEntry | null,
   extensionVersion: string,
-): PolicyVerdict {
-  if (entry?.status === 'ok' && entry.extensionVersion === extensionVersion) {
-    const site = siteAdapterFromEntry(entry, extensionVersion);
-    const revision = site?.catalogRevision ?? 1;
-    if (site?.bridge) {
-      if (site.bridge.allow.length === 0) {
-        return deny('policy-denied', 'policy allows nothing', revision, entry.fetchedAt);
-      }
-      return {
-        state: 'allowed',
-        source: 'remote',
-        revision,
-        fetchedAt: entry.fetchedAt,
-        allow: site.bridge.allow,
-      };
-    }
-    return {
-      state: 'allowed',
-      source: 'packaged',
-      revision,
-      fetchedAt: entry.fetchedAt,
-      allow: meta.bundledAllow,
-    };
+  highWater: PolicyHighWater | null,
+  now: number,
+  neverExpires?: boolean,
+  revisionFloor?: number,
+): PolicyEvaluation {
+  const published = entry?.site?.bridge !== undefined;
+  const revoked = entry?.revoked?.includes(meta.pluginId) ?? false;
+  if (published || highWater || revoked) {
+    return evaluateBridgePolicy({
+      entry,
+      extensionVersion,
+      packaged: null,
+      highWater,
+      now,
+      neverExpires,
+      revisionFloor,
+      pluginId: meta.pluginId,
+    });
   }
   return {
-    state: 'allowed',
-    source: 'packaged',
-    revision: 1,
-    fetchedAt: entry?.fetchedAt ?? null,
-    allow: meta.bundledAllow,
+    verdict: {
+      state: 'allowed',
+      source: 'packaged',
+      revision: 1,
+      fetchedAt: null,
+      allow: meta.bundledAllow,
+    },
   };
 }
 
@@ -230,32 +236,49 @@ function selectSummaryVerdict(sites: Readonly<Record<BridgeSite, SiteGateStatus>
 export function createBridgePolicy(deps: BridgePolicyDeps): BridgePolicy {
   const now = deps.now ?? (() => Date.now());
   let highWaterWrite: Promise<unknown> = Promise.resolve();
-  let acceptedHighWater: PolicyHighWater | null = null;
+  const acceptedHighWater = new Map<BridgeSite, PolicyHighWater>();
   const higher = (a: PolicyHighWater | null, b: PolicyHighWater | null) =>
     !a ? b : !b || a.revision >= b.revision ? a : b;
 
   const readLocal = async (key: string): Promise<unknown> => (await deps.local.get(key))[key];
 
-  const evaluateChatGpt = async (): Promise<PolicyVerdict> => {
-    const [entry, rawHighWater] = await Promise.all([
-      deps.loadEntry(),
-      readLocal(StorageKeys.BRIDGE_POLICY_HIGH_WATER),
-    ]);
-    const evaluation = evaluateBridgePolicy({
-      entry,
-      extensionVersion: deps.extensionVersion,
-      packaged: deps.packaged,
-      highWater: higher(parseHighWater(rawHighWater), acceptedHighWater),
-      now: now(),
-      neverExpires: deps.neverExpires,
-    });
+  const evaluateSite = async (
+    site: BridgeSite,
+    entry: HostCatalogCacheEntry | null,
+  ): Promise<PolicyVerdict> => {
+    const key =
+      site === 'chatgpt'
+        ? StorageKeys.BRIDGE_POLICY_HIGH_WATER
+        : `${StorageKeys.BRIDGE_SITE_POLICY_HIGH_WATER_PREFIX}${site}`;
+    const rawHighWater = await readLocal(key);
+    const highWater = higher(parseHighWater(rawHighWater), acceptedHighWater.get(site) ?? null);
+    const evaluation =
+      site === 'chatgpt'
+        ? evaluateBridgePolicy({
+            entry,
+            extensionVersion: deps.extensionVersion,
+            packaged: deps.packaged,
+            highWater,
+            now: now(),
+            neverExpires: deps.neverExpires,
+          })
+        : evaluateSiteBridgePolicy(
+            BRIDGE_SITE_TABLE[site],
+            entry,
+            deps.extensionVersion,
+            highWater,
+            now(),
+            deps.neverExpires,
+            deps.packaged?.catalogRevision,
+          );
     const next = evaluation.nextHighWater;
     if (next) {
-      acceptedHighWater = higher(acceptedHighWater, next);
+      const accepted = higher(acceptedHighWater.get(site) ?? null, next);
+      if (accepted) acceptedHighWater.set(site, accepted);
       const write = async () => {
-        const stored = parseHighWater(await readLocal(StorageKeys.BRIDGE_POLICY_HIGH_WATER));
+        const stored = parseHighWater(await readLocal(key));
         if (stored && stored.revision >= next.revision) return;
-        await deps.local.set({ [StorageKeys.BRIDGE_POLICY_HIGH_WATER]: next });
+        await deps.local.set({ [key]: next });
       };
       const run = highWaterWrite.then(write, write);
       highWaterWrite = run.catch(() => undefined);
@@ -276,7 +299,7 @@ export function createBridgePolicy(deps: BridgePolicyDeps): BridgePolicy {
       readLocal(StorageKeys.PLUGINS_STATE),
       deps.loadOnlineUpdatesEnabled().catch(() => true),
       deps.hasOrigin(LOOPBACK_ORIGIN_PATTERN).catch(() => false),
-      evaluateChatGpt(),
+      deps.loadEntry().then((entry) => evaluateSite('chatgpt', entry)),
       ...BRIDGE_SITES.map(async (site) => {
         const meta = BRIDGE_SITE_TABLE[site];
         const [hostPermission, entry] = await Promise.all([
@@ -295,7 +318,7 @@ export function createBridgePolicy(deps: BridgePolicyDeps): BridgePolicy {
       const verdict =
         item.meta.policyMode === 'remote-catalog'
           ? chatgptVerdict
-          : evaluateSiteBridgePolicy(item.meta, item.entry, deps.extensionVersion);
+          : await evaluateSite(item.site, item.entry);
       sites[item.site] = { enabled, hostPermission: item.hostPermission, verdict };
     }
     return {

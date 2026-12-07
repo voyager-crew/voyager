@@ -4,6 +4,7 @@
  * the send button to enable, clicks once, and confirms both the new user
  * turn in the DOM and the settled conversationId in the URL.
  */
+import { getGeminiSelectorView } from '@/core/gemini/selectors';
 import {
   type BridgeError,
   type ComposerSendParams,
@@ -206,7 +207,8 @@ export async function runGeminiComposerSend(
         const newest = lastIdx >= 0 ? users[lastIdx] : null;
         const key = newest ? readUserTurnKey(newest, lastIdx) : '';
         const rawText = newest
-          ? (newest.querySelector('.query-text, .query-text-line')?.textContent ??
+          ? (newest.querySelector(getGeminiSelectorView().profiles['sentChips.lines'].join(', '))
+              ?.textContent ??
             newest.textContent ??
             '')
           : '';

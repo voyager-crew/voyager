@@ -268,7 +268,18 @@ export class HostCatalogRefresher {
       failureCount: 0,
       extensionVersion: this.extensionVersion,
       ...(validation.generatedAt ? { generatedAt: validation.generatedAt } : {}),
-      ...(validation.site ? { site: siteAdapterToData(validation.site) } : {}),
+      ...(validation.site
+        ? {
+            site: {
+              ...siteAdapterToData(validation.site),
+              // Keep a malformed published bridge section fail-closed after serialization.
+              ...(!validation.site.bridge &&
+              validation.siteIssues.some((issue) => /^site\.bridge(?:\.|$)/.test(issue.path))
+                ? { bridge: { format: 1 as const, allow: [] } }
+                : {}),
+            },
+          }
+        : {}),
     };
     const changed = hostCatalogSignature(entry) !== hostCatalogSignature(next);
     return {

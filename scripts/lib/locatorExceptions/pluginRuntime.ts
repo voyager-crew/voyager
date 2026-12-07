@@ -2,6 +2,16 @@ import type { LocatorLiteralException } from './types';
 
 export const PLUGIN_RUNTIME_LITERAL_EXCEPTIONS: readonly LocatorLiteralException[] = [
   {
+    file: 'src/features/plugins/builtin/googleAiLocalBridge/flow/ops/modelSelect.ts',
+    kind: 'protocol',
+    values: {
+      '.cdk-overlay-container': 4,
+      '.cdk-overlay-pane': 1,
+    },
+    reason:
+      'Flow uses its own Angular overlay hierarchy for ordered settings and nested dropdown discovery. These native structural selectors coincide with Gemini profiles but must not consume Gemini-specific remote locators.',
+  },
+  {
     file: 'src/features/plugins/builtin/chatgptActionTargets.ts',
     kind: 'proof',
     values: {

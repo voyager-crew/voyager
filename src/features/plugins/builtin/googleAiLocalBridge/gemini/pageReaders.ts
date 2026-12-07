@@ -374,7 +374,7 @@ export function findGeminiOverlayMenuItems(
   const containerSelector = [
     ...view.profiles['modelPicker.container'],
     'gem-popover-menu',
-    'gem-menu[role="menu"]',
+    ...view.profiles['canvasEntry.menus'],
     '[role="menu"]',
   ].join(', ');
   const containers = queryAll<HTMLElement>(document, containerSelector);

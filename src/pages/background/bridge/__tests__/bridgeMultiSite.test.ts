@@ -9,7 +9,8 @@ import {
 } from '@/features/bridge/protocol';
 import { GEMINI_LOCAL_BRIDGE_PLUGIN_ID } from '@/features/plugins/builtin/googleAiLocalBridge/manifests';
 
-import { createBridgePolicy, evaluateSiteBridgePolicy } from '../bridgePolicy';
+import { POLICY_MAX_AGE_MS, createBridgePolicy, evaluateSiteBridgePolicy } from '../bridgePolicy';
+import { buildPollCapabilities } from '../bridgePollCapabilities';
 import {
   BRIDGE_SITE_TABLE,
   bridgeSiteForHost,
@@ -78,7 +79,7 @@ describe('bridgeTabs multi-site routing & sender checks', () => {
     );
     expect(conversationUrl({ site: 'flowmusic', new: true })).toBe('https://www.flowmusic.app/');
     expect(conversationUrl({ site: 'flowmusic', conversationId: 'track-1' })).toBe(
-      'https://www.flowmusic.app/track-1',
+      'https://www.flowmusic.app/session/track-1',
     );
     expect(conversationUrl({ site: 'notebooklm', new: true })).toBe('https://notebook.google.com/');
     expect(conversationUrl({ site: 'notebooklm', new: true, notebookId: 'nb-7' })).toBe(
@@ -102,7 +103,7 @@ describe('bridgeTabs multi-site routing & sender checks', () => {
 describe('bridgePolicy multi-site evaluation', () => {
   it('uses bundled ops fallback for Google AI sites when catalog cache is missing', async () => {
     const meta = BRIDGE_SITE_TABLE.gemini;
-    const verdict = evaluateSiteBridgePolicy(meta, null, '2.1.0');
+    const verdict = evaluateSiteBridgePolicy(meta, null, '2.1.0', null, 100).verdict;
     expect(verdict).toMatchObject({
       state: 'allowed',
       source: 'packaged',
@@ -129,7 +130,7 @@ describe('bridgePolicy multi-site evaluation', () => {
     });
   });
 
-  it('applies remote bridge policy override for Google AI sites when cached', () => {
+  it('applies remote bridge policy override for Google AI sites when cached', async () => {
     const makeEntry = (allow: readonly OpName[]) => ({
       host: 'flow.google.com',
       status: 'ok' as const,
@@ -149,19 +150,86 @@ describe('bridgePolicy multi-site evaluation', () => {
         bridge: { format: 1 as const, allow: [...allow] },
       },
     });
-    expect(evaluateSiteBridgePolicy(BRIDGE_SITE_TABLE.flow, makeEntry([]), '2.1.0')).toMatchObject({
+    expect(
+      evaluateSiteBridgePolicy(BRIDGE_SITE_TABLE.flow, makeEntry([]), '2.1.0', null, 100).verdict,
+    ).toMatchObject({
       state: 'denied',
       code: 'policy-denied',
       revision: 42,
     });
     expect(
-      evaluateSiteBridgePolicy(BRIDGE_SITE_TABLE.flow, makeEntry(['composer.send']), '2.1.0'),
+      evaluateSiteBridgePolicy(
+        BRIDGE_SITE_TABLE.flow,
+        makeEntry(['composer.send']),
+        '2.1.0',
+        null,
+        100,
+      ).verdict,
     ).toMatchObject({
       state: 'allowed',
       source: 'remote',
       revision: 42,
       allow: ['composer.send'],
     });
+    const meta = BRIDGE_SITE_TABLE.flow;
+    const allowed = makeEntry(['composer.send']);
+    const prior = { revision: 43, allow: ['composer.send'] as const };
+    expect(
+      evaluateSiteBridgePolicy(meta, allowed, '2.1.0', null, 101 + POLICY_MAX_AGE_MS).verdict,
+    ).toMatchObject({ code: 'policy-stale' });
+    expect(evaluateSiteBridgePolicy(meta, allowed, '2.1.0', prior, 100).verdict).toMatchObject({
+      code: 'policy-stale',
+    });
+    expect(evaluateSiteBridgePolicy(meta, null, '2.1.0', prior, 100).verdict).toMatchObject({
+      code: 'policy-stale',
+    });
+    expect(
+      evaluateSiteBridgePolicy(meta, { ...allowed, revoked: [meta.pluginId] }, '2.1.0', null, 100)
+        .verdict,
+    ).toMatchObject({ code: 'policy-denied' });
+    const noPolicy = { ...allowed, site: { ...allowed.site, bridge: undefined } };
+    expect(evaluateSiteBridgePolicy(meta, noPolicy, '2.1.0', null, 100).verdict).toMatchObject({
+      source: 'packaged',
+    });
+    expect(
+      evaluateSiteBridgePolicy(meta, noPolicy, '2.1.0', { revision: 42, allow: [] }, 100).verdict,
+    ).toMatchObject({ code: 'policy-denied' });
+    const gemini = BRIDGE_SITE_TABLE.gemini;
+    const geminiEntry = {
+      ...allowed,
+      host: gemini.catalogHost,
+      site: { ...allowed.site, id: 'gemini', matches: [...gemini.hostPatterns] },
+    };
+    expect(evaluateSiteBridgePolicy(gemini, geminiEntry, '2.1.0', null, 100).verdict).toMatchObject(
+      { source: 'remote', allow: ['composer.send'] },
+    );
+    expect(
+      evaluateSiteBridgePolicy(
+        gemini,
+        { ...geminiEntry, site: { ...geminiEntry.site, bridge: { format: 1, allow: [] } } },
+        '2.1.0',
+        null,
+        100,
+      ).verdict,
+    ).toMatchObject({ code: 'policy-denied' });
+    const local = testArea({});
+    const policy = createBridgePolicy({
+      local,
+      extensionVersion: '2.1.0',
+      packaged: null,
+      loadEntry: async () => null,
+      loadSiteEntry: async (host) => (host === gemini.catalogHost ? geminiEntry : null),
+      refreshCatalog: async () => {},
+      hasOrigin: async () => true,
+      loadOnlineUpdatesEnabled: async () => true,
+      now: () => 100,
+    });
+    await policy.status();
+    expect(local.values[`${StorageKeys.BRIDGE_SITE_POLICY_HIGH_WATER_PREFIX}gemini`]).toEqual({
+      revision: 42,
+      allow: ['composer.send'],
+    });
+    expect(local.values[StorageKeys.BRIDGE_POLICY_HIGH_WATER]).toBeUndefined();
   });
 });
 
@@ -186,14 +254,47 @@ describe('bridgeOwner & dispatcher multi-site polling and dispatch', () => {
         Record<BridgeSite, { enabled: boolean; policy: { state: string }; ops: { name: string }[] }>
       >;
       capabilities?: { ops: { name: string }[] };
+      policy?: { state: string };
     };
     expect(poll.sites?.gemini).toMatchObject({ enabled: true, policy: { state: 'allowed' } });
     expect(poll.sites?.gemini?.ops.map((item) => item.name)).toContain('tools.select');
     expect(poll.sites?.chatgpt).toMatchObject({ enabled: false });
     const opNames = poll.capabilities?.ops.map((item) => item.name) ?? [];
-    expect(opNames).toContain('tools.select');
-    expect(opNames).toContain('composer.send');
-    expect(opNames).toContain('model.inspect');
+    expect(opNames).toEqual([]);
+    expect(poll.policy?.state).toBe('denied');
+    expect(Object.keys(poll.sites ?? {}).sort()).toEqual([...BRIDGE_SITES].sort());
+    expect(poll.sites?.gemini?.ops.map((item) => item.name)).toContain('composer.send');
+    expect(poll.sites?.chatgpt?.ops).toEqual([]);
+  });
+
+  it('exposes only ChatGPT ops and policy to legacy peers even when every site is enabled', async () => {
+    const local = testArea({
+      [StorageKeys.PLUGINS_STATE]: Object.fromEntries(
+        BRIDGE_SITES.map((site) => [BRIDGE_SITE_TABLE[site].pluginId, { enabled: true }]),
+      ),
+    });
+    const policy = createBridgePolicy({
+      local,
+      extensionVersion: '2.1.0',
+      packaged: null,
+      loadEntry: async () => null,
+      loadSiteEntry: async () => null,
+      refreshCatalog: async () => {},
+      hasOrigin: async () => true,
+      loadOnlineUpdatesEnabled: async () => true,
+    });
+    const gate = await policy.status();
+    const snapshot = buildPollCapabilities(
+      gate,
+      new Set<OpName>(['tools.select', 'composer.send', 'catalog.refresh']),
+      new Set(),
+    );
+    expect(snapshot.policy.state).toBe('stale');
+    expect(snapshot.ops.map((op) => op.name)).toEqual(['catalog.refresh']);
+    for (const site of BRIDGE_SITES.filter((site) => site !== 'chatgpt')) {
+      expect(snapshot.sites[site].enabled).toBe(true);
+      expect(snapshot.sites[site].ops.map((op) => op.name)).toContain('tools.select');
+    }
   });
 
   it('calls policy.refreshIfOld with resolved site when dispatching a new job task', async () => {

@@ -147,6 +147,7 @@ export function siteAdapterFromEntry(
   return {
     ...bundled,
     catalogRevision: result.data.catalogRevision,
+    bridge: result.data.bridge,
     selectors: overlayPublishedSemanticSelectors(
       bundled.id,
       bundled.selectors,
