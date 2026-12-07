@@ -127,8 +127,7 @@ export function createTaskIntake(
     }
     if (task.jobId !== lastJobId && task.op !== 'catalog.refresh') {
       lastJobId = task.jobId;
-      if (deps.policy.refreshSiteIfOld) await deps.policy.refreshSiteIfOld(site);
-      else await deps.policy.refreshIfOld();
+      await deps.policy.refreshIfOld(site);
     }
     const denied = await deps.policy.checkOp(task.op, site);
     if (denied) {

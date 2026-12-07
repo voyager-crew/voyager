@@ -197,9 +197,12 @@ export async function runGeminiModelSelect(
       ('effortIndex' in target ? target.effortIndex : undefined);
   }
 
+  const isCurrent = modelQuery.trim().toLowerCase() === 'current';
   const { models } = splitMenuItems();
-  const modelItem = models.find((item) => matchesModel(item, modelQuery));
-  if (!modelItem) {
+  const modelItem = isCurrent
+    ? (models.find((item) => item.getAttribute('aria-checked') === 'true') ?? null)
+    : (models.find((item) => matchesModel(item, modelQuery)) ?? null);
+  if (!isCurrent && !modelItem) {
     await closeMenu(ctx, trigger);
     return ctx.fail('model-not-found', `Model "${modelQuery}" was not found in Gemini picker.`, {
       model: modelQuery,
@@ -208,7 +211,7 @@ export async function runGeminiModelSelect(
   }
 
   let changed = false;
-  if (modelItem.getAttribute('aria-checked') !== 'true') {
+  if (!isCurrent && modelItem && modelItem.getAttribute('aria-checked') !== 'true') {
     const targetId = modelItem.getAttribute('data-test-id');
     const targetLabel = itemLabel(modelItem);
     ctx.click(modelItem);
@@ -272,8 +275,10 @@ export async function runGeminiModelSelect(
     await closeMenu(ctx, trigger);
   } else {
     observed = {
-      modelId: modelItem.getAttribute('data-test-id') ?? null,
-      modelLabel: normalizeForCompare(trigger.textContent ?? '') || itemLabel(modelItem),
+      modelId: modelItem?.getAttribute('data-test-id') ?? previous.modelId,
+      modelLabel:
+        normalizeForCompare(trigger.textContent ?? '') ||
+        (modelItem ? itemLabel(modelItem) : previous.modelLabel),
       effortIndex: resolveThinkingIndex(thinkingQuery) ?? previous.effortIndex,
       effortMax: previous.effortMax,
     };

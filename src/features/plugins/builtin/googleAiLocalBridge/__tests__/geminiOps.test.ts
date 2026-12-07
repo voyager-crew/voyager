@@ -78,6 +78,25 @@ describe('Gemini bridge ops: conversation.ready, model, tools, projects', () => 
     expect(page.overlay.querySelector('[role="menu"]')).toBeNull();
   });
 
+  it('model.select supports model: "current" to adjust thinking level without failing', async () => {
+    const page = mountGeminiPage({ activeModel: '4 Carbon', activeThinking: '高' });
+    bridge = createGeminiHarness();
+    bridge.start('model.select', {
+      target: { mode: 'chat', model: 'current', thinking: 'medium' },
+      capturePrevious: true,
+    });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        changed: true,
+        previous: { modelId: 'bard-mode-option-4-carbon', modelLabel: '4 Carbon', effortIndex: 2 },
+        observed: { modelId: 'bard-mode-option-4-carbon', modelLabel: '4 Carbon', effortIndex: 1 },
+      },
+    });
+    expect(page.overlay.querySelector('[role="menu"]')).toBeNull();
+  });
+
   it('model.select fails with model-not-found for unknown model and closes menu', async () => {
     const page = mountGeminiPage();
     bridge = createGeminiHarness();

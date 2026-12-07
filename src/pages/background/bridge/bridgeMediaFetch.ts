@@ -20,7 +20,9 @@ import type { BridgeTaskRecord, BridgeTaskStore } from './bridgeTaskStore';
 
 const CHUNK_BYTES = 1024 * 1024;
 const ENCODE_SLICE = 0x8000;
+const MAX_REDIRECTS = 5;
 const FALLBACK_MIME = 'application/octet-stream';
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 const ALLOWED_MEDIA_HOSTS = new Set([
   'storage.googleapis.com',
@@ -102,7 +104,9 @@ function parseHttpsUrl(raw: unknown): URL | null {
   if (typeof raw !== 'string' || !raw) return null;
   try {
     const parsed = new URL(raw);
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return null;
+    if (parsed.protocol !== 'https:' || parsed.port !== '' || parsed.username || parsed.password) {
+      return null;
+    }
     return parsed;
   } catch {
     return null;
@@ -219,6 +223,55 @@ async function readBoundedBytes(response: Response): Promise<Uint8Array | 'too-l
   return bytes;
 }
 
+type ManualFetchOutcome =
+  | { readonly kind: 'response'; readonly response: Response; readonly finalUrl: URL }
+  | { readonly kind: 'blocked'; readonly reason: string }
+  | { readonly kind: 'network-error' };
+
+async function fetchWithValidatedRedirects(
+  fetchImpl: typeof fetch,
+  initialUrl: URL,
+  senderPageUrl: string | undefined,
+  initialCredentials: RequestCredentials,
+): Promise<ManualFetchOutcome> {
+  let currentUrl = initialUrl;
+  let credentials = initialCredentials;
+
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+    let response: Response;
+    try {
+      response = await fetchImpl(currentUrl.href, { credentials, redirect: 'manual' });
+    } catch {
+      return { kind: 'network-error' };
+    }
+    if (!REDIRECT_STATUSES.has(response.status)) {
+      return { kind: 'response', response, finalUrl: currentUrl };
+    }
+    if (hop === MAX_REDIRECTS) {
+      return { kind: 'blocked', reason: 'Too many media redirects.' };
+    }
+    const location = response.headers.get('Location');
+    if (!location) {
+      return { kind: 'blocked', reason: 'Media redirect missing Location header.' };
+    }
+    let resolvedHref: string;
+    try {
+      resolvedHref = new URL(location, currentUrl.href).href;
+    } catch {
+      return { kind: 'blocked', reason: 'Media redirect Location is invalid.' };
+    }
+    const nextUrl = parseAllowedMediaFetchUrl(resolvedHref, senderPageUrl);
+    if (!nextUrl) {
+      return { kind: 'blocked', reason: 'The media redirect target host is not allowed.' };
+    }
+    if (nextUrl.origin !== currentUrl.origin) {
+      credentials = 'omit';
+    }
+    currentUrl = nextUrl;
+  }
+  return { kind: 'blocked', reason: 'Too many media redirects.' };
+}
+
 export function createMediaFetchRelay(deps: MediaFetchDeps): MediaFetchRelay {
   const now = deps.now ?? (() => Date.now());
   const fetchImpl: typeof fetch = deps.fetch ?? ((...args) => fetch(...args));
@@ -262,26 +315,41 @@ export function createMediaFetchRelay(deps: MediaFetchDeps): MediaFetchRelay {
         return refuse(bridgeError('unsupported-data', 'The media URL host is not allowed.'));
       }
 
-      const tryFetch = async (credentials: RequestCredentials): Promise<Response | null> => {
-        try {
-          return await fetchImpl(targetUrl.href, { credentials, redirect: 'follow' });
-        } catch {
-          return null;
+      let outcome = await fetchWithValidatedRedirects(
+        fetchImpl,
+        targetUrl,
+        senderPageUrl,
+        'include',
+      );
+      if (outcome.kind === 'blocked') {
+        return refuse(bridgeError('unsupported-data', outcome.reason));
+      }
+      if (outcome.kind === 'network-error' || !outcome.response.ok) {
+        const fallback = await fetchWithValidatedRedirects(
+          fetchImpl,
+          targetUrl,
+          senderPageUrl,
+          'omit',
+        );
+        if (fallback.kind === 'blocked') {
+          return refuse(bridgeError('unsupported-data', fallback.reason));
         }
-      };
-
-      let response = await tryFetch('include');
-      if (!response?.ok) response = await tryFetch('omit');
-      if (!response?.ok) {
+        outcome = fallback;
+      }
+      if (outcome.kind !== 'response' || !outcome.response.ok) {
+        const status = outcome.kind === 'response' ? outcome.response.status : 0;
         return refuse(
           bridgeError(
             'unsupported-data',
-            response ? `Media fetch failed with HTTP ${response.status}.` : 'Media fetch failed.',
+            status ? `Media fetch failed with HTTP ${status}.` : 'Media fetch failed.',
           ),
         );
       }
 
-      const finalUrl = parseAllowedMediaFetchUrl(response.url || targetUrl.href, senderPageUrl);
+      const { response } = outcome;
+      const finalUrl = response.url
+        ? parseAllowedMediaFetchUrl(response.url, senderPageUrl)
+        : outcome.finalUrl;
       if (!finalUrl) {
         return refuse(
           bridgeError('unsupported-data', 'The media redirect target host is not allowed.'),

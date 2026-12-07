@@ -193,6 +193,19 @@ describe('bridgeOwner & dispatcher multi-site polling and dispatch', () => {
     const opNames = poll.capabilities?.ops.map((item) => item.name) ?? [];
     expect(opNames).toContain('tools.select');
     expect(opNames).toContain('composer.send');
+    expect(opNames).toContain('model.inspect');
+  });
+
+  it('calls policy.refreshIfOld with resolved site when dispatching a new job task', async () => {
+    const d = setupDispatcher();
+    const dispatcher = d.make();
+    const openFlow: ValidatedBridgeTask = {
+      ...makeTask('conversation.open', 'TF1', 'JF1'),
+      op: 'conversation.open',
+      params: { site: 'flow', new: true },
+    };
+    await dispatcher.onTask(openFlow);
+    expect(d.policy.refreshIfOld).toHaveBeenCalledWith('flow');
   });
 
   it('opens a Gemini tab, rejects ChatGPT spoof hello, and accepts Gemini hello', async () => {

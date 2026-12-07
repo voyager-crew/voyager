@@ -177,21 +177,32 @@ export async function runFlowModelSelect(
     if (clickOptionIfUnselected(ctx, typeOpt)) changed = true;
   }
 
+  const isCurrent = rawModel.trim().toLowerCase() === 'current';
   const normalizedQuery = (
     MODEL_ALIASES[rawModel.trim().toLowerCase()] ?? rawModel.trim()
   ).toLowerCase();
-  const modelOpt = matchOption(surface, (label, el) => {
-    const lower = label.toLowerCase();
-    const id = (
-      el.getAttribute('data-model-id') ??
-      el.getAttribute('data-test-id') ??
-      ''
-    ).toLowerCase();
-    return (
-      lower === normalizedQuery || lower.includes(normalizedQuery) || id.includes(normalizedQuery)
-    );
-  });
-  if (!modelOpt) {
+  const modelOpt = isCurrent
+    ? matchOption(
+        surface,
+        (label, el) =>
+          isOptionSelected(el) &&
+          (Boolean(el.getAttribute('data-model-id') || el.getAttribute('data-test-id')) ||
+            /nano\s*banana|omni|veo/i.test(label)),
+      )
+    : matchOption(surface, (label, el) => {
+        const lower = label.toLowerCase();
+        const id = (
+          el.getAttribute('data-model-id') ??
+          el.getAttribute('data-test-id') ??
+          ''
+        ).toLowerCase();
+        return (
+          lower === normalizedQuery ||
+          lower.includes(normalizedQuery) ||
+          id.includes(normalizedQuery)
+        );
+      });
+  if (!isCurrent && !modelOpt) {
     await closeSettings(ctx, trigger);
     return ctx.fail(
       'model-not-found',
@@ -202,8 +213,8 @@ export async function runFlowModelSelect(
       },
     );
   }
-  const chosenModelLabel = buttonLabelText(modelOpt);
-  if (clickOptionIfUnselected(ctx, modelOpt)) changed = true;
+  const chosenModelLabel = (modelOpt ? buttonLabelText(modelOpt) : '') || previousLabel;
+  if (!isCurrent && modelOpt && clickOptionIfUnselected(ctx, modelOpt)) changed = true;
 
   const thinkingQuery =
     'preset' in params.target
@@ -286,7 +297,8 @@ export async function runFlowModelSelect(
     changed,
     ...(params.capturePrevious ? { previous } : {}),
     observed: {
-      modelId: modelOpt.getAttribute('data-model-id') ?? modelOpt.getAttribute('data-test-id'),
+      modelId:
+        modelOpt?.getAttribute('data-model-id') ?? modelOpt?.getAttribute('data-test-id') ?? null,
       modelLabel: chosenModelLabel || normalizeForCompare(trigger.textContent ?? ''),
       effortIndex: chosenEffortIdx,
       effortMax: thinkingOptions.length > 0 ? thinkingOptions.length - 1 : null,

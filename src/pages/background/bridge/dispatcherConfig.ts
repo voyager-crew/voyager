@@ -4,7 +4,6 @@ import { MAX_PARALLEL_JOBS } from '@/features/bridge/parallelJobs';
  * answers. `bridgeDispatcher.ts` re-exports all of it for its callers.
  */
 import type {
-  BridgeSite,
   ErrorCode,
   InflightState,
   OpName,
@@ -30,6 +29,7 @@ export const SUPPORTED_BRIDGE_OPS: ReadonlySet<OpName> = new Set<OpName>([
   'conversation.open',
   'conversation.close',
   'conversation.ready',
+  'model.inspect',
   'model.select',
   'tools.select',
   'composer.attach',
@@ -89,9 +89,7 @@ export const DEFAULT_DISPATCHER_CONFIG: DispatcherConfig = {
 export interface DispatcherDeps {
   readonly store: BridgeTaskStore;
   readonly lease: PageLeaseArbiter;
-  readonly policy: Pick<BridgePolicy, 'checkOp' | 'refreshIfOld'> & {
-    readonly refreshSiteIfOld?: (site: BridgeSite) => Promise<void>;
-  };
+  readonly policy: Pick<BridgePolicy, 'checkOp' | 'refreshIfOld'>;
   readonly tabs: BridgeTabs;
   readonly client: Pick<BridgeClient, 'ack' | 'progress' | 'result'>;
   readonly connection: () => Promise<PairedConnection | null>;

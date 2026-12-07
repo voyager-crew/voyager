@@ -164,6 +164,7 @@ describe('Background media fetch & shared downloadUrlToBlob', () => {
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0]?.[1]?.redirect).toBe('manual');
     expect(reply).toEqual({
       ok: true,
       file: {
@@ -211,6 +212,72 @@ describe('Background media fetch & shared downloadUrlToBlob', () => {
       url: 'https://abc.scf.usercontent.goog/stem.wav',
     });
     expect(!tooLarge.ok && tooLarge.error.code).toBe('attachment-too-large');
+  });
+
+  it('rejects non-default ports, blocks SSRF redirects before fetching target, and strips credentials cross-origin', async () => {
+    const mp4Bytes = new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112]);
+    const sha = createHash('sha256').update(mp4Bytes).digest('hex');
+
+    // (a) Non-default port rejected before fetch
+    const portFetch = vi.fn();
+    const portCase = await setupBackgroundRelay(portFetch as unknown as typeof fetch);
+    const portReply = await portCase.relay.fetchAndUpload(portCase.sender, {
+      taskId: 'T-media-1',
+      docNonce: 'doc-1',
+      url: 'https://storage.googleapis.com:8443/flow-assets/clip.mp4',
+    });
+    expect(!portReply.ok && portReply.error.code).toBe('unsupported-data');
+    expect(portFetch).not.toHaveBeenCalled();
+
+    // (b) Redirect to localhost or http:// rejected BEFORE issuing next fetch
+    const ssrfFetch = vi.fn(
+      async () =>
+        new Response(null, { status: 302, headers: { Location: 'https://127.0.0.1/secret' } }),
+    );
+    const ssrfCase = await setupBackgroundRelay(ssrfFetch as unknown as typeof fetch);
+    const ssrfReply = await ssrfCase.relay.fetchAndUpload(ssrfCase.sender, {
+      taskId: 'T-media-1',
+      docNonce: 'doc-1',
+      url: 'https://storage.googleapis.com/flow-assets/redirect.mp4',
+    });
+    expect(!ssrfReply.ok && ssrfReply.error.code).toBe('unsupported-data');
+    expect(ssrfFetch).toHaveBeenCalledTimes(1);
+
+    // (c) Cross-origin redirect strips credentials: 'include' -> 'omit'
+    const crossOriginFetch = vi.fn(async (url: string | URL | Request, _init?: RequestInit) => {
+      if (String(url).startsWith('https://flow.google.com/')) {
+        return new Response(null, {
+          status: 302,
+          headers: { Location: 'https://storage.googleapis.com/flow-assets/clip.mp4' },
+        });
+      }
+      return new Response(mp4Bytes, { status: 200, headers: { 'Content-Type': 'video/mp4' } });
+    });
+    const crossCase = await setupBackgroundRelay(crossOriginFetch as unknown as typeof fetch);
+    const crossReply = await crossCase.relay.fetchAndUpload(crossCase.sender, {
+      taskId: 'T-media-1',
+      docNonce: 'doc-1',
+      url: 'https://flow.google.com/media/1',
+    });
+    expect(crossReply).toEqual({
+      ok: true,
+      file: {
+        name: 'clip.mp4',
+        size: mp4Bytes.length,
+        sha256: sha,
+        mime: 'video/mp4',
+        blobId: 'blob-media-1',
+      },
+    });
+    expect(crossOriginFetch).toHaveBeenCalledTimes(2);
+    expect(crossOriginFetch.mock.calls[0]?.[1]).toMatchObject({
+      credentials: 'include',
+      redirect: 'manual',
+    });
+    expect(crossOriginFetch.mock.calls[1]?.[1]).toMatchObject({
+      credentials: 'omit',
+      redirect: 'manual',
+    });
   });
 
   it('downloadUrlToBlob handles blob: URLs in page context and https: URLs via gv.bridge.media.fetch', async () => {

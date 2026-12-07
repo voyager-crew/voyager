@@ -113,16 +113,19 @@ export async function runFlowMusicModelSelect(
     effortMax: null,
   };
 
-  const match = items.find((el) => {
-    const label = buttonLabelText(el).toLowerCase();
-    const id = (
-      el.getAttribute('data-model-id') ??
-      el.getAttribute('data-value') ??
-      ''
-    ).toLowerCase();
-    return label === query || label.includes(query) || id.includes(query);
-  });
-  if (!match) {
+  const isCurrent = query === 'current';
+  const match = isCurrent
+    ? (previousItem ?? null)
+    : (items.find((el) => {
+        const label = buttonLabelText(el).toLowerCase();
+        const id = (
+          el.getAttribute('data-model-id') ??
+          el.getAttribute('data-value') ??
+          ''
+        ).toLowerCase();
+        return label === query || label.includes(query) || id.includes(query);
+      }) ?? null);
+  if (!isCurrent && !match) {
     await closeSettings(ctx, trigger);
     return ctx.fail('model-not-found', `Model "${query}" was not found in Flow Music settings.`, {
       available: items.map(buttonLabelText),
@@ -130,7 +133,7 @@ export async function runFlowMusicModelSelect(
   }
 
   let changed = false;
-  if (!isChecked(match)) {
+  if (!isCurrent && match && !isChecked(match)) {
     ctx.click(match);
     changed = true;
   }
@@ -144,8 +147,11 @@ export async function runFlowMusicModelSelect(
     }
   }
 
-  const label = buttonLabelText(match);
-  const modelId = match.getAttribute('data-model-id') ?? match.getAttribute('data-value') ?? null;
+  const label =
+    (match ? buttonLabelText(match) : '') ||
+    normalizeForCompare(trigger.textContent ?? '') ||
+    buttonLabelText(trigger);
+  const modelId = match?.getAttribute('data-model-id') ?? match?.getAttribute('data-value') ?? null;
   await closeSettings(ctx, trigger);
 
   return {

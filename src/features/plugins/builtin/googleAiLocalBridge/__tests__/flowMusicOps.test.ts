@@ -49,6 +49,7 @@ function mountFlowMusicPage(options: { loggedIn?: boolean } = {}) {
     'button[aria-label="Chat settings"]',
   )!;
   let selectedModel = 'Lyria 2';
+  let selectedDuration = '30s';
   let instrumental = false;
   settingsBtn.addEventListener('click', () => {
     const existing = document.querySelector('.chat-settings-popover');
@@ -64,6 +65,8 @@ function mountFlowMusicPage(options: { loggedIn?: boolean } = {}) {
     pop.innerHTML = `
       <button type="button" role="menuitemradio" data-model-id="lyria-2" aria-checked="${selectedModel === 'Lyria 2'}">Lyria 2</button>
       <button type="button" role="menuitemradio" data-model-id="lyria-pro" aria-checked="${selectedModel === 'Lyria Pro'}">Lyria Pro</button>
+      <button type="button" role="menuitemradio" aria-checked="${selectedDuration === '30s'}">30s</button>
+      <button type="button" role="menuitemradio" aria-checked="${selectedDuration === '60s'}">60s</button>
       <button type="button" role="menuitemcheckbox" data-tool-id="instrumental" aria-checked="${instrumental}">Instrumental</button>
     `;
     pop.querySelector('[data-model-id="lyria-pro"]')!.addEventListener('click', (e) => {
@@ -71,6 +74,14 @@ function mountFlowMusicPage(options: { loggedIn?: boolean } = {}) {
       (e.currentTarget as HTMLElement).setAttribute('aria-checked', 'true');
       settingsBtn.textContent = 'Lyria Pro';
     });
+    for (const durBtn of pop.querySelectorAll('button')) {
+      if (durBtn.textContent === '60s') {
+        durBtn.addEventListener('click', () => {
+          selectedDuration = '60s';
+          durBtn.setAttribute('aria-checked', 'true');
+        });
+      }
+    }
     pop.querySelector('[data-tool-id="instrumental"]')!.addEventListener('click', (e) => {
       instrumental = !instrumental;
       (e.currentTarget as HTMLElement).setAttribute('aria-checked', String(instrumental));
@@ -174,6 +185,19 @@ describe('Flow Music bridge ops', () => {
         changed: true,
         previous: { modelLabel: 'Lyria 2' },
         observed: { modelId: 'lyria-pro', modelLabel: 'Lyria Pro' },
+      },
+    });
+
+    bridge.start('model.select', {
+      target: { mode: 'chat', model: 'current' },
+      options: { duration: '60s' },
+    });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        changed: true,
+        observed: { modelLabel: 'Lyria Pro' },
       },
     });
 

@@ -145,14 +145,14 @@ afterEach(() => {
 });
 
 describe('NotebookLM bridge ops', () => {
-  it('conversation.ready detects login-required and creates a new notebook from welcome-page', async () => {
+  it('conversation.ready detects login-required and stays read-only on welcome-page', async () => {
     mountNotebookLmHome({ loggedIn: false });
     bridge = createSiteHarness(NOTEBOOKLM_BRIDGE_CONFIG);
     bridge.start('conversation.ready', {});
     await vi.advanceTimersByTimeAsync(100);
     expect(errorCode(bridge.outcome())).toBe('login-required');
 
-    const { nb1 } = mountNotebookLmHome({ loggedIn: true });
+    mountNotebookLmHome({ loggedIn: true });
     bridge = createSiteHarness(NOTEBOOKLM_BRIDGE_CONFIG);
     bridge.start('conversation.ready', {});
     await untilSettled(() => Boolean(bridge.outcome()));
@@ -160,10 +160,11 @@ describe('NotebookLM bridge ops', () => {
       ok: true,
       data: {
         loggedIn: true,
-        conversationId: nb1,
-        evidence: { createdNotebook: true },
+        conversationId: null,
+        evidence: { onHome: true },
       },
     });
+    expect(location.pathname).toBe('/');
   });
 
   it('project.list, project.open, and project.create manage notebooks', async () => {

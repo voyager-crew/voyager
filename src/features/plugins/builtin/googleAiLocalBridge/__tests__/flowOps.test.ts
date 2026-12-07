@@ -224,14 +224,14 @@ afterEach(() => {
 });
 
 describe('Google Flow bridge ops', () => {
-  it('conversation.ready detects login-required, dismisses changelog, and enters project from /', async () => {
+  it('conversation.ready detects login-required, dismisses changelog, and stays read-only on /', async () => {
     mountFlowHomePage({ loggedIn: false });
     bridge = createSiteHarness(FLOW_BRIDGE_CONFIG);
     bridge.start('conversation.ready', {});
     await vi.advanceTimersByTimeAsync(100);
     expect(errorCode(bridge.outcome())).toBe('login-required');
 
-    const { proj1 } = mountFlowHomePage({ changelogSteps: 1 });
+    mountFlowHomePage({ changelogSteps: 1 });
     bridge = createSiteHarness(FLOW_BRIDGE_CONFIG);
     bridge.start('conversation.ready', {});
     await untilSettled(() => Boolean(bridge.outcome()));
@@ -240,10 +240,11 @@ describe('Google Flow bridge ops', () => {
       data: {
         loggedIn: true,
         mode: 'chat',
-        conversationId: proj1,
-        evidence: { changelogDismissed: true, createdProject: true, plan: 'ULTRA' },
+        conversationId: null,
+        evidence: { changelogDismissed: true, onHome: true, plan: 'ULTRA' },
       },
     });
+    expect(location.pathname).toBe('/');
   });
 
   it('model.inspect, model.select (with options), and tools.select drive Flow controls', async () => {
@@ -283,6 +284,20 @@ describe('Google Flow bridge ops', () => {
       },
     });
     expect(document.querySelector('.flow-settings-popover')).toBeNull();
+
+    // model: 'current' preserves active model while applying thinking + options
+    bridge.start('model.select', {
+      target: { mode: 'chat', model: 'current', thinking: 'low' },
+      options: { aspectRatio: '1:1', duration: '4s' },
+    });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        changed: true,
+        observed: { modelLabel: 'Nano Banana 2.1', effortIndex: 0 },
+      },
+    });
 
     bridge.start('tools.select', { tools: ['agent'], exclusive: true });
     await untilSettled(() => Boolean(bridge.outcome()));

@@ -3,19 +3,17 @@
  */
 import type { ConversationReadyParams, ConversationReadyResult } from '@/features/bridge/protocol';
 
-import { normalizeForCompare, pressEscape } from '../../shared/domUtils';
+import { normalizeForCompare } from '../../shared/domUtils';
 import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
-import { hasGoogleLoginControl, isButtonClickable } from '../../shared/siteHelpers';
+import { hasGoogleLoginControl } from '../../shared/siteHelpers';
 import {
-  findNewNotebookButton,
   findNotebookLmComposerField,
   isNotebookLmHomePage,
   readNotebookLmId,
 } from '../pageReaders';
 
 const SHELL_TIMEOUT_MS = 30_000;
-const CREATE_TIMEOUT_MS = 15_000;
 
 export async function runNotebookLmConversationReady(
   { ctx }: SiteOpContext,
@@ -40,7 +38,7 @@ export async function runNotebookLmConversationReady(
   }
 
   const expected = params.expect?.conversationId;
-  let notebookId = readNotebookLmId();
+  const notebookId = readNotebookLmId();
   if (expected !== undefined && expected !== notebookId) {
     ctx.fail('unverified', 'The NotebookLM tab shows another notebook.', {
       expected,
@@ -48,34 +46,18 @@ export async function runNotebookLmConversationReady(
     });
   }
 
-  let createdNotebook = false;
-  if (!notebookId && expected === undefined && !findNotebookLmComposerField()) {
-    const newBtn = findNewNotebookButton();
-    if (newBtn && isButtonClickable(newBtn)) {
-      ctx.allowRoute('/notebook/');
-      ctx.click(newBtn);
-      createdNotebook = true;
-      const entered = await ctx.waitFor(
-        () => {
-          const id = readNotebookLmId();
-          if (id) ctx.allowRoute(location.pathname);
-          return id && findNotebookLmComposerField() ? id : null;
-        },
-        { timeoutMs: budgetRemaining(ctx, CREATE_TIMEOUT_MS) },
-      );
-      if (!entered) {
-        return ctx.fail('unverified', 'NotebookLM did not open a new notebook workspace.', {
-          route: location.pathname,
-        });
-      }
-      notebookId = entered;
-      // Dismiss any auto-opened add-source modal so composer stays clear if needed.
-      if (
-        document.querySelector('source-picker[role="dialog"], mat-dialog-container source-picker')
-      ) {
-        pressEscape(document);
-      }
-    }
+  // Keep conversation.ready read-only on `/`: project.create owns notebook creation.
+  if (!notebookId && !findNotebookLmComposerField()) {
+    return {
+      url: location.href,
+      conversationId: null,
+      loggedIn: true,
+      mode: 'chat',
+      evidence: {
+        onHome: true,
+        title: normalizeForCompare(document.title),
+      },
+    };
   }
 
   const field = await ctx.waitFor(() => findNotebookLmComposerField(), {
@@ -89,7 +71,7 @@ export async function runNotebookLmConversationReady(
     loggedIn: true,
     mode: 'chat',
     evidence: {
-      createdNotebook,
+      onHome: false,
       title: normalizeForCompare(document.title),
     },
   };

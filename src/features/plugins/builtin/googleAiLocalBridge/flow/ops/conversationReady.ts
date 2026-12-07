@@ -14,7 +14,6 @@ import {
 import {
   findFlowChangelogDialog,
   findFlowComposerField,
-  findFlowNewProjectButton,
   isFlowHomePage,
   readFlowAccountEvidence,
   readFlowProjectId,
@@ -22,7 +21,6 @@ import {
 
 const SHELL_TIMEOUT_MS = 30_000;
 const DIALOG_STEP_TIMEOUT_MS = 3_000;
-const PROJECT_CREATE_TIMEOUT_MS = 15_000;
 
 export async function dismissFlowChangelogIfPresent(ctx: SiteOpContext['ctx']): Promise<boolean> {
   let dismissed = false;
@@ -86,28 +84,20 @@ export async function runFlowConversationReady(
     });
   }
 
-  let createdProject = false;
-  if (!currentId && expected === undefined && !findFlowComposerField()) {
-    const newBtn = findFlowNewProjectButton();
-    if (newBtn && isButtonClickable(newBtn)) {
-      ctx.allowRoute('/project/');
-      ctx.click(newBtn);
-      createdProject = true;
-      const entered = await ctx.waitFor(
-        () => {
-          const id = readFlowProjectId();
-          const field = findFlowComposerField();
-          if (id) ctx.allowRoute(location.pathname);
-          return id && field ? id : null;
-        },
-        { timeoutMs: budgetRemaining(ctx, PROJECT_CREATE_TIMEOUT_MS) },
-      );
-      if (!entered) {
-        return ctx.fail('unverified', 'Google Flow did not open a new project workspace.', {
-          route: location.pathname,
-        });
-      }
-    }
+  // Keep conversation.ready read-only on `/`: project.create owns workspace creation.
+  if (!currentId && !findFlowComposerField()) {
+    return {
+      url: location.href,
+      conversationId: null,
+      loggedIn: true,
+      mode: 'chat',
+      evidence: {
+        changelogDismissed,
+        onHome: true,
+        ...readFlowAccountEvidence(),
+        title: normalizeForCompare(document.title),
+      },
+    };
   }
 
   const field = await ctx.waitFor(() => findFlowComposerField(), {
@@ -123,7 +113,7 @@ export async function runFlowConversationReady(
     mode: 'chat',
     evidence: {
       changelogDismissed,
-      createdProject,
+      onHome: false,
       ...readFlowAccountEvidence(),
       title: normalizeForCompare(document.title),
     },
