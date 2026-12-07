@@ -58,6 +58,7 @@ export const LEASE_DURATION_MS: Readonly<Partial<Record<OpName, number>>> = {
   // Up to 30 s for the app shell, then at most one mode switch and its confirmation.
   'conversation.ready': 40_000,
   'model.select': 25_000,
+  'tools.select': 25_000,
   'composer.attach': 120_000,
   'composer.send': 30_000,
   // One click, then the card leaves the thread within 10 s.

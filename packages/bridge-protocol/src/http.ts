@@ -4,7 +4,7 @@
  */
 import type { AccountPlan } from './account';
 import type { BridgeError, ErrorCode } from './errors';
-import type { OpName, OpParamsMap } from './ops';
+import type { BridgeSite, OpName, OpParamsMap } from './ops';
 import type { ProtocolRange } from './version';
 
 export const DEFAULT_PORT = 47321;
@@ -143,6 +143,12 @@ export interface PolicyReport {
   readonly state: PolicyState;
 }
 
+export interface SiteBridgeStatus {
+  readonly enabled: boolean;
+  readonly policy: PolicyReport;
+  readonly ops: readonly OpCapability[];
+}
+
 export interface PollRequest {
   /** Ops the code supports, intersected with the ops the policy allows, plus `POLICY_EXEMPT_OPS`. */
   readonly capabilities: { readonly ops: readonly OpCapability[] };
@@ -155,6 +161,7 @@ export interface PollRequest {
    * once. Absent: one, as every extension before this field.
    */
   readonly maxTasks?: number;
+  readonly sites?: Readonly<Partial<Record<BridgeSite, SiteBridgeStatus>>>;
 }
 
 /** Wire form of a task; `params` is checked against `op` on arrival. */
@@ -265,6 +272,7 @@ export interface StatusResponse {
     readonly policy: PolicyReport | null;
     /** The ChatGPT plan the extension last reported; null before it reported one. */
     readonly account?: AccountPlan | null;
+    readonly sites?: Readonly<Partial<Record<BridgeSite, SiteBridgeStatus>>>;
   };
   readonly activeJob?: { readonly jobId: string; readonly op?: OpName };
   /** Every running job, `activeJob` first; more than one only while the extension allows parallel jobs. */

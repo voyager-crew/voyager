@@ -26,13 +26,15 @@ import {
   type OpCapability,
   type PairRequest,
   type PairResponse,
+  type PolicyReport,
   type PollRequest,
   type PollResponse,
+  type SiteBridgeStatus,
   type TaskProgressRequest,
   type TaskResultRequest,
   type ValidatedBridgeTask,
 } from '../http';
-import { isOpName, OP_NAMES } from '../ops';
+import { isBridgeSite, isOpName, OP_NAMES, type BridgeSite } from '../ops';
 import {
   at,
   fail,
@@ -48,6 +50,7 @@ import {
   requireString,
   SHA256_PATTERN,
   validateWith,
+  type Issue,
   type Reader,
   type Validation,
 } from '../read';
@@ -115,6 +118,48 @@ const readOpCapability: Reader<OpCapability> = (raw, path, issues) => {
     v: requireInt(rec, 'v', path, issues, { min: 1 }),
   };
 };
+
+const readPolicyReport: Reader<PolicyReport> = (raw, path, issues) => {
+  const policy = readObject(raw, path, issues);
+  return {
+    revision: requireInt(policy, 'revision', path, issues),
+    state: requireLiteral(policy, 'state', path, issues, POLICY_STATES),
+  };
+};
+
+function readCapabilitiesOps(raw: unknown, path: string, issues: Issue[]): OpCapability[] {
+  // An op this protocol does not know is one a newer extension offers: skip it,
+  // so a new op never stops an older serve from taking the rest of the poll.
+  const offered = Array.isArray(raw)
+    ? raw.filter((op) => !isRecord(op) || typeof op.name !== 'string' || isOpName(op.name))
+    : raw;
+  return requireArray({ ops: offered }, 'ops', path, issues, readOpCapability, {
+    max: OP_NAMES.length,
+  });
+}
+
+const readSiteBridgeStatus: Reader<SiteBridgeStatus> = (raw, path, issues) => {
+  const rec = readObject(raw, path, issues);
+  return {
+    enabled: requireBoolean(rec, 'enabled', path, issues),
+    policy: readPolicyReport(rec.policy, at(path, 'policy'), issues),
+    ops: readCapabilitiesOps(rec.ops, path, issues),
+  };
+};
+
+function readBridgeSites(
+  raw: unknown,
+  path: string,
+  issues: Issue[],
+): Partial<Record<BridgeSite, SiteBridgeStatus>> {
+  const rec = readObject(raw, path, issues);
+  const sites: Partial<Record<BridgeSite, SiteBridgeStatus>> = {};
+  for (const [key, value] of Object.entries(rec)) {
+    if (!isBridgeSite(key)) continue;
+    sites[key] = readSiteBridgeStatus(value, at(path, key), issues);
+  }
+  return sites;
+}
 
 const readTask: Reader<ValidatedBridgeTask> = (raw, path, issues) => {
   const rec = readObject(raw, path, issues);
@@ -203,18 +248,9 @@ const READERS: { readonly [K in MessageKind]: Reader<MessageMap[K]> } = {
     const rec = readObject(raw, path, issues);
     const capsPath = at(path, 'capabilities');
     const caps = readObject(rec.capabilities, capsPath, issues);
-    const policyPath = at(path, 'policy');
-    const policy = readObject(rec.policy, policyPath, issues);
-    // An op this protocol does not know is one a newer extension offers: skip it,
-    // so a new op never stops an older serve from taking the rest of the poll.
-    const offered = Array.isArray(caps.ops)
-      ? caps.ops.filter((op) => !isRecord(op) || typeof op.name !== 'string' || isOpName(op.name))
-      : caps.ops;
     return {
       capabilities: {
-        ops: requireArray({ ops: offered }, 'ops', capsPath, issues, readOpCapability, {
-          max: OP_NAMES.length,
-        }),
+        ops: readCapabilitiesOps(caps.ops, capsPath, issues),
       },
       inflight: requireArray(
         rec,
@@ -230,13 +266,13 @@ const READERS: { readonly [K in MessageKind]: Reader<MessageMap[K]> } = {
         },
         { max: MAX_INFLIGHT_TASKS },
       ),
-      policy: {
-        revision: requireInt(policy, 'revision', policyPath, issues),
-        state: requireLiteral(policy, 'state', policyPath, issues, POLICY_STATES),
-      },
+      policy: readPolicyReport(rec.policy, at(path, 'policy'), issues),
       // Lenient: an odd plan field is dropped and never fails the poll.
       ...(rec.account === undefined ? {} : { account: readAccountPlan(rec.account) }),
       ...(rec.maxTasks === undefined ? {} : { maxTasks: readMaxTasks(rec.maxTasks) }),
+      ...(rec.sites === undefined
+        ? {}
+        : { sites: readBridgeSites(rec.sites, at(path, 'sites'), issues) }),
     };
   },
 

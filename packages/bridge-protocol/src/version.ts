@@ -23,6 +23,7 @@ export const OP_VERSIONS: Readonly<Record<OpName, number>> = {
   'conversation.ready': 1,
   'model.inspect': 1,
   'model.select': 1,
+  'tools.select': 1,
   'composer.attach': 1,
   'composer.send': 1,
   'turns.waitReply': 1,

@@ -4,18 +4,14 @@
  * up in URLs (`conversationId`, blob ids) are restricted to URL-safe tokens.
  */
 import {
-  CATALOG_HOST_PATTERN,
+  BRIDGE_SITES,
   MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS,
-  MAX_FILE_CANDIDATES,
-  WAIT_REPLY_MAX_TIMEOUT_MS,
-  type ApprovalChoice,
+  MAX_TOOLS_SELECT,
   type BlobRef,
-  type CatalogRefreshStatus,
   type ChatMode,
   type ConversationReadyResult,
-  type FileCandidate,
-  type FilesDownloadResult,
+  type ModelSelectOptions,
   type ModelSelection,
   type ModelTarget,
   type OpName,
@@ -24,6 +20,7 @@ import {
   type SwitchableMode,
   type WaitReplyProgress,
 } from '../ops';
+import { NOTEBOOK_ID_PATTERN, PROJECT_ID_PATTERN } from '../projectOps';
 import {
   at,
   fail,
@@ -49,23 +46,16 @@ import {
   type Reader,
   type Validation,
 } from '../read';
+import { TURNS_PARAM_READERS, TURNS_RESULT_READERS } from './opsTurns';
 import { PROJECT_PARAM_READERS, PROJECT_RESULT_READERS } from './projectOps';
 
-const CHAT_MODES: readonly ChatMode[] = ['chat', 'work', 'unknown'];
-const SWITCHABLE_MODES: readonly SwitchableMode[] = ['chat', 'work'];
-const APPROVAL_CHOICES: readonly ApprovalChoice[] = ['always', 'once'];
+const CHAT_MODES: readonly ChatMode[] = ['chat', 'work', 'task', 'unknown'];
+const SWITCHABLE_MODES: readonly SwitchableMode[] = ['chat', 'work', 'task'];
+const TOOL_NAME = { maxLength: 128 } as const;
 const HTTPS_URL = { pattern: /^https:\/\//, maxLength: 4096 } as const;
 const TURN_KEY = { maxLength: 256 } as const;
 const LABEL = { maxLength: 200, allowEmpty: true } as const;
 const FILE_NAME = { pattern: /^[^/\\\0]+$/, maxLength: 255 } as const;
-const CATALOG_HOST = { pattern: CATALOG_HOST_PATTERN, maxLength: 253 } as const;
-const CATALOG_STATUSES: readonly CatalogRefreshStatus[] = [
-  'updated',
-  'unchanged',
-  'missing',
-  'failed',
-  'disabled',
-];
 
 function readConversationId(rec: Record<string, unknown>, path: string, issues: Issue[]): string {
   return requireString(rec, 'conversationId', path, issues, { pattern: ID_PATTERN });
@@ -82,17 +72,6 @@ const readBlobRef: Reader<BlobRef> = (raw, path, issues) => {
   };
 };
 
-const readFileCandidate: Reader<FileCandidate> = (raw, path, issues) => {
-  const rec = readObject(raw, path, issues);
-  const href = optionalString(rec, 'href', path, issues, { maxLength: 4096 });
-  return {
-    kind: requireLiteral(rec, 'kind', path, issues, ['sandbox', 'estuary', 'button'] as const),
-    label: requireString(rec, 'label', path, issues, { maxLength: 1_000, allowEmpty: true }),
-    ...(href === undefined ? {} : { href }),
-    controlRef: requireString(rec, 'controlRef', path, issues, { maxLength: 256 }),
-  };
-};
-
 const readModelTarget: Reader<ModelTarget> = (raw, path, issues) => {
   const rec = readObject(raw, path, issues);
   if (rec.preset !== undefined) {
@@ -101,16 +80,27 @@ const readModelTarget: Reader<ModelTarget> = (raw, path, issues) => {
     }
     return { preset: requireString(rec, 'preset', path, issues, { maxLength: 64 }) };
   }
-  const mode = requireLiteral(rec, 'mode', path, issues, ['chat'] as const);
+  const mode = requireLiteral(rec, 'mode', path, issues, ['chat', 'task'] as const);
   const model = requireString(rec, 'model', path, issues, { maxLength: 200 });
+  const thinking = optionalString(rec, 'thinking', path, issues, { maxLength: 64 });
   if (rec.effort !== undefined && rec.effortIndex !== undefined) {
     fail(issues, path, 'give either effort or effortIndex, not both');
   }
   if (rec.effortIndex !== undefined) {
-    return { mode, model, effortIndex: requireInt(rec, 'effortIndex', path, issues, { max: 64 }) };
+    return {
+      mode,
+      model,
+      effortIndex: requireInt(rec, 'effortIndex', path, issues, { max: 64 }),
+      ...(thinking === undefined ? {} : { thinking }),
+    };
   }
   const effort = optionalString(rec, 'effort', path, issues, { maxLength: 64 });
-  return effort === undefined ? { mode, model } : { mode, model, effort };
+  return {
+    mode,
+    model,
+    ...(effort === undefined ? {} : { effort }),
+    ...(thinking === undefined ? {} : { thinking }),
+  };
 };
 
 const readModelSelection: Reader<ModelSelection> = (raw, path, issues) => {
@@ -155,18 +145,78 @@ const readReady: Reader<ConversationReadyResult> = (raw, path, issues) => {
   };
 };
 
+function readModelSelectOptions(raw: unknown, path: string, issues: Issue[]): ModelSelectOptions {
+  const rec = readObject(raw, path, issues);
+  const mediaMode = optionalLiteral(rec, 'mediaMode', path, issues, [
+    'image',
+    'video',
+    'audio',
+  ] as const);
+  const videoType = optionalLiteral(rec, 'videoType', path, issues, [
+    'frames',
+    'ingredients',
+  ] as const);
+  const aspectRatio = optionalString(rec, 'aspectRatio', path, issues, { maxLength: 16 });
+  const duration = optionalString(rec, 'duration', path, issues, { maxLength: 16 });
+  const count = optionalInt(rec, 'count', path, issues, { min: 1, max: 8 });
+  const agentMode = optionalBoolean(rec, 'agentMode', path, issues);
+  return {
+    ...(mediaMode === undefined ? {} : { mediaMode }),
+    ...(videoType === undefined ? {} : { videoType }),
+    ...(aspectRatio === undefined ? {} : { aspectRatio }),
+    ...(duration === undefined ? {} : { duration }),
+    ...(count === undefined ? {} : { count }),
+    ...(agentMode === undefined ? {} : { agentMode }),
+  };
+}
+
+function readOptionalProjectOrNotebookId(
+  rec: Record<string, unknown>,
+  path: string,
+  issues: Issue[],
+): string | undefined {
+  const projectId = optionalString(rec, 'projectId', path, issues, { maxLength: 128 });
+  if (
+    projectId !== undefined &&
+    projectId !== '' &&
+    !PROJECT_ID_PATTERN.test(projectId) &&
+    !NOTEBOOK_ID_PATTERN.test(projectId)
+  ) {
+    fail(issues, at(path, 'projectId'), 'must be a valid projectId or notebookId');
+  }
+  return projectId;
+}
+
 const PARAM_READERS: { readonly [K in OpName]: Reader<OpParamsMap[K]> } = {
   ...PROJECT_PARAM_READERS,
+  ...TURNS_PARAM_READERS,
   'conversation.open': (raw, path, issues) => {
     const rec = readObject(raw, path, issues);
+    const site = optionalLiteral(rec, 'site', path, issues, BRIDGE_SITES);
+    const gemId = optionalString(rec, 'gemId', path, issues, { pattern: ID_PATTERN });
+    const projectId = readOptionalProjectOrNotebookId(rec, path, issues);
     if (rec.new !== undefined) {
       if (rec.new !== true) fail(issues, at(path, 'new'), 'must be true');
       if (rec.conversationId !== undefined) {
         fail(issues, path, 'give either new or conversationId, not both');
       }
-      return { new: true };
+      const tempChat = optionalBoolean(rec, 'tempChat', path, issues);
+      const notebookId = optionalString(rec, 'notebookId', path, issues, { pattern: ID_PATTERN });
+      return {
+        ...(site === undefined ? {} : { site }),
+        new: true,
+        ...(tempChat === undefined ? {} : { tempChat }),
+        ...(gemId === undefined ? {} : { gemId }),
+        ...(notebookId === undefined ? {} : { notebookId }),
+        ...(projectId === undefined ? {} : { projectId }),
+      };
     }
-    return { conversationId: readConversationId(rec, path, issues) };
+    return {
+      ...(site === undefined ? {} : { site }),
+      conversationId: readConversationId(rec, path, issues),
+      ...(gemId === undefined ? {} : { gemId }),
+      ...(projectId === undefined ? {} : { projectId }),
+    };
   },
   'conversation.close': (raw, path, issues) => {
     const rec = readObject(raw, path, issues);
@@ -176,9 +226,11 @@ const PARAM_READERS: { readonly [K in OpName]: Reader<OpParamsMap[K]> } = {
     const rec = readObject(raw, path, issues);
     const ensureMode = optionalLiteral(rec, 'ensureMode', path, issues, SWITCHABLE_MODES);
     const restore = optionalBoolean(rec, 'restore', path, issues);
+    const tempChat = optionalBoolean(rec, 'tempChat', path, issues);
     const withMode = {
       ...(ensureMode === undefined ? {} : { ensureMode }),
       ...(restore === undefined ? {} : { restore }),
+      ...(tempChat === undefined ? {} : { tempChat }),
     };
     if (rec.expect === undefined) return withMode;
     const expectPath = at(path, 'expect');
@@ -196,7 +248,23 @@ const PARAM_READERS: { readonly [K in OpName]: Reader<OpParamsMap[K]> } = {
     const rec = readObject(raw, path, issues);
     const target = readModelTarget(rec.target, at(path, 'target'), issues);
     const capturePrevious = optionalBoolean(rec, 'capturePrevious', path, issues);
-    return capturePrevious === undefined ? { target } : { target, capturePrevious };
+    const options =
+      rec.options === undefined
+        ? undefined
+        : readModelSelectOptions(rec.options, at(path, 'options'), issues);
+    return {
+      target,
+      ...(capturePrevious === undefined ? {} : { capturePrevious }),
+      ...(options === undefined ? {} : { options }),
+    };
+  },
+  'tools.select': (raw, path, issues) => {
+    const rec = readObject(raw, path, issues);
+    const tools = requireArray(rec, 'tools', path, issues, stringItem(TOOL_NAME), {
+      max: MAX_TOOLS_SELECT,
+    });
+    const exclusive = optionalBoolean(rec, 'exclusive', path, issues);
+    return exclusive === undefined ? { tools } : { tools, exclusive };
   },
   'composer.attach': (raw, path, issues) => {
     const rec = readObject(raw, path, issues);
@@ -232,84 +300,11 @@ const PARAM_READERS: { readonly [K in OpName]: Reader<OpParamsMap[K]> } = {
       expect: { conversationId: readConversationId(expect, expectPath, issues) },
     };
   },
-  'turns.waitReply': (raw, path, issues) => {
-    const rec = readObject(raw, path, issues);
-    const timeoutMs = optionalInt(rec, 'timeoutMs', path, issues, {
-      min: 1,
-      max: WAIT_REPLY_MAX_TIMEOUT_MS,
-    });
-    const stallMs = optionalInt(rec, 'stallMs', path, issues, {
-      min: 1,
-      max: WAIT_REPLY_MAX_TIMEOUT_MS,
-    });
-    const stableMs = optionalInt(rec, 'stableMs', path, issues, { max: 60_000 });
-    const stopOnApproval = optionalBoolean(rec, 'stopOnApproval', path, issues);
-    return {
-      conversationId: readConversationId(rec, path, issues),
-      afterUserTurnKey: requireString(rec, 'afterUserTurnKey', path, issues, TURN_KEY),
-      ...(timeoutMs === undefined ? {} : { timeoutMs }),
-      ...(stallMs === undefined ? {} : { stallMs }),
-      ...(stableMs === undefined ? {} : { stableMs }),
-      ...(stopOnApproval === undefined ? {} : { stopOnApproval }),
-    };
-  },
-  'turns.approve': (raw, path, issues) => {
-    const rec = readObject(raw, path, issues);
-    return {
-      conversationId: readConversationId(rec, path, issues),
-      afterUserTurnKey: requireString(rec, 'afterUserTurnKey', path, issues, TURN_KEY),
-      choice: requireLiteral(rec, 'choice', path, issues, APPROVAL_CHOICES),
-    };
-  },
-  'turns.read': (raw, path, issues) => {
-    const rec = readObject(raw, path, issues);
-    const conversationId = readConversationId(rec, path, issues);
-    if (rec.latest !== undefined) {
-      if (rec.latest !== true) fail(issues, at(path, 'latest'), 'must be true');
-      if (rec.assistantTurnKey !== undefined) {
-        fail(issues, path, 'give either assistantTurnKey or latest, not both');
-      }
-      return { conversationId, latest: true };
-    }
-    return {
-      conversationId,
-      assistantTurnKey: requireString(rec, 'assistantTurnKey', path, issues, TURN_KEY),
-    };
-  },
-  'files.download': (raw, path, issues) => {
-    const rec = readObject(raw, path, issues);
-    return {
-      conversationId: readConversationId(rec, path, issues),
-      assistantTurnKey: requireString(rec, 'assistantTurnKey', path, issues, TURN_KEY),
-      candidate: readFileCandidate(rec.candidate, at(path, 'candidate'), issues),
-    };
-  },
-  'catalog.refresh': (raw, path, issues) => {
-    const rec = readObject(raw, path, issues);
-    const host = optionalString(rec, 'host', path, issues, CATALOG_HOST);
-    return host === undefined ? {} : { host };
-  },
-};
-
-const readDownloaded: Reader<FilesDownloadResult> = (raw, path, issues) => {
-  const rec = readObject(raw, path, issues);
-  const file = {
-    name: requireString(rec, 'name', path, issues, FILE_NAME),
-    size: requireInt(rec, 'size', path, issues),
-    sha256: requireString(rec, 'sha256', path, issues, { pattern: SHA256_PATTERN }),
-    mime: requireString(rec, 'mime', path, issues, { maxLength: 255 }),
-  };
-  if ((rec.blobId === undefined) === (rec.path === undefined)) {
-    fail(issues, path, 'must have exactly one of blobId or path');
-    return { ...file, blobId: '' };
-  }
-  return rec.blobId !== undefined
-    ? { ...file, blobId: requireString(rec, 'blobId', path, issues, { pattern: ID_PATTERN }) }
-    : { ...file, path: requireString(rec, 'path', path, issues, { maxLength: 4096 }) };
 };
 
 const RESULT_READERS: { readonly [K in OpName]: Reader<OpResultMap[K]> } = {
   ...PROJECT_RESULT_READERS,
+  ...TURNS_RESULT_READERS,
   'conversation.open': (raw, path, issues) => {
     const rec = readObject(raw, path, issues);
     const documentId = optionalString(rec, 'documentId', path, issues, { pattern: ID_PATTERN });
@@ -352,6 +347,17 @@ const RESULT_READERS: { readonly [K in OpName]: Reader<OpResultMap[K]> } = {
       evidence: requireRecord(rec, 'evidence', path, issues),
     };
   },
+  'tools.select': (raw, path, issues) => {
+    const rec = readObject(raw, path, issues);
+    const item = stringItem(TOOL_NAME);
+    return {
+      requested: requireArray(rec, 'requested', path, issues, item, { max: MAX_TOOLS_SELECT }),
+      active: requireArray(rec, 'active', path, issues, item, { max: 64 }),
+      available: requireArray(rec, 'available', path, issues, item, { max: 64 }),
+      changed: requireBoolean(rec, 'changed', path, issues),
+      evidence: requireRecord(rec, 'evidence', path, issues),
+    };
+  },
   'composer.attach': (raw, path, issues) => {
     const rec = readObject(raw, path, issues);
     const attached = requireArray(
@@ -376,50 +382,6 @@ const RESULT_READERS: { readonly [K in OpName]: Reader<OpResultMap[K]> } = {
       conversationId: readConversationId(rec, path, issues),
       url: requireString(rec, 'url', path, issues, HTTPS_URL),
       userTurnKey: requireString(rec, 'userTurnKey', path, issues, TURN_KEY),
-    };
-  },
-  'turns.waitReply': (raw, path, issues) => {
-    const rec = readObject(raw, path, issues);
-    return {
-      assistantTurnKey: requireString(rec, 'assistantTurnKey', path, issues, TURN_KEY),
-      status: requireLiteral(rec, 'status', path, issues, ['complete'] as const),
-      elapsedMs: requireInt(rec, 'elapsedMs', path, issues),
-      evidence: requireRecord(rec, 'evidence', path, issues),
-    };
-  },
-  'turns.approve': (raw, path, issues) => {
-    const rec = readObject(raw, path, issues);
-    return {
-      clicked: requireBoolean(rec, 'clicked', path, issues),
-      app: requireString(rec, 'app', path, issues, LABEL),
-      evidence: requireRecord(rec, 'evidence', path, issues),
-    };
-  },
-  'turns.read': (raw, path, issues) => {
-    const rec = readObject(raw, path, issues);
-    const messageId = optionalString(rec, 'messageId', path, issues, { maxLength: 256 });
-    return {
-      markdown: requireString(rec, 'markdown', path, issues, { allowEmpty: true }),
-      turnKey: requireString(rec, 'turnKey', path, issues, TURN_KEY),
-      ...(messageId === undefined ? {} : { messageId }),
-      textSha256: requireString(rec, 'textSha256', path, issues, { pattern: SHA256_PATTERN }),
-      files: requireArray(rec, 'files', path, issues, readFileCandidate, {
-        max: MAX_FILE_CANDIDATES,
-      }),
-    };
-  },
-  'files.download': readDownloaded,
-  'catalog.refresh': (raw, path, issues) => {
-    const rec = readObject(raw, path, issues);
-    const checkedAt = optionalInt(rec, 'checkedAt', path, issues);
-    const reason = optionalString(rec, 'reason', path, issues, { maxLength: 1_000 });
-    return {
-      host: requireString(rec, 'host', path, issues, CATALOG_HOST),
-      status: requireLiteral(rec, 'status', path, issues, CATALOG_STATUSES),
-      revision: nullableInt(rec, 'revision', path, issues),
-      ...(checkedAt === undefined ? {} : { checkedAt }),
-      ...(reason === undefined ? {} : { reason }),
-      extensionVersion: requireString(rec, 'extensionVersion', path, issues, { maxLength: 64 }),
     };
   },
 };

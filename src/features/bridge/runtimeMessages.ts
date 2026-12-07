@@ -185,6 +185,7 @@ export type BridgeBackgroundToContentMessage =
 export const LEASED_OPS: ReadonlySet<OpName> = new Set<OpName>([
   'conversation.ready',
   'model.select',
+  'tools.select',
   'composer.attach',
   'composer.send',
   'turns.approve',
