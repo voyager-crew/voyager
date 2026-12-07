@@ -4629,32 +4629,5 @@
   "scriptedCrashMany": {
     "message": "Voyager a désactivé {names} car cette page a cessé de répondre pendant qu’elles s’exécutaient. N’importe laquelle peut en être la cause. Vérifiez-les dans Mes créations avant de les réactiver.",
     "description": "Page notice after a freeze: several creations that run code were turned off; {names} lists them"
-  },
-  "bridgeGoogleAiTitle": {
-    "message": "Ponts locaux Google AI"
-  },
-  "bridgeGoogleAiHint": {
-    "message": "Activez le contrôle par pont local pour les applications web Google AI et accordez l’accès aux sites."
-  },
-  "bridgeSiteGemini": {
-    "message": "Gemini"
-  },
-  "bridgeSiteFlow": {
-    "message": "Google Flow"
-  },
-  "bridgeSiteFlowMusic": {
-    "message": "Flow Music"
-  },
-  "bridgeSiteNotebookLm": {
-    "message": "NotebookLM"
-  },
-  "bridgeSitePermissionNeeded": {
-    "message": "Accès au site requis"
-  },
-  "bridgeSiteGrantAccess": {
-    "message": "Autoriser l’accès"
-  },
-  "bridgeSiteReady": {
-    "message": "Prêt"
   }
 }

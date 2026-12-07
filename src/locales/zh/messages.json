@@ -4629,32 +4629,5 @@
   "scriptedCrashMany": {
     "message": "{names} 运行时这个页面停止响应，Voyager 已把它们关掉，其中任何一个都可能是原因。重新开启前，请先在「我的创造」里查看。",
     "description": "Page notice after a freeze: several creations that run code were turned off; {names} lists them"
-  },
-  "bridgeGoogleAiTitle": {
-    "message": "Google AI 本地桥"
-  },
-  "bridgeGoogleAiHint": {
-    "message": "为 Google AI 网页应用启用本地桥接控制并授予站点权限。"
-  },
-  "bridgeSiteGemini": {
-    "message": "Gemini"
-  },
-  "bridgeSiteFlow": {
-    "message": "Google Flow"
-  },
-  "bridgeSiteFlowMusic": {
-    "message": "Flow Music"
-  },
-  "bridgeSiteNotebookLm": {
-    "message": "NotebookLM"
-  },
-  "bridgeSitePermissionNeeded": {
-    "message": "需要站点权限"
-  },
-  "bridgeSiteGrantAccess": {
-    "message": "授予权限"
-  },
-  "bridgeSiteReady": {
-    "message": "已就绪"
   }
 }

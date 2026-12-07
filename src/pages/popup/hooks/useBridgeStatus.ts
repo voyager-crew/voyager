@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import browser from 'webextension-polyfill';
 
@@ -22,26 +22,30 @@ import type {
   BridgeUnpairMessage,
 } from '@/features/bridge/runtimeMessages';
 import { CHATGPT_LOCAL_BRIDGE_PLUGIN_ID } from '@/features/plugins/builtin/chatgptLocalBridge/manifest';
+import {
+  FLOW_LOCAL_BRIDGE_PLUGIN_ID,
+  FLOWMUSIC_LOCAL_BRIDGE_PLUGIN_ID,
+  GEMINI_LOCAL_BRIDGE_PLUGIN_ID,
+  NOTEBOOKLM_LOCAL_BRIDGE_PLUGIN_ID,
+} from '@/features/plugins/builtin/googleAiLocalBridge/manifests';
 import { subscribeHostCatalog } from '@/features/plugins/remote/hostCatalogCache';
 import { isPluginEnabled } from '@/features/plugins/storage/pluginDefaults';
-import { loadPluginState, subscribePluginState } from '@/features/plugins/storage/pluginState';
-
 import {
-  BRIDGE_PLUGIN_IDS,
-  GOOGLE_AI_BRIDGE_SITES,
-  type GoogleAiBridgeSite,
-  type GoogleAiBridgeSiteEntry,
-  useGoogleAiBridgeAccess,
-} from './useGoogleAiBridgeAccess';
+  type PluginStateMap,
+  loadPluginState,
+  setPluginEnabled,
+  subscribePluginState,
+} from '@/features/plugins/storage/pluginState';
 
-export {
-  BRIDGE_PLUGIN_IDS,
+export const BRIDGE_PLUGIN_IDS: readonly string[] = [
   CHATGPT_LOCAL_BRIDGE_PLUGIN_ID,
-  GOOGLE_AI_BRIDGE_SITES,
-  type GoogleAiBridgeSite,
-  type GoogleAiBridgeSiteEntry,
-  useGoogleAiBridgeAccess,
-};
+  GEMINI_LOCAL_BRIDGE_PLUGIN_ID,
+  FLOW_LOCAL_BRIDGE_PLUGIN_ID,
+  FLOWMUSIC_LOCAL_BRIDGE_PLUGIN_ID,
+  NOTEBOOKLM_LOCAL_BRIDGE_PLUGIN_ID,
+];
+
+export { CHATGPT_LOCAL_BRIDGE_PLUGIN_ID };
 
 export const BRIDGE_HOST_ORIGINS: readonly string[] = ['http://127.0.0.1/*'];
 export const BRIDGE_STATUS_POLL_MS = 3_000;
@@ -232,6 +236,20 @@ export interface BridgeParallelChange {
 
 export function setBridgeParallel(change: BridgeParallelChange): Promise<BridgeActionResult> {
   return sendAction({ type: 'gv.bridge.setParallel', ...change });
+}
+
+/** Switch state and writer for Gemini Local Bridge (`gvPluginsState`). */
+export function useLocalBridgeControl(pluginState: PluginStateMap) {
+  const [optimistic, setOptimistic] = useState<boolean | null>(null);
+  useEffect(() => {
+    setOptimistic(null);
+  }, [pluginState]);
+  const enabled = optimistic ?? isPluginEnabled(pluginState, GEMINI_LOCAL_BRIDGE_PLUGIN_ID);
+  const setEnabled = useCallback((next: boolean) => {
+    setOptimistic(next);
+    void setPluginEnabled(GEMINI_LOCAL_BRIDGE_PLUGIN_ID, next);
+  }, []);
+  return useMemo(() => ({ enabled, setEnabled }), [enabled, setEnabled]);
 }
 
 /** Whether ANY of the 5 bridge builtins is on, following later toggles in plugin state. */

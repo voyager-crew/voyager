@@ -106,7 +106,7 @@ export interface OfficialPluginSlider {
 }
 
 export type OfficialPanelId = 'formulaCopy' | 'contextSync' | 'visualEffect' | 'timeline';
-export type OfficialControlId = 'responseNotification';
+export type OfficialControlId = 'responseNotification' | 'localBridge';
 
 /**
  * The sync keys each panel shows. The runtime reads them itself (no value

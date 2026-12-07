@@ -91,6 +91,7 @@ function StatusDot({ tone }: { tone: 'ok' | 'warn' | 'idle' }) {
 
 export interface ChatGptBridgeCardProps {
   readonly t: (key: TranslationKey) => string;
+  readonly order?: number;
 }
 
 /**
@@ -98,7 +99,7 @@ export interface ChatGptBridgeCardProps {
  * background bridge is doing. Every answer comes from the background: the
  * popup never contacts 127.0.0.1 itself. Hidden while the bridge builtin is off.
  */
-export function ChatGptBridgeCard({ t }: ChatGptBridgeCardProps) {
+export function ChatGptBridgeCard({ t, order = -2 }: ChatGptBridgeCardProps) {
   const enabled = useBridgePluginEnabled();
   const unsupported = unsupportedReason();
   const { status, refresh } = useBridgeStatus(enabled && unsupported === null);
@@ -206,7 +207,7 @@ export function ChatGptBridgeCard({ t }: ChatGptBridgeCardProps) {
   const shownNote = note ?? lastErrorKey;
 
   return (
-    <Card style={{ order: -2 }} className="p-4" data-testid="chatgpt-bridge-card">
+    <Card style={{ order }} className="p-4" data-testid="chatgpt-bridge-card">
       <CardContent className="p-0">
         <p className="text-sm font-medium">{t('bridgeCardTitle')}</p>
         {unsupported ? (

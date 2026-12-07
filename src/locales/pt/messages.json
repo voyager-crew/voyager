@@ -4629,32 +4629,5 @@
   "scriptedCrashMany": {
     "message": "O Voyager desativou {names} porque esta página parou de responder enquanto elas rodavam. Qualquer uma pode ser a causa. Revise-as em Minhas criações antes de ativar de novo.",
     "description": "Page notice after a freeze: several creations that run code were turned off; {names} lists them"
-  },
-  "bridgeGoogleAiTitle": {
-    "message": "Pontes locais do Google AI"
-  },
-  "bridgeGoogleAiHint": {
-    "message": "Ative o controle da ponte local para os apps web do Google AI e conceda acesso aos sites."
-  },
-  "bridgeSiteGemini": {
-    "message": "Gemini"
-  },
-  "bridgeSiteFlow": {
-    "message": "Google Flow"
-  },
-  "bridgeSiteFlowMusic": {
-    "message": "Flow Music"
-  },
-  "bridgeSiteNotebookLm": {
-    "message": "NotebookLM"
-  },
-  "bridgeSitePermissionNeeded": {
-    "message": "Acesso ao site necessário"
-  },
-  "bridgeSiteGrantAccess": {
-    "message": "Conceder acesso"
-  },
-  "bridgeSiteReady": {
-    "message": "Pronto"
   }
 }

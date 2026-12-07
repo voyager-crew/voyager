@@ -20,7 +20,6 @@ import { ChatGptBridgeCard } from './components/ChatGptBridgeCard';
 import { CloudSyncSettings } from './components/CloudSyncSettings';
 import { TopicCardsCreateLine } from './components/CreateYourOwnLine';
 import { FolderSettingsCard } from './components/FolderSettingsCard';
-import { GoogleAiBridgeCard } from './components/GoogleAiBridgeCard';
 import { KeyboardShortcutSettings } from './components/KeyboardShortcutSettings';
 import { NativeHealthNotice } from './components/NativeHealthNotice';
 import { NativeLocalPluginsSection } from './components/NativeLocalPluginsSection';
@@ -36,6 +35,7 @@ import { SiteAccessCard } from './components/SiteAccessCard';
 import { StorageQuotaCard } from './components/StorageQuotaCard';
 import { ToolbarPinHint } from './components/ToolbarPinHint';
 import { useActivePopupTab } from './hooks/useActivePopupTab';
+import { useLocalBridgeControl } from './hooks/useBridgeStatus';
 import { useCatalogTimelineSettings } from './hooks/useCatalogTimelineSettings';
 import { useFolderPopupSettings } from './hooks/useFolderPopupSettings';
 import { useFolderStructureCopy } from './hooks/useFolderStructureCopy';
@@ -188,6 +188,7 @@ export default function Popup({ sourceTabId }: PopupProps = {}) {
     showStorageManager,
   });
   const undoToast = useUndoToast();
+  const localBridge = useLocalBridgeControl(plugins.pluginState);
   const siteAccess = useSiteAccess({
     activeUrl: tab.activeUrl,
     coverage: promptManager,
@@ -358,7 +359,7 @@ export default function Popup({ sourceTabId }: PopupProps = {}) {
           onToggle={officialPlugins.setEnabled}
           onFlip={officialPlugins.flipEnabled}
           onSettingsChange={officialPlugins.setSettings}
-          controls={{ responseNotification: general.responseNotification }}
+          controls={{ responseNotification: general.responseNotification, localBridge }}
           panelIo={{
             values: officialPlugins.panelValues,
             write: officialPlugins.writePanel,
@@ -371,12 +372,12 @@ export default function Popup({ sourceTabId }: PopupProps = {}) {
           t={t}
         />
         {!isPluginSite && <TopicCardsCreateLine sections={sections} dir={rtl} t={t} />}
-        {/* Gemini / AI Studio have no plugin page; My creations gets one section here. */}
+        {/* Gemini only: shared Local Bridge pairing/status card when enabled (hidden during search). */}
         {!isPluginSite && !isAIStudio && !sections.hasSettingsSearch && (
-          <>
-            <ChatGptBridgeCard t={t} />
-            <GoogleAiBridgeCard t={t} order={100} />
-          </>
+          <ChatGptBridgeCard
+            t={t}
+            order={sections.getSectionProps('pluginsConversations').order + 1}
+          />
         )}
         {wrapSection(
           'localPlugins',

@@ -4629,32 +4629,5 @@
   "scriptedCrashMany": {
     "message": "Voyager выключил {names}, потому что страница перестала отвечать, пока они работали. Причиной может быть любое из них. Проверьте их в «Моих созданиях», прежде чем включать снова.",
     "description": "Page notice after a freeze: several creations that run code were turned off; {names} lists them"
-  },
-  "bridgeGoogleAiTitle": {
-    "message": "Локальные мосты Google AI"
-  },
-  "bridgeGoogleAiHint": {
-    "message": "Включите управление локальным мостом для веб-приложений Google AI и предоставьте доступ к сайтам."
-  },
-  "bridgeSiteGemini": {
-    "message": "Gemini"
-  },
-  "bridgeSiteFlow": {
-    "message": "Google Flow"
-  },
-  "bridgeSiteFlowMusic": {
-    "message": "Flow Music"
-  },
-  "bridgeSiteNotebookLm": {
-    "message": "NotebookLM"
-  },
-  "bridgeSitePermissionNeeded": {
-    "message": "Требуется доступ к сайту"
-  },
-  "bridgeSiteGrantAccess": {
-    "message": "Предоставить доступ"
-  },
-  "bridgeSiteReady": {
-    "message": "Готово"
   }
 }

@@ -4629,32 +4629,5 @@
   "scriptedCrashMany": {
     "message": "أوقف Voyager ‏{names} لأن هذه الصفحة توقفت عن الاستجابة أثناء تشغيلها. قد يكون أي منها هو السبب. راجِعها في «إبداعاتي» قبل أن تشغّلها مجددًا.",
     "description": "Page notice after a freeze: several creations that run code were turned off; {names} lists them"
-  },
-  "bridgeGoogleAiTitle": {
-    "message": "جسور Google AI المحلية"
-  },
-  "bridgeGoogleAiHint": {
-    "message": "فعّل التحكم بالجسر المحلي لتطبيقات ويب Google AI وامنح إذن الوصول إلى المواقع."
-  },
-  "bridgeSiteGemini": {
-    "message": "Gemini"
-  },
-  "bridgeSiteFlow": {
-    "message": "Google Flow"
-  },
-  "bridgeSiteFlowMusic": {
-    "message": "Flow Music"
-  },
-  "bridgeSiteNotebookLm": {
-    "message": "NotebookLM"
-  },
-  "bridgeSitePermissionNeeded": {
-    "message": "مطلوب إذن الموقع"
-  },
-  "bridgeSiteGrantAccess": {
-    "message": "منح الإذن"
-  },
-  "bridgeSiteReady": {
-    "message": "جاهز"
   }
 }

@@ -255,12 +255,6 @@ export const SITE_KNOWLEDGE_OWNERS: readonly SiteKnowledgeOwner[] = [
     reason: 'Local bridge host and permission policy.',
   },
   {
-    kind: 'table',
-    path: 'src/pages/popup/hooks/useGoogleAiBridgeAccess.ts',
-    sites: ['chatgpt', 'gemini'],
-    reason: 'Popup Google AI bridge host permission and plugin enablement controls.',
-  },
-  {
     kind: 'file',
     path: 'src/pages/content/createMode/geminiModel.ts',
     site: 'gemini',

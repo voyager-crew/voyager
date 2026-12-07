@@ -4629,32 +4629,5 @@
   "scriptedCrashMany": {
     "message": "{names} 執行時這個頁面停止回應，Voyager 已把它們關掉，其中任何一個都可能是原因。重新開啟前，請先在「我的創造」裡檢視。",
     "description": "Page notice after a freeze: several creations that run code were turned off; {names} lists them"
-  },
-  "bridgeGoogleAiTitle": {
-    "message": "Google AI 本機橋接"
-  },
-  "bridgeGoogleAiHint": {
-    "message": "為 Google AI 網頁應用程式啟用本機橋接控制並授予網站權限。"
-  },
-  "bridgeSiteGemini": {
-    "message": "Gemini"
-  },
-  "bridgeSiteFlow": {
-    "message": "Google Flow"
-  },
-  "bridgeSiteFlowMusic": {
-    "message": "Flow Music"
-  },
-  "bridgeSiteNotebookLm": {
-    "message": "NotebookLM"
-  },
-  "bridgeSitePermissionNeeded": {
-    "message": "需要網站權限"
-  },
-  "bridgeSiteGrantAccess": {
-    "message": "授予權限"
-  },
-  "bridgeSiteReady": {
-    "message": "已就緒"
   }
 }

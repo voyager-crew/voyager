@@ -11,7 +11,6 @@ import type { PromptSwitch } from '../hooks/usePromptSwitch';
 import { ChatGptBridgeCard } from './ChatGptBridgeCard';
 import { ChatGptExportCard } from './ChatGptExportCard';
 import { CreateYourOwnLine } from './CreateYourOwnLine';
-import { GoogleAiBridgeCard } from './GoogleAiBridgeCard';
 import { LocalPluginsPanel } from './LocalPluginsPanel';
 import { PluginManager } from './PluginManager';
 import { PromptDataTransfer } from './PromptDataTransfer';
@@ -40,12 +39,11 @@ export function PluginSiteSettings({
 }) {
   // Listed only where the exporter's `matches` cover the active tab (ChatGPT).
   const exportPlugin = plugins.manifests.find((plugin) => plugin.id === CHATGPT_EXPORT_PLUGIN_ID);
-  // Likewise ChatGPT-only; the card itself stays hidden until the builtin is on.
+  // Shown on any bridge-capable site; the card itself stays hidden until a bridge builtin is on.
   const hasBridgePlugin = plugins.manifests.some((plugin) => BRIDGE_PLUGIN_IDS.includes(plugin.id));
   return (
     <>
       {hasBridgePlugin && <ChatGptBridgeCard t={t} />}
-      {hasBridgePlugin && <GoogleAiBridgeCard t={t} order={0} />}
       {exportPlugin && exportEntry && (
         <ChatGptExportCard
           plugin={exportPlugin}

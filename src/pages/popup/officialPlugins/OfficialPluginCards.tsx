@@ -3,7 +3,10 @@ import React, { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react
 import { Card, CardContent, CardTitle } from '@/components/ui/card';
 import { isRTLLanguage } from '@/core/utils/rtl';
 import type { PluginStatus } from '@/features/plugins/runtime/pluginStatus';
-import { legacyEnableWrite } from '@/features/plugins/storage/legacySettingBindings';
+import {
+  legacyBindingFor,
+  legacyEnableWrite,
+} from '@/features/plugins/storage/legacySettingBindings';
 import type { PluginManifest, PluginSettingValue } from '@/features/plugins/types';
 import type { TranslationKey } from '@/utils/translations';
 
@@ -201,7 +204,7 @@ export function OfficialPluginCards({
         setEnabled: (enabled) => {
           // First: a permission request must stay in the user's gesture.
           control.setEnabled(enabled);
-          if (!pluginId) return;
+          if (!pluginId || !legacyBindingFor(pluginId)) return;
           offerUndo(pluginId, enabled, legacyEnableWrite(pluginId, enabled), () =>
             latest.current.controls?.[id]?.setEnabled(!enabled),
           );

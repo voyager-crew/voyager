@@ -3,9 +3,18 @@ import { type Root, createRoot } from 'react-dom/client';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  FLOW_LOCAL_BRIDGE_PLUGIN_ID,
+  FLOWMUSIC_LOCAL_BRIDGE_PLUGIN_ID,
+  GEMINI_LOCAL_BRIDGE_PLUGIN_ID,
+  NOTEBOOKLM_LOCAL_BRIDGE_PLUGIN_ID,
+} from '@/features/plugins/builtin/googleAiLocalBridge/manifests';
 import type { TranslationKey } from '@/utils/translations';
 
-import { CHATGPT_LOCAL_BRIDGE_PLUGIN_ID } from '../../hooks/useBridgeStatus';
+import {
+  CHATGPT_LOCAL_BRIDGE_PLUGIN_ID,
+  useBridgePluginEnabled,
+} from '../../hooks/useBridgeStatus';
 import { ChatGptBridgeCard } from '../ChatGptBridgeCard';
 
 type StateCallback = (state: Record<string, { enabled: boolean }>) => void;
@@ -478,5 +487,32 @@ describe('ChatGptBridgeCard paired status', () => {
 
     expect(sent('gv.bridge.unpair')).toEqual([{ type: 'gv.bridge.unpair' }]);
     expect(card()?.textContent).toContain('bridgeCodeLabel');
+  });
+});
+
+describe('useBridgePluginEnabled', () => {
+  it.each([
+    CHATGPT_LOCAL_BRIDGE_PLUGIN_ID,
+    GEMINI_LOCAL_BRIDGE_PLUGIN_ID,
+    FLOW_LOCAL_BRIDGE_PLUGIN_ID,
+    FLOWMUSIC_LOCAL_BRIDGE_PLUGIN_ID,
+    NOTEBOOKLM_LOCAL_BRIDGE_PLUGIN_ID,
+  ])('returns true when %s is enabled', async (pluginId) => {
+    mocks.loadPluginState.mockResolvedValue({});
+    function Probe() {
+      const on = useBridgePluginEnabled();
+      return React.createElement('span', { 'data-enabled': String(on) });
+    }
+    await act(async () => {
+      root.render(React.createElement(Probe));
+    });
+    await flush();
+    expect(container.querySelector('span')?.dataset.enabled).toBe('false');
+
+    await act(async () => {
+      for (const notify of mocks.subscribers) notify({ [pluginId]: { enabled: true } });
+    });
+    await flush();
+    expect(container.querySelector('span')?.dataset.enabled).toBe('true');
   });
 });
