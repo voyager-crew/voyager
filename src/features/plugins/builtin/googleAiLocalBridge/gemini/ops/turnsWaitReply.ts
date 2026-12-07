@@ -16,7 +16,13 @@ import {
   type WaitReplyProgress,
 } from '@/features/bridge/protocol';
 
-import { isEnabledButton, isRendered, normalizeForCompare, queryAll } from '../../shared/domUtils';
+import {
+  isEnabledButton,
+  isRendered,
+  isVisuallyVisible,
+  normalizeForCompare,
+  queryAll,
+} from '../../shared/domUtils';
 import type { SiteOpContext } from '../../shared/runtime';
 import {
   findAssistantTurnAfterUserKey,
@@ -35,10 +41,10 @@ const RESEARCH_CONFIRM_PATTERN = /开始研究|start\s*research/i;
 const ERROR_COPY_PATTERN =
   /something went wrong|unable to generate|an error occurred|出错了|出了点问题|无法生成/i;
 const LOADING_SELECTOR =
-  'chat-loading-animation, mat-progress-spinner, mat-progress-bar, .loading-indicator, [aria-busy="true"], bard-avatar.thinking';
+  'mat-progress-spinner, mat-progress-bar, .loading-indicator, [aria-busy="true"], bard-avatar.thinking';
 
 function hasThinkingOrLoading(turn: HTMLElement): boolean {
-  if (queryAll<HTMLElement>(turn, LOADING_SELECTOR).some(isRendered)) return true;
+  if (queryAll<HTMLElement>(turn, LOADING_SELECTOR).some(isVisuallyVisible)) return true;
   const thoughts = queryAll<HTMLElement>(turn, 'model-thoughts, [data-test-id*="thought"]').find(
     isRendered,
   );

@@ -1,0 +1,155 @@
+// @vitest-environment jsdom
+// @vitest-environment-options { "url": "https://gemini.google.com/app" }
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GEMINI_TEMP_CONVERSATION_ID, geminiConversationMatches } from '../gemini/pageReaders';
+import { type GeminiHarness, createGeminiHarness } from './geminiHarness';
+import { mountGeminiPage } from './geminiPageFixture';
+
+vi.mock('@/core/utils/userEvent', () => ({ isUserEvent: vi.fn(() => false) }));
+
+let bridge: GeminiHarness;
+
+async function untilSettled(done: () => boolean, stepMs = 50): Promise<void> {
+  for (let round = 0; round < 200 && !done(); round += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+    await vi.advanceTimersByTimeAsync(stepMs);
+  }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+  });
+  Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+});
+
+afterEach(() => {
+  const running = bridge?.runtime.runningTaskId;
+  if (running) bridge.runtime.abort(running);
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe('Gemini bridge ops: temporary chat & turns.waitReply edge cases', () => {
+  it('composer.send, turns.waitReply, and turns.read support Temporary Chat staying on /app with gemini-temp', async () => {
+    const page = mountGeminiPage({ route: '/app' });
+    page.setSendHandler(() => {
+      const promptText = (page.editor.textContent ?? '').trim();
+      page.editor.textContent = '';
+      page.editor.classList.add('ql-blank');
+      page.sendBtn.disabled = true;
+      // Temp chat stays at /app without pushing /app/<id>
+      setTimeout(() => {
+        page.appendTurn({ id: 'temp-t1', userText: promptText });
+      }, 50);
+    });
+
+    bridge = createGeminiHarness();
+    bridge.start('composer.send', { text: 'Temp chat hello' });
+    await vi.advanceTimersByTimeAsync(4_500);
+    expect(bridge.outcome()).toEqual({
+      ok: true,
+      data: {
+        conversationId: 'gemini-temp',
+        url: expect.stringContaining('/app'),
+        userTurnKey: 'temp-t1:user',
+      },
+    });
+
+    bridge.start('turns.waitReply', {
+      conversationId: 'gemini-temp',
+      afterUserTurnKey: 'temp-t1:user',
+      stableMs: 200,
+    });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(bridge.outcome()).toBeUndefined();
+
+    const turnEl = page.historyEl.querySelector('#temp-t1')!;
+    const mr = document.createElement('model-response');
+    mr.innerHTML = `<structured-content-container class="model-response-text"><message-content><p>Temporary reply ready.</p></message-content></structured-content-container><message-actions><button aria-label="复制"></button></message-actions>`;
+    turnEl.appendChild(mr);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { assistantTurnKey: 'temp-t1:assistant', status: 'complete' },
+    });
+
+    bridge.start('turns.read', {
+      conversationId: 'gemini-temp',
+      assistantTurnKey: 'temp-t1:assistant',
+    });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        turnKey: 'temp-t1:assistant',
+        markdown: 'Temporary reply ready.',
+      },
+    });
+  });
+
+  it('turns.waitReply ignores idle chat-loading-animation and composer.send waits for /app/<id> past 500ms stop button', async () => {
+    // (a) Permanently mounted chat-loading-animation must NOT block turns.waitReply
+    const idlePage = mountGeminiPage({
+      route: '/app/conv-idle-wait',
+      turns: [
+        {
+          id: 'r-wait-idle',
+          userText: 'Ping',
+          assistantText: 'Pong!',
+          loading: true,
+          actions: true,
+        },
+      ],
+    });
+    idlePage.setStopMode(false);
+    bridge = createGeminiHarness();
+    bridge.start('turns.waitReply', {
+      conversationId: 'conv-idle-wait',
+      afterUserTurnKey: 'r-wait-idle:user',
+      stableMs: 200,
+    });
+    await vi.advanceTimersByTimeAsync(1_200);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { assistantTurnKey: 'r-wait-idle:assistant', status: 'complete' },
+    });
+
+    // (b) Regular chat with stop button visible at 500ms waits up to 4s for /app/<id> instead of returning gemini-temp
+    const page = mountGeminiPage({ route: '/app' });
+    page.setSendHandler(() => {
+      const promptText = (page.editor.textContent ?? '').trim();
+      page.editor.textContent = '';
+      page.editor.classList.add('ql-blank');
+      page.setStopMode(true);
+      page.appendTurn({ id: 'slow-turn', userText: promptText });
+      setTimeout(() => {
+        history.pushState({}, '', '/app/conv-slow-real-id');
+      }, 2_200);
+    });
+    bridge = createGeminiHarness();
+    bridge.start('composer.send', { text: 'Slow URL regular chat' });
+    await vi.advanceTimersByTimeAsync(1_800);
+    expect(bridge.outcome()).toBeUndefined();
+
+    await vi.advanceTimersByTimeAsync(800);
+    expect(bridge.outcome()).toEqual({
+      ok: true,
+      data: {
+        conversationId: 'conv-slow-real-id',
+        url: expect.stringContaining('/app/conv-slow-real-id'),
+        userTurnKey: 'slow-turn:user',
+      },
+    });
+
+    // (c) geminiConversationMatches for gemini-temp tolerates /app, /temp, and /app/<id>
+    expect(geminiConversationMatches(GEMINI_TEMP_CONVERSATION_ID, '/app')).toBe(true);
+    expect(geminiConversationMatches(GEMINI_TEMP_CONVERSATION_ID, '/temp')).toBe(true);
+    expect(geminiConversationMatches(GEMINI_TEMP_CONVERSATION_ID, '/app/conv-slow-real-id')).toBe(
+      true,
+    );
+    expect(geminiConversationMatches(GEMINI_TEMP_CONVERSATION_ID, '/notebook/nb-1')).toBe(false);
+  });
+});

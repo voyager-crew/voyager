@@ -31,6 +31,7 @@ const ALLOWED_MEDIA_HOSTS = new Set([
   'gvt1.com',
   'scf.usercontent.goog',
   'lh3.google.com',
+  'googlevideo.com',
 ]);
 
 const ALLOWED_MEDIA_SUFFIXES = [
@@ -39,6 +40,7 @@ const ALLOWED_MEDIA_SUFFIXES = [
   '.scf.usercontent.goog',
   '.ggpht.com',
   '.gvt1.com',
+  '.googlevideo.com',
 ] as const;
 
 const MIME_EXTENSIONS: Readonly<Record<string, string>> = {

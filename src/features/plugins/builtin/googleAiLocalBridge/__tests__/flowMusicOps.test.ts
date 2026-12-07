@@ -377,10 +377,13 @@ describe('Flow Music bridge ops', () => {
       }, 30);
     });
 
-    expect(FLOWMUSIC_BRIDGE_CONFIG.sameRoute!(new Set(['/']), '/session/sess-999')).toBe(false);
+    expect(FLOWMUSIC_BRIDGE_CONFIG.sameRoute!(new Set(['/']), '/session/sess-999')).toBe(true);
     expect(
       FLOWMUSIC_BRIDGE_CONFIG.sameRoute!(new Set(['/', '/session']), '/session/sess-999'),
     ).toBe(true);
+    expect(
+      FLOWMUSIC_BRIDGE_CONFIG.sameRoute!(new Set(['/session/sess-1']), '/session/sess-999'),
+    ).toBe(false);
 
     bridge = createSiteHarness(FLOWMUSIC_BRIDGE_CONFIG);
     bridge.start('composer.send', { text: 'Ambient lo-fi beat' });
@@ -461,6 +464,34 @@ describe('Flow Music bridge ops', () => {
     expect(bridge.outcome()).toMatchObject({
       ok: true,
       data: { turnKey: 'fm-a-delayed' },
+    });
+  });
+
+  it('turns.waitReply started on "/" does not abort with route-changed when URL updates to /session/<uuid>', async () => {
+    mountFlowMusicPage();
+    const stream = document.querySelector('.chat-stream')!;
+    stream.innerHTML = `
+      <div data-role="user" id="fm-u-root">Generate chillwave</div>
+      <div data-role="assistant" id="fm-a-root"><div role="progressbar">Composing...</div></div>
+    `;
+
+    bridge = createSiteHarness(FLOWMUSIC_BRIDGE_CONFIG);
+    bridge.start('turns.waitReply', {
+      conversationId: DEFAULT_FLOWMUSIC_CONVERSATION_ID,
+      afterUserTurnKey: 'fm-u-root',
+      stableMs: 200,
+    });
+
+    await vi.advanceTimersByTimeAsync(400);
+    history.pushState(null, '', '/session/11111111-2222-3333-4444-555555555555');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(bridge.outcome()).toBeUndefined();
+
+    document.querySelector('#fm-a-root')!.innerHTML = `<p>Chillwave ready.</p>`;
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { assistantTurnKey: 'fm-a-root', status: 'complete' },
     });
   });
 });

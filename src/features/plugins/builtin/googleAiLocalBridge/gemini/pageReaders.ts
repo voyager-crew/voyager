@@ -38,7 +38,10 @@ export function geminiConversationMatches(
 ): boolean {
   const actual = readGeminiConversationId(pathname);
   if (expectedId === GEMINI_TEMP_CONVERSATION_ID) {
-    return actual === null && /(?:^|\/)(?:app|temp)(?:\/|$)/.test(pathname);
+    return (
+      (actual === null && /(?:^|\/)(?:app|temp)(?:\/|$)/.test(pathname)) ||
+      (actual !== null && /(?:^|\/)app\/[^/?#]+/.test(pathname))
+    );
   }
   return actual === expectedId;
 }

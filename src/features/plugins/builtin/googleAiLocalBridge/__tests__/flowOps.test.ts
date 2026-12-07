@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FLOW_BRIDGE_CONFIG } from '../flow';
+import { findFlowComposerField, hasFlowGeneratingBusy } from '../flow/pageReaders';
 import { encodeBase64, sha256OfBytes } from '../shared/blobRelay';
 import {
   FakeDataTransfer,
@@ -494,5 +495,28 @@ describe('Google Flow bridge ops', () => {
       ok: true,
       data: { conversationId: proj1, userTurnKey: 'flow-batch-0' },
     });
+  });
+
+  it('findFlowComposerField skips Voyager UI textarea and hasFlowGeneratingBusy detects .loading-percentage', () => {
+    const proj1 = '11111111-2222-3333-4444-555555555555';
+    history.replaceState(null, '', `/project/${proj1}`);
+    document.body.innerHTML = `
+      <div id="gv-pm-panel">
+        <textarea placeholder="Prompt Manager search"></textarea>
+      </div>
+      <main>
+        <flow-asset-grid>
+          <flow-asset-card><div class="loading-percentage">42%</div></flow-asset-card>
+        </flow-asset-grid>
+      </main>
+    `;
+
+    expect(findFlowComposerField()).toBeNull();
+    expect(hasFlowGeneratingBusy()).toBe(true);
+
+    const realComposer = document.createElement('textarea');
+    realComposer.setAttribute('placeholder', '您希望创作什么？');
+    document.body.appendChild(realComposer);
+    expect(findFlowComposerField()).toBe(realComposer);
   });
 });

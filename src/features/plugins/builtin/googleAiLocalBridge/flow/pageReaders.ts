@@ -68,6 +68,7 @@ export function findFlowComposerField(): HTMLElement | null {
   for (const selector of candidates) {
     for (const el of queryAll<HTMLElement>(document, selector)) {
       if (el.closest('[role="dialog"], mat-dialog-container')) continue;
+      if (isVoyagerUiElement(el)) continue;
       if (isEditable(el) && isRendered(el)) return el;
     }
   }
@@ -344,15 +345,16 @@ export function hasFlowGeneratingBusy(): boolean {
         'mat-progress-bar',
         '[aria-busy="true"]',
         '.generating',
+        '.loading-percentage',
         '[data-status="generating"]',
         '[data-status="queued"]',
       ].join(', '),
-    ).some(isRendered)
+    ).some(isVisuallyVisible)
   ) {
     return true;
   }
   return queryAll<HTMLElement>(document, 'button').some(
-    (btn) => isRendered(btn) && isFlowStopButton(btn),
+    (btn) => isVisuallyVisible(btn) && isFlowStopButton(btn),
   );
 }
 

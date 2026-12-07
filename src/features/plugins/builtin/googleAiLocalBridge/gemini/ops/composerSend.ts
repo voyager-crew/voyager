@@ -23,7 +23,6 @@ import {
   hasGeminiStopControl,
   isButtonClickable,
   readComposerDraft,
-  readGeminiAssistantTurns,
   readGeminiAttachmentChips,
   readGeminiConversationId,
   readGeminiMode,
@@ -36,7 +35,7 @@ const COMPOSER_TIMEOUT_MS = 10_000;
 const FILL_CONFIRM_MS = 1_500;
 const SEND_NUDGE_AFTER_MS = 1_000;
 const SEND_ENABLED_TIMEOUT_MS = 8_000;
-const TEMP_CHAT_SETTLE_MS = 1_500;
+const TEMP_CHAT_SETTLE_MS = 4_000;
 const CONFIRM_MIN_MS = 5_000;
 const CONFIRM_MAX_MS = 60_000;
 const PROMPT_PREFIX_CHARS = 120;
@@ -121,7 +120,6 @@ export async function runGeminiComposerSend(
   }
 
   const baseline = new Set(readGeminiUserTurns().map((el, i) => readUserTurnKey(el, i)));
-  const baselineAssistants = readGeminiAssistantTurns().length;
   const wanted = normalizeForCompare(params.text);
   const startId = readGeminiConversationId();
 
@@ -237,9 +235,7 @@ export async function runGeminiComposerSend(
         if (
           startId === null &&
           firstOursAt !== null &&
-          (ctx.now() - firstOursAt >= TEMP_CHAT_SETTLE_MS ||
-            hasGeminiStopControl() ||
-            readGeminiAssistantTurns().length > baselineAssistants)
+          ctx.now() - firstOursAt >= TEMP_CHAT_SETTLE_MS
         ) {
           return {
             left: false as const,

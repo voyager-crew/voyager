@@ -322,6 +322,28 @@ describe('Background media fetch & shared downloadUrlToBlob', () => {
       },
     );
     expect(!opaqueBlockedReply.ok && opaqueBlockedReply.error.code).toBe('unsupported-data');
+
+    // (e) Redirect to *.googlevideo.com (e.g. Flow video /asb/...=mm,22,15) is allowed
+    const googlevideoFetch = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      if (init?.redirect === 'manual') {
+        return { type: 'opaqueredirect', status: 0, headers: new Headers() } as unknown as Response;
+      }
+      const res = new Response(mp4Bytes, { status: 200, headers: { 'Content-Type': 'video/mp4' } });
+      Object.defineProperty(res, 'url', {
+        value: 'https://rr1---sn-4g5e6nsz.googlevideo.com/videoplayback?id=abc',
+      });
+      return res;
+    });
+    const gvCase = await setupBackgroundRelay(googlevideoFetch as unknown as typeof fetch);
+    const gvReply = await gvCase.relay.fetchAndUpload(gvCase.sender, {
+      taskId: 'T-media-1',
+      docNonce: 'doc-1',
+      url: 'https://flow.google.com/asb/asset-1=mm,22,15',
+    });
+    expect(gvReply).toMatchObject({
+      ok: true,
+      file: { mime: 'video/mp4', sha256: sha, blobId: 'blob-media-1' },
+    });
   });
 
   it('downloadUrlToBlob handles blob: URLs in page context and https: URLs via gv.bridge.media.fetch', async () => {
