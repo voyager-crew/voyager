@@ -181,7 +181,7 @@ export async function runGeminiTurnsWaitReply(
     textLength = bodyText.length;
     if (changed || stop || loading) activeAt = now;
 
-    const quiet = !stop && !loading;
+    const quiet = !stop && (!loading || actions);
     if (reply && target && hasBody && quiet && now - changedAt >= stableMs) {
       const assistantTurnKey = readAssistantTurnKey(reply, target.assistantIndex);
       return {

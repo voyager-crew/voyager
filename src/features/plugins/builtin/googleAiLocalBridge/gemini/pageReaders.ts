@@ -284,7 +284,14 @@ export function findAssistantTurnAfterUserKey(afterUserTurnKey: string): {
   readonly assistantIndex: number;
 } | null {
   const users = readGeminiUserTurns();
-  const userIndex = users.findIndex((u, i) => readUserTurnKey(u, i) === afterUserTurnKey);
+  let userIndex = users.findIndex((u, i) => readUserTurnKey(u, i) === afterUserTurnKey);
+  if (userIndex < 0) {
+    const synthetic = /^gemini-user-(\d+)$/.exec(afterUserTurnKey);
+    if (synthetic) {
+      const idx = Number(synthetic[1]);
+      if (idx >= 0 && idx < users.length) userIndex = idx;
+    }
+  }
   if (userIndex < 0) return null;
   const user = users[userIndex];
   const nextUser = users[userIndex + 1] ?? null;
