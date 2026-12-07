@@ -73,3 +73,12 @@ it('confirms the complete authored fallback text while ignoring adjacent control
   await vi.advanceTimersByTimeAsync(2_000);
   expect(bridge.outcome()).toMatchObject({ ok: true, data: { userTurnKey: 'turn-confirm:user' } });
 });
+
+it('confirms verified prompt lines wrapped inside a clickable role=button bubble and speaker label', async () => {
+  sendTurn('Reply with only DONE', (turn) => {
+    turn.innerHTML =
+      '<div class="user-query-bubble-with-background" role="button"><span class="query-text"><span>你说</span><p class="query-text-line">Reply with only DONE</p></span></div>';
+  });
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(bridge.outcome()).toMatchObject({ ok: true, data: { userTurnKey: 'turn-confirm:user' } });
+});

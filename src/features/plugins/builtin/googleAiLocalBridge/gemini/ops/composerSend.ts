@@ -56,19 +56,26 @@ function isSentPrompt(turn: HTMLElement, wanted: string): boolean {
     '[aria-hidden="true"]',
     '.cdk-visually-hidden',
   ].join(', ');
+  const isExcludedDescendant = (root: HTMLElement, el: Element | null): boolean => {
+    for (let cur: Element | null = el; cur && cur !== root; cur = cur.parentElement) {
+      if (cur.matches(excluded)) return true;
+    }
+    return false;
+  };
   const readText = (root: HTMLElement) => {
     const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     let text = '';
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (!node.parentElement?.closest(excluded)) text += node.textContent ?? '';
+      if (!isExcludedDescendant(root, node.parentElement)) text += node.textContent ?? '';
     }
     return text;
   };
   const lines = readVerifiedGeminiSentLines(turn);
   const text = normalizeForCompare(lines.length ? lines.map(readText).join(' ') : readText(turn));
   if (text === wanted) return true;
-  // Some legacy turns render the speaker label directly in their text.
-  return !lines.length && (text === `你说 ${wanted}` || text === `You said ${wanted}`);
+  // Some Gemini turns include the speaker label directly in the rendered text node/wrapper.
+  const withoutSpeaker = text.replace(/^(?:你说|You said)\s*/, '');
+  return withoutSpeaker !== text && withoutSpeaker === wanted;
 }
 
 const isSyntheticUserKey = (k: string): boolean => /^gemini-user-\d+$/.test(k);
