@@ -118,6 +118,7 @@ export interface ConversationCloseResult {
 export type SwitchableMode = Exclude<ChatMode, 'unknown'>;
 
 export interface ConversationReadyParams {
+  readonly site?: BridgeSite;
   readonly expect?: { readonly conversationId?: string };
   /**
    * The mode the page must end in; defaults to `chat`. A page positively seen
@@ -144,7 +145,9 @@ export interface ConversationReadyResult {
 
 // model.inspect (read-only: never opens the menu)
 
-export type ModelInspectParams = Readonly<Record<string, never>>;
+export interface ModelInspectParams {
+  readonly site?: BridgeSite;
+}
 
 export interface ModelInspectResult {
   readonly triggerText: string;
@@ -182,6 +185,7 @@ export interface ModelSelectOptions {
 }
 
 export interface ModelSelectParams {
+  readonly site?: BridgeSite;
   readonly target: ModelTarget;
   readonly capturePrevious?: boolean;
   readonly options?: ModelSelectOptions;
@@ -209,6 +213,7 @@ export interface ModelSelectResult {
 // tools.select (leased)
 
 export interface ToolsSelectParams {
+  readonly site?: BridgeSite;
   readonly tools: readonly string[];
   readonly exclusive?: boolean;
 }
@@ -235,6 +240,7 @@ export interface BlobRef {
 export type AttachMethod = 'paste' | 'input';
 
 export interface ComposerAttachParams {
+  readonly site?: BridgeSite;
   readonly blobs: readonly BlobRef[];
   readonly method?: 'auto' | AttachMethod;
 }
@@ -247,6 +253,7 @@ export interface ComposerAttachResult {
 // composer.send
 
 export interface ComposerSendParams {
+  readonly site?: BridgeSite;
   readonly text: string;
   readonly expectAttachments?: readonly string[];
   /**
@@ -270,6 +277,7 @@ export interface ComposerSendResult {
  * `stallMs` with none of these, and `timeout` at `timeoutMs` whatever happens.
  */
 export interface TurnsWaitReplyParams {
+  readonly site?: BridgeSite;
   readonly conversationId: string;
   readonly afterUserTurnKey: string;
   /** Hard cap. Default and maximum `WAIT_REPLY_MAX_TIMEOUT_MS`. */
@@ -318,6 +326,7 @@ export interface ApprovalCardEvidence {
 export type ApprovalChoice = 'always' | 'once';
 
 export interface TurnsApproveParams {
+  readonly site?: BridgeSite;
   readonly conversationId: string;
   /** The prompt whose reply shows the card, as for `turns.waitReply`. */
   readonly afterUserTurnKey: string;
@@ -338,9 +347,10 @@ export interface TurnsApproveResult {
  * conversation's last turn, which must have finished (a reply still being
  * written is `unverified`, never an earlier reply instead).
  */
-export type TurnsReadParams =
+export type TurnsReadParams = { readonly site?: BridgeSite } & (
   | { readonly conversationId: string; readonly assistantTurnKey: string }
-  | { readonly conversationId: string; readonly latest: true };
+  | { readonly conversationId: string; readonly latest: true }
+);
 
 export type FileCandidateKind = 'sandbox' | 'estuary' | 'button' | 'media';
 
@@ -370,6 +380,7 @@ export interface TurnsReadResult {
 // files.download: the bytes reach serve as a blob (see the Blobs section of http.ts)
 
 export interface FilesDownloadParams {
+  readonly site?: BridgeSite;
   readonly conversationId: string;
   readonly assistantTurnKey: string;
   readonly candidate: FileCandidate;

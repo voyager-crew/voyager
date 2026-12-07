@@ -10,6 +10,7 @@ import { createBridgeDispatcher } from '@/pages/background/bridge/bridgeDispatch
 import {
   createMediaFetchRelay,
   readBoundedBytes,
+  parseAllowedMediaFetchUrl,
 } from '@/pages/background/bridge/bridgeMediaFetch';
 import { createBridgeTabs } from '@/pages/background/bridge/bridgeTabs';
 import { createBridgeTaskStore } from '@/pages/background/bridge/bridgeTaskStore';
@@ -348,6 +349,33 @@ describe('Background media fetch & shared downloadUrlToBlob', () => {
       }),
     );
     expect(await readBoundedBytes(overflow)).toBe('too-large');
+  });
+
+  it('accepts only known media hosts, not arbitrary Google API endpoints', () => {
+    expect(
+      parseAllowedMediaFetchUrl('https://storage.googleapis.com/media/clip.mp4'),
+    ).not.toBeNull();
+    expect(parseAllowedMediaFetchUrl('https://media.googlevideo.com/clip.mp4')).not.toBeNull();
+    expect(parseAllowedMediaFetchUrl('https://scf.usercontent.goog/stem.mp3')).not.toBeNull();
+    expect(parseAllowedMediaFetchUrl('https://drive.googleapis.com/file')).toBeNull();
+    expect(parseAllowedMediaFetchUrl('https://storage.googleapis.com.example.com/file')).toBeNull();
+  });
+
+  it('writes declared-length chunks directly into one bounded buffer and rejects inconsistent lengths', async () => {
+    const response = (length: number) =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new Uint8Array([1, 2]));
+            controller.enqueue(new Uint8Array([3, 4]));
+            controller.close();
+          },
+        }),
+        { headers: { 'Content-Length': String(length) } },
+      );
+    expect(await readBoundedBytes(response(4))).toEqual(new Uint8Array([1, 2, 3, 4]));
+    expect(await readBoundedBytes(response(3))).toBe('length-mismatch');
+    expect(await readBoundedBytes(response(5))).toBe('length-mismatch');
   });
 
   it('downloadUrlToBlob handles blob: URLs in page context and https: URLs via gv.bridge.media.fetch', async () => {

@@ -1,16 +1,16 @@
-/**
- * `composer.send` (leased) for Gemini Web (`gemini.google.com`):
- * verifies the composer is free, inserts text into `.ql-editor`, waits for
- * the send button to enable, clicks once, and confirms both the new user
- * turn in the DOM and the settled conversationId in the URL.
- */
-import { getGeminiSelectorView } from '@/core/gemini/selectors';
 import {
   type BridgeError,
   type ComposerSendParams,
   type ComposerSendResult,
   bridgeError,
 } from '@/features/bridge/protocol';
+/**
+ * `composer.send` (leased) for Gemini Web (`gemini.google.com`):
+ * verifies the composer is free, inserts text into `.ql-editor`, waits for
+ * the send button to enable, clicks once, and confirms both the new user
+ * turn in the DOM and the settled conversationId in the URL.
+ */
+import { readVerifiedGeminiSentText } from '@/features/timeline/userTextProof';
 
 import { normalizeForCompare } from '../../shared/domUtils';
 import { OpFailure, OpTermination, budgetRemaining } from '../../shared/opContext';
@@ -206,12 +206,7 @@ export async function runGeminiComposerSend(
         const lastIdx = users.length - 1;
         const newest = lastIdx >= 0 ? users[lastIdx] : null;
         const key = newest ? readUserTurnKey(newest, lastIdx) : '';
-        const rawText = newest
-          ? (newest.querySelector(getGeminiSelectorView().profiles['sentChips.lines'].join(', '))
-              ?.textContent ??
-            newest.textContent ??
-            '')
-          : '';
+        const rawText = newest ? readVerifiedGeminiSentText(newest) : '';
         const text = normalizeForCompare(rawText);
         const ours = Boolean(
           newest && key && !baseline.has(key) && (text.startsWith(prefix) || text.includes(prefix)),

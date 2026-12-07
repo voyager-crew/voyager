@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { StorageKeys } from '@/core/types/common';
+import { GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS } from '@/features/bridge/mediaOrigins';
 import {
   FLOW_LOCAL_BRIDGE_PLUGIN_ID,
   FLOWMUSIC_LOCAL_BRIDGE_PLUGIN_ID,
@@ -102,11 +103,13 @@ describe('Local Bridge popup integration', () => {
     expect(container.querySelector('[data-testid="chatgpt-bridge-card"]')).toBeNull();
     expect(container.querySelector('[data-testid="google-ai-bridge-card"]')).toBeNull();
 
-    // Toggling on writes PLUGINS_STATE (not sync), skips host prompt, and reveals ChatGptBridgeCard.
+    // Toggling on requests fetch-only CDN access, writes PLUGINS_STATE and reveals ChatGptBridgeCard.
     await act(async () => toggle(GEMINI_LOCAL_BRIDGE_PLUGIN_ID).click());
     expect(toggle(GEMINI_LOCAL_BRIDGE_PLUGIN_ID).checked).toBe(true);
     expect(extensionApi.storage.sync.set).not.toHaveBeenCalled();
-    expect(extensionApi.permissions.request).not.toHaveBeenCalled();
+    expect(extensionApi.permissions.request).toHaveBeenCalledWith({
+      origins: [...GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS],
+    });
     expect(
       (local[StorageKeys.PLUGINS_STATE] as Record<string, { enabled?: boolean }>)?.[
         GEMINI_LOCAL_BRIDGE_PLUGIN_ID
@@ -171,7 +174,9 @@ describe('Local Bridge popup integration', () => {
         switchInput!.click();
         for (let i = 0; i < 6; i += 1) await Promise.resolve();
       });
-      expect(extensionApi.permissions.request).toHaveBeenCalledWith({ origins: [origin] });
+      expect(extensionApi.permissions.request).toHaveBeenCalledWith({
+        origins: [origin, ...GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS],
+      });
       expect(
         (local[StorageKeys.PLUGINS_STATE] as Record<string, { enabled?: boolean }>)?.[pluginId]
           ?.enabled,

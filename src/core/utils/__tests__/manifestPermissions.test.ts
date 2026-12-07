@@ -1,6 +1,8 @@
 import { TextDecoder, TextEncoder } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS } from '@/features/bridge/mediaOrigins';
+
 import manifestDev from '../../../../manifest.dev.json';
 import manifestChrome from '../../../../manifest.json';
 
@@ -75,6 +77,13 @@ afterAll(() => {
 });
 
 describe('manifest permissions', () => {
+  it('declares every optional media relay permission on Chrome, development, Firefox and Safari', () => {
+    for (const manifest of [manifestChrome, manifestDev, firefoxManifest, safariManifest]) {
+      expect(manifest.optional_host_permissions).toEqual(
+        expect.arrayContaining([...GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS]),
+      );
+    }
+  });
   it('keeps all-site access optional', () => {
     expect(manifestChrome.host_permissions).not.toContain('<all_urls>');
     // Deliberate addition: the local bridge reaches `voyager serve` on 127.0.0.1,

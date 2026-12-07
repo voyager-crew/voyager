@@ -5,6 +5,7 @@
  * page-origin CORS errors on redirects), caps at `MAX_ATTACHMENT_BYTES`, and
  * streams directly into `voyager serve` via `blobCreate` / `blobWrite` / `blobCommit`.
  */
+import { GOOGLE_BRIDGE_MEDIA_ORIGINS } from '@/features/bridge/mediaOrigins';
 import {
   type BridgeError,
   MAX_ATTACHMENT_BYTES,
@@ -12,6 +13,7 @@ import {
   validateMessage,
 } from '@/features/bridge/protocol';
 import type { BridgeMediaFetchReply } from '@/features/bridge/runtimeMessages';
+import { matchesAnyPattern } from '@/features/plugins/sites/matchPattern';
 
 import type { BridgeClient, PairedConnection } from './bridgeClient';
 import { resolveBridgeSite } from './bridgeSites';
@@ -23,25 +25,13 @@ const ENCODE_SLICE = 0x8000;
 const MAX_REDIRECTS = 5;
 const FALLBACK_MIME = 'application/octet-stream';
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
-
-const ALLOWED_MEDIA_HOSTS = new Set([
-  'storage.googleapis.com',
-  'googleusercontent.com',
-  'ggpht.com',
-  'gvt1.com',
-  'scf.usercontent.goog',
-  'lh3.google.com',
-  'googlevideo.com',
-]);
-
-const ALLOWED_MEDIA_SUFFIXES = [
-  '.googleusercontent.com',
-  '.googleapis.com',
-  '.scf.usercontent.goog',
-  '.ggpht.com',
-  '.gvt1.com',
-  '.googlevideo.com',
-] as const;
+// WebExtension host wildcards cover the apex, while the site's matcher only
+// covers subdomains. Preserve the explicitly allowed CDN apexes as well.
+const MEDIA_PATTERNS = GOOGLE_BRIDGE_MEDIA_ORIGINS.flatMap((pattern) =>
+  pattern.startsWith('https://*.')
+    ? [pattern, pattern.replace('https://*.', 'https://')]
+    : [pattern],
+);
 
 const MIME_EXTENSIONS: Readonly<Record<string, string>> = {
   'image/png': 'png',
@@ -118,13 +108,7 @@ function parseHttpsUrl(raw: unknown): URL | null {
 export function parseAllowedMediaFetchUrl(rawUrl: unknown, senderPageUrl?: string): URL | null {
   const parsed = parseHttpsUrl(rawUrl);
   if (!parsed) return null;
-  const host = parsed.hostname.toLowerCase();
-  if (
-    ALLOWED_MEDIA_HOSTS.has(host) ||
-    ALLOWED_MEDIA_SUFFIXES.some((suffix) => host.endsWith(suffix))
-  ) {
-    return parsed;
-  }
+  if (matchesAnyPattern(parsed.href, MEDIA_PATTERNS)) return parsed;
   const senderUrl = parseHttpsUrl(senderPageUrl);
   return senderUrl?.origin === parsed.origin ? parsed : null;
 }
@@ -193,38 +177,63 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
 
 export async function readBoundedBytes(
   response: Response,
-): Promise<Uint8Array | 'too-large' | null> {
+): Promise<Uint8Array | 'too-large' | 'length-mismatch' | null> {
   const declared = Number(response.headers.get('Content-Length') || '0');
   if (Number.isFinite(declared) && declared > MAX_ATTACHMENT_BYTES) return 'too-large';
+  const encoding = response.headers.get('Content-Encoding');
+  // Content-Length describes the encoded representation when compression is used.
+  const expected =
+    Number.isSafeInteger(declared) &&
+    declared > 0 &&
+    (!encoding || encoding.toLowerCase() === 'identity')
+      ? declared
+      : null;
 
   if (!response.body) {
     const buf = new Uint8Array(await response.arrayBuffer());
-    if (buf.byteLength === 0) return null;
-    return buf.byteLength > MAX_ATTACHMENT_BYTES ? 'too-large' : buf;
+    if (buf.byteLength > MAX_ATTACHMENT_BYTES) return 'too-large';
+    if (expected !== null && expected !== buf.byteLength) return 'length-mismatch';
+    return buf.byteLength ? buf : null;
   }
 
   const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
+  const chunks: (Uint8Array | undefined)[] = [];
+  let target: Uint8Array | null = null;
   let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value) continue;
-    total += value.byteLength;
-    if (total > MAX_ATTACHMENT_BYTES) {
-      await reader.cancel().catch(() => undefined);
-      return 'too-large';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value?.byteLength) continue;
+      const offset = total;
+      total += value.byteLength;
+      if (total > MAX_ATTACHMENT_BYTES || (expected !== null && total > expected)) {
+        await reader.cancel().catch(() => undefined);
+        return total > MAX_ATTACHMENT_BYTES ? 'too-large' : 'length-mismatch';
+      }
+      if (expected !== null) {
+        // A complete first chunk already owns the payload; otherwise copy directly into
+        // one known-size buffer rather than retaining an entire second copy.
+        target ??= total === expected ? value : new Uint8Array(expected);
+        if (target !== value) target.set(value, offset);
+      } else {
+        chunks.push(value);
+      }
     }
-    chunks.push(value);
+  } finally {
+    reader.releaseLock();
   }
+  if (expected !== null && total !== expected) return 'length-mismatch';
   if (total === 0) return null;
-  // A single stream chunk already owns the complete payload. Avoid duplicating it.
-  if (chunks.length === 1) return chunks[0];
+  if (target) return target;
+  if (chunks.length === 1) return chunks[0]!;
   const bytes = new Uint8Array(total);
   let offset = 0;
-  for (const chunk of chunks) {
+  for (let index = 0; index < chunks.length; index++) {
+    const chunk = chunks[index]!;
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
+    chunks[index] = undefined;
   }
   return bytes;
 }
@@ -376,6 +385,11 @@ export function createMediaFetchRelay(deps: MediaFetchDeps): MediaFetchRelay {
           bridgeError('attachment-too-large', 'The download is larger than the bridge carries.', {
             limit: MAX_ATTACHMENT_BYTES,
           }),
+        );
+      }
+      if (bytes === 'length-mismatch') {
+        return refuse(
+          bridgeError('unsupported-data', 'Media response length did not match Content-Length.'),
         );
       }
       if (!bytes) {

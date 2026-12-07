@@ -26,6 +26,7 @@ import {
   FLOW_LOCAL_BRIDGE_PLUGIN_ID,
   FLOWMUSIC_LOCAL_BRIDGE_PLUGIN_ID,
   GEMINI_LOCAL_BRIDGE_PLUGIN_ID,
+  GEMINI_LOCAL_BRIDGE_MANIFEST,
   NOTEBOOKLM_LOCAL_BRIDGE_PLUGIN_ID,
 } from '@/features/plugins/builtin/googleAiLocalBridge/manifests';
 import { subscribeHostCatalog } from '@/features/plugins/remote/hostCatalogCache';
@@ -33,9 +34,10 @@ import { isPluginEnabled } from '@/features/plugins/storage/pluginDefaults';
 import {
   type PluginStateMap,
   loadPluginState,
-  setPluginEnabled,
   subscribePluginState,
 } from '@/features/plugins/storage/pluginState';
+
+import { setPluginEnabledWithSiteAccess } from '../utils/pluginEnablement';
 
 export const BRIDGE_PLUGIN_IDS: readonly string[] = [
   CHATGPT_LOCAL_BRIDGE_PLUGIN_ID,
@@ -246,8 +248,14 @@ export function useLocalBridgeControl(pluginState: PluginStateMap) {
   }, [pluginState]);
   const enabled = optimistic ?? isPluginEnabled(pluginState, GEMINI_LOCAL_BRIDGE_PLUGIN_ID);
   const setEnabled = useCallback((next: boolean) => {
-    setOptimistic(next);
-    void setPluginEnabled(GEMINI_LOCAL_BRIDGE_PLUGIN_ID, next);
+    void setPluginEnabledWithSiteAccess(
+      GEMINI_LOCAL_BRIDGE_MANIFEST,
+      next,
+      undefined,
+      setOptimistic,
+    ).then((outcome) => {
+      if (outcome !== 'enabled' && outcome !== 'disabled') setOptimistic(null);
+    });
   }, []);
   return useMemo(() => ({ enabled, setEnabled }), [enabled, setEnabled]);
 }

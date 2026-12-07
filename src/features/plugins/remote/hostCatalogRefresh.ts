@@ -174,6 +174,9 @@ export class HostCatalogRefresher {
             extensionVersion: entry?.extensionVersion || this.extensionVersion,
             ...(entry?.generatedAt ? { generatedAt: entry.generatedAt } : {}),
             ...(entry?.site ? { site: entry.site } : {}),
+            ...(entry?.rejectedBridgeRevision !== undefined
+              ? { rejectedBridgeRevision: entry.rejectedBridgeRevision }
+              : {}),
             ...(entry?.revoked ? { revoked: entry.revoked } : {}),
           },
           result: { ok: true, status: 'failed', reason, checkedAt: attemptedAt },
@@ -268,17 +271,9 @@ export class HostCatalogRefresher {
       failureCount: 0,
       extensionVersion: this.extensionVersion,
       ...(validation.generatedAt ? { generatedAt: validation.generatedAt } : {}),
-      ...(validation.site
-        ? {
-            site: {
-              ...siteAdapterToData(validation.site),
-              // Keep a malformed published bridge section fail-closed after serialization.
-              ...(!validation.site.bridge &&
-              validation.siteIssues.some((issue) => /^site\.bridge(?:\.|$)/.test(issue.path))
-                ? { bridge: { format: 1 as const, allow: [] } }
-                : {}),
-            },
-          }
+      ...(validation.site ? { site: siteAdapterToData(validation.site) } : {}),
+      ...(validation.rejectedBridgeRevision !== undefined
+        ? { rejectedBridgeRevision: validation.rejectedBridgeRevision }
         : {}),
     };
     const changed = hostCatalogSignature(entry) !== hostCatalogSignature(next);

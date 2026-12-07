@@ -3,7 +3,7 @@
  */
 import type { BridgeSite, TaskResultRequest } from '@/features/bridge/protocol';
 
-import { resolveBridgeSite } from './bridgeSites';
+import { DEFAULT_BRIDGE_SITE, resolveBridgeSite } from './bridgeSites';
 import type { BridgeTabRecord, BridgeTaskStore } from './bridgeTaskStore';
 import { fail } from './dispatchOutcome';
 
@@ -20,8 +20,8 @@ export async function ownTab(
 }
 
 /**
- * Resolve the target tab for `jobId`. When `site` is provided (for `project.*` ops),
- * an owned tab on another site is refused, and a borrowed tab must belong to `site`.
+ * Resolve the target tab for a job. Opened jobs retain their own tab affinity;
+ * raw calls without an explicit site may only borrow a default-site tab.
  */
 export async function jobTab(
   store: BridgeTaskStore,
@@ -39,7 +39,9 @@ export async function jobTab(
     return { tab: own };
   }
   const tabs = await store.listTabs();
-  const matchingTabs = site ? tabs.filter((tab) => resolveBridgeSite(tab.site) === site) : tabs;
+  const matchingTabs = tabs.filter(
+    (tab) => resolveBridgeSite(tab.site) === (site ?? DEFAULT_BRIDGE_SITE),
+  );
   if (matchingTabs.length === 0) return closed;
   const owners = await store.listTabOwners();
   const besideOthers = owners.some(

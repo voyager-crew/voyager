@@ -12,7 +12,8 @@ import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
 import {
   findGeminiComposerField,
-  findGeminiOverlayMenuItems,
+  createGeminiOverlayMenuReader,
+  type GeminiOverlayMenuReader,
   geminiComposerRootOf,
 } from '../pageReaders';
 
@@ -81,18 +82,18 @@ function findToolsTrigger(): HTMLButtonElement | null {
   return null;
 }
 
-function visibleMenuItems(): HTMLElement[] {
+function visibleMenuItems(readMenu: GeminiOverlayMenuReader): HTMLElement[] {
   const view = getGeminiSelectorView();
   const itemSelector = [
     ...view.profiles['modelPicker.thinkingItems'],
     '[role="menuitemcheckbox"]',
   ].join(', ');
-  return findGeminiOverlayMenuItems(itemSelector);
+  return readMenu(itemSelector, findToolsTrigger());
 }
 
-function visibleCheckboxes(): Map<string, HTMLElement> {
+function visibleCheckboxes(readMenu: GeminiOverlayMenuReader): Map<string, HTMLElement> {
   const map = new Map<string, HTMLElement>();
-  for (const item of visibleMenuItems()) {
+  for (const item of visibleMenuItems(readMenu)) {
     const role = item.getAttribute('role');
     if (role && role !== 'menuitemcheckbox' && role !== 'menuitemradio') continue;
     const id = classifyToolItem(normalizeForCompare(item.textContent ?? ''));
@@ -101,31 +102,38 @@ function visibleCheckboxes(): Map<string, HTMLElement> {
   return map;
 }
 
-function findMoreToolsTrigger(): HTMLElement | null {
-  for (const item of visibleMenuItems()) {
+function findMoreToolsTrigger(readMenu: GeminiOverlayMenuReader): HTMLElement | null {
+  for (const item of visibleMenuItems(readMenu)) {
     const text = normalizeForCompare(item.textContent ?? '');
     if (MORE_TOOLS_PATTERN.test(text)) return item;
   }
   return null;
 }
 
-async function openMenu(ctx: SiteOpContext['ctx'], trigger: HTMLButtonElement): Promise<void> {
-  if (visibleMenuItems().length > 0) return;
+async function openMenu(
+  ctx: SiteOpContext['ctx'],
+  trigger: HTMLButtonElement,
+  readMenu: GeminiOverlayMenuReader,
+): Promise<void> {
+  if (visibleMenuItems(readMenu).length > 0) return;
   ctx.click(trigger);
-  const opened = await ctx.waitFor(() => (visibleMenuItems().length > 0 ? true : null), {
+  const opened = await ctx.waitFor(() => (visibleMenuItems(readMenu).length > 0 ? true : null), {
     timeoutMs: budgetRemaining(ctx, MENU_TIMEOUT_MS),
   });
   if (!opened) ctx.fail('menu-not-found', 'Gemini upload and tools menu did not open.');
 }
 
-async function expandMoreTools(ctx: SiteOpContext['ctx']): Promise<boolean> {
-  const more = findMoreToolsTrigger();
+async function expandMoreTools(
+  ctx: SiteOpContext['ctx'],
+  readMenu: GeminiOverlayMenuReader,
+): Promise<boolean> {
+  const more = findMoreToolsTrigger(readMenu);
   if (!more) return false;
-  const beforeSize = visibleCheckboxes().size;
+  const beforeSize = visibleCheckboxes(readMenu).size;
   ctx.click(more);
   await ctx.waitFor(
     () => {
-      const boxes = visibleCheckboxes();
+      const boxes = visibleCheckboxes(readMenu);
       return boxes.has('deep-research') || boxes.has('learning') || boxes.size > beforeSize
         ? true
         : null;
@@ -135,15 +143,19 @@ async function expandMoreTools(ctx: SiteOpContext['ctx']): Promise<boolean> {
   return true;
 }
 
-async function closeMenu(ctx: SiteOpContext['ctx'], trigger: HTMLButtonElement): Promise<void> {
-  if (visibleMenuItems().length === 0) return;
+async function closeMenu(
+  ctx: SiteOpContext['ctx'],
+  trigger: HTMLButtonElement,
+  readMenu: GeminiOverlayMenuReader,
+): Promise<void> {
+  if (visibleMenuItems(readMenu).length === 0) return;
   pressEscape(document);
-  const closed = await ctx.waitFor(() => (visibleMenuItems().length === 0 ? true : null), {
+  const closed = await ctx.waitFor(() => (visibleMenuItems(readMenu).length === 0 ? true : null), {
     timeoutMs: budgetRemaining(ctx, 1_500),
   });
   if (!closed && isRendered(trigger)) {
     ctx.click(trigger);
-    await ctx.waitFor(() => (visibleMenuItems().length === 0 ? true : null), {
+    await ctx.waitFor(() => (visibleMenuItems(readMenu).length === 0 ? true : null), {
       timeoutMs: budgetRemaining(ctx, 1_500),
     });
   }
@@ -157,19 +169,20 @@ export async function runGeminiToolsSelect(
   if (!trigger)
     return ctx.fail('selector-missing', 'Gemini upload and tools trigger was not found.');
 
+  const readMenu = createGeminiOverlayMenuReader();
   const requested = [...new Set(params.tools.map(canonicalToolId))];
-  await openMenu(ctx, trigger);
+  await openMenu(ctx, trigger, readMenu);
 
-  let boxes = visibleCheckboxes();
+  let boxes = visibleCheckboxes(readMenu);
   const needsSubmenu = params.exclusive === true || requested.some((tool) => !boxes.has(tool));
-  if (needsSubmenu && (await expandMoreTools(ctx))) {
-    boxes = visibleCheckboxes();
+  if (needsSubmenu && (await expandMoreTools(ctx, readMenu))) {
+    boxes = visibleCheckboxes(readMenu);
   }
 
   const available = [...boxes.keys()];
   const missing = requested.filter((tool) => !boxes.has(tool));
   if (missing.length > 0) {
-    await closeMenu(ctx, trigger);
+    await closeMenu(ctx, trigger, readMenu);
     ctx.fail('menu-not-found', `Requested Gemini tool not found: ${missing.join(', ')}.`, {
       missing,
       available,
@@ -178,11 +191,11 @@ export async function runGeminiToolsSelect(
 
   let changed = false;
   const toggleItem = async (toolId: string, desired: boolean): Promise<void> => {
-    await openMenu(ctx, trigger);
-    let current = visibleCheckboxes().get(toolId);
+    await openMenu(ctx, trigger, readMenu);
+    let current = visibleCheckboxes(readMenu).get(toolId);
     if (!current) {
-      await expandMoreTools(ctx);
-      current = visibleCheckboxes().get(toolId);
+      await expandMoreTools(ctx, readMenu);
+      current = visibleCheckboxes(readMenu).get(toolId);
     }
     if (!current) return;
     const isChecked = current.getAttribute('aria-checked') === 'true';
@@ -191,7 +204,8 @@ export async function runGeminiToolsSelect(
     changed = true;
     await ctx.waitFor(
       () =>
-        visibleMenuItems().length === 0 || current.getAttribute('aria-checked') === String(desired)
+        visibleMenuItems(readMenu).length === 0 ||
+        current.getAttribute('aria-checked') === String(desired)
           ? true
           : null,
       { timeoutMs: budgetRemaining(ctx, 2_000) },
@@ -207,15 +221,15 @@ export async function runGeminiToolsSelect(
     await toggleItem(toolId, true);
   }
 
-  await openMenu(ctx, trigger);
-  boxes = visibleCheckboxes();
-  if (requested.some((tool) => !boxes.has(tool))) await expandMoreTools(ctx);
-  boxes = visibleCheckboxes();
+  await openMenu(ctx, trigger, readMenu);
+  boxes = visibleCheckboxes(readMenu);
+  if (requested.some((tool) => !boxes.has(tool))) await expandMoreTools(ctx, readMenu);
+  boxes = visibleCheckboxes(readMenu);
   const active = [...boxes.entries()]
     .filter(([, el]) => el.getAttribute('aria-checked') === 'true')
     .map(([id]) => id);
   const finalAvailable = [...boxes.keys()];
-  await closeMenu(ctx, trigger);
+  await closeMenu(ctx, trigger, readMenu);
 
   return {
     requested,

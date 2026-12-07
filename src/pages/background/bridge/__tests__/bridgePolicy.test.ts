@@ -204,6 +204,31 @@ describe('createBridgePolicy', () => {
     expect((await policy.checkOp('composer.send'))?.code).toBe('policy-stale');
   });
 
+  it('persists same-revision narrowing and never restores removed ops from an earlier copy', async () => {
+    const { state, policy, local } = setup();
+    state.entry = entry(site(501, ['composer.send', 'model.inspect']));
+    expect(await policy.checkOp('composer.send')).toBeNull();
+    state.entry = entry(site(501, ['model.inspect']));
+    expect((await policy.checkOp('composer.send'))?.code).toBe('policy-denied');
+    expect(local.values[StorageKeys.BRIDGE_POLICY_HIGH_WATER]).toEqual({
+      revision: 501,
+      allow: ['model.inspect'],
+    });
+    state.entry = entry(site(501, ['composer.send', 'model.inspect']));
+    expect((await policy.checkOp('composer.send'))?.code).toBe('policy-denied');
+    expect(await policy.checkOp('model.inspect')).toBeNull();
+    state.entry = entry(site(501, ['composer.send', 'model.inspect']), {
+      revoked: [BRIDGE_PLUGIN_ID],
+    });
+    expect((await policy.checkOp('model.inspect'))?.code).toBe('policy-denied');
+    expect(local.values[StorageKeys.BRIDGE_POLICY_HIGH_WATER]).toEqual({
+      revision: 501,
+      allow: [],
+    });
+    state.entry = entry(site(501, ['composer.send', 'model.inspect']));
+    expect((await policy.checkOp('model.inspect'))?.code).toBe('policy-denied');
+  });
+
   it('still refuses an older allow after one high-water write failed', async () => {
     const { state, policy, local } = setup();
     state.entry = entry(site(501, ['composer.send']));

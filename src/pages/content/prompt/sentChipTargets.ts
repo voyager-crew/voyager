@@ -8,10 +8,7 @@ import {
 import { resolvePlacementOperation } from '@/core/selectors/placement';
 import { locatorSiteForHost } from '@/core/selectors/sites';
 import packaged from '@/features/plugins/catalog/sites/gemini/selector-data/sent-chips-packaged.json';
-import {
-  isCompleteUserText,
-  USER_TEXT_ATTACHMENT_PREVIEW,
-} from '@/features/timeline/userTextProof';
+import { readVerifiedGeminiSentLines } from '@/features/timeline/userTextProof';
 
 export interface SentChipTarget {
   bubble: HTMLElement;
@@ -26,15 +23,6 @@ function firstList(root: ParentNode, selectors: readonly string[]): HTMLElement[
     if (nodes.length > 0) return nodes;
   }
   return [];
-}
-
-function geminiAuthoredText(bubble: HTMLElement): string {
-  const walker = bubble.ownerDocument.createTreeWalker(bubble, NodeFilter.SHOW_TEXT);
-  let text = '';
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (!node.parentElement?.closest(USER_TEXT_ATTACHMENT_PREVIEW)) text += node.textContent ?? '';
-  }
-  return text;
 }
 
 /** Read every bubble and descendant before mounting any chip: fallback cannot mix two views. */
@@ -52,25 +40,7 @@ export function readSentChipTargets(root: ParentNode): SentChipTarget[] {
     selected: GeminiSelectorView = view,
   ): SentChipTarget[] =>
     firstList(root, selectors).map((bubble) => {
-      const bundledLines = firstList(bubble, packaged['sentChips.lines']);
-      let lines = bundledLines;
-      if (selected.remoteKeys.has('sentChips.lines')) {
-        const remote = firstList(bubble, selected.profiles['sentChips.lines']);
-        const text = remote.map((node) => node.textContent ?? '').join(' ');
-        const reference = bundledLines.length
-          ? bundledLines.map((node) => node.textContent ?? '').join(' ')
-          : geminiAuthoredText(bubble);
-        // Partial lines and filenames must not label a different saved prompt as the sent text.
-        if (
-          remote.length &&
-          isCompleteUserText(text, reference) &&
-          remote.every(
-            (node) =>
-              !node.closest('model-response, [contenteditable="true"], input, textarea, button'),
-          )
-        )
-          lines = remote;
-      }
+      const lines = readVerifiedGeminiSentLines(bubble, selected);
       return {
         bubble,
         lines,

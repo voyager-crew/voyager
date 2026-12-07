@@ -130,6 +130,26 @@ describe('bridgePolicy multi-site evaluation', () => {
     });
   });
 
+  it("fails closed on a rejected site's first published policy rather than enabling bundled ops", () => {
+    const meta = BRIDGE_SITE_TABLE.gemini;
+    const entry = {
+      host: meta.catalogHost,
+      status: 'ok' as const,
+      manifests: [],
+      fetchedAt: 100,
+      lastAttemptAt: 100,
+      failureCount: 0,
+      extensionVersion: '2.1.0',
+      rejectedBridgeRevision: 42,
+    };
+    const rejected = evaluateSiteBridgePolicy(meta, entry, '2.1.0', null, 100);
+    expect(rejected.verdict).toMatchObject({ state: 'denied', code: 'policy-denied' });
+    expect(rejected.nextHighWater).toEqual({ revision: 42, allow: [] });
+    expect(
+      evaluateSiteBridgePolicy(meta, null, '2.1.0', rejected.nextHighWater!, 100).verdict,
+    ).toMatchObject({ state: 'denied' });
+  });
+
   it('applies remote bridge policy override for Google AI sites when cached', async () => {
     const makeEntry = (allow: readonly OpName[]) => ({
       host: 'flow.google.com',

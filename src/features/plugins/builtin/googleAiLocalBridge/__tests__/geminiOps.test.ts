@@ -2,6 +2,8 @@
 // @vitest-environment-options { "url": "https://gemini.google.com/app" }
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { installGeminiSelectorPatch } from '@/pages/content/__tests__/geminiOnlineSelectorFixture';
+
 import { type GeminiHarness, createGeminiHarness, errorCode } from './geminiHarness';
 import { mountGeminiPage, mountLoggedOutGeminiPage } from './geminiPageFixture';
 
@@ -77,6 +79,32 @@ describe('Gemini bridge ops: conversation.ready, model, tools, projects', () => 
       },
     });
     expect(page.overlay.querySelector('[role="menu"]')).toBeNull();
+  });
+
+  it('ignores a pre-existing unrelated visible remote Canvas menu when selecting the model', async () => {
+    const page = mountGeminiPage({ activeModel: '4 Carbon' });
+    const foreign = document.createElement('div');
+    foreign.id = 'foreign-menu';
+    foreign.setAttribute('role', 'menu');
+    foreign.innerHTML =
+      '<div role="menuitemradio" data-test-id="bard-mode-option-4-neon">4 Neon</div>';
+    document.body.prepend(foreign);
+    const click = vi.fn();
+    foreign.firstElementChild!.addEventListener('click', click);
+    const retire = await installGeminiSelectorPatch({ 'canvasEntry.menus': ['#foreign-menu'] });
+    try {
+      bridge = createGeminiHarness();
+      bridge.start('model.select', { target: { mode: 'chat', model: '4 Neon' } });
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(bridge.outcome()).toMatchObject({
+        ok: true,
+        data: { observed: { modelLabel: '4 Neon' } },
+      });
+      expect(click).not.toHaveBeenCalled();
+      expect(page.modelTrigger.textContent).toBe('4 Neon');
+    } finally {
+      retire();
+    }
   });
 
   it('model.select supports model: "current" to adjust thinking level without failing', async () => {

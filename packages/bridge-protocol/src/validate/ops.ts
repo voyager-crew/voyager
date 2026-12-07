@@ -388,14 +388,29 @@ const RESULT_READERS: { readonly [K in OpName]: Reader<OpResultMap[K]> } = {
 
 /** Reader for `op`'s params, for embedding in a larger message (a task, a call). */
 export function opParamsReader<K extends OpName>(op: K): Reader<OpParamsMap[K]> {
-  return PARAM_READERS[op];
+  const read = PARAM_READERS[op];
+  // Open and project ops validate site themselves, since it also controls their ID grammar.
+  if (op === 'conversation.open' || op.startsWith('project.')) return read;
+  return (raw, path, issues) => {
+    const params = read(raw, path, issues);
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return params;
+    const rec = raw as Record<string, unknown>;
+    if (op === 'conversation.close' || op === 'catalog.refresh') {
+      // Their explicit tab/host identifiers determine the target, not an independent site.
+      if (rec.site !== undefined)
+        fail(issues, at(path, 'site'), 'site is not supported for this op');
+      return params;
+    }
+    const site = optionalLiteral(rec, 'site', path, issues, BRIDGE_SITES);
+    return site === undefined ? params : { ...params, site };
+  };
 }
 
 export function validateOpParams<K extends OpName>(
   op: K,
   raw: unknown,
 ): Validation<OpParamsMap[K]> {
-  return validateWith(PARAM_READERS[op], raw);
+  return validateWith(opParamsReader(op), raw);
 }
 
 export function validateOpResult<K extends OpName>(

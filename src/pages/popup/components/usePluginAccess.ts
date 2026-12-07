@@ -3,15 +3,13 @@ import { useCallback, useEffect, useState } from 'react';
 import browser from 'webextension-polyfill';
 
 import { isFirefox } from '@/core/utils/browser';
-import {
-  partitionPluginOriginPatterns,
-  pluginToOriginPatternsForActiveUrl,
-} from '@/features/plugins/runtime/siteRegistration';
+import { partitionPluginOriginPatterns } from '@/features/plugins/runtime/siteRegistration';
 import type { PluginManifest } from '@/features/plugins/types';
 
 import {
   browserGrantsPluginSiteAccess,
   canGrantPluginSiteAccess,
+  pluginRequiredAccessOrigins,
   requestPluginContentScriptSync,
   setPluginEnabledWithSiteAccess,
 } from '../utils/pluginEnablement';
@@ -64,7 +62,7 @@ export function usePluginAccess(
     const enabledPlugins = manifests.filter((plugin) => enabledMap[plugin.id] === true);
     void Promise.all(
       enabledPlugins.map(async (plugin): Promise<string | null> => {
-        const origins = pluginToOriginPatternsForActiveUrl(plugin, activeUrl);
+        const origins = pluginRequiredAccessOrigins(plugin, activeUrl);
         if (!origins.length) return null;
         try {
           return (await browser.permissions.contains({ origins })) ? null : plugin.id;
@@ -91,7 +89,7 @@ export function usePluginAccess(
     void Promise.all(
       manifests.map(async (plugin): Promise<string | null> => {
         const { topFrameOrigins, embeddedFrameOrigins } = partitionPluginOriginPatterns(
-          pluginToOriginPatternsForActiveUrl(plugin, activeUrl),
+          pluginRequiredAccessOrigins(plugin, activeUrl),
         );
         if (!topFrameOrigins.length || !embeddedFrameOrigins.length) return null;
         try {
@@ -140,7 +138,7 @@ export function usePluginAccess(
     async (plugin: PluginManifest) => {
       setDeniedId(null);
       setUnsupportedId(null);
-      const origins = pluginToOriginPatternsForActiveUrl(plugin, activeUrl);
+      const origins = pluginRequiredAccessOrigins(plugin, activeUrl);
       if (!origins.length) {
         setMissingPermissionIds((previous) => {
           const next = new Set(previous);

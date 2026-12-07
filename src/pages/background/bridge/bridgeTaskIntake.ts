@@ -27,14 +27,10 @@ export async function resolveTaskSite(
     const tab = await store.getTab(task.params.tabId);
     return resolveBridgeSite(tab?.site);
   }
+  // Opening an unscoped conversation always opens the legacy site, regardless of existing tabs.
+  if (task.op === 'conversation.open') return DEFAULT_BRIDGE_SITE;
   const owned = await ownTab(store, task.jobId);
-  if (owned?.site) return owned.site;
-  const tabs = await store.listTabs();
-  const newest = tabs.reduce<(typeof tabs)[number] | null>(
-    (best, tab) => (best && best.openedAt > tab.openedAt ? best : tab),
-    null,
-  );
-  return resolveBridgeSite(newest?.site);
+  return resolveBridgeSite(owned?.site);
 }
 
 export interface TaskIntakeHandlers {

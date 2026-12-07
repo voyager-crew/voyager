@@ -106,16 +106,24 @@ export function evaluateBridgePolicy(input: PolicyEvaluationInput): PolicyEvalua
     };
   }
   const site = siteAdapterFromEntry(entry, input.extensionVersion);
-  if (!site) return { verdict: packagedFallback(input, deny('policy-denied', 'no valid site')) };
+  const rejectedRevision =
+    entry.rejectedBridgeRevision ??
+    (!site && entry.site?.bridge !== undefined ? (entry.site.catalogRevision ?? 0) : undefined);
+  if (!site && rejectedRevision === undefined) {
+    return { verdict: packagedFallback(input, deny('policy-denied', 'no valid site')) };
+  }
 
-  const revision = site.catalogRevision ?? 0;
+  const revision = rejectedRevision ?? site?.catalogRevision ?? 0;
   const fetchedAt = entry.fetchedAt;
   if (revision === 0 || revision < floor) {
     return {
-      verdict: packagedFallback(
-        input,
-        deny('policy-stale', 'catalog is older than this build', revision, fetchedAt),
-      ),
+      verdict:
+        rejectedRevision !== undefined
+          ? deny('policy-denied', 'published bridge policy has no valid site', revision, fetchedAt)
+          : packagedFallback(
+              input,
+              deny('policy-stale', 'catalog is older than this build', revision, fetchedAt),
+            ),
     };
   }
   if (highWater && revision < highWater.revision) {
@@ -123,17 +131,18 @@ export function evaluateBridgePolicy(input: PolicyEvaluationInput): PolicyEvalua
   }
 
   const revoked = entry.revoked?.includes(input.pluginId ?? BRIDGE_PLUGIN_ID) ?? false;
-  const published = revoked ? [] : (site.bridge?.allow ?? []);
+  const published = revoked || rejectedRevision !== undefined ? [] : (site?.bridge?.allow ?? []);
   const raised = !highWater || revision > highWater.revision;
-  const nextHighWater = raised ? { revision, allow: [...published] } : undefined;
-  const allow = raised ? published : published.filter((op) => highWater.allow.includes(op));
+  const allow = raised ? published : highWater.allow.filter((op) => published.includes(op));
+  const nextHighWater =
+    raised || allow.length < highWater.allow.length ? { revision, allow: [...allow] } : undefined;
 
   let verdict: PolicyVerdict;
   if (!input.neverExpires && (now - fetchedAt > POLICY_MAX_AGE_MS || fetchedAt > now + 60_000)) {
     verdict = deny('policy-stale', 'policy older than 24 hours', revision, fetchedAt);
   } else if (revoked) {
     verdict = deny('policy-denied', 'bridge plugin was revoked', revision, fetchedAt);
-  } else if (!site.bridge) {
+  } else if (rejectedRevision !== undefined || !site?.bridge) {
     verdict = deny('policy-denied', 'catalog has no valid bridge policy', revision, fetchedAt);
   } else if (allow.length === 0) {
     verdict = deny('policy-denied', 'policy allows nothing', revision, fetchedAt);
@@ -157,7 +166,8 @@ export function evaluateSiteBridgePolicy(
   neverExpires?: boolean,
   revisionFloor?: number,
 ): PolicyEvaluation {
-  const published = entry?.site?.bridge !== undefined;
+  const published =
+    entry?.site?.bridge !== undefined || entry?.rejectedBridgeRevision !== undefined;
   const revoked = entry?.revoked?.includes(meta.pluginId) ?? false;
   if (published || highWater || revoked) {
     return evaluateBridgePolicy({
@@ -237,8 +247,13 @@ export function createBridgePolicy(deps: BridgePolicyDeps): BridgePolicy {
   const now = deps.now ?? (() => Date.now());
   let highWaterWrite: Promise<unknown> = Promise.resolve();
   const acceptedHighWater = new Map<BridgeSite, PolicyHighWater>();
-  const higher = (a: PolicyHighWater | null, b: PolicyHighWater | null) =>
-    !a ? b : !b || a.revision >= b.revision ? a : b;
+  const higher = (a: PolicyHighWater | null, b: PolicyHighWater | null): PolicyHighWater | null => {
+    if (!a) return b;
+    if (!b || a.revision > b.revision) return a;
+    if (b.revision > a.revision) return b;
+    // Equal revision is monotonic: intersect, including after concurrent writes.
+    return { revision: a.revision, allow: a.allow.filter((op) => b.allow.includes(op)) };
+  };
 
   const readLocal = async (key: string): Promise<unknown> => (await deps.local.get(key))[key];
 
@@ -277,8 +292,13 @@ export function createBridgePolicy(deps: BridgePolicyDeps): BridgePolicy {
       if (accepted) acceptedHighWater.set(site, accepted);
       const write = async () => {
         const stored = parseHighWater(await readLocal(key));
-        if (stored && stored.revision >= next.revision) return;
-        await deps.local.set({ [key]: next });
+        const merged = higher(stored, next);
+        if (
+          !merged ||
+          (stored?.revision === merged.revision && stored.allow.length === merged.allow.length)
+        )
+          return;
+        await deps.local.set({ [key]: merged });
       };
       const run = highWaterWrite.then(write, write);
       highWaterWrite = run.catch(() => undefined);

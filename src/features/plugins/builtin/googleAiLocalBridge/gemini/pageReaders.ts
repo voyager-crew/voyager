@@ -4,7 +4,7 @@
  */
 import { findGeminiChatInput } from '@/core/gemini/composer/inputs';
 import { findGeminiSendButton } from '@/core/gemini/composer/send';
-import { getGeminiSelectorView } from '@/core/gemini/selectors';
+import { getBundledGeminiSelectorView, getGeminiSelectorView } from '@/core/gemini/selectors';
 import {
   GEMINI_EXCHANGE_OWNER,
   GEMINI_TURN_HOSTS,
@@ -366,36 +366,53 @@ export function findGeminiSidebarOpenToggle(): HTMLButtonElement | null {
   );
 }
 
-export function findGeminiOverlayMenuItems(
+export type GeminiOverlayMenuReader = (
   itemSelector: string,
-  controlledId?: string | null,
-): HTMLElement[] {
-  const view = getGeminiSelectorView();
+  trigger: HTMLElement | null,
+) => HTMLElement[];
+
+/**
+ * A picker operation captures the native menus already visible before its first click.
+ * Explicit aria-controls takes precedence; without it, only newly visible native
+ * menu roots can belong to the click. Remote Canvas selectors cannot establish ownership.
+ */
+export function createGeminiOverlayMenuReader(): GeminiOverlayMenuReader {
+  const bundle = getBundledGeminiSelectorView();
   const containerSelector = [
-    ...view.profiles['modelPicker.container'],
+    ...bundle.profiles['modelPicker.container'],
     'gem-popover-menu',
-    ...view.profiles['canvasEntry.menus'],
+    ...bundle.profiles['canvasEntry.menus'],
     '[role="menu"]',
   ].join(', ');
-  const containers = queryAll<HTMLElement>(document, containerSelector);
-  if (controlledId) {
-    const controlled = document.getElementById(controlledId);
-    if (controlled && !containers.includes(controlled)) {
-      containers.push(controlled);
-    }
-  }
-  const results: HTMLElement[] = [];
-  const seen = new Set<HTMLElement>();
-  for (const container of containers) {
-    if (!isVisuallyVisible(container) || isVoyagerUiElement(container)) continue;
-    for (const item of queryAll<HTMLElement>(container, itemSelector)) {
-      if (isVisuallyVisible(item) && !isVoyagerUiElement(item) && !seen.has(item)) {
-        seen.add(item);
-        results.push(item);
+  const visible = (element: HTMLElement) =>
+    isVisuallyVisible(element) && !isVoyagerUiElement(element);
+  const nativeMenus = () => queryAll<HTMLElement>(document, containerSelector).filter(visible);
+  const previouslyVisible = new Set(nativeMenus());
+  return (itemSelector, trigger) => {
+    if (
+      !trigger?.isConnected ||
+      (trigger.getAttribute('aria-expanded') === 'false' && trigger.hasAttribute('aria-controls'))
+    )
+      return [];
+    const controlledId = trigger.getAttribute('aria-controls');
+    const controlled = controlledId ? document.getElementById(controlledId) : null;
+    if (controlledId && (!controlled || !visible(controlled))) return [];
+    const containers = controlled
+      ? [controlled]
+      : nativeMenus().filter((menu) => !previouslyVisible.has(menu));
+    const results = new Set<HTMLElement>();
+    for (const container of containers) {
+      for (const item of queryAll<HTMLElement>(container, itemSelector)) {
+        if (!visible(item)) continue;
+        if (!controlled) {
+          const owner = item.closest<HTMLElement>(containerSelector);
+          if (!owner || previouslyVisible.has(owner) || !visible(owner)) continue;
+        }
+        results.add(item);
       }
     }
-  }
-  return results;
+    return [...results];
+  };
 }
 
 export function queryGeminiMediaImages(root: HTMLElement): HTMLImageElement[] {

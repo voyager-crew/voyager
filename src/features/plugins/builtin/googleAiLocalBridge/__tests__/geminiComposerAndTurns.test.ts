@@ -2,6 +2,8 @@
 // @vitest-environment-options { "url": "https://gemini.google.com/app" }
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { installGeminiSelectorPatch } from '@/pages/content/__tests__/geminiOnlineSelectorFixture';
+
 import { encodeBase64, sha256OfBytes } from '../shared/blobRelay';
 import { type GeminiHarness, createGeminiHarness, errorCode } from './geminiHarness';
 import { mountGeminiPage } from './geminiPageFixture';
@@ -274,6 +276,35 @@ describe('Gemini bridge ops: composer, turns, and files.download', () => {
         mime: 'image/png',
       },
     });
+  });
+
+  it('does not confirm a send from an unrelated remote sent-chip text match', async () => {
+    const page = mountGeminiPage({ route: '/app' });
+    const retire = await installGeminiSelectorPatch({ 'sentChips.lines': ['.foreign-chip'] });
+    try {
+      page.setSendHandler(() => {
+        page.editor.textContent = '';
+        page.editor.classList.add('ql-blank');
+        page.sendBtn.disabled = true;
+        history.pushState({}, '', '/app/conv-foreign');
+        const container = document.createElement('div');
+        container.className = 'conversation-container';
+        container.id = 'turn-foreign';
+        const uq = document.createElement('user-query');
+        uq.innerHTML =
+          '<p class="query-text-line">Actual unrelated prompt</p><span class="foreign-chip">Requested prompt</span>';
+        container.appendChild(uq);
+        page.historyEl.appendChild(container);
+      });
+      bridge = createGeminiHarness();
+      bridge.start('composer.send', { text: 'Requested prompt' });
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(bridge.outcome()).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(65_000);
+      expect(bridge.outcome()).toMatchObject({ ok: false });
+    } finally {
+      retire();
+    }
   });
 
   it('composer.send matches live user-query with visually-hidden "你说 " prefix and .query-text', async () => {

@@ -36,6 +36,8 @@ export interface HostCatalogFileValidation {
    * runtime; an invalid section is reported and ignored.
    */
   readonly site?: SiteAdapter;
+  /** A bridge policy was present, but the site/bridge section could not be trusted. */
+  readonly rejectedBridgeRevision?: number;
   /**
    * What the accepted `site` left out without failing (logged, never fatal):
    * selector keys this build does not know yet, and broken optional sections.
@@ -102,8 +104,18 @@ export function validateHostCatalogFile(
     }
   }
 
+  const rejectedBridgeRevision =
+    isRecord(raw.site) && raw.site.bridge !== undefined && !site?.bridge
+      ? typeof raw.site.catalogRevision === 'number' &&
+        Number.isSafeInteger(raw.site.catalogRevision) &&
+        raw.site.catalogRevision >= 0
+        ? raw.site.catalogRevision
+        : 0
+      : undefined;
+
   return {
     manifests,
+    ...(rejectedBridgeRevision !== undefined ? { rejectedBridgeRevision } : {}),
     ...(raw.revoked !== undefined ? { revoked: readCatalogRevocations(raw.revoked, issues) } : {}),
     issues,
     siteIssues,
