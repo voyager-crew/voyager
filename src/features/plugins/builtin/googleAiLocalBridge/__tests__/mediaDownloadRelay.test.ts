@@ -278,6 +278,50 @@ describe('Background media fetch & shared downloadUrlToBlob', () => {
       credentials: 'omit',
       redirect: 'manual',
     });
+
+    // (d) Chrome MV3 opaqueredirect falls back to redirect: 'follow' with credentials: 'omit' + post-check
+    const opaqueOkFetch = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      if (init?.redirect === 'manual') {
+        return { type: 'opaqueredirect', status: 0, headers: new Headers() } as unknown as Response;
+      }
+      const res = new Response(mp4Bytes, { status: 200, headers: { 'Content-Type': 'video/mp4' } });
+      Object.defineProperty(res, 'url', {
+        value: 'https://storage.googleapis.com/flow-assets/final.mp4',
+      });
+      return res;
+    });
+    const opaqueOkCase = await setupBackgroundRelay(opaqueOkFetch as unknown as typeof fetch);
+    const opaqueOkReply = await opaqueOkCase.relay.fetchAndUpload(opaqueOkCase.sender, {
+      taskId: 'T-media-1',
+      docNonce: 'doc-1',
+      url: 'https://flow.google.com/media/opaque',
+    });
+    expect(opaqueOkReply).toMatchObject({ ok: true, file: { name: 'final.mp4', sha256: sha } });
+    expect(opaqueOkFetch.mock.calls[1]?.[1]).toMatchObject({
+      credentials: 'omit',
+      redirect: 'follow',
+    });
+
+    const opaqueBlockedFetch = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      if (init?.redirect === 'manual') {
+        return { type: 'opaqueredirect', status: 0, headers: new Headers() } as unknown as Response;
+      }
+      const res = new Response(mp4Bytes, { status: 200, headers: { 'Content-Type': 'video/mp4' } });
+      Object.defineProperty(res, 'url', { value: 'https://127.0.0.1/secret.mp4' });
+      return res;
+    });
+    const opaqueBlockedCase = await setupBackgroundRelay(
+      opaqueBlockedFetch as unknown as typeof fetch,
+    );
+    const opaqueBlockedReply = await opaqueBlockedCase.relay.fetchAndUpload(
+      opaqueBlockedCase.sender,
+      {
+        taskId: 'T-media-1',
+        docNonce: 'doc-1',
+        url: 'https://flow.google.com/media/opaque-bad',
+      },
+    );
+    expect(!opaqueBlockedReply.ok && opaqueBlockedReply.error.code).toBe('unsupported-data');
   });
 
   it('downloadUrlToBlob handles blob: URLs in page context and https: URLs via gv.bridge.media.fetch', async () => {

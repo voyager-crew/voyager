@@ -244,6 +244,21 @@ async function fetchWithValidatedRedirects(
     } catch {
       return { kind: 'network-error' };
     }
+    if (response.type === 'opaqueredirect') {
+      let followed: Response;
+      try {
+        followed = await fetchImpl(currentUrl.href, { credentials: 'omit', redirect: 'follow' });
+      } catch {
+        return { kind: 'network-error' };
+      }
+      const resolvedUrl = followed.url
+        ? parseAllowedMediaFetchUrl(followed.url, senderPageUrl)
+        : currentUrl;
+      if (!resolvedUrl) {
+        return { kind: 'blocked', reason: 'The media redirect target host is not allowed.' };
+      }
+      return { kind: 'response', response: followed, finalUrl: resolvedUrl };
+    }
     if (!REDIRECT_STATUSES.has(response.status)) {
       return { kind: 'response', response, finalUrl: currentUrl };
     }
