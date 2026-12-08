@@ -204,8 +204,8 @@ const STUDIO_CARD_DOWNLOADS =
   'audio, video, a[download], button[aria-label*="Download" i], button[aria-label*="下载"]';
 const MORE_LABEL_RE = /更多|more_vert|\bmore\b/i;
 const DOWNLOAD_LABEL_RE = /下载|\bdownload\b|file_download/i;
-const MENU_PANELS = '[role="menu"], .mat-mdc-menu-panel';
-const MENU_ITEMS = '[role="menuitem"], .mat-mdc-menu-item';
+const MENU_PANELS = '[role="menu"]';
+const MENU_ITEMS = '[role="menuitem"]';
 
 function labelOf(el: Element): string {
   return `${el.getAttribute('aria-label') ?? ''} ${el.textContent ?? ''}`;
