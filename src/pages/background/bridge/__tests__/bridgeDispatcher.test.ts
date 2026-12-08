@@ -144,6 +144,14 @@ describe('bridge dispatcher', () => {
     expect(t.resultOf('T1')?.error?.code).toBe('unsupported-op');
   });
 
+  it('refuses a Google-only op on ChatGPT, whose page runtime does not run it', async () => {
+    const t = setup();
+    const dispatcher = t.make();
+    await t.bridgeTab();
+    await dispatcher.onTask(task('model.inspect', 'T1'));
+    expect(t.resultOf('T1')?.error?.code).toBe('unsupported-op');
+  });
+
   it('turns a malformed page result into unverified', async () => {
     const t = setup();
     const tabId = await t.bridgeTab();

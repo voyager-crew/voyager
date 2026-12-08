@@ -318,6 +318,49 @@ describe('bridgeOwner & dispatcher multi-site polling and dispatch', () => {
     }
   });
 
+  it('never offers ChatGPT the ops only Google AI page runtimes run', async () => {
+    const local = testArea({
+      [StorageKeys.PLUGINS_STATE]: Object.fromEntries(
+        BRIDGE_SITES.map((site) => [BRIDGE_SITE_TABLE[site].pluginId, { enabled: true }]),
+      ),
+    });
+    const policy = createBridgePolicy({
+      local,
+      extensionVersion: '2.1.0',
+      packaged: null,
+      loadEntry: async () => null,
+      loadSiteEntry: async () => null,
+      refreshCatalog: async () => {},
+      hasOrigin: async () => true,
+      loadOnlineUpdatesEnabled: async () => true,
+    });
+    const gate = await policy.status();
+    const allowAll = (site: BridgeSite) => ({
+      ...gate.sites[site],
+      hostPermission: true,
+      verdict: {
+        state: 'allowed' as const,
+        allow: ['model.inspect', 'tools.select', 'model.select'] as OpName[],
+        revision: 1,
+      },
+    });
+    const snapshot = buildPollCapabilities(
+      {
+        ...gate,
+        sites: Object.fromEntries(BRIDGE_SITES.map((site) => [site, allowAll(site)])) as never,
+      },
+      new Set<OpName>(['model.inspect', 'tools.select', 'model.select']),
+      new Set(),
+    );
+    expect(snapshot.sites.chatgpt.ops.map((op) => op.name)).toEqual(['model.select']);
+    expect(snapshot.ops.map((op) => op.name)).toEqual(['model.select']);
+    expect(snapshot.sites.gemini.ops.map((op) => op.name)).toEqual([
+      'model.inspect',
+      'tools.select',
+      'model.select',
+    ]);
+  });
+
   it('calls policy.refreshIfOld with resolved site when dispatching a new job task', async () => {
     const d = setupDispatcher();
     const dispatcher = d.make();

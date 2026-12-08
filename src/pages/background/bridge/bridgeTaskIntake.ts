@@ -11,7 +11,7 @@ import type { PairedConnection } from './bridgeClient';
 import { DEFAULT_BRIDGE_SITE, bridgeSiteForHost, resolveBridgeSite } from './bridgeSites';
 import type { BridgeTaskRecord, BridgeTaskStore } from './bridgeTaskStore';
 import { fail } from './dispatchOutcome';
-import type { DispatchContext } from './dispatcherConfig';
+import { type DispatchContext, siteSupportsOp } from './dispatcherConfig';
 import { ownTab } from './jobTabs';
 import type { TaskSettlement } from './taskSettlement';
 
@@ -86,14 +86,18 @@ export function createTaskIntake(
       );
     }
     if (maxTasks > 1) await store.markParallel(task.jobId);
-    if (!config.supportedOps.has(task.op) || !supportsOpVersion(task.op, task.opVersion)) {
+    const site = await resolveTaskSite(store, task);
+    if (
+      !config.supportedOps.has(task.op) ||
+      !siteSupportsOp(site, task.op) ||
+      !supportsOpVersion(task.op, task.opVersion)
+    ) {
       return refuse(
         task.taskId,
         fail('unsupported-op', `${task.op} v${task.opVersion} is not supported.`),
         serverId,
       );
     }
-    const site = await resolveTaskSite(store, task);
     const startedAt = now();
     const record: BridgeTaskRecord = {
       taskId: task.taskId,

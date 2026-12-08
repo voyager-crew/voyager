@@ -16,6 +16,7 @@ import type { BridgeGateStatus } from './bridgePolicy';
 import { policyLabel } from './bridgePollReplies';
 import type { BridgeStatusData } from './bridgeRuntimeMessages';
 import { DEFAULT_BRIDGE_SITE } from './bridgeSites';
+import { siteSupportsOp } from './dispatcherConfig';
 
 export interface PollCapabilitiesSnapshot {
   readonly ops: readonly OpCapability[];
@@ -35,6 +36,7 @@ export function buildPollCapabilities(
     const allowed = siteGate.verdict.state === 'allowed' ? siteGate.verdict.allow : [];
     const ops: OpCapability[] = siteGate.enabled
       ? [...supportedOps]
+          .filter((op) => siteSupportsOp(site, op))
           .filter((op) => isPolicyExemptOp(op) || (siteGate.hostPermission && allowed.includes(op)))
           .filter((op) => !unknownToServer.has(op))
           .map((name) => ({ name, v: OP_VERSIONS[name] }))

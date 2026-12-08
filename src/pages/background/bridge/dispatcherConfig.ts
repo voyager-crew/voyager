@@ -4,6 +4,7 @@ import { MAX_PARALLEL_JOBS } from '@/features/bridge/parallelJobs';
  * answers. `bridgeDispatcher.ts` re-exports all of it for its callers.
  */
 import type {
+  BridgeSite,
   ErrorCode,
   InflightState,
   OpName,
@@ -12,6 +13,7 @@ import type {
 
 import type { BridgeClient, PairedConnection } from './bridgeClient';
 import type { BridgePolicy } from './bridgePolicy';
+import { DEFAULT_BRIDGE_SITE } from './bridgeSites';
 import type { BridgeTabs } from './bridgeTabs';
 import type { BridgeTaskRecord, BridgeTaskStore } from './bridgeTaskStore';
 import type { CatalogRefreshRunner } from './catalogRefreshOp';
@@ -46,6 +48,19 @@ export const SUPPORTED_BRIDGE_OPS: ReadonlySet<OpName> = new Set<OpName>([
   'project.remove',
   'catalog.refresh',
 ]);
+
+/**
+ * Ops only the Google AI page runtimes implement. ChatGPT's runtime answers
+ * them `unsupported-op` from the tab, so neither its capability list nor its
+ * intake offers them: a ChatGPT-only CLI sees the same ops as before.
+ */
+const GOOGLE_ONLY_OPS: ReadonlySet<OpName> = new Set<OpName>(['model.inspect', 'tools.select']);
+
+/** Whether `site`'s page runtime runs `op`. The legacy default site is ChatGPT. */
+export function siteSupportsOp(site: BridgeSite, op: OpName): boolean {
+  if (!SUPPORTED_BRIDGE_OPS.has(op)) return false;
+  return site !== DEFAULT_BRIDGE_SITE || !GOOGLE_ONLY_OPS.has(op);
+}
 
 export interface DispatcherConfig {
   /** Open bridge tabs in the foreground; off: every op runs in a background tab. */
