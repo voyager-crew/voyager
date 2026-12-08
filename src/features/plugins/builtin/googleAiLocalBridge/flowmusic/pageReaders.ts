@@ -244,31 +244,39 @@ export function readFlowMusicTrackCards(root: ParentNode = document): FlowMusicT
 export interface FlowMusicSongLink {
   readonly songId: string;
   readonly title: string;
-  readonly audioUrl: string;
+  /** The track's audio address the page itself loaded, or null when it has not loaded it. */
+  readonly audioUrl: string | null;
   readonly element: HTMLAnchorElement;
 }
 
-const SONG_HREF_RE =
-  /^\/song\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i;
-const AUDIO_RESOURCE_EXT_RE = /\.(?:m4a|mp3|wav|ogg|aac)(?:[?#]|$)/i;
-const FLOWMUSIC_CLIP_BASE = 'https://storage.googleapis.com/producer-app-public/clips';
+const SONG_ID_SOURCE = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const SONG_HREF_RE = new RegExp(`^/song/(${SONG_ID_SOURCE})(?:[/?#]|$)`, 'i');
+export const FLOW_MUSIC_SONG_REF_RE = new RegExp(`^fm:song:(${SONG_ID_SOURCE})$`, 'i');
+const AUDIO_FILE_RE = /^(.+)\.(?:m4a|mp3|wav|ogg|aac)$/i;
 
-function resolveFlowMusicSongAudioUrl(songId: string): string {
+/**
+ * The audio address the page loaded for `songId`: an HTTPS resource whose file
+ * name is the song's id. Never an address built from the id, which the page did
+ * not supply.
+ */
+function observedSongAudioUrl(songId: string): string | null {
   const entries =
     typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function'
       ? performance.getEntriesByType('resource')
       : [];
+  const wanted = songId.toLowerCase();
   for (const entry of entries) {
-    const url = entry.name;
-    if (
-      url.startsWith('https://') &&
-      url.toLowerCase().includes(songId.toLowerCase()) &&
-      AUDIO_RESOURCE_EXT_RE.test(url)
-    ) {
-      return url;
+    let url: URL;
+    try {
+      url = new URL(entry.name);
+    } catch {
+      continue;
     }
+    if (url.protocol !== 'https:') continue;
+    const file = url.pathname.split('/').pop() ?? '';
+    if (AUDIO_FILE_RE.exec(file)?.[1]?.toLowerCase() === wanted) return url.href;
   }
-  return `${FLOWMUSIC_CLIP_BASE}/${songId}.m4a`;
+  return null;
 }
 
 /**
@@ -298,12 +306,7 @@ export function readFlowMusicSongLinks(scope: ParentNode = document): FlowMusicS
       normalizeForCompare(anchor.textContent ?? '') ||
       normalizeForCompare(anchor.getAttribute('aria-label') ?? '') ||
       `Track ${results.length + 1}`;
-    results.push({
-      songId,
-      title,
-      audioUrl: resolveFlowMusicSongAudioUrl(songId),
-      element: anchor,
-    });
+    results.push({ songId, title, audioUrl: observedSongAudioUrl(songId), element: anchor });
   }
 
   return results;

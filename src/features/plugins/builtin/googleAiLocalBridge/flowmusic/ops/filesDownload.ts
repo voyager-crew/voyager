@@ -9,6 +9,7 @@ import { downloadUrlToBlob } from '../../shared/blobRelay';
 import { isRendered, pageCandidateHref, queryAll } from '../../shared/domUtils';
 import type { SiteOpContext } from '../../shared/runtime';
 import {
+  FLOW_MUSIC_SONG_REF_RE,
   flowMusicRouteMatches,
   readAudioElements,
   readAudioSrc,
@@ -26,11 +27,12 @@ function resolveAudioCandidate(params: FilesDownloadParams): {
     const pageHref = audio ? readAudioSrc(audio) : null;
     return { href: pageCandidateHref(candidate.href, pageHref), element: audio };
   }
-  const songMatch = /^fm:song:(\d+)$/.exec(candidate.controlRef);
+  const songMatch = FLOW_MUSIC_SONG_REF_RE.exec(candidate.controlRef);
   if (songMatch) {
-    const song = readFlowMusicSongLinks()[Number(songMatch[1])] ?? null;
-    const pageHref = song?.audioUrl ?? null;
-    return { href: pageCandidateHref(candidate.href, pageHref), element: song?.element ?? null };
+    const songId = songMatch[1].toLowerCase();
+    const song = readFlowMusicSongLinks().find((link) => link.songId.toLowerCase() === songId);
+    // Only the address the page loaded for this song, never the caller's.
+    return { href: song?.audioUrl ?? null, element: null };
   }
   const btnMatch = /^fm:btn:(\d+)$/.exec(candidate.controlRef);
   if (btnMatch) {
@@ -61,6 +63,13 @@ export async function runFlowMusicFilesDownload(
   }
 
   const { href, element } = resolveAudioCandidate(params);
+  if (!href && FLOW_MUSIC_SONG_REF_RE.test(params.candidate.controlRef)) {
+    return ctx.fail(
+      'unsupported-data',
+      'Flow Music has not loaded this track yet. Play it once on the page, then try again.',
+      { controlRef: params.candidate.controlRef },
+    );
+  }
   if (!href) {
     return ctx.fail('unsupported-data', 'The Flow Music candidate has no resolvable audio URL.', {
       controlRef: params.candidate.controlRef,

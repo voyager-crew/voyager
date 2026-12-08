@@ -143,16 +143,16 @@ function discoverAudioCandidates(
     });
   }
 
-  let songIdx = 0;
+  // A song is listed only once the page has loaded its audio; its id is the
+  // handle, so two turns' songs never share one.
   for (const song of readFlowMusicSongLinks(scope)) {
-    const controlRef = `fm:song:${songIdx++}`;
-    if (seenHrefs.has(song.audioUrl)) continue;
+    if (!song.audioUrl || seenHrefs.has(song.audioUrl)) continue;
     seenHrefs.add(song.audioUrl);
     candidates.push({
       kind: 'media',
       label: song.title.slice(0, 200),
       href: song.audioUrl,
-      controlRef,
+      controlRef: `fm:song:${song.songId.toLowerCase()}`,
     });
   }
 

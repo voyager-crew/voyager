@@ -155,68 +155,112 @@ describe('Flow Music live track card detection', () => {
     });
   });
 
-  it('turns.read discovers /song/<uuid> audio candidates and files.download ignores forged caller href', async () => {
-    const songId = '2b6669f2-7a3c-4fd7-9b6d-997e74613445';
-    const expectedUrl = `https://storage.googleapis.com/producer-app-public/clips/${songId}.m4a`;
-    document.body.innerHTML = `
-      <header><span class="user-pill">Ultra</span></header>
-      <main class="chat-stream">
-        <div class="group rounded-lg p-3">
-          <button type="button" aria-label="Play Quiet Hours Loop">Play</button>
-          <a href="/song/${songId}">Quiet Hours Loop</a>
-        </div>
-      </main>
-    `;
-    history.replaceState(null, '', '/session/sess-song-links');
+  describe('song links', () => {
+    const firstId = '2b6669f2-7a3c-4fd7-9b6d-997e74613445';
+    const secondId = '7d1c0e55-0b4f-4c1e-a2f4-3c9b8e1d2a60';
+    const loadedUrl = (id: string) =>
+      `https://storage.googleapis.com/producer-app-public/clips/${id}.m4a`;
+    let resources: string[];
 
-    const mediaFetchUrls: string[] = [];
-    bridge = createSiteHarness(FLOWMUSIC_BRIDGE_CONFIG, (msg) => {
-      if (msg.type === 'gv.bridge.media.fetch' && typeof msg.url === 'string') {
-        mediaFetchUrls.push(msg.url);
+    function mountSongs(path: string) {
+      document.body.innerHTML = `
+        <header><span class="user-pill">Ultra</span></header>
+        <main class="chat-stream">
+          <div class="group rounded-lg p-3">
+            <button type="button" aria-label="Play Quiet Hours Loop">Play</button>
+            <a href="/song/${firstId}">Quiet Hours Loop</a>
+          </div>
+          <div class="group rounded-lg p-3">
+            <button type="button" aria-label="Play Night Bus">Play</button>
+            <a href="/song/${secondId}">Night Bus</a>
+          </div>
+        </main>
+      `;
+      history.replaceState(null, '', path);
+    }
+
+    function startHarness(fetched: string[]) {
+      bridge = createSiteHarness(FLOWMUSIC_BRIDGE_CONFIG, (msg) => {
+        if (msg.type !== 'gv.bridge.media.fetch' || typeof msg.url !== 'string') return undefined;
+        fetched.push(msg.url);
         return {
           ok: true,
           file: {
             blobId: 'blob-fm-song',
-            name: `${songId}.m4a`,
+            name: 'track.m4a',
             size: 128,
             sha256: 'a'.repeat(64),
             mime: 'audio/mp4',
           },
         };
-      }
-      return undefined;
-    });
-    bridge.start('turns.read', {
-      conversationId: 'sess-song-links',
-      latest: true,
-    });
-    await untilSettled(() => Boolean(bridge.outcome()));
-    expect(bridge.outcome()).toMatchObject({
-      ok: true,
-      data: {
-        files: [
-          {
-            kind: 'media',
-            label: 'Quiet Hours Loop',
-            href: expectedUrl,
-            controlRef: 'fm:song:0',
-          },
-        ],
-      },
+      });
+    }
+
+    beforeEach(() => {
+      resources = [];
+      vi.spyOn(performance, 'getEntriesByType').mockImplementation(() =>
+        resources.map((name) => ({ name }) as PerformanceEntry),
+      );
     });
 
-    bridge.start('files.download', {
-      conversationId: 'sess-song-links',
-      assistantTurnKey: 'fm-tracks-0-1',
-      candidate: {
-        kind: 'media',
-        label: 'Quiet Hours Loop',
-        controlRef: 'fm:song:0',
-        href: 'https://drive.usercontent.google.com/forged-private-file',
-      },
+    it('lists only songs whose audio the page loaded, each under its own id', async () => {
+      mountSongs('/session/sess-song-links');
+      resources = [loadedUrl(secondId), 'https://example.com/unrelated.m4a'];
+      startHarness([]);
+      bridge.start('turns.read', { conversationId: 'sess-song-links', latest: true });
+      await untilSettled(() => Boolean(bridge.outcome()));
+      const outcome = bridge.outcome() as { ok: true; data: { files: unknown[] } };
+      expect(outcome.ok).toBe(true);
+      expect(outcome.data.files).toEqual([
+        {
+          kind: 'media',
+          label: 'Night Bus',
+          href: loadedUrl(secondId),
+          controlRef: `fm:song:${secondId}`,
+        },
+      ]);
     });
-    await untilSettled(() => Boolean(bridge.outcome()));
-    expect(bridge.outcome()).toMatchObject({ ok: true, data: { blobId: 'blob-fm-song' } });
-    expect(mediaFetchUrls).toEqual([expectedUrl]);
+
+    it("downloads the song its id names, from the address the page loaded, never the caller's", async () => {
+      mountSongs('/session/sess-song-links');
+      resources = [loadedUrl(firstId), loadedUrl(secondId)];
+      const fetched: string[] = [];
+      startHarness(fetched);
+      bridge.start('files.download', {
+        conversationId: 'sess-song-links',
+        assistantTurnKey: 'fm-tracks-1-1',
+        candidate: {
+          kind: 'media',
+          label: 'Night Bus',
+          controlRef: `fm:song:${secondId}`,
+          href: 'https://drive.usercontent.google.com/forged-private-file',
+        },
+      });
+      await untilSettled(() => Boolean(bridge.outcome()));
+      expect(bridge.outcome()).toMatchObject({ ok: true, data: { blobId: 'blob-fm-song' } });
+      expect(fetched).toEqual([loadedUrl(secondId)]);
+    });
+
+    it('refuses a song the page has not loaded instead of building its address', async () => {
+      mountSongs('/session/sess-song-links');
+      const fetched: string[] = [];
+      startHarness(fetched);
+      bridge.start('files.download', {
+        conversationId: 'sess-song-links',
+        assistantTurnKey: 'fm-tracks-0-1',
+        candidate: {
+          kind: 'media',
+          label: 'Quiet Hours Loop',
+          controlRef: `fm:song:${firstId}`,
+          href: loadedUrl(firstId),
+        },
+      });
+      await untilSettled(() => Boolean(bridge.outcome()));
+      expect(bridge.outcome()).toMatchObject({
+        ok: false,
+        error: { code: 'unsupported-data', message: expect.stringContaining('Play it once') },
+      });
+      expect(fetched).toEqual([]);
+    });
   });
 });
