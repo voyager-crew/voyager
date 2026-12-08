@@ -8,9 +8,7 @@ import {
   isFirefox,
   supportsDynamicContentScriptRegistration,
 } from '@/core/utils/browser';
-import { GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS } from '@/features/bridge/mediaOrigins';
 import { CHATGPT_RESPONSE_NOTIFICATION_PLUGIN_ID } from '@/features/plugins/builtin/chatgptResponseNotification/manifest';
-import { GOOGLE_AI_LOCAL_BRIDGE_MANIFESTS } from '@/features/plugins/builtin/googleAiLocalBridge/manifests';
 import { isLocalPluginId } from '@/features/plugins/local/localPluginId';
 import { enableLocalPluginIfUnchanged } from '@/features/plugins/local/localPluginStore';
 import { PLUGIN_CONTENT_SCRIPT_SYNC_MESSAGE } from '@/features/plugins/runtime/messages';
@@ -83,14 +81,6 @@ export function canGrantPluginSiteAccess(): boolean {
   return !!browser.permissions?.request && browserGrantsPluginSiteAccess();
 }
 
-/** Fetch-only CDN permissions must not become dynamic content-script injection origins. */
-export function pluginRequiredAccessOrigins(plugin: PluginManifest, activeUrl?: string): string[] {
-  const pageOrigins = pluginToOriginPatternsForActiveUrl(plugin, activeUrl);
-  return GOOGLE_AI_LOCAL_BRIDGE_MANIFESTS.some((manifest) => manifest.id === plugin.id)
-    ? [...new Set([...pageOrigins, ...GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS])]
-    : pageOrigins;
-}
-
 /**
  * Whether the plugin already holds the optional host access it needs on the
  * active site. An enabled plugin can still lack it: Chrome closes the popup
@@ -101,7 +91,7 @@ export async function hasPluginSiteAccess(
   plugin: PluginManifest,
   activeUrl: string | undefined,
 ): Promise<boolean> {
-  const origins = pluginRequiredAccessOrigins(plugin, activeUrl);
+  const origins = pluginToOriginPatternsForActiveUrl(plugin, activeUrl);
   if (!origins.length || !browser.permissions?.contains) return true;
   try {
     return await browser.permissions.contains({ origins });
@@ -259,7 +249,7 @@ export async function setPluginEnabledWithSiteAccess(
   // popup writes in one place only (useCustomWebsites, through usePromptSwitch).
   if (promptCoverageBindingFor(plugin.id)) return 'write_failed';
   if (next) {
-    const origins = pluginRequiredAccessOrigins(plugin, activeUrl);
+    const origins = pluginToOriginPatternsForActiveUrl(plugin, activeUrl);
     const permissions = pluginApiPermissions(plugin);
     const access = permissions.length > 0 ? { origins, permissions } : { origins };
     if (origins.length > 0 || permissions.length > 0) {

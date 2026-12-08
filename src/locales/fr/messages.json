@@ -4329,6 +4329,14 @@
     "message": "Autoriser l’accès",
     "description": "Button that asks again for 127.0.0.1 access"
   },
+  "bridgeAllowMediaDownloads": {
+    "message": "Autoriser le téléchargement des vidéos et de l’audio",
+    "description": "Button on the Local Bridge card that asks for the optional hosts Google AI sites serve generated video and audio from"
+  },
+  "bridgeMediaAccessHint": {
+    "message": "Les vidéos et l’audio créés sur les sites Google AI se téléchargent par le pont local une fois l’accès autorisé.",
+    "description": "Line above the button that allows the Local Bridge to download generated video and audio"
+  },
   "bridgePolicyDenied": {
     "message": "Voyager a désactivé le pont pour le moment. Réessayez après la prochaine mise à jour.",
     "description": "Shown when Voyager's remote rules switched the bridge off"

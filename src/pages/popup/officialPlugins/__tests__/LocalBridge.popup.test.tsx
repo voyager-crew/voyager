@@ -103,13 +103,11 @@ describe('Local Bridge popup integration', () => {
     expect(container.querySelector('[data-testid="chatgpt-bridge-card"]')).toBeNull();
     expect(container.querySelector('[data-testid="google-ai-bridge-card"]')).toBeNull();
 
-    // Toggling on requests fetch-only CDN access, writes PLUGINS_STATE and reveals ChatGptBridgeCard.
+    // Toggling on asks for nothing (Gemini is always granted), writes PLUGINS_STATE and reveals ChatGptBridgeCard.
     await act(async () => toggle(GEMINI_LOCAL_BRIDGE_PLUGIN_ID).click());
     expect(toggle(GEMINI_LOCAL_BRIDGE_PLUGIN_ID).checked).toBe(true);
     expect(extensionApi.storage.sync.set).not.toHaveBeenCalled();
-    expect(extensionApi.permissions.request).toHaveBeenCalledWith({
-      origins: [...GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS],
-    });
+    expect(extensionApi.permissions.request).not.toHaveBeenCalled();
     expect(
       (local[StorageKeys.PLUGINS_STATE] as Record<string, { enabled?: boolean }>)?.[
         GEMINI_LOCAL_BRIDGE_PLUGIN_ID
@@ -127,6 +125,40 @@ describe('Local Bridge popup integration', () => {
       expect(row(GEMINI_LOCAL_BRIDGE_PLUGIN_ID)).not.toBeNull();
       expect(container.querySelector('[data-testid="chatgpt-bridge-card"]')).toBeNull();
     }
+  });
+
+  it('offers video and audio downloads on the bridge card, and a refusal leaves the bridge on', async () => {
+    local[StorageKeys.PLUGINS_STATE] = { [GEMINI_LOCAL_BRIDGE_PLUGIN_ID]: { enabled: true } };
+    extensionApi.permissions.request.mockResolvedValue(false);
+    await mount();
+    await act(async () => {
+      for (let i = 0; i < 6; i += 1) await Promise.resolve();
+    });
+
+    const offer = container.querySelector<HTMLElement>('[data-testid="bridge-media-access"]');
+    expect(offer).not.toBeNull();
+    expect(extensionApi.permissions.request).not.toHaveBeenCalled();
+
+    await act(async () => offer!.querySelector('button')!.click());
+    expect(extensionApi.permissions.request).toHaveBeenCalledWith({
+      origins: [...GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS],
+    });
+    expect(
+      (local[StorageKeys.PLUGINS_STATE] as Record<string, { enabled?: boolean }>)?.[
+        GEMINI_LOCAL_BRIDGE_PLUGIN_ID
+      ]?.enabled,
+    ).toBe(true);
+    expect(container.querySelector('[data-testid="chatgpt-bridge-card"]')).not.toBeNull();
+
+    // Once granted, the offer goes away.
+    extensionApi.permissions.contains.mockResolvedValue(true);
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await mount();
+    await act(async () => {
+      for (let i = 0; i < 6; i += 1) await Promise.resolve();
+    });
+    expect(container.querySelector('[data-testid="bridge-media-access"]')).toBeNull();
   });
 
   it('keeps Gemini · Local Bridge and ChatGptBridgeCard off AI Studio', async () => {
@@ -174,9 +206,7 @@ describe('Local Bridge popup integration', () => {
         switchInput!.click();
         for (let i = 0; i < 6; i += 1) await Promise.resolve();
       });
-      expect(extensionApi.permissions.request).toHaveBeenCalledWith({
-        origins: [origin, ...GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS],
-      });
+      expect(extensionApi.permissions.request).toHaveBeenCalledWith({ origins: [origin] });
       expect(
         (local[StorageKeys.PLUGINS_STATE] as Record<string, { enabled?: boolean }>)?.[pluginId]
           ?.enabled,

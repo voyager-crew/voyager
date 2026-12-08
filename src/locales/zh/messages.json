@@ -4329,6 +4329,14 @@
     "message": "允许访问",
     "description": "Button that asks again for 127.0.0.1 access"
   },
+  "bridgeAllowMediaDownloads": {
+    "message": "允许下载视频和音频",
+    "description": "Button on the Local Bridge card that asks for the optional hosts Google AI sites serve generated video and audio from"
+  },
+  "bridgeMediaAccessHint": {
+    "message": "Google AI 网站生成的视频和音频，允许后才能通过本地桥接下载。",
+    "description": "Line above the button that allows the Local Bridge to download generated video and audio"
+  },
   "bridgePolicyDenied": {
     "message": "Voyager 暂时关闭了桥接。请在下次更新后再试。",
     "description": "Shown when Voyager's remote rules switched the bridge off"

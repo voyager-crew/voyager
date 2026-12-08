@@ -4329,6 +4329,14 @@
     "message": "السماح بالوصول",
     "description": "Button that asks again for 127.0.0.1 access"
   },
+  "bridgeAllowMediaDownloads": {
+    "message": "السماح بتنزيل الفيديو والصوت",
+    "description": "Button on the Local Bridge card that asks for the optional hosts Google AI sites serve generated video and audio from"
+  },
+  "bridgeMediaAccessHint": {
+    "message": "يمكن تنزيل الفيديو والصوت اللذين تنشئهما مواقع Google AI عبر الجسر المحلي بعد السماح بذلك.",
+    "description": "Line above the button that allows the Local Bridge to download generated video and audio"
+  },
   "bridgePolicyDenied": {
     "message": "أوقف Voyager الجسر مؤقتًا. تحقّق مجددًا بعد التحديث القادم.",
     "description": "Shown when Voyager's remote rules switched the bridge off"

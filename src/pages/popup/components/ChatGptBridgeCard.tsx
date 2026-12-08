@@ -22,6 +22,7 @@ import {
   unpairBridge,
   useBridgePluginEnabled,
   useBridgeStatus,
+  useGoogleBridgeMediaAccess,
 } from '../hooks/useBridgeStatus';
 import { NumberSetting } from './NumberSetting';
 
@@ -103,6 +104,7 @@ export function ChatGptBridgeCard({ t, order = -2 }: ChatGptBridgeCardProps) {
   const enabled = useBridgePluginEnabled();
   const unsupported = unsupportedReason();
   const { status, refresh } = useBridgeStatus(enabled && unsupported === null);
+  const media = useGoogleBridgeMediaAccess();
   const [code, setCode] = useState('');
   const [port, setPort] = useState(String(DEFAULT_PORT));
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -278,6 +280,16 @@ export function ChatGptBridgeCard({ t, order = -2 }: ChatGptBridgeCardProps) {
               </div>
             )}
           </form>
+        )}
+        {!unsupported && media.missing && (
+          <div className="mt-2 space-y-1.5" data-testid="bridge-media-access">
+            <p className="text-muted-foreground text-[11px] leading-snug">
+              {t('bridgeMediaAccessHint')}
+            </p>
+            <Button type="button" size="sm" variant="outline" onClick={() => void media.request()}>
+              {t('bridgeAllowMediaDownloads')}
+            </Button>
+          </div>
         )}
         {shownNote && (
           <p role="status" className="text-destructive mt-2 text-[11px] leading-snug">

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import browser from 'webextension-polyfill';
 
+import { GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS } from '@/features/bridge/mediaOrigins';
 import { clampParallelJobs } from '@/features/bridge/parallelJobs';
 import {
   BRIDGE_SITES,
@@ -258,6 +259,76 @@ export function useLocalBridgeControl(pluginState: PluginStateMap) {
     });
   }, []);
   return useMemo(() => ({ enabled, setEnabled }), [enabled, setEnabled]);
+}
+
+const GOOGLE_BRIDGE_PLUGIN_IDS: readonly string[] = [
+  GEMINI_LOCAL_BRIDGE_PLUGIN_ID,
+  FLOW_LOCAL_BRIDGE_PLUGIN_ID,
+  FLOWMUSIC_LOCAL_BRIDGE_PLUGIN_ID,
+  NOTEBOOKLM_LOCAL_BRIDGE_PLUGIN_ID,
+];
+
+const MEDIA_ACCESS = { origins: [...GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS] };
+
+/**
+ * The optional hosts Google AI sites serve generated video and audio from.
+ * Turning a bridge on never asks for them; the Local Bridge card offers them
+ * while a Google AI bridge is on and they are missing. `request` must be the
+ * click's first await, as Firefox requires.
+ */
+export function useGoogleBridgeMediaAccess(): {
+  readonly missing: boolean;
+  readonly request: () => Promise<boolean>;
+} {
+  const [googleOn, setGoogleOn] = useState(false);
+  const [granted, setGranted] = useState<boolean | null>(null);
+  useEffect(() => {
+    let active = true;
+    const anyOn = (state: Record<string, { enabled?: boolean }>) =>
+      GOOGLE_BRIDGE_PLUGIN_IDS.some((id) => isPluginEnabled(state, id));
+    void loadPluginState().then((state) => {
+      if (active) setGoogleOn(anyOn(state));
+    });
+    const unsubscribe = subscribePluginState((state) => setGoogleOn(anyOn(state)));
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+  useEffect(() => {
+    const permissions = browser.permissions;
+    if (!googleOn || !permissions?.contains) return;
+    let active = true;
+    const check = (): void => {
+      void permissions.contains(MEDIA_ACCESS).then(
+        (held) => {
+          if (active) setGranted(held);
+        },
+        // An unknown answer hides the offer rather than nagging.
+        () => {
+          if (active) setGranted(true);
+        },
+      );
+    };
+    check();
+    permissions.onAdded?.addListener(check);
+    permissions.onRemoved?.addListener(check);
+    return () => {
+      active = false;
+      permissions.onAdded?.removeListener(check);
+      permissions.onRemoved?.removeListener(check);
+    };
+  }, [googleOn]);
+  const request = useCallback(async (): Promise<boolean> => {
+    try {
+      const held = await browser.permissions.request(MEDIA_ACCESS);
+      setGranted(held);
+      return held;
+    } catch {
+      return false;
+    }
+  }, []);
+  return { missing: googleOn && granted === false, request };
 }
 
 /** Whether ANY of the 5 bridge builtins is on, following later toggles in plugin state. */

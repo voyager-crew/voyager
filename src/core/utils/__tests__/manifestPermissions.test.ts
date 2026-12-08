@@ -84,6 +84,15 @@ describe('manifest permissions', () => {
       );
     }
   });
+  it('never makes a media relay host required, so an update asks no one for new access', () => {
+    for (const manifest of [manifestChrome, manifestDev, firefoxManifest, safariManifest]) {
+      for (const origin of GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS) {
+        expect((manifest as { host_permissions?: string[] }).host_permissions ?? []).not.toContain(
+          origin,
+        );
+      }
+    }
+  });
   it('keeps all-site access optional', () => {
     expect(manifestChrome.host_permissions).not.toContain('<all_urls>');
     // Deliberate addition: the local bridge reaches `voyager serve` on 127.0.0.1,
@@ -99,6 +108,8 @@ describe('manifest permissions', () => {
       'https://*.scf.usercontent.goog/*',
       'https://*.googlevideo.com/*',
       'https://*.gvt1.com/*',
+      'https://*.usercontent.google.com/*',
+      'https://flow-content.google/*',
       'http://127.0.0.1/*',
       '<all_urls>',
     ]);

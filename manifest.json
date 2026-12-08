@@ -38,8 +38,6 @@
     "https://*.googleapis.com/*",
     "https://accounts.google.com/*",
     "https://*.googleusercontent.com/*",
-    "https://*.usercontent.google.com/*",
-    "https://flow-content.google/*",
     "https://lh3.google.com/*",
     "https://*.ggpht.com/*"
   ],
@@ -53,6 +51,8 @@
     "https://*.scf.usercontent.goog/*",
     "https://*.googlevideo.com/*",
     "https://*.gvt1.com/*",
+    "https://*.usercontent.google.com/*",
+    "https://flow-content.google/*",
     "http://127.0.0.1/*",
     "<all_urls>"
   ],
