@@ -176,6 +176,9 @@ export async function openGeminiPage(
     formFactor: async () => 'desktop',
     isTopFrame: true,
   });
+  // The export button mounts after a lazily imported entrypoint. Importing it first keeps
+  // that real module load off the fake clock, which a busy machine can otherwise outrun.
+  await import('@/pages/content/export/sites/resolveExportEntrypoint');
   await host.start();
   await until(() => !!document.querySelector('.gv-persistent-export-btn'));
   return {

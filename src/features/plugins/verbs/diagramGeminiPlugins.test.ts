@@ -110,14 +110,19 @@ const KINDS: readonly Kind[] = [
   },
 ];
 
+/** Gemini's code element until December 2026, and from then, when it lost its test id. */
+const TEST_ID_CODE = '<code data-test-id="code-content"></code>';
+const CONTAINER_CODE = '<code class="code-container formatted"></code>';
+const BARE_CODE = '<code></code>';
+
 /** Gemini's reply with one code block: label and copy button in the decoration. */
-function geminiReply(source: string, label: string): HTMLElement {
+function geminiReply(source: string, label: string, code = TEST_ID_CODE): HTMLElement {
   const reply = document.createElement('model-response');
   reply.innerHTML =
     '<message-content><div class="markdown"><p>Here:</p><code-block><div class="code-block">' +
     `<div class="code-block-decoration"><span>${label}</span>` +
     '<div class="buttons"><button class="copy-button" aria-label="Copy code">copy</button></div></div>' +
-    '<pre><code data-test-id="code-content"></code></pre></div></code-block></div></message-content>';
+    `<pre>${code}</pre></div></code-block></div></message-content>`;
   reply.querySelector('code')!.textContent = source;
   document.querySelector('main')!.append(reply);
   return reply;
@@ -162,6 +167,34 @@ afterEach(async () => {
 });
 
 describe.each(KINDS)('Gemini $kind plugin', (kind) => {
+  it.each([
+    ['its class but no test id', CONTAINER_CODE],
+    ['neither a class nor a test id', BARE_CODE],
+  ])(
+    `reads only the code, not the block's label, when Gemini's code element has %s`,
+    async (_shape, code) => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+      try {
+        const reply = geminiReply(kind.source, kind.label, code);
+        activate(kind);
+
+        await vi.waitFor(
+          () => expect(targetOf(reply) && kind.isDrawn(targetOf(reply)!)).toBe(true),
+          {
+            timeout: 5000,
+          },
+        );
+        // Drawing alone proves little: Mermaid's stand-in draws any text, and the
+        // ECharts parser finds the option behind a stray label. Copy hands over the read source.
+        panelOf(reply)!.shadowRoot!.querySelector<HTMLButtonElement>('button')!.click();
+        expect(writeText).toHaveBeenCalledWith(kind.source);
+      } finally {
+        Reflect.deleteProperty(navigator, 'clipboard');
+      }
+    },
+  );
+
   it(`restores the native code block and copy button when the ${kind.kind} plugin turns off`, async () => {
     const reply = geminiReply(kind.source, kind.label);
     const before = reply.innerHTML;

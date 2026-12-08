@@ -10,8 +10,9 @@ A block labelled `echarts`, `echart` or `chart`, or an unlabelled one whose cont
 ## What it adds on Gemini
 
 The primitive is called with Gemini's code block shape (language label
-`.code-block-decoration > span`, source `code[data-test-id="code-content"]`)
-and two options the native module's behaviour needs:
+`.code-block-decoration > span`; source the block's `code` element, found
+by the selectors in `plugin.json`) and two options the native module's
+behaviour needs:
 
 - `copyButton`: the diagram's toolbar gets a **Copy** button, because the
   diagram view hides Gemini's code block together with its own copy button.

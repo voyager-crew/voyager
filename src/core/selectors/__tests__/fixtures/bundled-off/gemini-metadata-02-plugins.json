@@ -134,7 +134,7 @@
             "handler": "echarts",
             "params": {
               "language": ".code-block-decoration > span",
-              "code": "code[data-test-id=\"code-content\"]",
+              "code": "code[data-test-id=\"code-content\"], code.code-container, pre > code",
               "copyButton": true,
               "exportImage": true
             }
@@ -252,7 +252,7 @@
             "handler": "mermaid",
             "params": {
               "language": ".code-block-decoration > span",
-              "code": "code[data-test-id=\"code-content\"]",
+              "code": "code[data-test-id=\"code-content\"], code.code-container, pre > code",
               "copyButton": true,
               "exportImage": true
             }
@@ -384,7 +384,7 @@
             "handler": "wavedrom",
             "params": {
               "language": ".code-block-decoration > span",
-              "code": "code[data-test-id=\"code-content\"]",
+              "code": "code[data-test-id=\"code-content\"], code.code-container, pre > code",
               "copyButton": true,
               "exportImage": true
             }
