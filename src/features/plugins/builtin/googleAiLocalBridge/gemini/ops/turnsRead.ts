@@ -264,22 +264,33 @@ export async function runGeminiTurnsRead(
   ].join(', ');
   const hasGeneratedImageContainer = () =>
     queryAll<HTMLElement>(turn, generatedImageContainers).some(isRendered);
+  // A generated image's Download button can render before the image itself, so
+  // a found file does not end the wait while any image container is still empty.
+  const hasPendingImage = () =>
+    queryAll<HTMLElement>(turn, generatedImageContainers).some(
+      (container) =>
+        isRendered(container) &&
+        !queryAll<HTMLImageElement>(container, 'img').some((img) =>
+          Boolean(img.getAttribute('src')?.trim()),
+        ),
+    );
   const needsMediaHydration =
-    files.length === 0 &&
-    ((!markdown && !thoughts) ||
-      MEDIA_READY_PLACEHOLDER.test(markdown) ||
-      hasGeneratedImageContainer() ||
-      queryAll<HTMLMediaElement>(turn, 'audio, video').some(
-        (m) =>
-          isRendered(m) &&
-          !m.getAttribute('src')?.trim() &&
-          !m.querySelector('source')?.getAttribute('src')?.trim(),
-      ));
+    (files.length === 0 &&
+      ((!markdown && !thoughts) ||
+        MEDIA_READY_PLACEHOLDER.test(markdown) ||
+        hasGeneratedImageContainer() ||
+        queryAll<HTMLMediaElement>(turn, 'audio, video').some(
+          (m) =>
+            isRendered(m) &&
+            !m.getAttribute('src')?.trim() &&
+            !m.querySelector('source')?.getAttribute('src')?.trim(),
+        ))) ||
+    hasPendingImage();
   if (needsMediaHydration) {
     const hydrated = await ctx.waitFor(
       () => {
         const nextFiles = discoverFileCandidates(turn, findActiveSidePanel());
-        if (nextFiles.length > 0) return { files: nextFiles, markdown: '' };
+        if (nextFiles.length > 0 && !hasPendingImage()) return { files: nextFiles, markdown: '' };
         // Keep waiting when a generated-image container is present so overlay labels
         // like "修改"/"Edit" do not short-circuit before the <img> src hydrates.
         if (!markdown && !hasGeneratedImageContainer()) {
@@ -300,6 +311,9 @@ export async function runGeminiTurnsRead(
         markdown =
           hydrated.markdown || extractor.extractAssistantContent(turn).text.trim() || markdown;
       }
+    } else {
+      // Out of time: report what the reply shows now, including any image that came late.
+      files = discoverFileCandidates(turn, findActiveSidePanel());
     }
   }
 
