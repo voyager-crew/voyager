@@ -31,6 +31,8 @@ export interface BridgeSiteMeta {
   readonly bundledAllow: readonly OpName[];
   /** Explicit `ensureMode` passed during `conversation.open` ready check; omitted lets the site own its default. */
   readonly defaultEnsureMode?: SwitchableMode;
+  /** Whether Studio audio cards expose their download URL via a card menu `window.open`. */
+  readonly supportsStudioAudioMenuCapture?: boolean;
 }
 
 export const BRIDGE_SITE_TABLE: Readonly<Record<BridgeSite, BridgeSiteMeta>> = {
@@ -131,6 +133,7 @@ export const BRIDGE_SITE_TABLE: Readonly<Record<BridgeSite, BridgeSiteMeta>> = {
     hostnames: ['notebook.google.com', 'notebooklm.google.com'],
     policyMode: 'bundled-with-remote-override',
     defaultEnsureMode: 'chat',
+    supportsStudioAudioMenuCapture: true,
     bundledAllow: [
       'conversation.open',
       'conversation.close',

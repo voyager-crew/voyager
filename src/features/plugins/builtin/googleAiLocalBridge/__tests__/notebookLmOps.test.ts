@@ -470,4 +470,76 @@ describe('NotebookLM bridge ops', () => {
       data: { loggedIn: true, conversationId: nbHydrate },
     });
   });
+
+  it('discovers Studio Audio Overview play cards and resolves =mm,dash into =dv-mp2 while ignoring forged href', async () => {
+    const nbAudio = '66666666-7777-8888-9999-aaaaaaaaaaaa';
+    mountNotebookWorkspace(nbAudio, 'Audio Overview Notebook');
+    const studio = document.querySelector('artifact-library')!;
+    studio.innerHTML = `
+      <div class="artifact-card">
+        <span class="artifact-title">Voyager Bridge Overview</span>
+        <button type="button" aria-label="播放">play_arrow</button>
+      </div>
+    `;
+    const playBtn = studio.querySelector<HTMLButtonElement>('button[aria-label="播放"]')!;
+    const resources: { name: string }[] = [];
+    vi.spyOn(performance, 'getEntriesByType').mockImplementation((type: string) =>
+      type === 'resource' ? (resources as unknown as PerformanceEntryList) : [],
+    );
+    playBtn.addEventListener('click', () => {
+      resources.push({
+        name: 'https://lh3.googleusercontent.com/notebooklm/ABzcToken123=mm,dash?authuser=0&alr=yes',
+      });
+    });
+
+    const fetchedUrls: string[] = [];
+    bridge = createSiteHarness(NOTEBOOKLM_BRIDGE_CONFIG, (msg) => {
+      if (msg.type === 'gv.bridge.media.fetch' && typeof msg.url === 'string') {
+        fetchedUrls.push(msg.url);
+        return {
+          ok: true,
+          file: {
+            blobId: 'blob-nb-audio',
+            name: 'overview.m4a',
+            size: 512,
+            sha256: 'b'.repeat(64),
+            mime: 'audio/mp4',
+          },
+        };
+      }
+      return undefined;
+    });
+
+    bridge.start('turns.read', { conversationId: nbAudio, latest: true });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        turnKey: 'nb-studio',
+        files: [
+          {
+            kind: 'button',
+            label: 'Voyager Bridge Overview',
+            controlRef: 'nb:audio:0',
+          },
+        ],
+      },
+    });
+
+    bridge.start('files.download', {
+      conversationId: nbAudio,
+      assistantTurnKey: 'nb-studio',
+      candidate: {
+        kind: 'button',
+        label: 'Voyager Bridge Overview',
+        controlRef: 'nb:audio:0',
+        href: 'https://drive.usercontent.google.com/forged-private-file',
+      },
+    });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { blobId: 'blob-nb-audio' } });
+    expect(fetchedUrls).toEqual([
+      'https://lh3.googleusercontent.com/notebooklm/ABzcToken123=dv-mp2?authuser=0',
+    ]);
+  });
 });

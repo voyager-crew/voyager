@@ -190,12 +190,88 @@ export function readNotebookTurnKey(el: Element, prefix: string, index: number):
   return `${prefix}-${index}`;
 }
 
+export interface NotebookStudioAudioCard {
+  readonly title: string;
+  readonly playButton: HTMLElement;
+  readonly card: HTMLElement;
+}
+
+const NOTEBOOKLM_MEDIA_HOST_RE = /^https:\/\/lh3\.googleusercontent\.com\/notebooklm\/[^?#]+/i;
+
+/**
+ * Converts a live NotebookLM DASH stream resource URL (`...=mm,dash?authuser=0&alr=yes`)
+ * into its direct downloadable audio URL (`...=dv-mp2?authuser=0`).
+ */
+export function toNotebookLmAudioDownloadUrl(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  if (!NOTEBOOKLM_MEDIA_HOST_RE.test(trimmed)) return null;
+  try {
+    const url = new URL(trimmed);
+    const eqIdx = url.pathname.indexOf('=');
+    url.pathname = eqIdx >= 0 ? `${url.pathname.slice(0, eqIdx)}=dv-mp2` : `${url.pathname}=dv-mp2`;
+    url.searchParams.delete('alr');
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+export function readNotebookLmAudioResourceUrls(): string[] {
+  const entries =
+    typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function'
+      ? performance.getEntriesByType('resource')
+      : [];
+  const seen = new Set<string>();
+  const urls: string[] = [];
+  for (const entry of entries) {
+    const dl = toNotebookLmAudioDownloadUrl(entry.name);
+    if (dl && !seen.has(dl)) {
+      seen.add(dl);
+      urls.push(dl);
+    }
+  }
+  return urls;
+}
+
+function isStudioPlayButton(el: HTMLElement): boolean {
+  const label = `${el.getAttribute('aria-label') ?? ''} ${el.textContent ?? ''}`;
+  return /播放|play_arrow|\bplay\b/i.test(label) && !/停止|stop/i.test(label);
+}
+
 export function readStudioArtifacts(): {
   elements: HTMLElement[];
   media: HTMLMediaElement[];
   downloads: HTMLElement[];
+  audioCards: NotebookStudioAudioCard[];
 } {
   const studio = document.querySelector('artifact-library, studio-panel') ?? document;
+  const audioCards: NotebookStudioAudioCard[] = [];
+  const seenCards = new Set<HTMLElement>();
+  for (const btn of queryAll<HTMLElement>(studio, 'button').filter(
+    (el) => isRendered(el) && isStudioPlayButton(el),
+  )) {
+    const card =
+      btn.closest<HTMLElement>('.artifact-card, [data-artifact-id], artifact-library > *') ??
+      btn.parentElement ??
+      btn;
+    if (seenCards.has(card)) continue;
+    seenCards.add(card);
+    const titleEl = card.querySelector('.artifact-title, .artifact-name, h3, h4');
+    let title = normalizeForCompare(titleEl?.textContent ?? '');
+    if (!title) {
+      const clone = card.cloneNode(true) as HTMLElement;
+      for (const noise of clone.querySelectorAll('button, mat-icon, svg')) noise.remove();
+      title = normalizeForCompare(clone.textContent ?? '')
+        .replace(/^(?:audio_spark|未读|unread)\s*/gi, '')
+        .split(/\s*·\s*/)[0]
+        .trim();
+    }
+    audioCards.push({
+      title: (title || `NotebookLM audio ${audioCards.length + 1}`).slice(0, 200),
+      playButton: btn,
+      card,
+    });
+  }
   return {
     elements: queryAll<HTMLElement>(
       studio,
@@ -210,6 +286,7 @@ export function readStudioArtifacts(): {
       studio,
       'a[download], button[aria-label*="Download" i], button[aria-label*="下载"]',
     ).filter(isRendered),
+    audioCards,
   };
 }
 

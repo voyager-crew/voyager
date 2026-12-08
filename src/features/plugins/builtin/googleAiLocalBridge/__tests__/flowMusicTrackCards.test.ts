@@ -154,4 +154,69 @@ describe('Flow Music live track card detection', () => {
       },
     });
   });
+
+  it('turns.read discovers /song/<uuid> audio candidates and files.download ignores forged caller href', async () => {
+    const songId = '2b6669f2-7a3c-4fd7-9b6d-997e74613445';
+    const expectedUrl = `https://storage.googleapis.com/producer-app-public/clips/${songId}.m4a`;
+    document.body.innerHTML = `
+      <header><span class="user-pill">Ultra</span></header>
+      <main class="chat-stream">
+        <div class="group rounded-lg p-3">
+          <button type="button" aria-label="Play Quiet Hours Loop">Play</button>
+          <a href="/song/${songId}">Quiet Hours Loop</a>
+        </div>
+      </main>
+    `;
+    history.replaceState(null, '', '/session/sess-song-links');
+
+    const mediaFetchUrls: string[] = [];
+    bridge = createSiteHarness(FLOWMUSIC_BRIDGE_CONFIG, (msg) => {
+      if (msg.type === 'gv.bridge.media.fetch' && typeof msg.url === 'string') {
+        mediaFetchUrls.push(msg.url);
+        return {
+          ok: true,
+          file: {
+            blobId: 'blob-fm-song',
+            name: `${songId}.m4a`,
+            size: 128,
+            sha256: 'a'.repeat(64),
+            mime: 'audio/mp4',
+          },
+        };
+      }
+      return undefined;
+    });
+    bridge.start('turns.read', {
+      conversationId: 'sess-song-links',
+      latest: true,
+    });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        files: [
+          {
+            kind: 'media',
+            label: 'Quiet Hours Loop',
+            href: expectedUrl,
+            controlRef: 'fm:song:0',
+          },
+        ],
+      },
+    });
+
+    bridge.start('files.download', {
+      conversationId: 'sess-song-links',
+      assistantTurnKey: 'fm-tracks-0-1',
+      candidate: {
+        kind: 'media',
+        label: 'Quiet Hours Loop',
+        controlRef: 'fm:song:0',
+        href: 'https://drive.usercontent.google.com/forged-private-file',
+      },
+    });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { blobId: 'blob-fm-song' } });
+    expect(mediaFetchUrls).toEqual([expectedUrl]);
+  });
 });

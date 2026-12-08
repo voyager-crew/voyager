@@ -240,6 +240,9 @@ export function createBridgeRuntimeMessageHandler(
           ...holder,
           url: fields.url,
           ...(fields.name !== undefined ? { name: fields.name } : {}),
+          ...(fields.studioAudioCardIndex !== undefined
+            ? { studioAudioCardIndex: fields.studioAudioCardIndex }
+            : {}),
         });
       }
       return owner.blobCommit(sender, { ...holder, blobId: fields.blobId });

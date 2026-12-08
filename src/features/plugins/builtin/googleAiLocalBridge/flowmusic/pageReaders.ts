@@ -241,4 +241,72 @@ export function readFlowMusicTrackCards(root: ParentNode = document): FlowMusicT
   return results;
 }
 
+export interface FlowMusicSongLink {
+  readonly songId: string;
+  readonly title: string;
+  readonly audioUrl: string;
+  readonly element: HTMLAnchorElement;
+}
+
+const SONG_HREF_RE =
+  /^\/song\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i;
+const AUDIO_RESOURCE_EXT_RE = /\.(?:m4a|mp3|wav|ogg|aac)(?:[?#]|$)/i;
+const FLOWMUSIC_CLIP_BASE = 'https://storage.googleapis.com/producer-app-public/clips';
+
+function resolveFlowMusicSongAudioUrl(songId: string): string {
+  const entries =
+    typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function'
+      ? performance.getEntriesByType('resource')
+      : [];
+  for (const entry of entries) {
+    const url = entry.name;
+    if (
+      url.startsWith('https://') &&
+      url.toLowerCase().includes(songId.toLowerCase()) &&
+      AUDIO_RESOURCE_EXT_RE.test(url)
+    ) {
+      return url;
+    }
+  }
+  return `${FLOWMUSIC_CLIP_BASE}/${songId}.m4a`;
+}
+
+/**
+ * Live Flow Music sessions render track links (`a[href^="/song/<uuid>"]`) while
+ * playing audio via detached media/Web Audio rather than DOM `<audio>` tags.
+ */
+export function readFlowMusicSongLinks(scope: ParentNode = document): FlowMusicSongLink[] {
+  const results: FlowMusicSongLink[] = [];
+  const seen = new Set<string>();
+  const main =
+    scope === document ? (document.querySelector<HTMLElement>('main') ?? document) : scope;
+  const links = queryAll<HTMLAnchorElement>(main, 'a[href^="/song/"]');
+  const fallbackLinks =
+    links.length === 0 && main !== document
+      ? queryAll<HTMLAnchorElement>(document, 'a[href^="/song/"]')
+      : links;
+
+  for (const anchor of fallbackLinks) {
+    if (!isRendered(anchor) || isVoyagerUiElement(anchor)) continue;
+    const href = anchor.getAttribute('href')?.trim() ?? '';
+    const match = SONG_HREF_RE.exec(href);
+    if (!match) continue;
+    const songId = match[1];
+    if (seen.has(songId)) continue;
+    seen.add(songId);
+    const title =
+      normalizeForCompare(anchor.textContent ?? '') ||
+      normalizeForCompare(anchor.getAttribute('aria-label') ?? '') ||
+      `Track ${results.length + 1}`;
+    results.push({
+      songId,
+      title,
+      audioUrl: resolveFlowMusicSongAudioUrl(songId),
+      element: anchor,
+    });
+  }
+
+  return results;
+}
+
 export { isButtonClickable };

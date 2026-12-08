@@ -7,8 +7,48 @@ import type { FilesDownloadParams, FilesDownloadResult } from '@/features/bridge
 
 import { downloadUrlToBlob } from '../../shared/blobRelay';
 import { pageCandidateHref } from '../../shared/domUtils';
+import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
-import { readNotebookLmId, readStudioArtifacts } from '../pageReaders';
+import {
+  readNotebookLmAudioResourceUrls,
+  readNotebookLmId,
+  readStudioArtifacts,
+} from '../pageReaders';
+
+const AUDIO_RESOURCE_TIMEOUT_MS = 6_000;
+
+async function resolveStudioAudioCardUrl(
+  ctx: SiteOpContext['ctx'],
+  idx: number,
+  callerHref: string | undefined,
+): Promise<{ href: string | null; element: HTMLElement | null }> {
+  const card = readStudioArtifacts().audioCards[idx] ?? null;
+  if (!card) return { href: null, element: null };
+
+  const before = new Set(readNotebookLmAudioResourceUrls());
+  card.playButton.click();
+  const discovered = await ctx.waitFor(
+    () => {
+      const fresh = readNotebookLmAudioResourceUrls().find((u) => !before.has(u));
+      return fresh ?? null;
+    },
+    {
+      timeoutMs: budgetRemaining(ctx, AUDIO_RESOURCE_TIMEOUT_MS),
+      minGapMs: 250,
+      recheckMs: 250,
+    },
+  );
+  // Pause playback after capturing the stream URL so background audio does not linger.
+  const pauseBtn = card.card.querySelector<HTMLElement>(
+    'button[aria-label*="暂停"], button[aria-label*="Pause" i]',
+  );
+  pauseBtn?.click();
+  for (const media of document.querySelectorAll<HTMLMediaElement>('audio, video')) {
+    media.pause();
+  }
+  const pageHref = discovered ?? readNotebookLmAudioResourceUrls().at(-1) ?? null;
+  return { href: pageCandidateHref(callerHref, pageHref), element: card.card };
+}
 
 function resolveNotebookCandidate(params: FilesDownloadParams): {
   href: string | null;
@@ -50,7 +90,36 @@ export async function runNotebookLmFilesDownload(
     });
   }
 
-  const { href, element } = resolveNotebookCandidate(params);
+  const audioCardMatch = /^nb:audio:(\d+)$/.exec(params.candidate.controlRef);
+  if (audioCardMatch) {
+    const idx = Number(audioCardMatch[1]);
+    const card = readStudioArtifacts().audioCards[idx] ?? null;
+    if (!card) {
+      return ctx.fail(
+        'unsupported-data',
+        'The NotebookLM artifact has no resolvable download URL.',
+        {
+          controlRef: params.candidate.controlRef,
+        },
+      );
+    }
+    const hasMoreMenu = Array.from(card.card.querySelectorAll<HTMLElement>('button')).some((b) =>
+      /更多|more_vert|\bmore\b/i.test(
+        `${b.getAttribute('aria-label') ?? ''} ${b.textContent ?? ''}`,
+      ),
+    );
+    // Prefer background MAIN-world menu capture so hidden tabs resolve without audio playback.
+    if (hasMoreMenu) {
+      const captured = await fetchMedia(ctx, '', params.candidate.label, {
+        studioAudioCardIndex: idx,
+      });
+      if (captured) return captured;
+    }
+  }
+
+  const { href, element } = audioCardMatch
+    ? await resolveStudioAudioCardUrl(ctx, Number(audioCardMatch[1]), params.candidate.href)
+    : resolveNotebookCandidate(params);
   if (!href) {
     return ctx.fail('unsupported-data', 'The NotebookLM artifact has no resolvable download URL.', {
       controlRef: params.candidate.controlRef,

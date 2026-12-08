@@ -48,10 +48,14 @@ export {
 export type { BlobChunkReader, BlobWriter, UploadedFileMeta };
 
 export type RuntimeSend = (message: Record<string, unknown>) => Promise<unknown>;
+export interface MediaFetchOptions {
+  readonly studioAudioCardIndex?: number;
+}
 export type MediaFetcher = (
   ctx: OpContext,
   url: string,
   name: string,
+  options?: MediaFetchOptions,
 ) => Promise<FilesDownloadResult | null>;
 
 const FALLBACK_MIME = 'application/octet-stream';
@@ -79,7 +83,7 @@ function parseFilesDownloadResult(raw: unknown): FilesDownloadResult | null {
 
 /** Create a background media fetch relay that downloads remote HTTPS media into a blob. */
 export function createMediaFetcher(send: RuntimeSend, taskId: string): MediaFetcher {
-  return async (ctx, url, name) => {
+  return async (ctx, url, name, options) => {
     let reply: unknown;
     try {
       reply = await send({
@@ -88,6 +92,9 @@ export function createMediaFetcher(send: RuntimeSend, taskId: string): MediaFetc
         docNonce: getDocNonce(),
         url,
         name,
+        ...(options?.studioAudioCardIndex !== undefined
+          ? { studioAudioCardIndex: options.studioAudioCardIndex }
+          : {}),
       });
     } catch (error) {
       if (isExtensionContextInvalidatedError(error)) {

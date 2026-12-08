@@ -21,6 +21,7 @@ import {
   readAudioElements,
   readAudioSrc,
   readFlowMusicAssistantTurns,
+  readFlowMusicSongLinks,
   readFlowMusicTrackCards,
   readTurnKey,
 } from '../pageReaders';
@@ -139,6 +140,19 @@ function discoverAudioCandidates(
       label: buttonLabelText(el) || `Stem ${btnIdx + 1}`,
       ...(href ? { href } : {}),
       controlRef: `fm:btn:${btnIdx++}`,
+    });
+  }
+
+  let songIdx = 0;
+  for (const song of readFlowMusicSongLinks(scope)) {
+    const controlRef = `fm:song:${songIdx++}`;
+    if (seenHrefs.has(song.audioUrl)) continue;
+    seenHrefs.add(song.audioUrl);
+    candidates.push({
+      kind: 'media',
+      label: song.title.slice(0, 200),
+      href: song.audioUrl,
+      controlRef,
     });
   }
 

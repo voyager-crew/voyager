@@ -11,6 +11,7 @@ import {
 } from '@/features/bridge/protocol';
 
 import { isRendered, normalizeForCompare, queryAll, sha256Hex } from '../../shared/domUtils';
+import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
 import { buttonLabelText, elementToMarkdown } from '../../shared/siteHelpers';
 import {
@@ -80,8 +81,21 @@ function discoverStudioCandidates(turn: HTMLElement): FileCandidate[] {
     });
   }
 
+  if (studio.media.length === 0 && studio.downloads.length === 0) {
+    let audioIdx = 0;
+    for (const card of studio.audioCards) {
+      candidates.push({
+        kind: 'button',
+        label: card.title,
+        controlRef: `nb:audio:${audioIdx++}`,
+      });
+    }
+  }
+
   return candidates.slice(0, MAX_FILE_CANDIDATES);
 }
+
+const STUDIO_HYDRATE_TIMEOUT_MS = 8_000;
 
 export async function runNotebookLmTurnsRead(
   { ctx }: SiteOpContext,
@@ -99,25 +113,62 @@ export async function runNotebookLmTurnsRead(
     });
   }
 
-  const assistants = readNotebookAssistantTurns();
-  let turn: HTMLElement | undefined;
-  let turnKey = '';
-
-  if ('latest' in params) {
-    turn = assistants.at(-1);
-    if (turn) turnKey = readNotebookTurnKey(turn, 'nb-assistant', assistants.length - 1);
-  } else {
+  const locate = (): {
+    turn: HTMLElement | undefined;
+    turnKey: string;
+    studioFiles: FileCandidate[];
+  } => {
+    const assistants = readNotebookAssistantTurns();
+    if ('latest' in params) {
+      const last = assistants.at(-1);
+      if (last) {
+        return {
+          turn: last,
+          turnKey: readNotebookTurnKey(last, 'nb-assistant', assistants.length - 1),
+          studioFiles: [],
+        };
+      }
+      return { turn: undefined, turnKey: '', studioFiles: discoverStudioCandidates(document.body) };
+    }
     for (let i = 0; i < assistants.length; i += 1) {
       const k = readNotebookTurnKey(assistants[i], 'nb-assistant', i);
       if (k === params.assistantTurnKey) {
-        turn = assistants[i];
-        turnKey = k;
-        break;
+        return { turn: assistants[i], turnKey: k, studioFiles: [] };
       }
     }
+    return { turn: undefined, turnKey: '', studioFiles: [] };
+  };
+
+  let found = locate();
+  if (!found.turn && found.studioFiles.length === 0 && 'latest' in params) {
+    const hydrated = await ctx.waitFor(
+      () => {
+        const next = locate();
+        return next.turn || next.studioFiles.length > 0 ? next : null;
+      },
+      {
+        timeoutMs: budgetRemaining(ctx, STUDIO_HYDRATE_TIMEOUT_MS),
+        minGapMs: 300,
+        recheckMs: 300,
+      },
+    );
+    if (hydrated) found = hydrated;
   }
 
+  const { turn, turnKey } = found;
   if (!turn) {
+    if ('latest' in params && found.studioFiles.length > 0) {
+      const studioFiles = found.studioFiles;
+      const markdown = `## NotebookLM Studio (${studioFiles.length} ${studioFiles.length === 1 ? 'artifact' : 'artifacts'})\n\n${studioFiles
+        .map((file, i) => `${i + 1}. ${file.label}`)
+        .join('\n')}`;
+      return {
+        markdown,
+        turnKey: 'nb-studio',
+        textSha256: await sha256Hex(markdown),
+        files: studioFiles,
+      };
+    }
     return ctx.fail('selector-missing', 'The requested NotebookLM reply was not found.');
   }
 

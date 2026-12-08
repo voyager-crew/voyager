@@ -8,7 +8,12 @@ import type { FilesDownloadParams, FilesDownloadResult } from '@/features/bridge
 import { downloadUrlToBlob } from '../../shared/blobRelay';
 import { isRendered, pageCandidateHref, queryAll } from '../../shared/domUtils';
 import type { SiteOpContext } from '../../shared/runtime';
-import { flowMusicRouteMatches, readAudioElements, readAudioSrc } from '../pageReaders';
+import {
+  flowMusicRouteMatches,
+  readAudioElements,
+  readAudioSrc,
+  readFlowMusicSongLinks,
+} from '../pageReaders';
 
 function resolveAudioCandidate(params: FilesDownloadParams): {
   href: string | null;
@@ -20,6 +25,12 @@ function resolveAudioCandidate(params: FilesDownloadParams): {
     const audio = readAudioElements()[Number(audioMatch[1])] ?? null;
     const pageHref = audio ? readAudioSrc(audio) : null;
     return { href: pageCandidateHref(candidate.href, pageHref), element: audio };
+  }
+  const songMatch = /^fm:song:(\d+)$/.exec(candidate.controlRef);
+  if (songMatch) {
+    const song = readFlowMusicSongLinks()[Number(songMatch[1])] ?? null;
+    const pageHref = song?.audioUrl ?? null;
+    return { href: pageCandidateHref(candidate.href, pageHref), element: song?.element ?? null };
   }
   const btnMatch = /^fm:btn:(\d+)$/.exec(candidate.controlRef);
   if (btnMatch) {

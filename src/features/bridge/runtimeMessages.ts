@@ -127,6 +127,8 @@ export interface BridgeMediaFetchMessage {
   docNonce: string;
   url: string;
   name?: string;
+  /** Optional NotebookLM Studio audio card index whose Download menu opens the media URL. */
+  studioAudioCardIndex?: number;
 }
 export type BridgeMediaFetchReply =
   | { ok: true; file: FilesDownloadResult }

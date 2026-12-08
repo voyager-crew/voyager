@@ -118,7 +118,9 @@ function discoverFileCandidates(turn: HTMLElement, panel: HTMLElement | null): F
       seenRefs.add(controlRef);
       candidates.push({
         kind: 'media',
-        label: normalizeForCompare(img.getAttribute('alt') ?? '') || `Generated image ${imgIdx}`,
+        label:
+          normalizeForCompare(img.getAttribute('alt') ?? '').slice(0, 200) ||
+          `Generated image ${imgIdx}`,
         href,
         controlRef,
       });
@@ -256,20 +258,35 @@ export async function runGeminiTurnsRead(
 
   const thoughts = extractThoughts(turn);
   let files = discoverFileCandidates(turn, panel);
-  if (
+  const generatedImageContainers = [
+    ...getGeminiSelectorView().profiles['generatedImage.container'],
+    'single-image',
+  ].join(', ');
+  const hasGeneratedImageContainer = () =>
+    queryAll<HTMLElement>(turn, generatedImageContainers).some(isRendered);
+  const needsMediaHydration =
     files.length === 0 &&
-    (MEDIA_READY_PLACEHOLDER.test(markdown) ||
+    ((!markdown && !thoughts) ||
+      MEDIA_READY_PLACEHOLDER.test(markdown) ||
+      hasGeneratedImageContainer() ||
       queryAll<HTMLMediaElement>(turn, 'audio, video').some(
         (m) =>
           isRendered(m) &&
           !m.getAttribute('src')?.trim() &&
           !m.querySelector('source')?.getAttribute('src')?.trim(),
-      ))
-  ) {
+      ));
+  if (needsMediaHydration) {
     const hydrated = await ctx.waitFor(
       () => {
-        const next = discoverFileCandidates(turn, findActiveSidePanel());
-        return next.length > 0 ? next : null;
+        const nextFiles = discoverFileCandidates(turn, findActiveSidePanel());
+        if (nextFiles.length > 0) return { files: nextFiles, markdown: '' };
+        // Keep waiting when a generated-image container is present so overlay labels
+        // like "修改"/"Edit" do not short-circuit before the <img> src hydrates.
+        if (!markdown && !hasGeneratedImageContainer()) {
+          const nextMd = extractor.extractAssistantContent(turn).text.trim();
+          if (nextMd) return { files: nextFiles, markdown: nextMd };
+        }
+        return null;
       },
       {
         timeoutMs: budgetRemaining(ctx, MEDIA_HYDRATE_TIMEOUT_MS),
@@ -277,7 +294,13 @@ export async function runGeminiTurnsRead(
         recheckMs: 500,
       },
     );
-    if (hydrated) files = hydrated;
+    if (hydrated) {
+      files = hydrated.files;
+      if (!markdown || hydrated.files.length > 0) {
+        markdown =
+          hydrated.markdown || extractor.extractAssistantContent(turn).text.trim() || markdown;
+      }
+    }
   }
 
   if (!markdown && !thoughts && files.length === 0) {

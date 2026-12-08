@@ -19,9 +19,10 @@ import type { BridgeMediaFetchReply } from '@/features/bridge/runtimeMessages';
 import { matchesAnyPattern } from '@/features/plugins/sites/matchPattern';
 
 import type { BridgeClient, PairedConnection } from './bridgeClient';
-import { resolveBridgeSite } from './bridgeSites';
+import { BRIDGE_SITE_TABLE, resolveBridgeSite } from './bridgeSites';
 import { senderIsHolder } from './bridgeTabs';
 import type { BridgeTaskRecord, BridgeTaskStore } from './bridgeTaskStore';
+import { captureStudioAudioDownloadUrl } from './studioAudioCapture';
 
 const CHUNK_BYTES = 1024 * 1024;
 const ENCODE_SLICE = 0x8000;
@@ -48,6 +49,7 @@ const MIME_EXTENSIONS: Readonly<Record<string, string>> = {
   'image/svg+xml': 'svg',
   'audio/mpeg': 'mp3',
   'audio/mp3': 'mp3',
+  'audio/mp4': 'm4a',
   'audio/wav': 'wav',
   'audio/x-wav': 'wav',
   'audio/ogg': 'ogg',
@@ -65,6 +67,7 @@ const EXT_MIMES: Readonly<Record<string, string>> = {
   webp: 'image/webp',
   gif: 'image/gif',
   mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
   wav: 'audio/wav',
   ogg: 'audio/ogg',
   aac: 'audio/aac',
@@ -79,6 +82,7 @@ export interface MediaFetchMessageFields {
   readonly docNonce: string;
   readonly url: unknown;
   readonly name?: unknown;
+  readonly studioAudioCardIndex?: unknown;
 }
 
 export interface MediaFetchDeps {
@@ -330,7 +334,29 @@ export function createMediaFetchRelay(deps: MediaFetchDeps): MediaFetchRelay {
       }
 
       const senderPageUrl = sender.tab?.url ?? sender.url;
-      const targetUrl = parseAllowedMediaFetchUrl(request.url, senderPageUrl);
+      let rawUrl = request.url;
+      if (
+        typeof request.studioAudioCardIndex === 'number' &&
+        Number.isSafeInteger(request.studioAudioCardIndex) &&
+        request.studioAudioCardIndex >= 0 &&
+        BRIDGE_SITE_TABLE[resolveBridgeSite(record.site)].supportsStudioAudioMenuCapture &&
+        sender.tab?.id !== undefined
+      ) {
+        const captured = await captureStudioAudioDownloadUrl(
+          sender.tab.id,
+          request.studioAudioCardIndex,
+        );
+        if (!captured) {
+          return refuse(
+            bridgeError(
+              'unsupported-data',
+              'The Studio audio card download URL could not be resolved.',
+            ),
+          );
+        }
+        rawUrl = captured;
+      }
+      const targetUrl = parseAllowedMediaFetchUrl(rawUrl, senderPageUrl);
       if (!targetUrl) {
         return refuse(bridgeError('unsupported-data', 'The media URL host is not allowed.'));
       }
