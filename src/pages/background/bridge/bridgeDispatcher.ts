@@ -10,7 +10,7 @@ import {
   MAX_INFLIGHT_TASKS,
   type ValidatedBridgeTask,
 } from '@/features/bridge/protocol';
-import { LEASED_OPS } from '@/features/bridge/runtimeMessages';
+import { taskNeedsLease } from '@/features/bridge/runtimeMessages';
 
 import { resolveBridgeSite } from './bridgeSites';
 import { senderIsHolder } from './bridgeTabs';
@@ -96,7 +96,7 @@ export function createBridgeDispatcher(deps: DispatcherDeps): BridgeDispatcher {
       });
     }
     const targetSite = resolveBridgeSite(paramSite ?? tab.site ?? record.site);
-    const leased = LEASED_OPS.has(task.op);
+    const leased = taskNeedsLease(task.op, task.params);
     let leaseId: string | undefined;
     let deadline = record.deadline;
     if (leased) {

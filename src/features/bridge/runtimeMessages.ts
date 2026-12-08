@@ -127,9 +127,18 @@ export interface BridgeMediaFetchMessage {
   docNonce: string;
   url: string;
   name?: string;
-  /** Optional NotebookLM Studio audio card index whose Download menu opens the media URL. */
-  studioAudioCardIndex?: number;
+  /**
+   * NotebookLM Studio audio: the value of {@link STUDIO_CAPTURE_ATTR} on the open
+   * card menu's Download item. The background clicks that one item in the page and
+   * fetches the NotebookLM media address the page opens; `url` is then ignored.
+   */
+  studioCaptureNonce?: string;
 }
+
+/** Marks the one Download menu item a NotebookLM Studio audio download may click. */
+export const STUDIO_CAPTURE_ATTR = 'data-gv-bridge-capture';
+/** Shape of a {@link STUDIO_CAPTURE_ATTR} value: random, so the page cannot guess it. */
+export const STUDIO_CAPTURE_NONCE_RE = /^[A-Za-z0-9_-]{22,64}$/;
 export type BridgeMediaFetchReply =
   | { ok: true; file: FilesDownloadResult }
   | { ok: false; error: BridgeError };
@@ -215,6 +224,23 @@ export const LEASED_OPS: ReadonlySet<OpName> = new Set<OpName>([
   'project.upload',
   'project.remove',
 ]);
+
+/** NotebookLM Studio audio cards download through their own menu, which the op opens. */
+const MENU_DRIVEN_DOWNLOAD_REF = /^nb:audio:\d+$/;
+
+/**
+ * Whether a task dispatches page events and so needs a lease: every
+ * {@link LEASED_OPS} op, plus a `files.download` whose candidate is reached
+ * through a page menu rather than an address the page already shows.
+ */
+export function taskNeedsLease(op: OpName, params: unknown): boolean {
+  if (LEASED_OPS.has(op)) return true;
+  if (op !== 'files.download' || typeof params !== 'object' || params === null) return false;
+  const candidate = (params as { candidate?: unknown }).candidate;
+  if (typeof candidate !== 'object' || candidate === null) return false;
+  const controlRef = (candidate as { controlRef?: unknown }).controlRef;
+  return typeof controlRef === 'string' && MENU_DRIVEN_DOWNLOAD_REF.test(controlRef);
+}
 
 export function isBridgeMessageType(type: unknown): type is `gv.bridge.${string}` {
   return typeof type === 'string' && type.startsWith(BRIDGE_MESSAGE_PREFIX);

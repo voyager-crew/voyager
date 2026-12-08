@@ -74,14 +74,22 @@ export const LEASE_DURATION_MS: Readonly<Partial<Record<OpName, number>>> = {
 /** Longest lease an attachment upload may hold (a large zip uploads for minutes). */
 export const ATTACH_LEASE_MAX_MS = 10 * 60_000;
 
+/** Ops whose lease covers moving a file, so it follows the task's budget. */
+const FILE_TRANSFER_OPS: ReadonlySet<OpName> = new Set<OpName>([
+  'composer.attach',
+  'project.upload',
+  // Leased only for a NotebookLM Studio audio card: one menu click, then the fetch.
+  'files.download',
+]);
+
 /**
- * Lease length for `op`. An upload follows the budget its task was given (the
- * CLI sizes it by the bytes), never below the table and never above
+ * Lease length for `op`. A file transfer follows the budget its task was given
+ * (the CLI sizes it by the bytes), never below the table and never above
  * {@link ATTACH_LEASE_MAX_MS}; every other op keeps its fixed length.
  */
 export function leaseDurationFor(op: OpName, taskBudgetMs: number): number {
   const base = LEASE_DURATION_MS[op] ?? 30_000;
-  if (op !== 'composer.attach' && op !== 'project.upload') return base;
+  if (!FILE_TRANSFER_OPS.has(op)) return base;
   return Math.min(ATTACH_LEASE_MAX_MS, Math.max(base, taskBudgetMs));
 }
 

@@ -27,8 +27,8 @@ import {
   type BridgeOpCancelReply,
   type BridgeOpOutcome,
   type BridgeOpStartAck,
-  LEASED_OPS,
   isBridgeMessageType,
+  taskNeedsLease,
 } from '@/features/bridge/runtimeMessages';
 import type { PluginScope } from '@/features/plugins/runtime/pluginScope';
 import type { SiteAdapter } from '@/features/plugins/types';
@@ -232,7 +232,7 @@ export function createGoogleAiBridgeRuntime(
   };
 
   const run = async (task: BridgeTask, grant: BridgeGrant): Promise<void> => {
-    const interactive = LEASED_OPS.has(task.op);
+    const interactive = taskNeedsLease(task.op, task.params);
     const ctx = createSiteOpContext({
       taskId: task.taskId,
       op: task.op,

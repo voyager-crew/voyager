@@ -81,16 +81,12 @@ function discoverStudioCandidates(turn: HTMLElement): FileCandidate[] {
     });
   }
 
-  if (studio.media.length === 0 && studio.downloads.length === 0) {
-    let audioIdx = 0;
-    for (const card of studio.audioCards) {
-      candidates.push({
-        kind: 'button',
-        label: card.title,
-        controlRef: `nb:audio:${audioIdx++}`,
-      });
-    }
-  }
+  // A card that shows its own media or download control is listed above; only
+  // cards whose file sits behind their menu get a menu-driven candidate.
+  studio.audioCards.forEach((card, index) => {
+    if (card.hasOwnDownload || !card.moreButton) return;
+    candidates.push({ kind: 'button', label: card.title, controlRef: `nb:audio:${index}` });
+  });
 
   return candidates.slice(0, MAX_FILE_CANDIDATES);
 }
@@ -101,12 +97,15 @@ export async function runNotebookLmTurnsRead(
   { ctx }: SiteOpContext,
   params: TurnsReadParams,
 ): Promise<TurnsReadResult> {
-  if (readNotebookLmId() !== params.conversationId) {
-    ctx.fail('unverified', 'The NotebookLM tab shows another notebook.', {
-      expected: params.conversationId,
-      actual: readNotebookLmId(),
-    });
-  }
+  const assertNotebook = (): void => {
+    if (readNotebookLmId() !== params.conversationId) {
+      ctx.fail('unverified', 'The NotebookLM tab shows another notebook.', {
+        expected: params.conversationId,
+        actual: readNotebookLmId(),
+      });
+    }
+  };
+  assertNotebook();
   if (hasNotebookLmBusy()) {
     ctx.fail('unverified', 'NotebookLM is still generating a response.', {
       reason: 'still-generating',
@@ -143,6 +142,9 @@ export async function runNotebookLmTurnsRead(
   if (!found.turn && found.studioFiles.length === 0 && 'latest' in params) {
     const hydrated = await ctx.waitFor(
       () => {
+        // The person may switch notebooks in this tab while Studio loads.
+        ctx.guard();
+        assertNotebook();
         const next = locate();
         return next.turn || next.studioFiles.length > 0 ? next : null;
       },
@@ -153,6 +155,7 @@ export async function runNotebookLmTurnsRead(
       },
     );
     if (hydrated) found = hydrated;
+    assertNotebook();
   }
 
   const { turn, turnKey } = found;

@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NOTEBOOKLM_BRIDGE_CONFIG } from '../notebooklm';
 import { hasNotebookLmBusy } from '../notebooklm/pageReaders';
 import { encodeBase64, sha256OfBytes } from '../shared/blobRelay';
+import { mountNotebookWorkspace } from './notebookLmFixture';
 import {
   FakeDataTransfer,
   type SiteHarness,
-  bindFileInputFiles,
   createSiteHarness,
   errorCode,
   untilSettled,
@@ -56,77 +56,6 @@ function mountNotebookLmHome(options: { loggedIn?: boolean } = {}) {
     });
   }
   return { nb1, nb2 };
-}
-
-function mountNotebookWorkspace(notebookId: string, title = 'Paper Review') {
-  history.replaceState(null, '', `/notebook/${notebookId}`);
-  document.body.innerHTML = `
-    <h1 class="notebook-title">${title}</h1>
-    <source-panel>
-      <button type="button" aria-label="添加来源">添加来源</button>
-      <div class="source-list">
-        <div class="source-item"><span class="source-title">existing-brief.pdf</span></div>
-      </div>
-    </source-panel>
-    <chat-panel>
-      <div class="messages"></div>
-      <query-box>
-        <textarea aria-label="查询框"></textarea>
-        <button type="button" aria-label="提交">提交</button>
-      </query-box>
-    </chat-panel>
-    <studio-panel>
-      <button type="button" aria-label="Fast Research" aria-pressed="false">Fast Research</button>
-      <button type="button" aria-label="Web" aria-pressed="false">Web</button>
-      <basic-create-artifact-button aria-label="Audio Overview">Audio Overview</basic-create-artifact-button>
-      <artifact-library></artifact-library>
-    </studio-panel>
-  `;
-
-  document.querySelector('button[aria-label="添加来源"]')!.addEventListener('click', () => {
-    if (document.querySelector('source-picker')) return;
-    const picker = document.createElement('source-picker');
-    picker.innerHTML = `<input type="file" multiple />`;
-    const input = picker.querySelector<HTMLInputElement>('input[type="file"]')!;
-    bindFileInputFiles(input);
-    input.addEventListener('change', () => {
-      const list = document.querySelector('.source-list')!;
-      for (const file of Array.from(input.files ?? [])) {
-        const item = document.createElement('div');
-        item.className = 'source-item';
-        item.innerHTML = `<span class="source-title">${file.name}</span><time datetime="2026-12-07T10:00:00Z"></time>`;
-        list.appendChild(item);
-      }
-    });
-    document.querySelector('source-panel')!.appendChild(picker);
-  });
-
-  for (const label of ['Fast Research', 'Web']) {
-    const btn = document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
-    btn.addEventListener('click', () => {
-      const next = btn.getAttribute('aria-pressed') !== 'true';
-      btn.setAttribute('aria-pressed', String(next));
-    });
-  }
-
-  const messages = document.querySelector('chat-panel .messages')!;
-  const textarea = document.querySelector<HTMLTextAreaElement>(
-    'query-box textarea[aria-label="查询框"]',
-  )!;
-  const submit = document.querySelector<HTMLButtonElement>('query-box button[aria-label="提交"]')!;
-  submit.addEventListener('click', () => {
-    const query = textarea.value;
-    textarea.value = '';
-    const u = document.createElement('div');
-    u.className = 'from-user-container';
-    u.id = 'nb-u1';
-    u.textContent = query;
-    const a = document.createElement('div');
-    a.className = 'to-user-container';
-    a.id = 'nb-a1';
-    a.innerHTML = `<div role="progressbar">Thinking...</div>`;
-    messages.append(u, a);
-  });
 }
 
 beforeEach(() => {
@@ -469,77 +398,5 @@ describe('NotebookLM bridge ops', () => {
       ok: true,
       data: { loggedIn: true, conversationId: nbHydrate },
     });
-  });
-
-  it('discovers Studio Audio Overview play cards and resolves =mm,dash into =dv-mp2 while ignoring forged href', async () => {
-    const nbAudio = '66666666-7777-8888-9999-aaaaaaaaaaaa';
-    mountNotebookWorkspace(nbAudio, 'Audio Overview Notebook');
-    const studio = document.querySelector('artifact-library')!;
-    studio.innerHTML = `
-      <div class="artifact-card">
-        <span class="artifact-title">Voyager Bridge Overview</span>
-        <button type="button" aria-label="播放">play_arrow</button>
-      </div>
-    `;
-    const playBtn = studio.querySelector<HTMLButtonElement>('button[aria-label="播放"]')!;
-    const resources: { name: string }[] = [];
-    vi.spyOn(performance, 'getEntriesByType').mockImplementation((type: string) =>
-      type === 'resource' ? (resources as unknown as PerformanceEntryList) : [],
-    );
-    playBtn.addEventListener('click', () => {
-      resources.push({
-        name: 'https://lh3.googleusercontent.com/notebooklm/ABzcToken123=mm,dash?authuser=0&alr=yes',
-      });
-    });
-
-    const fetchedUrls: string[] = [];
-    bridge = createSiteHarness(NOTEBOOKLM_BRIDGE_CONFIG, (msg) => {
-      if (msg.type === 'gv.bridge.media.fetch' && typeof msg.url === 'string') {
-        fetchedUrls.push(msg.url);
-        return {
-          ok: true,
-          file: {
-            blobId: 'blob-nb-audio',
-            name: 'overview.m4a',
-            size: 512,
-            sha256: 'b'.repeat(64),
-            mime: 'audio/mp4',
-          },
-        };
-      }
-      return undefined;
-    });
-
-    bridge.start('turns.read', { conversationId: nbAudio, latest: true });
-    await untilSettled(() => Boolean(bridge.outcome()));
-    expect(bridge.outcome()).toMatchObject({
-      ok: true,
-      data: {
-        turnKey: 'nb-studio',
-        files: [
-          {
-            kind: 'button',
-            label: 'Voyager Bridge Overview',
-            controlRef: 'nb:audio:0',
-          },
-        ],
-      },
-    });
-
-    bridge.start('files.download', {
-      conversationId: nbAudio,
-      assistantTurnKey: 'nb-studio',
-      candidate: {
-        kind: 'button',
-        label: 'Voyager Bridge Overview',
-        controlRef: 'nb:audio:0',
-        href: 'https://drive.usercontent.google.com/forged-private-file',
-      },
-    });
-    await untilSettled(() => Boolean(bridge.outcome()));
-    expect(bridge.outcome()).toMatchObject({ ok: true, data: { blobId: 'blob-nb-audio' } });
-    expect(fetchedUrls).toEqual([
-      'https://lh3.googleusercontent.com/notebooklm/ABzcToken123=dv-mp2?authuser=0',
-    ]);
   });
 });

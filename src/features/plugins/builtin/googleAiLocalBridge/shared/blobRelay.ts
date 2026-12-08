@@ -49,7 +49,8 @@ export type { BlobChunkReader, BlobWriter, UploadedFileMeta };
 
 export type RuntimeSend = (message: Record<string, unknown>) => Promise<unknown>;
 export interface MediaFetchOptions {
-  readonly studioAudioCardIndex?: number;
+  /** NotebookLM Studio audio: the nonce marking the open menu's Download item. */
+  readonly studioCaptureNonce?: string;
 }
 export type MediaFetcher = (
   ctx: OpContext,
@@ -92,8 +93,8 @@ export function createMediaFetcher(send: RuntimeSend, taskId: string): MediaFetc
         docNonce: getDocNonce(),
         url,
         name,
-        ...(options?.studioAudioCardIndex !== undefined
-          ? { studioAudioCardIndex: options.studioAudioCardIndex }
+        ...(options?.studioCaptureNonce !== undefined
+          ? { studioCaptureNonce: options.studioCaptureNonce }
           : {}),
       });
     } catch (error) {

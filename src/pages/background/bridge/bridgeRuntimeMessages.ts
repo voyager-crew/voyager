@@ -240,8 +240,8 @@ export function createBridgeRuntimeMessageHandler(
           ...holder,
           url: fields.url,
           ...(fields.name !== undefined ? { name: fields.name } : {}),
-          ...(fields.studioAudioCardIndex !== undefined
-            ? { studioAudioCardIndex: fields.studioAudioCardIndex }
+          ...(fields.studioCaptureNonce !== undefined
+            ? { studioCaptureNonce: fields.studioCaptureNonce }
             : {}),
         });
       }

@@ -1,53 +1,112 @@
 /**
- * `files.download` (passive) for NotebookLM (`notebook.google.com`):
- * downloads Studio audio/video overviews or artifact files via in-page `blob:`
- * or background `gv.bridge.media.fetch` relay.
+ * `files.download` for NotebookLM (`notebook.google.com`): downloads Studio
+ * audio/video overviews or artifact files via in-page `blob:` or the background
+ * `gv.bridge.media.fetch` relay.
+ *
+ * A Studio audio card shows no address: its menu's Download item opens one. That
+ * candidate (`nb:audio:N`) runs under a page lease: it opens that card's menu,
+ * marks the menu's Download item, and the background clicks only that item and
+ * fetches the NotebookLM media address it opens.
  */
 import type { FilesDownloadParams, FilesDownloadResult } from '@/features/bridge/protocol';
+import { STUDIO_CAPTURE_ATTR } from '@/features/bridge/runtimeMessages';
 
 import { downloadUrlToBlob } from '../../shared/blobRelay';
 import { pageCandidateHref } from '../../shared/domUtils';
 import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
 import {
-  readNotebookLmAudioResourceUrls,
+  findMenuDownloadItem,
+  findMenuOpenedBy,
   readNotebookLmId,
+  readOpenMenuPanels,
   readStudioArtifacts,
 } from '../pageReaders';
 
-const AUDIO_RESOURCE_TIMEOUT_MS = 6_000;
+const MENU_OPEN_TIMEOUT_MS = 3_000;
 
-async function resolveStudioAudioCardUrl(
-  ctx: SiteOpContext['ctx'],
-  idx: number,
-  callerHref: string | undefined,
-): Promise<{ href: string | null; element: HTMLElement | null }> {
-  const card = readStudioArtifacts().audioCards[idx] ?? null;
-  if (!card) return { href: null, element: null };
+function captureNonce(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
 
-  const before = new Set(readNotebookLmAudioResourceUrls());
-  card.playButton.click();
-  const discovered = await ctx.waitFor(
-    () => {
-      const fresh = readNotebookLmAudioResourceUrls().find((u) => !before.has(u));
-      return fresh ?? null;
-    },
-    {
-      timeoutMs: budgetRemaining(ctx, AUDIO_RESOURCE_TIMEOUT_MS),
-      minGapMs: 250,
-      recheckMs: 250,
-    },
+/** Close the menu `trigger` opened, if it is still open. Cleanup runs even after a stop. */
+function closeMenuOpenedBy(trigger: HTMLElement, panelsBefore: ReadonlySet<HTMLElement>): void {
+  const panel = findMenuOpenedBy(trigger, panelsBefore);
+  if (!panel) return;
+  panel.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }),
   );
-  // Pause playback after capturing the stream URL so background audio does not linger.
-  const pauseBtn = card.card.querySelector<HTMLElement>(
-    'button[aria-label*="暂停"], button[aria-label*="Pause" i]',
-  );
-  pauseBtn?.click();
-  for (const media of document.querySelectorAll<HTMLMediaElement>('audio, video')) {
-    media.pause();
+}
+
+async function downloadStudioAudioCard(
+  { ctx, fetchMedia }: SiteOpContext,
+  params: FilesDownloadParams,
+  index: number,
+): Promise<FilesDownloadResult> {
+  const { controlRef, label } = params.candidate;
+  const card = readStudioArtifacts().audioCards[index];
+  // The index alone could name another card once the Studio list changes.
+  if (!card || card.title !== label) {
+    return ctx.fail('unsupported-data', 'The NotebookLM audio card changed since it was read.', {
+      controlRef,
+    });
   }
-  const pageHref = discovered ?? readNotebookLmAudioResourceUrls().at(-1) ?? null;
-  return { href: pageCandidateHref(callerHref, pageHref), element: card.card };
+  const trigger = card.moreButton;
+  if (!trigger) {
+    return ctx.fail('unsupported-data', 'The NotebookLM audio card has no download menu.', {
+      controlRef,
+    });
+  }
+
+  const panelsBefore = new Set(readOpenMenuPanels());
+  ctx.click(trigger);
+  try {
+    const item = await ctx.waitFor(
+      () => {
+        ctx.guard();
+        const panel = findMenuOpenedBy(trigger, panelsBefore);
+        return panel ? findMenuDownloadItem(panel) : null;
+      },
+      { timeoutMs: budgetRemaining(ctx, MENU_OPEN_TIMEOUT_MS), minGapMs: 100, recheckMs: 100 },
+    );
+    if (!item) {
+      return ctx.fail(
+        'selector-missing',
+        "The NotebookLM audio card's menu has no Download item.",
+        {
+          controlRef,
+        },
+      );
+    }
+
+    const nonce = captureNonce();
+    const unmark = (): void => {
+      if (item.getAttribute(STUDIO_CAPTURE_ATTR) === nonce)
+        item.removeAttribute(STUDIO_CAPTURE_ATTR);
+    };
+    // Removing the mark stops the background's capture when the op is stopped.
+    ctx.signal.addEventListener('abort', unmark, { once: true });
+    item.setAttribute(STUDIO_CAPTURE_ATTR, nonce);
+    try {
+      ctx.guard();
+      const file = await fetchMedia(ctx, '', label, { studioCaptureNonce: nonce });
+      if (!file) {
+        return ctx.fail('unsupported-data', 'The NotebookLM audio card could not be downloaded.', {
+          controlRef,
+        });
+      }
+      return file;
+    } finally {
+      ctx.signal.removeEventListener('abort', unmark);
+      unmark();
+    }
+  } finally {
+    closeMenuOpenedBy(trigger, panelsBefore);
+  }
 }
 
 function resolveNotebookCandidate(params: FilesDownloadParams): {
@@ -80,9 +139,10 @@ function resolveNotebookCandidate(params: FilesDownloadParams): {
 }
 
 export async function runNotebookLmFilesDownload(
-  { ctx, blobWriter, fetchMedia }: SiteOpContext,
+  opContext: SiteOpContext,
   params: FilesDownloadParams,
 ): Promise<FilesDownloadResult> {
+  const { ctx, blobWriter, fetchMedia } = opContext;
   if (readNotebookLmId() !== params.conversationId) {
     ctx.fail('unverified', 'The NotebookLM tab shows another notebook.', {
       expected: params.conversationId,
@@ -92,34 +152,10 @@ export async function runNotebookLmFilesDownload(
 
   const audioCardMatch = /^nb:audio:(\d+)$/.exec(params.candidate.controlRef);
   if (audioCardMatch) {
-    const idx = Number(audioCardMatch[1]);
-    const card = readStudioArtifacts().audioCards[idx] ?? null;
-    if (!card) {
-      return ctx.fail(
-        'unsupported-data',
-        'The NotebookLM artifact has no resolvable download URL.',
-        {
-          controlRef: params.candidate.controlRef,
-        },
-      );
-    }
-    const hasMoreMenu = Array.from(card.card.querySelectorAll<HTMLElement>('button')).some((b) =>
-      /更多|more_vert|\bmore\b/i.test(
-        `${b.getAttribute('aria-label') ?? ''} ${b.textContent ?? ''}`,
-      ),
-    );
-    // Prefer background MAIN-world menu capture so hidden tabs resolve without audio playback.
-    if (hasMoreMenu) {
-      const captured = await fetchMedia(ctx, '', params.candidate.label, {
-        studioAudioCardIndex: idx,
-      });
-      if (captured) return captured;
-    }
+    return downloadStudioAudioCard(opContext, params, Number(audioCardMatch[1]));
   }
 
-  const { href, element } = audioCardMatch
-    ? await resolveStudioAudioCardUrl(ctx, Number(audioCardMatch[1]), params.candidate.href)
-    : resolveNotebookCandidate(params);
+  const { href, element } = resolveNotebookCandidate(params);
   if (!href) {
     return ctx.fail('unsupported-data', 'The NotebookLM artifact has no resolvable download URL.', {
       controlRef: params.candidate.controlRef,

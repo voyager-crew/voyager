@@ -1,73 +1,101 @@
 /**
- * Resolves the official download URL of a NotebookLM Studio Audio Overview card
- * in a background tab by clicking its card menu Download item while temporarily
- * capturing `window.open` in the page's MAIN world.
+ * NotebookLM Studio audio downloads. A Studio audio card has no `<audio>` element
+ * and no link: its menu's Download item calls `window.open` with the file's
+ * address. The content side opens that one card's menu under its lease and marks
+ * the menu's Download item with a random nonce; this clicks only the marked item
+ * in the page's MAIN world and keeps the NotebookLM media address the click opens.
+ *
+ * Any other `window.open` call passes through untouched. Capture stops as soon as
+ * the content side removes the mark (the op ended or was cancelled) or the time
+ * runs out, and `window.open` is restored either way.
  */
-export async function captureStudioAudioDownloadUrl(
-  tabId: number,
-  cardIndex: number,
+import { STUDIO_CAPTURE_ATTR, STUDIO_CAPTURE_NONCE_RE } from '@/features/bridge/runtimeMessages';
+
+/** The only addresses a Studio audio card's Download item is expected to open. */
+const NOTEBOOKLM_STUDIO_MEDIA_SOURCE = '^https://lh3\\.googleusercontent\\.com/notebooklm/';
+const NOTEBOOKLM_STUDIO_MEDIA_RE = new RegExp(NOTEBOOKLM_STUDIO_MEDIA_SOURCE);
+
+export function isNotebookLmStudioMediaUrl(raw: string): boolean {
+  return NOTEBOOKLM_STUDIO_MEDIA_RE.test(raw);
+}
+
+export type StudioCaptureResult =
+  | { readonly kind: 'captured'; readonly url: string }
+  | { readonly kind: 'unavailable' }
+  | { readonly kind: 'not-opened' };
+
+/** Runs in the page's MAIN world; it must stay self-contained. */
+async function clickMarkedItemAndCapture(
+  attr: string,
+  nonce: string,
+  timeoutMs: number,
+  mediaSource: string,
 ): Promise<string | null> {
-  const exec = globalThis.chrome?.scripting?.executeScript;
-  if (!exec) return null;
+  const marked = Array.from(document.querySelectorAll<HTMLElement>(`[${attr}]`)).filter(
+    (el) => el.getAttribute(attr) === nonce,
+  );
+  if (marked.length !== 1) return null;
+  const item = marked[0];
+  const media = new RegExp(mediaSource);
+  const stillMarked = (): boolean => item.isConnected && item.getAttribute(attr) === nonce;
+
+  const original = window.open;
+  let settle: (value: string | null) => void = () => undefined;
+  const done = new Promise<string | null>((resolve) => {
+    settle = resolve;
+  });
+  const hook = function (this: Window, ...args: Parameters<typeof window.open>) {
+    const [target] = args;
+    const href = target === undefined ? '' : String(target);
+    if (stillMarked() && media.test(href)) {
+      settle(href);
+      return null;
+    }
+    return original.apply(this, args);
+  } as typeof window.open;
+
+  const observer = new MutationObserver(() => {
+    if (!stillMarked()) settle(null);
+  });
+  const timer = setTimeout(() => settle(null), timeoutMs);
+  window.open = hook;
   try {
-    const [res] = await exec({
+    observer.observe(item, { attributes: true, attributeFilter: [attr] });
+    item.click();
+    return await done;
+  } finally {
+    clearTimeout(timer);
+    observer.disconnect();
+    if (window.open === hook) window.open = original;
+  }
+}
+
+/**
+ * Click the Download item marked with `nonce` in `tabId` and return the NotebookLM
+ * media address it opens. `timeoutMs` bounds the wait; the caller also races its
+ * own deadline, since a hidden tab may run timers late.
+ */
+export async function captureStudioDownloadUrl(
+  tabId: number,
+  nonce: string,
+  timeoutMs: number,
+): Promise<StudioCaptureResult> {
+  if (!STUDIO_CAPTURE_NONCE_RE.test(nonce) || timeoutMs <= 0) return { kind: 'not-opened' };
+  const exec = globalThis.chrome?.scripting?.executeScript;
+  if (!exec) return { kind: 'unavailable' };
+  let result: unknown;
+  try {
+    const [injection] = await exec({
       target: { tabId },
       world: 'MAIN',
-      args: [cardIndex],
-      func: async (idx: number): Promise<string | null> => {
-        const studio = document.querySelector('artifact-library, studio-panel') ?? document;
-        const playRe = /播放|play_arrow|\bplay\b/i;
-        const stopRe = /停止|stop/i;
-        const cards: HTMLElement[] = [];
-        const seen = new Set<HTMLElement>();
-        for (const btn of Array.from(studio.querySelectorAll<HTMLElement>('button'))) {
-          const label = `${btn.getAttribute('aria-label') ?? ''} ${btn.textContent ?? ''}`;
-          if (!playRe.test(label) || stopRe.test(label)) continue;
-          const card =
-            btn.closest<HTMLElement>('.artifact-card, [data-artifact-id], artifact-library > *') ??
-            btn.parentElement ??
-            btn;
-          if (seen.has(card)) continue;
-          seen.add(card);
-          cards.push(card);
-        }
-        const card = cards[idx];
-        if (!card) return null;
-        const moreBtn = Array.from(card.querySelectorAll<HTMLElement>('button')).find((b) => {
-          const t = `${b.getAttribute('aria-label') ?? ''} ${b.textContent ?? ''}`;
-          return /更多|more_vert|\bmore\b/i.test(t);
-        });
-        if (!moreBtn) return null;
-        let captured: string | null = null;
-        const origOpen = window.open;
-        window.open = ((url?: string | URL) => {
-          if (url && !captured) captured = String(url);
-          return null;
-        }) as typeof window.open;
-        try {
-          moreBtn.click();
-          for (let i = 0; i < 12; i += 1) {
-            await new Promise((r) => setTimeout(r, 100));
-            const dlBtn = Array.from(
-              document.querySelectorAll<HTMLElement>('[role="menuitem"], .mat-mdc-menu-item'),
-            ).find((el) => /下载|\bdownload\b/i.test(el.textContent ?? ''));
-            if (dlBtn) {
-              dlBtn.click();
-              break;
-            }
-          }
-          for (let i = 0; i < 15 && !captured; i += 1) {
-            await new Promise((r) => setTimeout(r, 100));
-          }
-          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-          return captured;
-        } finally {
-          window.open = origOpen;
-        }
-      },
+      args: [STUDIO_CAPTURE_ATTR, nonce, Math.floor(timeoutMs), NOTEBOOKLM_STUDIO_MEDIA_SOURCE],
+      func: clickMarkedItemAndCapture,
     });
-    return typeof res?.result === 'string' && res.result ? res.result : null;
+    result = injection?.result;
   } catch {
-    return null;
+    return { kind: 'unavailable' };
   }
+  return typeof result === 'string' && isNotebookLmStudioMediaUrl(result)
+    ? { kind: 'captured', url: result }
+    : { kind: 'not-opened' };
 }

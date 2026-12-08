@@ -194,43 +194,64 @@ export interface NotebookStudioAudioCard {
   readonly title: string;
   readonly playButton: HTMLElement;
   readonly card: HTMLElement;
+  /** The card's own menu button, whose menu holds its Download item. */
+  readonly moreButton: HTMLElement | null;
+  /** The card already shows a media element or download control of its own. */
+  readonly hasOwnDownload: boolean;
 }
 
-const NOTEBOOKLM_MEDIA_HOST_RE = /^https:\/\/lh3\.googleusercontent\.com\/notebooklm\/[^?#]+/i;
+const STUDIO_CARD_DOWNLOADS =
+  'audio, video, a[download], button[aria-label*="Download" i], button[aria-label*="下载"]';
+const MORE_LABEL_RE = /更多|more_vert|\bmore\b/i;
+const DOWNLOAD_LABEL_RE = /下载|\bdownload\b|file_download/i;
+const MENU_PANELS = '[role="menu"], .mat-mdc-menu-panel';
+const MENU_ITEMS = '[role="menuitem"], .mat-mdc-menu-item';
+
+function labelOf(el: Element): string {
+  return `${el.getAttribute('aria-label') ?? ''} ${el.textContent ?? ''}`;
+}
+
+function findCardMoreButton(card: HTMLElement, playButton: HTMLElement): HTMLElement | null {
+  const buttons = queryAll<HTMLElement>(card, 'button').filter(
+    (b) => b !== playButton && isRendered(b),
+  );
+  const byLabel = buttons.find((b) => MORE_LABEL_RE.test(labelOf(b)));
+  if (byLabel) return byLabel;
+  // Other languages: the card's only menu trigger.
+  const popups = buttons.filter((b) =>
+    /^(?:menu|true)$/i.test(b.getAttribute('aria-haspopup') ?? ''),
+  );
+  return popups.length === 1 ? popups[0] : null;
+}
+
+/** Menu panels open on the page right now. */
+export function readOpenMenuPanels(): HTMLElement[] {
+  return queryAll<HTMLElement>(document, MENU_PANELS).filter(isRendered);
+}
 
 /**
- * Converts a live NotebookLM DASH stream resource URL (`...=mm,dash?authuser=0&alr=yes`)
- * into its direct downloadable audio URL (`...=dv-mp2?authuser=0`).
+ * The menu `trigger` opened: the panel its `aria-controls` names, or else the one
+ * panel that was not open before the click. Never a menu found elsewhere.
  */
-export function toNotebookLmAudioDownloadUrl(rawUrl: string): string | null {
-  const trimmed = rawUrl.trim();
-  if (!NOTEBOOKLM_MEDIA_HOST_RE.test(trimmed)) return null;
-  try {
-    const url = new URL(trimmed);
-    const eqIdx = url.pathname.indexOf('=');
-    url.pathname = eqIdx >= 0 ? `${url.pathname.slice(0, eqIdx)}=dv-mp2` : `${url.pathname}=dv-mp2`;
-    url.searchParams.delete('alr');
-    return url.href;
-  } catch {
-    return null;
+export function findMenuOpenedBy(
+  trigger: HTMLElement,
+  panelsBefore: ReadonlySet<HTMLElement>,
+): HTMLElement | null {
+  const panelId = trigger.getAttribute('aria-controls')?.trim();
+  if (panelId) {
+    const panel = document.getElementById(panelId);
+    return panel instanceof HTMLElement && isRendered(panel) ? panel : null;
   }
+  const opened = readOpenMenuPanels().filter((panel) => !panelsBefore.has(panel));
+  return opened.length === 1 ? opened[0] : null;
 }
 
-export function readNotebookLmAudioResourceUrls(): string[] {
-  const entries =
-    typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function'
-      ? performance.getEntriesByType('resource')
-      : [];
-  const seen = new Set<string>();
-  const urls: string[] = [];
-  for (const entry of entries) {
-    const dl = toNotebookLmAudioDownloadUrl(entry.name);
-    if (dl && !seen.has(dl)) {
-      seen.add(dl);
-      urls.push(dl);
-    }
-  }
-  return urls;
+/** The Download item of a menu panel, when it has exactly one. */
+export function findMenuDownloadItem(panel: HTMLElement): HTMLElement | null {
+  const items = queryAll<HTMLElement>(panel, MENU_ITEMS).filter(
+    (item) => isRendered(item) && DOWNLOAD_LABEL_RE.test(labelOf(item)),
+  );
+  return items.length === 1 ? items[0] : null;
 }
 
 function isStudioPlayButton(el: HTMLElement): boolean {
@@ -270,6 +291,8 @@ export function readStudioArtifacts(): {
       title: (title || `NotebookLM audio ${audioCards.length + 1}`).slice(0, 200),
       playButton: btn,
       card,
+      moreButton: findCardMoreButton(card, btn),
+      hasOwnDownload: card.querySelector(STUDIO_CARD_DOWNLOADS) !== null,
     });
   }
   return {

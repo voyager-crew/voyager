@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { BRIDGE_SESSION_KEYS } from '../bridgeTaskStore';
-import { type LeaseProbeOutcome, type PageLease, createPageLeaseArbiter } from '../pageLease';
+import {
+  ATTACH_LEASE_MAX_MS,
+  type LeaseProbeOutcome,
+  type PageLease,
+  createPageLeaseArbiter,
+  leaseDurationFor,
+} from '../pageLease';
 import { testArea } from './bridgeTestKit';
 
 const request = (taskId: string, tabId = 1, docNonce = `nonce-${tabId}`) => ({
@@ -35,6 +41,13 @@ function arbiter(options: { probe?: (lease: PageLease) => Promise<LeaseProbeOutc
 }
 
 describe('page lease', () => {
+  it('lets a file transfer hold its lease for its budget, and keeps other ops fixed', () => {
+    // A Studio audio download holds its lease while the file its menu opened is fetched.
+    expect(leaseDurationFor('files.download', 300_000)).toBe(300_000);
+    expect(leaseDurationFor('files.download', 60 * 60_000)).toBe(ATTACH_LEASE_MAX_MS);
+    expect(leaseDurationFor('model.select', 300_000)).toBe(25_000);
+  });
+
   it('grants only one of two interleaved acquires', async () => {
     const { lease } = arbiter();
     const results = await Promise.all([

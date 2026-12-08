@@ -15,18 +15,26 @@ import {
   bridgeError,
   validateMessage,
 } from '@/features/bridge/protocol';
-import type { BridgeMediaFetchReply } from '@/features/bridge/runtimeMessages';
+import {
+  type BridgeMediaFetchReply,
+  STUDIO_CAPTURE_NONCE_RE,
+} from '@/features/bridge/runtimeMessages';
 import { matchesAnyPattern } from '@/features/plugins/sites/matchPattern';
 
 import type { BridgeClient, PairedConnection } from './bridgeClient';
 import { BRIDGE_SITE_TABLE, resolveBridgeSite } from './bridgeSites';
 import { senderIsHolder } from './bridgeTabs';
 import type { BridgeTaskRecord, BridgeTaskStore } from './bridgeTaskStore';
-import { captureStudioAudioDownloadUrl } from './studioAudioCapture';
+import {
+  filenameFromUrlOrHeader,
+  isAllowedMediaMime,
+  normalizeMime,
+  sanitizeName,
+} from './mediaFileTypes';
+import { captureStudioDownloadUrl } from './studioAudioCapture';
 
 const CHUNK_BYTES = 1024 * 1024;
 const ENCODE_SLICE = 0x8000;
-const FALLBACK_MIME = 'application/octet-stream';
 // WebExtension host wildcards cover the apex, while the site's matcher only
 // covers subdomains. Preserve the explicitly allowed CDN apexes as well.
 const withApex = (pattern: string): string[] =>
@@ -40,49 +48,15 @@ const OPTIONAL_MEDIA_PATTERNS = GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS.map((origin
 }));
 const MEDIA_ACCESS_MESSAGE =
   "Allow video and audio downloads on the Local Bridge card in Voyager's popup, then try again.";
-
-const MIME_EXTENSIONS: Readonly<Record<string, string>> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-  'image/svg+xml': 'svg',
-  'audio/mpeg': 'mp3',
-  'audio/mp3': 'mp3',
-  'audio/mp4': 'm4a',
-  'audio/wav': 'wav',
-  'audio/x-wav': 'wav',
-  'audio/ogg': 'ogg',
-  'audio/aac': 'aac',
-  'audio/flac': 'flac',
-  'video/mp4': 'mp4',
-  'video/webm': 'webm',
-  'application/pdf': 'pdf',
-};
-
-const EXT_MIMES: Readonly<Record<string, string>> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  webp: 'image/webp',
-  gif: 'image/gif',
-  mp3: 'audio/mpeg',
-  m4a: 'audio/mp4',
-  wav: 'audio/wav',
-  ogg: 'audio/ogg',
-  aac: 'audio/aac',
-  flac: 'audio/flac',
-  mp4: 'video/mp4',
-  webm: 'video/webm',
-  pdf: 'application/pdf',
-};
+/** How long the Studio Download item may take to open its address. */
+const STUDIO_CAPTURE_MS = 3_000;
 
 export interface MediaFetchMessageFields {
   readonly taskId: string;
   readonly docNonce: string;
   readonly url: unknown;
   readonly name?: unknown;
-  readonly studioAudioCardIndex?: unknown;
+  readonly studioCaptureNonce?: unknown;
 }
 
 export interface MediaFetchDeps {
@@ -94,6 +68,8 @@ export interface MediaFetchDeps {
   readonly now?: () => number;
   /** Whether the optional host access `origins` is granted; defaults to `chrome.permissions`. */
   readonly hasHostAccess?: (origins: readonly string[]) => Promise<boolean>;
+  /** Clicks the marked Studio Download item; defaults to {@link captureStudioDownloadUrl}. */
+  readonly captureStudio?: typeof captureStudioDownloadUrl;
 }
 
 export interface MediaFetchRelay {
@@ -124,55 +100,6 @@ export function parseAllowedMediaFetchUrl(rawUrl: unknown, senderPageUrl?: strin
   if (matchesAnyPattern(parsed.href, MEDIA_PATTERNS)) return parsed;
   const senderUrl = parseHttpsUrl(senderPageUrl);
   return senderUrl?.origin === parsed.origin ? parsed : null;
-}
-
-function normalizeMime(raw: string | null | undefined, url: URL): string {
-  const base = raw?.split(';', 1)[0]?.trim().toLowerCase() ?? '';
-  if (base && base !== FALLBACK_MIME) return base.slice(0, 255);
-  const ext = url.pathname.split('.').pop()?.toLowerCase() ?? '';
-  return EXT_MIMES[ext] ?? (base || FALLBACK_MIME);
-}
-
-function isAllowedMediaMime(mime: string): boolean {
-  return (
-    mime.startsWith('image/') ||
-    mime.startsWith('video/') ||
-    mime.startsWith('audio/') ||
-    mime === FALLBACK_MIME ||
-    mime === 'application/pdf'
-  );
-}
-
-function filenameFromUrlOrHeader(url: URL, header: string | null, fallback: unknown): string {
-  const dispMatch = /filename\*?=(?:UTF-8''|")?([^";\r\n"]+)/i.exec(header ?? '');
-  if (dispMatch?.[1]) {
-    try {
-      return decodeURIComponent(dispMatch[1].trim());
-    } catch {
-      return dispMatch[1].trim();
-    }
-  }
-  const seg = url.pathname.split('/').filter(Boolean).at(-1);
-  if (seg && seg.length <= 180) {
-    try {
-      return decodeURIComponent(seg);
-    } catch {
-      return seg;
-    }
-  }
-  return typeof fallback === 'string' ? fallback : '';
-}
-
-function sanitizeName(raw: string, mime: string): string {
-  const cleaned =
-    raw
-      .replace(/[/\\\0]/g, '_')
-      .replace(/^\.+/, '')
-      .trim() || 'artifact';
-  const trimmed = cleaned.slice(0, 240);
-  if (/\.[a-z0-9]{1,8}$/i.test(trimmed)) return trimmed.slice(0, 255);
-  const ext = MIME_EXTENSIONS[mime];
-  return ext ? `${trimmed}.${ext}`.slice(0, 255) : trimmed.slice(0, 255);
 }
 
 function encodeBase64(bytes: Uint8Array): string {
@@ -299,6 +226,66 @@ export function createMediaFetchRelay(deps: MediaFetchDeps): MediaFetchRelay {
   const now = deps.now ?? (() => Date.now());
   const fetchImpl: typeof fetch = deps.fetch ?? ((...args) => fetch(...args));
   const hasHostAccess = deps.hasHostAccess ?? defaultHasHostAccess;
+  const captureStudio = deps.captureStudio ?? captureStudioDownloadUrl;
+
+  /** The task is still the running download it was, with nothing stopping it. */
+  const stillRunning = async (record: BridgeTaskRecord): Promise<boolean> => {
+    const live = await deps.store.getTask(record.taskId);
+    return (
+      live !== null &&
+      live !== undefined &&
+      live.state === 'running' &&
+      live.cancelling === undefined &&
+      !live.download
+    );
+  };
+
+  /** Resolves the Studio audio address the marked Download item opens, or a refusal. */
+  const studioAddress = async (
+    sender: chrome.runtime.MessageSender,
+    record: BridgeTaskRecord,
+    nonce: unknown,
+    signal: AbortSignal,
+  ): Promise<{ url: string } | BridgeMediaFetchReply> => {
+    const tabId = sender.tab?.id;
+    if (
+      typeof nonce !== 'string' ||
+      !STUDIO_CAPTURE_NONCE_RE.test(nonce) ||
+      !BRIDGE_SITE_TABLE[resolveBridgeSite(record.site)].supportsStudioAudioMenuCapture ||
+      tabId === undefined
+    ) {
+      return refuse(bridgeError('bad-request', 'This page cannot download a Studio audio card.'));
+    }
+    const left = Math.min(STUDIO_CAPTURE_MS, record.deadline - now());
+    if (left <= 0 || signal.aborted) {
+      return refuse(bridgeError('timeout', 'The media download ran past its deadline.'));
+    }
+    const expired = new Promise<'expired'>((resolve) => {
+      signal.addEventListener('abort', () => resolve('expired'), { once: true });
+    });
+    const captured = await Promise.race([captureStudio(tabId, nonce, left), expired]);
+    if (captured === 'expired') {
+      return refuse(bridgeError('timeout', 'The media download ran past its deadline.'));
+    }
+    // The click is the only page event; a stop during it must not start a fetch.
+    if (!(await stillRunning(record))) {
+      return refuse(bridgeError('cancelled', 'The download task ended meanwhile.'));
+    }
+    if (captured.kind === 'unavailable') {
+      return refuse(
+        bridgeError('unsupported-data', 'Voyager could not reach the NotebookLM page to download.'),
+      );
+    }
+    if (captured.kind === 'not-opened') {
+      return refuse(
+        bridgeError(
+          'unsupported-data',
+          "The Studio audio card's Download item did not open a NotebookLM audio address.",
+        ),
+      );
+    }
+    return { url: captured.url };
+  };
 
   const holderTask = async (
     sender: chrome.runtime.MessageSender,
@@ -334,27 +321,13 @@ export function createMediaFetchRelay(deps: MediaFetchDeps): MediaFetchRelay {
       }
 
       const senderPageUrl = sender.tab?.url ?? sender.url;
+      // A download that outlives its task stops reading instead of filling memory.
+      const signal = AbortSignal.timeout(Math.max(1, record.deadline - now()));
       let rawUrl = request.url;
-      if (
-        typeof request.studioAudioCardIndex === 'number' &&
-        Number.isSafeInteger(request.studioAudioCardIndex) &&
-        request.studioAudioCardIndex >= 0 &&
-        BRIDGE_SITE_TABLE[resolveBridgeSite(record.site)].supportsStudioAudioMenuCapture &&
-        sender.tab?.id !== undefined
-      ) {
-        const captured = await captureStudioAudioDownloadUrl(
-          sender.tab.id,
-          request.studioAudioCardIndex,
-        );
-        if (!captured) {
-          return refuse(
-            bridgeError(
-              'unsupported-data',
-              'The Studio audio card download URL could not be resolved.',
-            ),
-          );
-        }
-        rawUrl = captured;
+      if (request.studioCaptureNonce !== undefined) {
+        const studio = await studioAddress(sender, record, request.studioCaptureNonce, signal);
+        if ('ok' in studio) return studio;
+        rawUrl = studio.url;
       }
       const targetUrl = parseAllowedMediaFetchUrl(rawUrl, senderPageUrl);
       if (!targetUrl) {
@@ -366,8 +339,6 @@ export function createMediaFetchRelay(deps: MediaFetchDeps): MediaFetchRelay {
         return refuse(bridgeError('permission-missing', MEDIA_ACCESS_MESSAGE, { origin: needed }));
       }
 
-      // A download that outlives its task stops reading instead of filling memory.
-      const signal = AbortSignal.timeout(Math.max(1, record.deadline - now()));
       let outcome = await fetchFollowingRedirects(fetchImpl, targetUrl, 'include', signal);
       if (outcome.kind === 'network-error' || !outcome.response.ok) {
         outcome = await fetchFollowingRedirects(fetchImpl, targetUrl, 'omit', signal);
@@ -393,6 +364,14 @@ export function createMediaFetchRelay(deps: MediaFetchDeps): MediaFetchRelay {
       if (!finalUrl) {
         return refuse(
           bridgeError('unsupported-data', 'The media redirect target host is not allowed.'),
+        );
+      }
+      // A redirect may land on a media host the person has not allowed yet, even
+      // when the browser hands back a readable response from it.
+      const finalNeeded = optionalMediaOrigin(finalUrl);
+      if (finalNeeded && !(await hasHostAccess([finalNeeded]))) {
+        return refuse(
+          bridgeError('permission-missing', MEDIA_ACCESS_MESSAGE, { origin: finalNeeded }),
         );
       }
 
