@@ -46,35 +46,47 @@ describe('Gemini bridge ops: conversation.ready', () => {
     expect(page.isTempChatActive()).toBe(true);
   });
 
-  it.each([undefined, 'task'] as const)(
-    'conversation.ready waits for delayed mode switcher hydration (ensureMode: %s)',
-    async (ensureMode) => {
-      mountGeminiPage();
-      const switcher = document.querySelector('gem-segmented-button-row')!;
-      switcher.remove();
-      setTimeout(() => document.body.appendChild(switcher), 1_200);
+  it('conversation.ready defaults to Chat on a new page and switches Task to Chat', async () => {
+    const chatPage = mountGeminiPage();
+    bridge = createGeminiHarness();
+    bridge.start('conversation.ready', {});
+    await vi.advanceTimersByTimeAsync(100);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        mode: 'chat',
+        evidence: { tempChat: false, modeSwitcherPresent: true },
+      },
+    });
+    const chatOutcome = bridge.outcome();
+    if (chatOutcome?.ok) expect(chatOutcome.data).not.toHaveProperty('switchedMode');
+    expect(chatPage.events().clicks).toBe(0);
 
-      bridge = createGeminiHarness();
-      bridge.start('conversation.ready', { ensureMode });
-      await vi.advanceTimersByTimeAsync(1_000);
-      expect(bridge.outcome()).toBeUndefined();
-      await vi.advanceTimersByTimeAsync(1_000);
-      expect(bridge.outcome()).toMatchObject({
-        ok: true,
-        data: {
-          mode: 'task',
-          switchedMode: { from: 'chat', to: 'task' },
-          evidence: { tempChat: false, modeSwitcherPresent: true },
-        },
-      });
-    },
-  );
-
-  it('conversation.ready defaults to Task when the switcher is present', async () => {
-    mountGeminiPage();
+    mountGeminiPage({ mode: 'task' });
     bridge = createGeminiHarness();
     bridge.start('conversation.ready', {});
     await vi.advanceTimersByTimeAsync(500);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        mode: 'chat',
+        switchedMode: { from: 'task', to: 'chat' },
+        evidence: { tempChat: false, modeSwitcherPresent: true },
+      },
+    });
+  });
+
+  it('conversation.ready waits for delayed mode switcher hydration when ensureMode is task', async () => {
+    mountGeminiPage();
+    const switcher = document.querySelector('gem-segmented-button-row')!;
+    switcher.remove();
+    setTimeout(() => document.body.appendChild(switcher), 1_200);
+
+    bridge = createGeminiHarness();
+    bridge.start('conversation.ready', { ensureMode: 'task' });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(bridge.outcome()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1_000);
     expect(bridge.outcome()).toMatchObject({
       ok: true,
       data: {
@@ -85,35 +97,37 @@ describe('Gemini bridge ops: conversation.ready', () => {
     });
   });
 
-  it.each([undefined, 'task', 'chat'] as const)(
+  it.each([undefined, 'chat', 'task'] as const)(
     'conversation.ready handles a missing switcher (ensureMode: %s)',
     async (ensureMode) => {
       mountGeminiPage({ includeModeButtons: false });
       bridge = createGeminiHarness();
       bridge.start('conversation.ready', { ensureMode });
-      await vi.advanceTimersByTimeAsync(3_900);
-      expect(bridge.outcome()).toBeUndefined();
-      await vi.advanceTimersByTimeAsync(200);
       if (ensureMode === 'task') {
-        expect(errorCode(bridge.outcome())).toBe('mode-unavailable');
+        await vi.advanceTimersByTimeAsync(3_900);
+        expect(bridge.outcome()).toBeUndefined();
+        await vi.advanceTimersByTimeAsync(200);
+        expect(bridge.outcome()).toMatchObject({
+          ok: false,
+          error: {
+            code: 'mode-unavailable',
+            message: 'Gemini task mode switch was not found.',
+          },
+        });
       } else {
+        await vi.advanceTimersByTimeAsync(100);
         expect(bridge.outcome()).toMatchObject({
           ok: true,
           data: {
             mode: 'chat',
-            evidence: {
-              modeSwitcherPresent: false,
-              ...(ensureMode === undefined
-                ? { taskModeUnavailableReason: 'task-switch-not-found' }
-                : {}),
-            },
+            evidence: { modeSwitcherPresent: false },
           },
         });
       }
     },
   );
 
-  it.each([undefined, 'task'] as const)(
+  it.each([undefined, 'chat', 'task'] as const)(
     'conversation.ready handles Temporary Chat (ensureMode: %s)',
     async (ensureMode) => {
       mountGeminiPage({ mode: 'task' });
@@ -121,57 +135,40 @@ describe('Gemini bridge ops: conversation.ready', () => {
       bridge.start('conversation.ready', { ensureMode, tempChat: true });
       await vi.advanceTimersByTimeAsync(500);
       if (ensureMode === 'task') {
-        expect(errorCode(bridge.outcome())).toBe('mode-unavailable');
+        expect(bridge.outcome()).toMatchObject({
+          ok: false,
+          error: {
+            code: 'mode-unavailable',
+            message: 'Gemini Temporary Chat does not support task mode.',
+          },
+        });
       } else {
         expect(bridge.outcome()).toMatchObject({
           ok: true,
           data: {
             mode: 'chat',
-            evidence: {
-              tempChat: true,
-              modeSwitcherPresent: false,
-              taskModeUnavailableReason: 'temporary-chat',
-            },
+            evidence: { tempChat: true },
           },
         });
       }
     },
   );
 
-  it.each([undefined, 'task'] as const)(
-    'conversation.ready handles an unconfirmed Task switch (ensureMode: %s)',
-    async (ensureMode) => {
-      mountGeminiPage();
-      const taskButton = document.querySelector('button.gem-segmented-button-action:last-child')!;
-      taskButton.replaceWith(taskButton.cloneNode(true));
-      bridge = createGeminiHarness();
-      bridge.start('conversation.ready', { ensureMode });
-      await vi.advanceTimersByTimeAsync(5_200);
-      if (ensureMode === 'task') {
-        expect(errorCode(bridge.outcome())).toBe('mode-unavailable');
-      } else {
-        expect(bridge.outcome()).toMatchObject({
-          ok: true,
-          data: {
-            mode: 'chat',
-            evidence: {
-              modeSwitcherPresent: true,
-              taskModeUnavailableReason: 'task-switch-unconfirmed',
-            },
-          },
-        });
-      }
-    },
-  );
+  it('conversation.ready fails strictly when ensureMode: task switch is unconfirmed', async () => {
+    mountGeminiPage();
+    const taskButton = document.querySelector('button.gem-segmented-button-action:last-child')!;
+    taskButton.replaceWith(taskButton.cloneNode(true));
+    bridge = createGeminiHarness();
+    bridge.start('conversation.ready', { ensureMode: 'task' });
+    await vi.advanceTimersByTimeAsync(5_200);
+    expect(errorCode(bridge.outcome())).toBe('mode-unavailable');
+  });
 
-  it('conversation.ready explicitly switches Task to Chat after hydration', async () => {
+  it('conversation.ready explicitly switches Task to Chat', async () => {
     mountGeminiPage({ mode: 'task' });
-    const switcher = document.querySelector('gem-segmented-button-row')!;
-    switcher.remove();
-    setTimeout(() => document.body.appendChild(switcher), 1_200);
     bridge = createGeminiHarness();
     bridge.start('conversation.ready', { ensureMode: 'chat' });
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(500);
     expect(bridge.outcome()).toMatchObject({
       ok: true,
       data: {

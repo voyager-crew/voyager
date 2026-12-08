@@ -37,6 +37,7 @@ describe('bridgeSites metadata registry', () => {
   it('defines metadata for all 5 bridge sites and resolves defaults safely', () => {
     for (const site of BRIDGE_SITES) {
       expect(BRIDGE_SITE_TABLE[site].site).toBe(site);
+      expect(bridgeSiteMeta(site).defaultEnsureMode).toBe('chat');
       expect(bridgeSiteMeta(site).hostPatterns.length).toBeGreaterThan(0);
     }
     expect(resolveBridgeSite(undefined)).toBe('chatgpt');
@@ -351,8 +352,7 @@ describe('bridgeOwner & dispatcher multi-site polling and dispatch', () => {
     ).toBe(true);
     expect(d.page.starts()[0]?.message.task).toMatchObject({
       op: 'conversation.ready',
-      params: {},
+      params: { ensureMode: 'chat' },
     });
-    expect(d.page.starts()[0]?.message.task).not.toHaveProperty('params.ensureMode');
   });
 });

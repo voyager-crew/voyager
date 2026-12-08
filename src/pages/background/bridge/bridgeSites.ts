@@ -53,6 +53,7 @@ export const BRIDGE_SITE_TABLE: Readonly<Record<BridgeSite, BridgeSiteMeta>> = {
     hostPatterns: ['https://gemini.google.com/*'],
     hostnames: ['gemini.google.com'],
     policyMode: 'bundled-with-remote-override',
+    defaultEnsureMode: 'chat',
     bundledAllow: [
       'conversation.open',
       'conversation.close',

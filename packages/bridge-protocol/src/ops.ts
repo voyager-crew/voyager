@@ -121,9 +121,9 @@ export interface ConversationReadyParams {
   readonly site?: BridgeSite;
   readonly expect?: { readonly conversationId?: string };
   /**
-   * The mode the page must end in. Gemini defaults to Task on new conversations
-   * when available and preserves the observed mode on existing conversations.
-   * Other sites default to chat. Mode switches use the page control under a lease.
+   * The mode the page must end in; defaults to `chat` on new conversations and
+   * preserves the observed mode on existing conversations when omitted. Mode
+   * switches use the page control under a lease.
    */
   readonly ensureMode?: SwitchableMode;
   /**

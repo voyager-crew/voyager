@@ -204,11 +204,11 @@ describe('Gemini bridge ops: conversation.ready, model, tools, projects', () => 
     document.body.appendChild(sidebarToggle);
 
     bridge = createGeminiHarness();
-    bridge.start('conversation.ready', { ensureMode: 'chat', tempChat: true });
+    bridge.start('conversation.ready', { tempChat: true });
     await vi.advanceTimersByTimeAsync(1_000);
     expect(bridge.outcome()).toMatchObject({
       ok: true,
-      data: { loggedIn: true, evidence: { tempChat: true } },
+      data: { loggedIn: true, mode: 'chat', evidence: { tempChat: true } },
     });
     expect(tempActivated).toBe(true);
 
