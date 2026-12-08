@@ -34,10 +34,16 @@ export function bindFileInputFiles(input: HTMLInputElement): void {
   });
 }
 
+const realSetTimeout = globalThis.setTimeout;
+
 export async function untilSettled(done: () => boolean, stepMs = 50): Promise<void> {
   for (let round = 0; round < 200 && !done(); round += 1) {
     await new Promise((resolve) => setImmediate(resolve));
     await vi.advanceTimersByTimeAsync(stepMs);
+    if (done()) return;
+    // Allow non-timer async work (e.g. WebCrypto sha256Hex on busy CI runners)
+    // to complete on the real event loop instead of exhausting fake ticks in <1ms.
+    await new Promise<void>((resolve) => realSetTimeout(resolve, 1));
   }
 }
 

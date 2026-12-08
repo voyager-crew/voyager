@@ -7,6 +7,7 @@ import { installGeminiSelectorPatch } from '@/pages/content/__tests__/geminiOnli
 import { encodeBase64, sha256OfBytes } from '../shared/blobRelay';
 import { type GeminiHarness, createGeminiHarness, errorCode } from './geminiHarness';
 import { mountGeminiPage } from './geminiPageFixture';
+import { untilSettled } from './siteHarness';
 
 vi.mock('@/core/utils/userEvent', () => ({ isUserEvent: vi.fn(() => false) }));
 
@@ -19,13 +20,6 @@ class FakeDataTransfer {
 }
 
 let bridge: GeminiHarness;
-
-async function untilSettled(done: () => boolean, stepMs = 50): Promise<void> {
-  for (let round = 0; round < 200 && !done(); round += 1) {
-    await new Promise((resolve) => setImmediate(resolve));
-    await vi.advanceTimersByTimeAsync(stepMs);
-  }
-}
 
 beforeEach(() => {
   vi.useFakeTimers({
