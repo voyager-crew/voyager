@@ -90,6 +90,43 @@ describe('Gemini bridge ops: temporary chat & turns.waitReply edge cases', () =>
     });
   });
 
+  it('waits for Task answer content and excludes surrounding status chrome from markdown', async () => {
+    mountGeminiPage({
+      route: '/app/conv-task',
+      includeModeButtons: false,
+      turns: [{ id: 'task-turn', userText: 'Explain this', assistantText: '' }],
+    });
+    const response = document.querySelector('model-response')!;
+    const status = document.createElement('div');
+    status.className = 'markdown';
+    status.textContent = '确认了任务就绪状态。';
+    response.prepend(status);
+
+    bridge = createGeminiHarness();
+    bridge.start('turns.waitReply', {
+      conversationId: 'conv-task',
+      afterUserTurnKey: 'task-turn:user',
+      stableMs: 200,
+    });
+    await vi.advanceTimersByTimeAsync(1_200);
+    expect(bridge.outcome()).toBeUndefined();
+
+    response.querySelector('message-content p')!.textContent = 'Task answer.';
+    status.textContent = '已完成';
+    await vi.advanceTimersByTimeAsync(1_200);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { assistantTurnKey: 'task-turn:assistant', status: 'complete' },
+    });
+
+    bridge.start('turns.read', { conversationId: 'conv-task', latest: true });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { turnKey: 'task-turn:assistant', markdown: 'Task answer.' },
+    });
+  });
+
   it('turns.waitReply ignores idle chat-loading-animation and composer.send waits for /app/<id> past 500ms stop button', async () => {
     // (a) Permanently mounted chat-loading-animation must NOT block turns.waitReply
     const idlePage = mountGeminiPage({

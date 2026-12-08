@@ -5,6 +5,7 @@
  * `autoConfirmResearch` to click the Deep Research plan confirmation button
  * (`/开始研究|start research/i`), and reports progress every 15 s.
  */
+import { resolveGeminiAnswerElement } from '@/core/gemini/content/reads';
 import { isDeepResearchReportOpen } from '@/core/gemini/deepResearch/reportSurface';
 import { getGeminiSelectorView } from '@/core/gemini/selectors';
 import {
@@ -67,8 +68,7 @@ function hasActionRow(turn: HTMLElement): boolean {
 function extractBodyText(turn: HTMLElement): string {
   const clone = turn.cloneNode(true) as HTMLElement;
   stripGeminiThoughtsAndActions(clone);
-  const answerSelector = getGeminiSelectorView().profiles['content.answer'].join(', ');
-  const primary = clone.querySelector(answerSelector) ?? clone;
+  const primary = resolveGeminiAnswerElement(clone);
   const body = normalizeForCompare(primary.textContent ?? '');
   if (body) return body;
   if (isDeepResearchReportOpen()) {

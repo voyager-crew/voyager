@@ -349,5 +349,10 @@ describe('bridgeOwner & dispatcher multi-site polling and dispatch', () => {
         'nonce-gem',
       ),
     ).toBe(true);
+    expect(d.page.starts()[0]?.message.task).toMatchObject({
+      op: 'conversation.ready',
+      params: {},
+    });
+    expect(d.page.starts()[0]?.message.task).not.toHaveProperty('params.ensureMode');
   });
 });

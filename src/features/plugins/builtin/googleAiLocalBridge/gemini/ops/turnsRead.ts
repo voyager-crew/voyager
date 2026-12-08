@@ -4,6 +4,7 @@
  * reads `model-thoughts` into `TurnsReadResult.thoughts`, handles open Deep
  * Research / Canvas panels, and discovers downloadable media/button candidates.
  */
+import { resolveGeminiAnswerElement } from '@/core/gemini/content/reads';
 import { isDeepResearchReportOpen } from '@/core/gemini/deepResearch/reportSurface';
 import { getGeminiSelectorView } from '@/core/gemini/selectors';
 import { GEMINI_EXCHANGE_OWNER } from '@/core/gemini/turnOwners';
@@ -239,7 +240,7 @@ export async function runGeminiTurnsRead(
   if (!markdown) {
     const clone = turn.cloneNode(true) as HTMLElement;
     stripGeminiThoughtsAndActions(clone);
-    markdown = clone.textContent?.trim() ?? '';
+    markdown = resolveGeminiAnswerElement(clone).textContent?.trim() ?? '';
   }
 
   const panel = findActiveSidePanel();

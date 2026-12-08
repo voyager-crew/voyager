@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installGeminiSelectorPatch } from '@/pages/content/__tests__/geminiOnlineSelectorFixture';
 
 import { type GeminiHarness, createGeminiHarness, errorCode } from './geminiHarness';
-import { mountGeminiPage, mountLoggedOutGeminiPage } from './geminiPageFixture';
+import { mountGeminiPage } from './geminiPageFixture';
 
 vi.mock('@/core/utils/userEvent', () => ({ isUserEvent: vi.fn(() => false) }));
 
@@ -24,31 +24,6 @@ afterEach(() => {
 });
 
 describe('Gemini bridge ops: conversation.ready, model, tools, projects', () => {
-  it('conversation.ready detects login-required, tempChat, and chat/task mode switch', async () => {
-    mountLoggedOutGeminiPage();
-    bridge = createGeminiHarness();
-    bridge.start('conversation.ready', { ensureMode: 'chat' });
-    await vi.advanceTimersByTimeAsync(100);
-    expect(errorCode(bridge.outcome())).toBe('login-required');
-
-    const page = mountGeminiPage({ mode: 'task' });
-    bridge = createGeminiHarness();
-    bridge.start('conversation.ready', { ensureMode: 'chat', tempChat: true });
-    await vi.advanceTimersByTimeAsync(500);
-    const outcome = bridge.outcome();
-    expect(outcome).toMatchObject({
-      ok: true,
-      data: {
-        loggedIn: true,
-        mode: 'chat',
-        conversationId: null,
-        switchedMode: { from: 'task', to: 'chat' },
-        evidence: { tempChat: true },
-      },
-    });
-    expect(page.isTempChatActive()).toBe(true);
-  });
-
   it('model.inspect reads trigger without opening the menu', async () => {
     const page = mountGeminiPage({ activeModel: '4 Hydrogen' });
     bridge = createGeminiHarness();

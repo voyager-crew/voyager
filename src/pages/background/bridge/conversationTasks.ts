@@ -125,7 +125,7 @@ export function createConversationTasks(
         ...(running.expectConversationId
           ? { expect: { conversationId: running.expectConversationId } }
           : {}),
-        ensureMode: 'chat',
+        ...(running.site === 'gemini' ? {} : { ensureMode: 'chat' }),
         ...(running.tempChat !== undefined ? { tempChat: running.tempChat } : {}),
       },
       deadlineMs: Math.max(0, deadline - now()),

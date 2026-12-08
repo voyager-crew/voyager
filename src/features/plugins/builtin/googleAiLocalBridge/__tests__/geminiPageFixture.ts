@@ -70,8 +70,8 @@ export function mountGeminiPage(options: GeminiFixtureOptions = {}) {
   document.body.appendChild(sidenav);
 
   // Mode segmented buttons
+  const modeGroup = document.createElement('gem-segmented-button-row');
   if (options.includeModeButtons !== false) {
-    const modeGroup = document.createElement('div');
     const chatBtn = document.createElement('button');
     chatBtn.className = 'gem-segmented-button-action';
     chatBtn.textContent = '对话';
@@ -105,6 +105,7 @@ export function mountGeminiPage(options: GeminiFixtureOptions = {}) {
     tempBtn.addEventListener('click', () => {
       clickCount += 1;
       tempChatActive = true;
+      modeGroup.remove();
       tempBtn.setAttribute('aria-pressed', 'true');
     });
     tempWrap.appendChild(tempBtn);

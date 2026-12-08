@@ -20,6 +20,7 @@ import {
 } from '../pageReaders';
 
 const SHELL_TIMEOUT_MS = 30_000;
+const MODE_SWITCHER_HYDRATE_TIMEOUT_MS = 4_000;
 const MODE_SWITCH_TIMEOUT_MS = 5_000;
 const TEMP_CHAT_TIMEOUT_MS = 5_000;
 
@@ -74,7 +75,7 @@ export async function runGeminiConversationReady(
   };
   checkConversation();
 
-  let tempChatActivated = false;
+  let tempChatActivated = isTempChatActive(findTempChatButton());
   if (params.tempChat) {
     let tempBtn = findTempChatButton();
     if (!tempBtn) {
@@ -118,46 +119,77 @@ export async function runGeminiConversationReady(
     }
   }
 
-  const rawTarget = params.ensureMode ?? 'chat';
-  if (rawTarget !== 'chat' && rawTarget !== 'task') {
-    return ctx.fail('mode-unavailable', `Gemini does not support ${rawTarget} mode.`, {
-      mode: readGeminiMode(),
-      target: rawTarget,
-    });
-  }
-  const target: 'chat' | 'task' = rawTarget;
-
+  const target = params.ensureMode ?? (expected === undefined ? 'task' : undefined);
+  const defaultTask = params.ensureMode === undefined && target === 'task';
   let mode = readGeminiMode();
   let switchedMode: ConversationReadyResult['switchedMode'];
-  if (mode !== target) {
-    if (expected !== undefined) {
+  const evidence: Record<string, unknown> = {
+    lang: document.documentElement.lang,
+    tempChat: tempChatActivated,
+  };
+
+  if (target !== undefined && target !== 'chat' && target !== 'task') {
+    return ctx.fail('mode-unavailable', `Gemini does not support ${target} mode.`, {
+      mode,
+      target,
+    });
+  }
+
+  if (target === 'task' && tempChatActivated && !defaultTask) {
+    return ctx.fail('mode-unavailable', 'Gemini Temporary Chat does not support task mode.');
+  }
+
+  if (expected !== undefined) {
+    if (target !== undefined && mode !== target) {
       return ctx.fail(
         'mode-unavailable',
         `This conversation is in ${mode} mode, not ${target} mode; an existing conversation cannot be switched.`,
         { mode, target, conversationId: expected },
       );
     }
-    const buttons = findGeminiModeButtons();
-    const targetButton = buttons[target];
-    if (!targetButton) {
-      return ctx.fail('mode-unavailable', `Gemini ${target} mode switch was not found.`, {
-        mode,
-        target,
-      });
+  } else if (tempChatActivated) {
+    mode = 'chat';
+    if (defaultTask) {
+      evidence.modeSwitcherPresent = false;
+      evidence.taskModeUnavailableReason = 'temporary-chat';
     }
-    const from = mode === 'unknown' ? (target === 'chat' ? 'task' : 'chat') : mode;
-    ctx.click(targetButton);
-    const confirmed = await ctx.waitFor(() => (readGeminiMode() === target ? target : null), {
-      timeoutMs: budgetRemaining(ctx, MODE_SWITCH_TIMEOUT_MS),
+  } else if (target !== undefined) {
+    const targetButton = await ctx.waitFor(() => findGeminiModeButtons()[target], {
+      timeoutMs: budgetRemaining(ctx, MODE_SWITCHER_HYDRATE_TIMEOUT_MS),
     });
-    if (!confirmed) {
-      return ctx.fail('mode-unavailable', `Gemini did not confirm switching to ${target} mode.`, {
-        from,
-        to: target,
+    mode = readGeminiMode();
+    evidence.modeSwitcherPresent = Boolean(targetButton);
+
+    if (!targetButton) {
+      if (defaultTask) {
+        mode = 'chat';
+        evidence.taskModeUnavailableReason = 'task-switch-not-found';
+      } else if (target === 'task' || mode !== 'chat') {
+        return ctx.fail('mode-unavailable', `Gemini ${target} mode switch was not found.`, {
+          mode,
+          target,
+        });
+      }
+    } else if (mode !== target) {
+      const from = mode === 'unknown' ? (target === 'chat' ? 'task' : 'chat') : mode;
+      ctx.click(targetButton);
+      const confirmed = await ctx.waitFor(() => (readGeminiMode() === target ? target : null), {
+        timeoutMs: budgetRemaining(ctx, MODE_SWITCH_TIMEOUT_MS),
       });
+      if (confirmed) {
+        mode = confirmed;
+        if (from !== target) switchedMode = { from, to: target };
+      } else if (defaultTask) {
+        const observed = readGeminiMode();
+        mode = observed === 'unknown' ? 'chat' : observed;
+        evidence.taskModeUnavailableReason = 'task-switch-unconfirmed';
+      } else {
+        return ctx.fail('mode-unavailable', `Gemini did not confirm switching to ${target} mode.`, {
+          from,
+          to: target,
+        });
+      }
     }
-    mode = confirmed;
-    if (from !== target) switchedMode = { from, to: target };
   }
 
   return {
@@ -165,10 +197,7 @@ export async function runGeminiConversationReady(
     conversationId: checkConversation(),
     loggedIn: true,
     mode,
-    evidence: {
-      lang: document.documentElement.lang,
-      tempChat: tempChatActivated,
-    },
+    evidence,
     ...(switchedMode ? { switchedMode } : {}),
   };
 }
