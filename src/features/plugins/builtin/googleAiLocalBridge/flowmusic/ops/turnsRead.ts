@@ -11,6 +11,7 @@ import {
 } from '@/features/bridge/protocol';
 
 import { isRendered, normalizeForCompare, queryAll, sha256Hex } from '../../shared/domUtils';
+import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
 import { buttonLabelText, elementToMarkdown } from '../../shared/siteHelpers';
 import {
@@ -153,11 +154,46 @@ export async function runFlowMusicTurnsRead(
       expected: params.conversationId,
     });
   }
+  const hasContent = ({ turn, audios, tracks }: ReturnType<typeof findTargetTurn>): boolean =>
+    Boolean(turn?.textContent?.trim() || audios.length || tracks.length);
+  let target = findTargetTurn(params);
+  if (hasFlowMusicBusy() || !hasContent(target)) {
+    // Session navigation can mount the composer before its track list hydrates.
+    let signature = '';
+    let changedAt = ctx.now();
+    const hydrated = await ctx.waitFor(
+      () => {
+        ctx.guard();
+        if (hasFlowMusicBusy()) {
+          signature = '';
+          return null;
+        }
+        const current = findTargetTurn(params);
+        if (!hasContent(current)) {
+          signature = '';
+          return null;
+        }
+        const nextSignature = JSON.stringify([
+          current.turnKey,
+          current.turn?.textContent,
+          current.audios.map(readAudioSrc),
+          current.tracks.map(({ title, description }) => [title, description]),
+        ]);
+        if (nextSignature !== signature) {
+          signature = nextSignature;
+          changedAt = ctx.now();
+        }
+        return ctx.now() - changedAt >= 500 ? current : null;
+      },
+      { timeoutMs: budgetRemaining(ctx, 6_000), recheckMs: 250 },
+    );
+    target = hydrated ?? findTargetTurn(params);
+  }
   if (hasFlowMusicBusy()) {
     ctx.fail('unverified', 'Flow Music is still generating audio.', { reason: 'still-generating' });
   }
 
-  const { turn, turnKey, audios, tracks } = findTargetTurn(params);
+  const { turn, turnKey, audios, tracks } = target;
   const scope = turn ?? document.body;
   const trackCards = tracks.length > 0 ? tracks : readFlowMusicTrackCards(scope);
   if (!turn && audios.length === 0 && trackCards.length === 0) {

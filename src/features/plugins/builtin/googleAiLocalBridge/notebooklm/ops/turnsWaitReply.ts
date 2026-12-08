@@ -10,9 +10,14 @@ import {
   type WaitReplyProgress,
 } from '@/features/bridge/protocol';
 
-import { isRendered, normalizeForCompare, queryAll } from '../../shared/domUtils';
+import {
+  isRendered,
+  isVisuallyVisible,
+  normalizeForCompare,
+  queryAll,
+} from '../../shared/domUtils';
 import type { SiteOpContext } from '../../shared/runtime';
-import { PROGRESS_EVERY_MS } from '../../shared/siteHelpers';
+import { PROGRESS_EVERY_MS, buttonLabelText } from '../../shared/siteHelpers';
 import {
   hasNotebookLmBusy,
   readNotebookAssistantTurns,
@@ -54,6 +59,28 @@ function findNotebookError(turn: HTMLElement): string | null {
   return null;
 }
 
+function hasCompletedActions(turn: HTMLElement): boolean {
+  return queryAll<HTMLElement>(turn, 'button').some((button) => {
+    if (!isVisuallyVisible(button)) return false;
+    const labels = [
+      button.getAttribute('aria-label'),
+      button.getAttribute('title'),
+      button.getAttribute('mattooltip'),
+      buttonLabelText(button),
+    ];
+    const icon = button.querySelector('mat-icon')?.textContent?.trim();
+    return (
+      labels.some((label) =>
+        /^(?:copy|pin|thumb[_ ]up|thumb[_ ]down|copy (?:response|answer|text)|save to note|good response|bad response|复制|固定|保存到笔记|赞|踩)$/i.test(
+          label?.trim() ?? '',
+        ),
+      ) ||
+      (labels.every((label) => !label) &&
+        /^(?:content_copy|push_pin|thumb_up|thumb_down)$/.test(icon ?? ''))
+    );
+  });
+}
+
 export async function runNotebookLmTurnsWaitReply(
   { ctx }: SiteOpContext,
   params: TurnsWaitReplyParams,
@@ -72,6 +99,7 @@ export async function runNotebookLmTurnsWaitReply(
   }
 
   let contentKey = '';
+  let maxTextLen = 0;
   let changedAt = startedAt;
   let lastProgressAt = startedAt;
   let activeAt = startedAt;
@@ -95,13 +123,18 @@ export async function runNotebookLmTurnsWaitReply(
     const text = assistant ? normalizeForCompare(assistant.textContent ?? '') : '';
     const nextKey = assistant ? `${text.length}:${text.slice(-80)}` : '';
     if (nextKey !== contentKey) {
+      // Short loading labels can cycle through dots without making reply progress.
+      if (text.length > maxTextLen || text.length >= 24) activeAt = now;
+      maxTextLen = Math.max(maxTextLen, text.length);
       contentKey = nextKey;
       changedAt = now;
     }
-    if (nextKey !== contentKey || busy) activeAt = now;
-    if (busy) activeAt = now;
 
-    if (assistant && text.length > 0 && !busy && now - changedAt >= stableMs) {
+    if (
+      assistant &&
+      text.length > 0 &&
+      (hasCompletedActions(assistant) || (!busy && now - changedAt >= stableMs))
+    ) {
       return {
         result: {
           assistantTurnKey: readNotebookTurnKey(assistant, 'nb-assistant', assistantIndex),

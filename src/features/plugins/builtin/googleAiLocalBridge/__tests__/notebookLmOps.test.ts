@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NOTEBOOKLM_BRIDGE_CONFIG } from '../notebooklm';
+import { hasNotebookLmBusy } from '../notebooklm/pageReaders';
 import { encodeBase64, sha256OfBytes } from '../shared/blobRelay';
 import {
   FakeDataTransfer,
@@ -327,6 +328,75 @@ describe('NotebookLM bridge ops', () => {
     expect(bridge.outcome()).toMatchObject({
       ok: true,
       data: { blobId: 'srv-nb-1', mime: 'audio/wav' },
+    });
+  });
+
+  it('ignores zero-size progress indicators on a completed reply', async () => {
+    const notebookId = '11111111-2222-3333-4444-555555555555';
+    mountNotebookWorkspace(notebookId);
+    document.querySelector('.messages')!.innerHTML = `
+      <div data-role="user" id="nb-u1">Summarize the source.</div>
+      <div data-role="assistant" id="nb-a1">A complete answer.<mat-progress-spinner></mat-progress-spinner></div>
+    `;
+    vi.spyOn(document.documentElement, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 1024, 768),
+    );
+    expect(hasNotebookLmBusy()).toBe(false);
+
+    bridge = createSiteHarness(NOTEBOOKLM_BRIDGE_CONFIG);
+    bridge.start('turns.waitReply', {
+      conversationId: notebookId,
+      afterUserTurnKey: 'nb-u1',
+      stableMs: 200,
+    });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { assistantTurnKey: 'nb-a1', status: 'complete' },
+    });
+  });
+
+  it('stalls when visible busy state only cycles through short loading text', async () => {
+    const notebookId = '11111111-2222-3333-4444-555555555555';
+    mountNotebookWorkspace(notebookId);
+    document.querySelector('.messages')!.innerHTML = `
+      <div data-role="user" id="nb-u1">Summarize the source.</div>
+      <div data-role="assistant" id="nb-a1"><div role="progressbar">Loading</div></div>
+    `;
+    const spinner = document.querySelector('[role="progressbar"]')!;
+    bridge = createSiteHarness(NOTEBOOKLM_BRIDGE_CONFIG);
+    bridge.start('turns.waitReply', {
+      conversationId: notebookId,
+      afterUserTurnKey: 'nb-u1',
+      stallMs: 2_000,
+    });
+    for (let i = 0; i < 8; i++) {
+      spinner.textContent = `Loading${'.'.repeat(i % 3)}`;
+      await vi.advanceTimersByTimeAsync(500);
+    }
+    expect(hasNotebookLmBusy()).toBe(true);
+    expect(errorCode(bridge.outcome())).toBe('reply-stalled');
+  });
+
+  it('recognizes completed response actions despite a lingering busy indicator', async () => {
+    const notebookId = '11111111-2222-3333-4444-555555555555';
+    mountNotebookWorkspace(notebookId);
+    document.querySelector('.messages')!.innerHTML = `
+      <div data-role="user" id="nb-u1">Summarize the source.</div>
+      <div data-role="assistant" id="nb-a1">
+        <p>A complete answer.</p><button aria-label="Copy response">Copy response</button>
+        <mat-progress-spinner></mat-progress-spinner>
+      </div>
+    `;
+    bridge = createSiteHarness(NOTEBOOKLM_BRIDGE_CONFIG);
+    bridge.start('turns.waitReply', {
+      conversationId: notebookId,
+      afterUserTurnKey: 'nb-u1',
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { assistantTurnKey: 'nb-a1', status: 'complete' },
     });
   });
 

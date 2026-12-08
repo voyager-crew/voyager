@@ -5,7 +5,7 @@ import { readComposer } from '@/core/services/composer';
 import { isEditable } from '@/core/services/composer/find';
 import { NOTEBOOK_ID_PATTERN, type ProjectFile } from '@/features/bridge/protocol';
 
-import { isRendered, normalizeForCompare, queryAll } from '../shared/domUtils';
+import { isRendered, isVisuallyVisible, normalizeForCompare, queryAll } from '../shared/domUtils';
 import { buttonLabelText, isButtonClickable } from '../shared/siteHelpers';
 
 const NOTEBOOK_PATH_RE =
@@ -98,7 +98,7 @@ export function hasNotebookLmBusy(): boolean {
   if (
     queryBox &&
     queryAll<HTMLElement>(queryBox, 'button').some(
-      (b) => isRendered(b) && isNotebookLmStopButton(b),
+      (b) => isVisuallyVisible(b) && isNotebookLmStopButton(b),
     )
   ) {
     return true;
@@ -107,7 +107,7 @@ export function hasNotebookLmBusy(): boolean {
   return queryAll<HTMLElement>(
     chatScope,
     '[role="progressbar"], mat-progress-spinner, mat-progress-bar, [aria-busy="true"], .loading-response',
-  ).some(isRendered);
+  ).some(isVisuallyVisible);
 }
 
 export function findAddSourceButton(): HTMLButtonElement | null {

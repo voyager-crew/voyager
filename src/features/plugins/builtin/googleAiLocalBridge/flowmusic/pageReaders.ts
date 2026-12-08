@@ -88,19 +88,31 @@ export function findFlowMusicSendButton(field: HTMLElement): HTMLElement | null 
 }
 
 export function isFlowMusicStopButton(el: Element): boolean {
-  return /\bstop\b|停止/i.test(buttonLabelText(el));
+  return /^(?:stop|停止)$|\b(?:stop|cancel)\b.*\b(?:generating|generation|composing)\b|停止生成|取消生成/i.test(
+    buttonLabelText(el),
+  );
 }
 
 export function hasFlowMusicBusy(): boolean {
+  const visible = (element: HTMLElement): boolean =>
+    isVisuallyVisible(element) && !isVoyagerUiElement(element);
   if (
-    queryAll<HTMLElement>(document, 'button').some((b) => isRendered(b) && isFlowMusicStopButton(b))
+    queryAll<HTMLElement>(document, 'button').some((b) => visible(b) && isFlowMusicStopButton(b))
   ) {
     return true;
   }
-  return queryAll<HTMLElement>(
-    document,
-    '[role="progressbar"], mat-progress-spinner, [aria-busy="true"], .generating, .loading-track',
-  ).some(isRendered);
+  if (
+    queryAll<HTMLElement>(
+      document,
+      'mat-progress-spinner, [aria-busy="true"], .generating, .loading-track, .animate-spin',
+    ).some(visible)
+  ) {
+    return true;
+  }
+  // Playback seekbars also use role="progressbar"; require a generation/loading label.
+  return queryAll<HTMLElement>(document, '[role="progressbar"]').some(
+    (el) => visible(el) && /generat|compos|loading|生成|加载/i.test(buttonLabelText(el)),
+  );
 }
 
 export function findFlowMusicSettingsButton(): HTMLButtonElement | null {
