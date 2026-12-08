@@ -146,6 +146,11 @@ export function bindRootDropZone(
   context: SidebarDropContext,
   active = 'gv-folder-list-dragover',
 ): () => void {
+  // A row inside the zone takes its own drag and stops it there, so the zone
+  // hears neither that row's dragovers nor the drop that ends the drag, and no
+  // dragleave follows a drop. The zone unlights on the way down and relights
+  // below only for a drag that no row took.
+  const unlight = () => element.classList.remove(active);
   const onDragOver = (e: DragEvent) => {
     if (!acceptsSidebarDrag(Array.from(e.dataTransfer?.types ?? []))) return;
     e.preventDefault();
@@ -165,10 +170,14 @@ export function bindRootDropZone(
     e.stopPropagation();
     dropOnSidebar(context, e, context.rootBucketId);
   };
+  element.addEventListener('dragover', unlight, true);
+  element.addEventListener('drop', unlight, true);
   element.addEventListener('dragover', onDragOver);
   element.addEventListener('dragleave', onDragLeave);
   element.addEventListener('drop', onDrop);
   return () => {
+    element.removeEventListener('dragover', unlight, true);
+    element.removeEventListener('drop', unlight, true);
     element.removeEventListener('dragover', onDragOver);
     element.removeEventListener('dragleave', onDragLeave);
     element.removeEventListener('drop', onDrop);
