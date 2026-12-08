@@ -6,6 +6,7 @@ import {
   BRIDGE_SITES,
   type BridgeSite,
   type OpName,
+  type SwitchableMode,
   isBridgeSite,
 } from '@/features/bridge/protocol';
 import { CHATGPT_LOCAL_BRIDGE_PLUGIN_ID } from '@/features/plugins/builtin/chatgptLocalBridge/manifest';
@@ -28,6 +29,8 @@ export interface BridgeSiteMeta {
   readonly hostnames: readonly string[];
   readonly policyMode: SitePolicyMode;
   readonly bundledAllow: readonly OpName[];
+  /** Explicit `ensureMode` passed during `conversation.open` ready check; omitted lets the site own its default. */
+  readonly defaultEnsureMode?: SwitchableMode;
 }
 
 export const BRIDGE_SITE_TABLE: Readonly<Record<BridgeSite, BridgeSiteMeta>> = {
@@ -40,6 +43,7 @@ export const BRIDGE_SITE_TABLE: Readonly<Record<BridgeSite, BridgeSiteMeta>> = {
     hostnames: ['chatgpt.com'],
     policyMode: 'remote-catalog',
     bundledAllow: [],
+    defaultEnsureMode: 'chat',
   },
   gemini: {
     site: 'gemini',
@@ -74,6 +78,7 @@ export const BRIDGE_SITE_TABLE: Readonly<Record<BridgeSite, BridgeSiteMeta>> = {
     hostPatterns: ['https://flow.google.com/*'],
     hostnames: ['flow.google.com'],
     policyMode: 'bundled-with-remote-override',
+    defaultEnsureMode: 'chat',
     bundledAllow: [
       'conversation.open',
       'conversation.close',
@@ -100,6 +105,7 @@ export const BRIDGE_SITE_TABLE: Readonly<Record<BridgeSite, BridgeSiteMeta>> = {
     hostPatterns: ['https://www.flowmusic.app/*', 'https://flowmusic.app/*'],
     hostnames: ['www.flowmusic.app', 'flowmusic.app'],
     policyMode: 'bundled-with-remote-override',
+    defaultEnsureMode: 'chat',
     bundledAllow: [
       'conversation.open',
       'conversation.close',
@@ -123,6 +129,7 @@ export const BRIDGE_SITE_TABLE: Readonly<Record<BridgeSite, BridgeSiteMeta>> = {
     hostPatterns: ['https://notebook.google.com/*', 'https://notebooklm.google.com/*'],
     hostnames: ['notebook.google.com', 'notebooklm.google.com'],
     policyMode: 'bundled-with-remote-override',
+    defaultEnsureMode: 'chat',
     bundledAllow: [
       'conversation.open',
       'conversation.close',

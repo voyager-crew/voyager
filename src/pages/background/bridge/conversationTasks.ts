@@ -10,7 +10,7 @@ import type {
   ValidatedBridgeTask,
 } from '@/features/bridge/protocol';
 
-import { resolveBridgeSite } from './bridgeSites';
+import { bridgeSiteMeta, resolveBridgeSite } from './bridgeSites';
 import { type ContentHolder, conversationUrl } from './bridgeTabs';
 import type { BridgeTabRecord, BridgeTaskRecord } from './bridgeTaskStore';
 import { fail, holderOf, notCancelling, parseAck } from './dispatchOutcome';
@@ -116,6 +116,7 @@ export function createConversationTasks(
       return;
     }
     const deadline = Math.min(running.deadline, got.lease.deadline);
+    const defaultEnsureMode = bridgeSiteMeta(resolveBridgeSite(running.site)).defaultEnsureMode;
     const readyTask: BridgeTask = {
       taskId,
       jobId: running.jobId,
@@ -125,7 +126,7 @@ export function createConversationTasks(
         ...(running.expectConversationId
           ? { expect: { conversationId: running.expectConversationId } }
           : {}),
-        ...(running.site === 'gemini' ? {} : { ensureMode: 'chat' }),
+        ...(defaultEnsureMode !== undefined ? { ensureMode: defaultEnsureMode } : {}),
         ...(running.tempChat !== undefined ? { tempChat: running.tempChat } : {}),
       },
       deadlineMs: Math.max(0, deadline - now()),
