@@ -98,5 +98,5 @@
     "service_worker": "src/pages/background/index.ts",
     "type": "module"
   },
-  "version": "2.3.9"
+  "version": "2.4.0"
 }
