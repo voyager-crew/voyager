@@ -5,7 +5,10 @@
  * page-origin CORS errors on redirects), caps at `MAX_ATTACHMENT_BYTES`, and
  * streams directly into `voyager serve` via `blobCreate` / `blobWrite` / `blobCommit`.
  */
-import { GOOGLE_BRIDGE_MEDIA_ORIGINS } from '@/features/bridge/mediaOrigins';
+import {
+  GOOGLE_BRIDGE_MEDIA_ORIGINS,
+  GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS,
+} from '@/features/bridge/mediaOrigins';
 import {
   type BridgeError,
   MAX_ATTACHMENT_BYTES,
@@ -22,16 +25,20 @@ import type { BridgeTaskRecord, BridgeTaskStore } from './bridgeTaskStore';
 
 const CHUNK_BYTES = 1024 * 1024;
 const ENCODE_SLICE = 0x8000;
-const MAX_REDIRECTS = 5;
 const FALLBACK_MIME = 'application/octet-stream';
-const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 // WebExtension host wildcards cover the apex, while the site's matcher only
 // covers subdomains. Preserve the explicitly allowed CDN apexes as well.
-const MEDIA_PATTERNS = GOOGLE_BRIDGE_MEDIA_ORIGINS.flatMap((pattern) =>
+const withApex = (pattern: string): string[] =>
   pattern.startsWith('https://*.')
     ? [pattern, pattern.replace('https://*.', 'https://')]
-    : [pattern],
-);
+    : [pattern];
+const MEDIA_PATTERNS = GOOGLE_BRIDGE_MEDIA_ORIGINS.flatMap(withApex);
+const OPTIONAL_MEDIA_PATTERNS = GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS.map((origin) => ({
+  origin,
+  patterns: withApex(origin),
+}));
+const MEDIA_ACCESS_MESSAGE =
+  "Allow video and audio downloads on the Local Bridge card in Voyager's popup, then try again.";
 
 const MIME_EXTENSIONS: Readonly<Record<string, string>> = {
   'image/png': 'png',
@@ -81,6 +88,8 @@ export interface MediaFetchDeps {
   readonly ready: () => Promise<void>;
   readonly fetch?: typeof fetch;
   readonly now?: () => number;
+  /** Whether the optional host access `origins` is granted; defaults to `chrome.permissions`. */
+  readonly hasHostAccess?: (origins: readonly string[]) => Promise<boolean>;
 }
 
 export interface MediaFetchRelay {
@@ -238,61 +247,54 @@ export async function readBoundedBytes(
   return bytes;
 }
 
-type ManualFetchOutcome =
-  | { readonly kind: 'response'; readonly response: Response; readonly finalUrl: URL }
-  | { readonly kind: 'blocked'; readonly reason: string }
+type FetchOutcome =
+  | { readonly kind: 'response'; readonly response: Response }
   | { readonly kind: 'network-error' };
 
-async function fetchWithValidatedRedirects(
+/**
+ * Lets the browser follow redirects. A `manual` redirect reaches fetch as an
+ * opaque response with no status and no Location in every browser, so its
+ * hops cannot be checked one by one; the final URL is checked against the
+ * same allowlist before a byte is read.
+ */
+async function fetchFollowingRedirects(
   fetchImpl: typeof fetch,
-  initialUrl: URL,
-  senderPageUrl: string | undefined,
-  initialCredentials: RequestCredentials,
-): Promise<ManualFetchOutcome> {
-  let currentUrl = initialUrl;
-  let credentials = initialCredentials;
-
-  for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
-    let response: Response;
-    try {
-      response = await fetchImpl(currentUrl.href, { credentials, redirect: 'manual' });
-    } catch {
-      return { kind: 'network-error' };
-    }
-    if (response.type === 'opaqueredirect') {
-      return { kind: 'blocked', reason: 'Opaque media redirect target cannot be verified.' };
-    }
-    if (!REDIRECT_STATUSES.has(response.status)) {
-      return { kind: 'response', response, finalUrl: currentUrl };
-    }
-    if (hop === MAX_REDIRECTS) {
-      return { kind: 'blocked', reason: 'Too many media redirects.' };
-    }
-    const location = response.headers.get('Location');
-    if (!location) {
-      return { kind: 'blocked', reason: 'Media redirect missing Location header.' };
-    }
-    let resolvedHref: string;
-    try {
-      resolvedHref = new URL(location, currentUrl.href).href;
-    } catch {
-      return { kind: 'blocked', reason: 'Media redirect Location is invalid.' };
-    }
-    const nextUrl = parseAllowedMediaFetchUrl(resolvedHref, senderPageUrl);
-    if (!nextUrl) {
-      return { kind: 'blocked', reason: 'The media redirect target host is not allowed.' };
-    }
-    if (nextUrl.origin !== currentUrl.origin) {
-      credentials = 'omit';
-    }
-    currentUrl = nextUrl;
+  url: URL,
+  credentials: RequestCredentials,
+  signal: AbortSignal,
+): Promise<FetchOutcome> {
+  try {
+    return {
+      kind: 'response',
+      response: await fetchImpl(url.href, { credentials, redirect: 'follow', signal }),
+    };
+  } catch {
+    return { kind: 'network-error' };
   }
-  return { kind: 'blocked', reason: 'Too many media redirects.' };
+}
+
+/** The optional host access `url` needs, or none when Voyager always holds its host. */
+function optionalMediaOrigin(url: URL): string | null {
+  return (
+    OPTIONAL_MEDIA_PATTERNS.find(({ patterns }) => matchesAnyPattern(url.href, patterns))?.origin ??
+    null
+  );
+}
+
+async function defaultHasHostAccess(origins: readonly string[]): Promise<boolean> {
+  const contains = globalThis.chrome?.permissions?.contains;
+  if (!contains) return true;
+  try {
+    return await contains({ origins: [...origins] });
+  } catch {
+    return true;
+  }
 }
 
 export function createMediaFetchRelay(deps: MediaFetchDeps): MediaFetchRelay {
   const now = deps.now ?? (() => Date.now());
   const fetchImpl: typeof fetch = deps.fetch ?? ((...args) => fetch(...args));
+  const hasHostAccess = deps.hasHostAccess ?? defaultHasHostAccess;
 
   const holderTask = async (
     sender: chrome.runtime.MessageSender,
@@ -333,28 +335,22 @@ export function createMediaFetchRelay(deps: MediaFetchDeps): MediaFetchRelay {
         return refuse(bridgeError('unsupported-data', 'The media URL host is not allowed.'));
       }
 
-      let outcome = await fetchWithValidatedRedirects(
-        fetchImpl,
-        targetUrl,
-        senderPageUrl,
-        'include',
-      );
-      if (outcome.kind === 'blocked') {
-        return refuse(bridgeError('unsupported-data', outcome.reason));
+      const needed = optionalMediaOrigin(targetUrl);
+      if (needed && !(await hasHostAccess([needed]))) {
+        return refuse(bridgeError('permission-missing', MEDIA_ACCESS_MESSAGE, { origin: needed }));
       }
+
+      // A download that outlives its task stops reading instead of filling memory.
+      const signal = AbortSignal.timeout(Math.max(1, record.deadline - now()));
+      let outcome = await fetchFollowingRedirects(fetchImpl, targetUrl, 'include', signal);
       if (outcome.kind === 'network-error' || !outcome.response.ok) {
-        const fallback = await fetchWithValidatedRedirects(
-          fetchImpl,
-          targetUrl,
-          senderPageUrl,
-          'omit',
-        );
-        if (fallback.kind === 'blocked') {
-          return refuse(bridgeError('unsupported-data', fallback.reason));
-        }
-        outcome = fallback;
+        outcome = await fetchFollowingRedirects(fetchImpl, targetUrl, 'omit', signal);
       }
       if (outcome.kind !== 'response' || !outcome.response.ok) {
+        // A redirect onto a media host still waiting for its grant fails like a network error.
+        if (!(await hasHostAccess(GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS))) {
+          return refuse(bridgeError('permission-missing', MEDIA_ACCESS_MESSAGE));
+        }
         const status = outcome.kind === 'response' ? outcome.response.status : 0;
         return refuse(
           bridgeError(
@@ -367,7 +363,7 @@ export function createMediaFetchRelay(deps: MediaFetchDeps): MediaFetchRelay {
       const { response } = outcome;
       const finalUrl = response.url
         ? parseAllowedMediaFetchUrl(response.url, senderPageUrl)
-        : outcome.finalUrl;
+        : targetUrl;
       if (!finalUrl) {
         return refuse(
           bridgeError('unsupported-data', 'The media redirect target host is not allowed.'),
@@ -379,7 +375,16 @@ export function createMediaFetchRelay(deps: MediaFetchDeps): MediaFetchRelay {
         return refuse(bridgeError('unsupported-data', `Unsupported media content type: ${mime}.`));
       }
 
-      const bytes = await readBoundedBytes(response);
+      let bytes: Awaited<ReturnType<typeof readBoundedBytes>>;
+      try {
+        bytes = await readBoundedBytes(response);
+      } catch {
+        return refuse(
+          signal.aborted
+            ? bridgeError('timeout', 'The media download ran past its deadline.')
+            : bridgeError('unsupported-data', 'The media download was interrupted.'),
+        );
+      }
       if (bytes === 'too-large') {
         return refuse(
           bridgeError('attachment-too-large', 'The download is larger than the bridge carries.', {
@@ -419,6 +424,12 @@ export function createMediaFetchRelay(deps: MediaFetchDeps): MediaFetchRelay {
             issues: body.issues.slice(0, 5),
           }),
         );
+      }
+
+      // The task may have been stopped while the bytes were read: create no blob for it.
+      const live = await deps.store.getTask(record.taskId);
+      if (!live || live.state !== 'running' || live.cancelling !== undefined || live.download) {
+        return refuse(bridgeError('cancelled', 'The download task ended meanwhile.'));
       }
 
       const created = await deps.client.blobCreate(connection, body.value);
