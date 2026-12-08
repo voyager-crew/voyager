@@ -6,7 +6,7 @@
 import type { FilesDownloadParams, FilesDownloadResult } from '@/features/bridge/protocol';
 
 import { downloadUrlToBlob } from '../../shared/blobRelay';
-import { isRendered, queryAll } from '../../shared/domUtils';
+import { isRendered, pageCandidateHref, queryAll } from '../../shared/domUtils';
 import type { SiteOpContext } from '../../shared/runtime';
 import { flowAssetContainer, readFlowGeneratedMedia, readFlowProjectId } from '../pageReaders';
 
@@ -19,7 +19,10 @@ function resolveFlowCandidate(params: FilesDownloadParams): {
   const mediaMatch = /^flow:media:(\d+)$/.exec(candidate.controlRef);
   if (mediaMatch) {
     const entry = all[Number(mediaMatch[1])];
-    return { href: candidate.href ?? entry?.src ?? null, element: entry?.element ?? null };
+    return {
+      href: pageCandidateHref(candidate.href, entry?.src),
+      element: entry?.element ?? null,
+    };
   }
   const btnMatch = /^flow:btn:(\d+)$/.exec(candidate.controlRef);
   if (btnMatch) {
@@ -32,17 +35,16 @@ function resolveFlowCandidate(params: FilesDownloadParams): {
       'flow-asset-card, .asset-card, .generation-card, [data-test-id*="asset"], article',
     );
     const media = card?.querySelector<HTMLElement>('video, img') ?? null;
-    const href =
-      candidate.href ??
+    const pageHref =
       (btn instanceof HTMLAnchorElement ? btn.getAttribute('href')?.trim() : null) ??
       media?.getAttribute('data-hd-src')?.trim() ??
       media?.getAttribute('data-full-size-url')?.trim() ??
       media?.getAttribute('src')?.trim() ??
       media?.querySelector('source')?.getAttribute('src')?.trim() ??
       null;
-    return { href, element: media };
+    return { href: pageCandidateHref(candidate.href, pageHref), element: media };
   }
-  return { href: candidate.href ?? null, element: null };
+  return { href: pageCandidateHref(candidate.href, null), element: null };
 }
 
 export async function runFlowFilesDownload(

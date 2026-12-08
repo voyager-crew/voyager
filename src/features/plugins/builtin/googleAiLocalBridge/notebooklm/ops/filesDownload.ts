@@ -6,6 +6,7 @@
 import type { FilesDownloadParams, FilesDownloadResult } from '@/features/bridge/protocol';
 
 import { downloadUrlToBlob } from '../../shared/blobRelay';
+import { pageCandidateHref } from '../../shared/domUtils';
 import type { SiteOpContext } from '../../shared/runtime';
 import { readNotebookLmId, readStudioArtifacts } from '../pageReaders';
 
@@ -18,26 +19,24 @@ function resolveNotebookCandidate(params: FilesDownloadParams): {
   const mediaMatch = /^nb:media:(\d+)$/.exec(candidate.controlRef);
   if (mediaMatch) {
     const media = studio.media[Number(mediaMatch[1])] ?? null;
-    const href =
-      candidate.href ??
+    const pageHref =
       media?.getAttribute('src')?.trim() ??
       media?.querySelector('source')?.getAttribute('src')?.trim() ??
       null;
-    return { href, element: media };
+    return { href: pageCandidateHref(candidate.href, pageHref), element: media };
   }
   const btnMatch = /^nb:btn:(\d+)$/.exec(candidate.controlRef);
   if (btnMatch) {
     const el = studio.downloads[Number(btnMatch[1])];
     const card = el?.closest('.artifact-card, [data-artifact-id], artifact-library > *');
     const siblingMedia = card?.querySelector<HTMLElement>('audio, video') ?? null;
-    const href =
-      candidate.href ??
+    const pageHref =
       (el instanceof HTMLAnchorElement ? el.getAttribute('href')?.trim() : null) ??
       siblingMedia?.getAttribute('src')?.trim() ??
       null;
-    return { href, element: siblingMedia };
+    return { href: pageCandidateHref(candidate.href, pageHref), element: siblingMedia };
   }
-  return { href: candidate.href ?? null, element: null };
+  return { href: pageCandidateHref(candidate.href, null), element: null };
 }
 
 export async function runNotebookLmFilesDownload(

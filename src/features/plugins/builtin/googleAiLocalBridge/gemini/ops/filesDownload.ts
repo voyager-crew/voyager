@@ -8,7 +8,7 @@ import type { FilesDownloadParams, FilesDownloadResult } from '@/features/bridge
 import { generatedImageOwner } from '@/pages/content/watermarkRemover/generatedImageOwner';
 
 import { downloadUrlToBlob } from '../../shared/blobRelay';
-import { isRendered, queryAll } from '../../shared/domUtils';
+import { isRendered, pageCandidateHref, queryAll } from '../../shared/domUtils';
 import type { SiteOpContext } from '../../shared/runtime';
 import {
   findAssistantTurnByKey,
@@ -28,16 +28,12 @@ function resolveCandidateSource(
       (candidate.controlRef.startsWith('media:img:')
         ? queryGeminiMediaImages(turn)[idx]
         : queryAll<HTMLElement>(turn, 'audio, video').filter(isRendered)[idx]) ?? null;
-    const href =
-      candidate.href ??
-      (el
-        ?.closest('[data-full-size-image-uri]')
-        ?.getAttribute('data-full-size-image-uri')
-        ?.trim() ||
-        el?.getAttribute('src')?.trim() ||
-        el?.querySelector('source')?.getAttribute('src')?.trim() ||
-        null);
-    return { href, element: el };
+    const pageHref =
+      el?.closest('[data-full-size-image-uri]')?.getAttribute('data-full-size-image-uri')?.trim() ||
+      el?.getAttribute('src')?.trim() ||
+      el?.querySelector('source')?.getAttribute('src')?.trim() ||
+      null;
+    return { href: pageCandidateHref(candidate.href, pageHref), element: el };
   }
   const btnMatch = /^btn:(\d+)$/.exec(candidate.controlRef);
   if (btnMatch) {
@@ -50,14 +46,13 @@ function resolveCandidateSource(
       (owner ?? btn?.closest('single-image, .attachment-container'))?.querySelector<HTMLElement>(
         'img, audio, video',
       ) ?? null;
-    const href =
-      candidate.href ??
+    const pageHref =
       (btn instanceof HTMLAnchorElement && btn.href ? btn.href : null) ??
       siblingMedia?.getAttribute('src')?.trim() ??
       null;
-    return { href, element: siblingMedia };
+    return { href: pageCandidateHref(candidate.href, pageHref), element: siblingMedia };
   }
-  return { href: candidate.href ?? null, element: null };
+  return { href: pageCandidateHref(candidate.href, null), element: null };
 }
 
 export async function runGeminiFilesDownload(

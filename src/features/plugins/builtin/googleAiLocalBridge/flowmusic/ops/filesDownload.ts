@@ -6,7 +6,7 @@
 import type { FilesDownloadParams, FilesDownloadResult } from '@/features/bridge/protocol';
 
 import { downloadUrlToBlob } from '../../shared/blobRelay';
-import { isRendered, queryAll } from '../../shared/domUtils';
+import { isRendered, pageCandidateHref, queryAll } from '../../shared/domUtils';
 import type { SiteOpContext } from '../../shared/runtime';
 import { flowMusicRouteMatches, readAudioElements, readAudioSrc } from '../pageReaders';
 
@@ -18,8 +18,8 @@ function resolveAudioCandidate(params: FilesDownloadParams): {
   const audioMatch = /^fm:audio:(\d+)$/.exec(candidate.controlRef);
   if (audioMatch) {
     const audio = readAudioElements()[Number(audioMatch[1])] ?? null;
-    const href = candidate.href ?? (audio ? readAudioSrc(audio) : null);
-    return { href: href || null, element: audio };
+    const pageHref = audio ? readAudioSrc(audio) : null;
+    return { href: pageCandidateHref(candidate.href, pageHref), element: audio };
   }
   const btnMatch = /^fm:btn:(\d+)$/.exec(candidate.controlRef);
   if (btnMatch) {
@@ -30,14 +30,13 @@ function resolveAudioCandidate(params: FilesDownloadParams): {
     const el = els[Number(btnMatch[1])];
     const trackCard = el?.closest<HTMLElement>('.track-card, [data-testid*="track"], article');
     const siblingAudio = trackCard?.querySelector<HTMLAudioElement>('audio') ?? null;
-    const href =
-      candidate.href ??
+    const pageHref =
       (el instanceof HTMLAnchorElement ? el.getAttribute('href')?.trim() : null) ??
       (siblingAudio ? readAudioSrc(siblingAudio) : null) ??
       null;
-    return { href, element: siblingAudio };
+    return { href: pageCandidateHref(candidate.href, pageHref), element: siblingAudio };
   }
-  return { href: candidate.href ?? null, element: null };
+  return { href: pageCandidateHref(candidate.href, null), element: null };
 }
 
 export async function runFlowMusicFilesDownload(

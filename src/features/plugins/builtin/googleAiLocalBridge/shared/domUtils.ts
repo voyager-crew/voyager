@@ -97,3 +97,42 @@ export function pressEscape(doc: Document = document): void {
     new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }),
   );
 }
+
+const PAGE_URL_ATTRIBUTES = [
+  'src',
+  'href',
+  'data-full-size-image-uri',
+  'data-hd-src',
+  'data-full-size-url',
+] as const;
+
+/** Whether the page shows `url` as a media or link address, as written or resolved. */
+export function pageShowsUrl(url: string, doc: Document = document): boolean {
+  for (const attribute of PAGE_URL_ATTRIBUTES) {
+    for (const element of queryAll<Element>(doc, `[${attribute}]`)) {
+      const raw = element.getAttribute(attribute)?.trim();
+      if (!raw) continue;
+      if (raw === url) return true;
+      try {
+        if (new URL(raw, doc.baseURI).href === url) return true;
+      } catch {
+        // Not a URL; keep looking.
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * The address a download fetches: the one the page shows for the candidate.
+ * The caller's `href` counts only when the page shows that exact address, so
+ * a paired CLI can never make Voyager fetch a URL of its own choosing with
+ * the person's cookies.
+ */
+export function pageCandidateHref(
+  callerHref: string | undefined,
+  pageHref: string | null | undefined,
+): string | null {
+  if (callerHref && callerHref !== pageHref && pageShowsUrl(callerHref)) return callerHref;
+  return pageHref || null;
+}
