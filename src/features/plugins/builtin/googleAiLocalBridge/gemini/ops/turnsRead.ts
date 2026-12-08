@@ -37,6 +37,8 @@ import {
 } from '../pageReaders';
 
 const TURN_HYDRATE_TIMEOUT_MS = 8_000;
+const MEDIA_HYDRATE_TIMEOUT_MS = 15_000;
+const MEDIA_READY_PLACEHOLDER = /your video is ready|视频已准备就绪|\b0:00\s*\/\s*0:00\b/i;
 const THOUGHTS_SELECTOR = 'model-thoughts, [data-test-id*="thought"]';
 const THOUGHTS_HEADER_NOISE =
   /^(?:显示思路|隐藏思路|show thinking|hide thinking|thinking process)\s*[:：]?\s*/i;
@@ -253,7 +255,30 @@ export async function runGeminiTurnsRead(
   }
 
   const thoughts = extractThoughts(turn);
-  const files = discoverFileCandidates(turn, panel);
+  let files = discoverFileCandidates(turn, panel);
+  if (
+    files.length === 0 &&
+    (MEDIA_READY_PLACEHOLDER.test(markdown) ||
+      queryAll<HTMLMediaElement>(turn, 'audio, video').some(
+        (m) =>
+          isRendered(m) &&
+          !m.getAttribute('src')?.trim() &&
+          !m.querySelector('source')?.getAttribute('src')?.trim(),
+      ))
+  ) {
+    const hydrated = await ctx.waitFor(
+      () => {
+        const next = discoverFileCandidates(turn, findActiveSidePanel());
+        return next.length > 0 ? next : null;
+      },
+      {
+        timeoutMs: budgetRemaining(ctx, MEDIA_HYDRATE_TIMEOUT_MS),
+        minGapMs: 500,
+        recheckMs: 500,
+      },
+    );
+    if (hydrated) files = hydrated;
+  }
 
   if (!markdown && !thoughts && files.length === 0) {
     ctx.fail('unverified', 'The Gemini reply rendered with no extractable content.', {

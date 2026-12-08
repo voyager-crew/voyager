@@ -8,6 +8,7 @@ export const GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS = [
 export const GOOGLE_BRIDGE_MEDIA_ORIGINS = [
   'https://storage.googleapis.com/*',
   'https://*.googleusercontent.com/*',
+  'https://*.usercontent.google.com/*',
   'https://lh3.google.com/*',
   'https://*.ggpht.com/*',
   ...GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS,

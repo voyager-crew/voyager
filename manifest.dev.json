@@ -80,6 +80,7 @@
     "https://*.googleapis.com/*",
     "https://accounts.google.com/*",
     "https://*.googleusercontent.com/*",
+    "https://*.usercontent.google.com/*",
     "https://lh3.google.com/*",
     "https://*.ggpht.com/*",
     "https://claude.ai/*",
