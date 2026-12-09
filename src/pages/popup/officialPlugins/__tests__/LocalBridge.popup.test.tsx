@@ -7,6 +7,7 @@ import { LanguageProvider } from '@/contexts/LanguageContext';
 import { StorageKeys } from '@/core/types/common';
 import { GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS } from '@/features/bridge/mediaOrigins';
 import {
+  AISTUDIO_LOCAL_BRIDGE_PLUGIN_ID,
   FLOW_LOCAL_BRIDGE_PLUGIN_ID,
   FLOWMUSIC_LOCAL_BRIDGE_PLUGIN_ID,
   GEMINI_LOCAL_BRIDGE_PLUGIN_ID,
@@ -167,6 +168,19 @@ describe('Local Bridge popup integration', () => {
     await mount();
     expect(popupRows(container).row(GEMINI_LOCAL_BRIDGE_PLUGIN_ID)).toBeNull();
     expect(container.querySelector('[data-testid="chatgpt-bridge-card"]')).toBeNull();
+  });
+
+  it("on AI Studio, switches AI Studio · Local Bridge, not Gemini's", async () => {
+    extensionApi.tabs.query.mockResolvedValue([{ id: 8, url: AI_STUDIO }]);
+    await mount();
+    const { toggle } = popupRows(container);
+    expect(toggle(AISTUDIO_LOCAL_BRIDGE_PLUGIN_ID).checked).toBe(false);
+    await act(async () => toggle(AISTUDIO_LOCAL_BRIDGE_PLUGIN_ID).click());
+    expect(toggle(AISTUDIO_LOCAL_BRIDGE_PLUGIN_ID).checked).toBe(true);
+    const state = local[StorageKeys.PLUGINS_STATE] as Record<string, { enabled?: boolean }>;
+    expect(state[AISTUDIO_LOCAL_BRIDGE_PLUGIN_ID]?.enabled).toBe(true);
+    expect(state[GEMINI_LOCAL_BRIDGE_PLUGIN_ID]?.enabled).not.toBe(true);
+    expect(extensionApi.permissions.request).not.toHaveBeenCalled();
   });
 
   it.each([

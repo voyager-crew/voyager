@@ -23,7 +23,14 @@ const GEMINI_NOTEBOOK_ID = '01234567-89ab-cdef-0123-456789abcdef';
 describe('multi-site protocol extensions', () => {
   describe('BridgeSite', () => {
     it('exports BRIDGE_SITES and isBridgeSite guard', () => {
-      expect(BRIDGE_SITES).toEqual(['chatgpt', 'gemini', 'flow', 'flowmusic', 'notebooklm']);
+      expect(BRIDGE_SITES).toEqual([
+        'chatgpt',
+        'gemini',
+        'flow',
+        'flowmusic',
+        'notebooklm',
+        'aistudio',
+      ]);
       for (const site of BRIDGE_SITES) {
         expect(isBridgeSite(site)).toBe(true);
       }

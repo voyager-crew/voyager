@@ -10,6 +10,12 @@ export const SITE_KNOWLEDGE_OWNERS: readonly SiteKnowledgeOwner[] = [
   },
   {
     kind: 'directory',
+    path: 'src/features/plugins/builtin/googleAiLocalBridge/aistudio',
+    site: 'aistudio',
+    reason: 'AI Studio local bridge DOM ops and selector policies.',
+  },
+  {
+    kind: 'directory',
     path: 'src/features/plugins/builtin/googleAiLocalBridge/gemini',
     site: 'gemini',
     reason: 'Gemini Web local bridge DOM ops and selector policies.',
@@ -239,13 +245,13 @@ export const SITE_KNOWLEDGE_OWNERS: readonly SiteKnowledgeOwner[] = [
   {
     kind: 'table',
     path: 'src/pages/background/bridge/bridgeSites.ts',
-    sites: ['chatgpt', 'gemini'],
+    sites: ['chatgpt', 'gemini', 'aistudio'],
     reason: 'Local bridge site registry and metadata table.',
   },
   {
     kind: 'table',
     path: 'src/pages/background/bridge/bridgeTabs.ts',
-    sites: ['chatgpt', 'gemini'],
+    sites: ['chatgpt', 'gemini', 'aistudio'],
     reason: 'Local bridge per-site URL routing and sender verification.',
   },
   {

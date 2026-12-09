@@ -207,5 +207,31 @@
       "reason": "HTTP 503",
       "extensionVersion": "2.2.0"
     }
+  },
+  {
+    "name": "send with a placeholder conversation id",
+    "kind": "opResult",
+    "op": "composer.send",
+    "input": {
+      "conversationId": "aistudio-new-chat",
+      "url": "https://aistudio.google.com/prompts/new_chat?model=gemini-4-neon",
+      "userTurnKey": "turn-1",
+      "ephemeral": true
+    }
+  },
+  {
+    "name": "waitReply reporting the saved conversation",
+    "kind": "opResult",
+    "op": "turns.waitReply",
+    "input": {
+      "assistantTurnKey": "turn-2",
+      "status": "complete",
+      "elapsedMs": 6000,
+      "evidence": {},
+      "conversation": {
+        "conversationId": "11XVTPnE30jhqOL4MF9fogEyHKkw4_nES",
+        "url": "https://aistudio.google.com/prompts/11XVTPnE30jhqOL4MF9fogEyHKkw4_nES"
+      }
+    }
   }
 ]

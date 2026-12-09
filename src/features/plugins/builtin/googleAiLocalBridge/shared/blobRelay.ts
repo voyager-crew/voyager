@@ -203,6 +203,8 @@ function sanitizeFileName(raw: string, mime: string, fallbackBase: string): stri
 function filenameFromUrl(url: string): string {
   try {
     const parsed = new URL(url, location.href);
+    // A data: URL's "path" is its payload and a blob: URL's is an origin plus a UUID: no name in either.
+    if (parsed.protocol === 'data:' || parsed.protocol === 'blob:') return '';
     const segment = parsed.pathname.split('/').filter(Boolean).at(-1);
     if (segment && !segment.startsWith('blob:') && segment.length <= 180) {
       return decodeURIComponent(segment);

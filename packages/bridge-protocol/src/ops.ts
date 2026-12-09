@@ -8,7 +8,14 @@
 
 import { PROJECT_OP_NAMES, type ProjectOpParamsMap, type ProjectOpResultMap } from './projectOps';
 
-export const BRIDGE_SITES = ['chatgpt', 'gemini', 'flow', 'flowmusic', 'notebooklm'] as const;
+export const BRIDGE_SITES = [
+  'chatgpt',
+  'gemini',
+  'flow',
+  'flowmusic',
+  'notebooklm',
+  'aistudio',
+] as const;
 
 export type BridgeSite = (typeof BRIDGE_SITES)[number];
 
@@ -80,6 +87,8 @@ export type ConversationOpenParams =
       readonly gemId?: string;
       readonly notebookId?: string;
       readonly projectId?: string;
+      /** AI Studio: the model id the new chat opens with (`/prompts/new_chat?model=<id>`). */
+      readonly model?: string;
     }
   | {
       readonly site?: BridgeSite;
@@ -183,7 +192,30 @@ export interface ModelSelectOptions {
   readonly duration?: string;
   readonly count?: number;
   readonly agentMode?: boolean;
+  /** AI Studio: the Resolution / Video Resolution menu text, e.g. `1K`, `720p`. */
+  readonly resolution?: string;
+  /** AI Studio: the run's system instructions; an empty string clears them. */
+  readonly systemInstruction?: string;
+  /** AI Studio image models: the output format radio, e.g. `images-only`, `images-and-text`. */
+  readonly outputFormat?: string;
+  /** AI Studio image models: the background radio. */
+  readonly background?: ImageBackground;
+  /** Flow Music: the Ghostwriter (lyrics) submenu. */
+  readonly ghostwriter?: FlowMusicGhostwriter;
+  /** Flow Music: the Producer submenu. */
+  readonly producer?: FlowMusicProducer;
 }
+
+export const FLOWMUSIC_GHOSTWRITERS = ['standard', 'pro'] as const;
+export type FlowMusicGhostwriter = (typeof FLOWMUSIC_GHOSTWRITERS)[number];
+export const FLOWMUSIC_PRODUCERS = ['standard', 'fast'] as const;
+export type FlowMusicProducer = (typeof FLOWMUSIC_PRODUCERS)[number];
+
+export const IMAGE_BACKGROUNDS = ['auto', 'opaque', 'transparent'] as const;
+export type ImageBackground = (typeof IMAGE_BACKGROUNDS)[number];
+
+/** Longest `systemInstruction` a `model.select` carries. */
+export const MAX_SYSTEM_INSTRUCTION_LENGTH = 64 * 1024;
 
 export interface ModelSelectParams {
   readonly site?: BridgeSite;
@@ -268,6 +300,14 @@ export interface ComposerSendResult {
   readonly conversationId: string;
   readonly url: string;
   readonly userTurnKey: string;
+  /**
+   * True when `conversationId` is a placeholder the site cannot reopen: a
+   * Gemini temporary chat, a Flow Music or AI Studio music session that has no
+   * id, or an AI Studio chat that is saved only after its reply (see
+   * `TurnsWaitReplyResult.conversation`). Pass it to the turn ops of this run,
+   * never to `conversation.open`. Absent means the id is the real one.
+   */
+  readonly ephemeral?: boolean;
 }
 
 // turns.waitReply (passive)
@@ -302,6 +342,12 @@ export interface TurnsWaitReplyResult {
   readonly status: 'complete';
   readonly elapsedMs: number;
   readonly evidence: Evidence;
+  /**
+   * The conversation's real id and address, when it got them only after the
+   * send (`ComposerSendResult.ephemeral`): AI Studio saves a new chat a few
+   * seconds after its reply. Later ops may use either id.
+   */
+  readonly conversation?: { readonly conversationId: string; readonly url: string };
 }
 
 /** The `event` of a `turns.waitReply` progress report, sent every 15 s. */

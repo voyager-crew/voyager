@@ -1,11 +1,12 @@
 /**
  * Entry point for Google AI Local Bridge builtin plugins (`gemini`, `flow`,
- * `flowmusic`, `notebooklm`). Exports manifests, the shared runtime/activator
+ * `flowmusic`, `notebooklm`, `aistudio`). Exports manifests, the shared runtime/activator
  * primitives for Stage A2-2, and each site's plugin activator.
  */
 import type { PluginScope } from '@/features/plugins/runtime/pluginScope';
 import type { PluginSettings, SiteAdapter } from '@/features/plugins/types';
 
+import { AISTUDIO_BRIDGE_CONFIG } from './aistudio';
 import { FLOW_BRIDGE_CONFIG } from './flow';
 import { FLOWMUSIC_BRIDGE_CONFIG } from './flowmusic';
 import { GEMINI_BRIDGE_CONFIG } from './gemini';
@@ -13,6 +14,8 @@ import { NOTEBOOKLM_BRIDGE_CONFIG } from './notebooklm';
 import { createSiteBridgeActivator } from './shared/runtime';
 
 export {
+  AISTUDIO_LOCAL_BRIDGE_MANIFEST,
+  AISTUDIO_LOCAL_BRIDGE_PLUGIN_ID,
   FLOW_LOCAL_BRIDGE_MANIFEST,
   FLOW_LOCAL_BRIDGE_PLUGIN_ID,
   FLOWMUSIC_LOCAL_BRIDGE_MANIFEST,
@@ -77,6 +80,19 @@ const activateNotebookLmRuntime = createSiteBridgeActivator(
   'notebooklm-local-bridge',
   NOTEBOOKLM_BRIDGE_CONFIG,
 );
+
+const activateAiStudioRuntime = createSiteBridgeActivator(
+  'aistudio-local-bridge',
+  AISTUDIO_BRIDGE_CONFIG,
+);
+
+export function activateAiStudioLocalBridge(
+  scope: PluginScope,
+  _settings: PluginSettings = {},
+  adapter: SiteAdapter | null = null,
+): void {
+  activateAiStudioRuntime(scope, adapter);
+}
 
 export function activateGeminiLocalBridge(
   scope: PluginScope,

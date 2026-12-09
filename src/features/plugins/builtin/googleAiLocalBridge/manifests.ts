@@ -4,6 +4,7 @@ export const GEMINI_LOCAL_BRIDGE_PLUGIN_ID = 'voyager.gemini-local-bridge';
 export const FLOW_LOCAL_BRIDGE_PLUGIN_ID = 'voyager.flow-local-bridge';
 export const FLOWMUSIC_LOCAL_BRIDGE_PLUGIN_ID = 'voyager.flowmusic-local-bridge';
 export const NOTEBOOKLM_LOCAL_BRIDGE_PLUGIN_ID = 'voyager.notebooklm-local-bridge';
+export const AISTUDIO_LOCAL_BRIDGE_PLUGIN_ID = 'voyager.aistudio-local-bridge';
 
 function localBridgeManifest(config: {
   readonly id: string;
@@ -132,9 +133,25 @@ export const NOTEBOOKLM_LOCAL_BRIDGE_MANIFEST: PluginManifest = localBridgeManif
   matches: ['https://notebook.google.com/*', 'https://notebooklm.google.com/*'],
 });
 
+export const AISTUDIO_LOCAL_BRIDGE_MANIFEST: PluginManifest = localBridgeManifest({
+  id: AISTUDIO_LOCAL_BRIDGE_PLUGIN_ID,
+  siteEn: 'AI Studio',
+  siteZh: 'AI Studio',
+  siteZhTw: 'AI Studio',
+  siteJa: 'AI Studio',
+  siteKo: 'AI Studio',
+  siteFr: 'AI Studio',
+  siteEs: 'AI Studio',
+  sitePt: 'AI Studio',
+  siteRu: 'AI Studio',
+  siteAr: 'AI Studio',
+  matches: ['https://aistudio.google.com/*'],
+});
+
 export const GOOGLE_AI_LOCAL_BRIDGE_MANIFESTS: readonly PluginManifest[] = [
   GEMINI_LOCAL_BRIDGE_MANIFEST,
   FLOW_LOCAL_BRIDGE_MANIFEST,
   FLOWMUSIC_LOCAL_BRIDGE_MANIFEST,
   NOTEBOOKLM_LOCAL_BRIDGE_MANIFEST,
+  AISTUDIO_LOCAL_BRIDGE_MANIFEST,
 ];

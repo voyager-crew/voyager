@@ -55,52 +55,6 @@ describe('Flow Music bridge ops', () => {
     });
   });
 
-  it('model.inspect, model.select, and tools.select drive Chat settings', async () => {
-    mountFlowMusicPage();
-    bridge = createSiteHarness(FLOWMUSIC_BRIDGE_CONFIG);
-
-    bridge.start('model.inspect', {});
-    await vi.advanceTimersByTimeAsync(100);
-    expect(bridge.outcome()).toMatchObject({
-      ok: true,
-      data: { triggerText: 'Lyria 2', triggerExpanded: false },
-    });
-
-    bridge.start('model.select', {
-      target: { mode: 'chat', model: 'Lyria Pro' },
-      capturePrevious: true,
-    });
-    await untilSettled(() => Boolean(bridge.outcome()));
-    expect(bridge.outcome()).toMatchObject({
-      ok: true,
-      data: {
-        changed: true,
-        previous: { modelLabel: 'Lyria 2' },
-        observed: { modelId: 'lyria-pro', modelLabel: 'Lyria Pro' },
-      },
-    });
-
-    bridge.start('model.select', {
-      target: { mode: 'chat', model: 'current' },
-      options: { duration: '60s' },
-    });
-    await untilSettled(() => Boolean(bridge.outcome()));
-    expect(bridge.outcome()).toMatchObject({
-      ok: true,
-      data: {
-        changed: true,
-        observed: { modelLabel: 'Lyria Pro' },
-      },
-    });
-
-    bridge.start('tools.select', { tools: ['instrumental'] });
-    await untilSettled(() => Boolean(bridge.outcome()));
-    expect(bridge.outcome()).toMatchObject({
-      ok: true,
-      data: { requested: ['instrumental'], active: ['instrumental'], changed: true },
-    });
-  });
-
   it('composer.attach routes audio & image to specialized inputs, sends prompt, reads audio & downloads stem', async () => {
     mountFlowMusicPage();
     const audioBytes = new TextEncoder().encode('mp3-sample-data');

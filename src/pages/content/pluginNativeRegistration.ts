@@ -142,6 +142,11 @@ export const NATIVE_HANDLER_BINDINGS: Readonly<Record<string, NativeHandler>> = 
       activate: m.activateFlowMusicLocalBridge,
     })),
   ),
+  'voyager.aistudio-local-bridge': lazyNativeHandler(() =>
+    import('@/features/plugins/builtin/googleAiLocalBridge').then((m) => ({
+      activate: m.activateAiStudioLocalBridge,
+    })),
+  ),
   'voyager.notebooklm-local-bridge': lazyNativeHandler(() =>
     import('@/features/plugins/builtin/googleAiLocalBridge').then((m) => ({
       activate: m.activateNotebookLmLocalBridge,

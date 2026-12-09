@@ -183,5 +183,35 @@
     "input": {
       "host": "chatgpt.com"
     }
+  },
+  {
+    "name": "open a new AI Studio chat with a model",
+    "kind": "opParams",
+    "op": "conversation.open",
+    "input": {
+      "site": "aistudio",
+      "new": true,
+      "model": "gemini-4-neon"
+    }
+  },
+  {
+    "name": "AI Studio run settings on model.select",
+    "kind": "opParams",
+    "op": "model.select",
+    "input": {
+      "site": "aistudio",
+      "target": {
+        "mode": "chat",
+        "model": "gemini-nano-banana-3",
+        "thinking": "high"
+      },
+      "options": {
+        "aspectRatio": "1:1",
+        "resolution": "1K",
+        "outputFormat": "images-only",
+        "background": "transparent",
+        "systemInstruction": "Be brief."
+      }
+    }
   }
 ]

@@ -16,11 +16,13 @@ import { isRendered, normalizeForCompare, queryAll } from '../../shared/domUtils
 import type { SiteOpContext } from '../../shared/runtime';
 import { PROGRESS_EVERY_MS } from '../../shared/siteHelpers';
 import {
+  DEFAULT_FLOWMUSIC_CONVERSATION_ID,
   flowMusicRouteMatches,
   hasFlowMusicBusy,
   readAudioElements,
   readAudioSrc,
   readFlowMusicAssistantTurns,
+  readFlowMusicConversationId,
   readFlowMusicTrackCards,
   readFlowMusicUserTurns,
   readTurnKey,
@@ -147,11 +149,16 @@ export async function runFlowMusicTurnsWaitReply(
         : audioUrls.length === 0 && tracks.length > 0
           ? `fm-tracks-${trackBaseline}-${tracks.length}`
           : `fm-audio-${audioBaseline}-${readAudioElements().length}`;
+      const savedId =
+        params.conversationId === DEFAULT_FLOWMUSIC_CONVERSATION_ID
+          ? readFlowMusicConversationId()
+          : null;
       return {
         result: {
           assistantTurnKey,
           status: 'complete',
           elapsedMs: now - startedAt,
+          ...(savedId ? { conversation: { conversationId: savedId, url: location.href } } : {}),
           evidence: {
             sawBusy,
             audioCount: audioUrls.length,

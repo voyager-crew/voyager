@@ -48,6 +48,7 @@ describe('Gemini bridge ops: temporary chat & turns.waitReply edge cases', () =>
         conversationId: 'gemini-temp',
         url: expect.stringContaining('/app'),
         userTurnKey: 'temp-t1:user',
+        ephemeral: true,
       },
     });
 
