@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { validateManifest } from '../manifest/validate';
 import type { PluginManifest } from '../types';
-import type { HostCatalogCacheEntry } from './hostCatalogCache';
+import { type HostCatalogCacheEntry, normalizeHostCatalogCacheEntry } from './hostCatalogCache';
 import { HostCatalogRefresher, parseHostCatalogRefreshPayload } from './hostCatalogRefresh';
 import type { PluginCatalogSettings } from './hostCatalogSettings';
 
@@ -108,6 +108,22 @@ describe('HostCatalogRefresher', () => {
     });
     expect((await refresher.refresh(HOST)).status).toBe('updated');
     expect(saved[0].revoked).toEqual(['voyager.deepseek-retired']);
+  });
+
+  it('retains a published deny policy revision even when the surrounding site is rejected', async () => {
+    const { refresher, saved } = harness({
+      respond: () => ({
+        status: 200,
+        body: {
+          ...catalogFile(),
+          site: { id: 'invalid', catalogRevision: 42, bridge: { format: 1, allow: [] } },
+        },
+      }),
+    });
+    expect((await refresher.refresh(HOST)).status).toBe('updated');
+    expect(saved[0].site).toBeUndefined();
+    expect(saved[0].rejectedBridgeRevision).toBe(42);
+    expect(normalizeHostCatalogCacheEntry(saved[0], HOST)?.rejectedBridgeRevision).toBe(42);
   });
 
   it('fetches, validates and caches a host file on the first check', async () => {

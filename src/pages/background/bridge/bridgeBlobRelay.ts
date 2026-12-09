@@ -18,6 +18,7 @@ import {
 import type { BridgeBlobReadReply } from '@/features/bridge/runtimeMessages';
 
 import type { BridgeClient, PairedConnection } from './bridgeClient';
+import { resolveBridgeSite } from './bridgeSites';
 import { senderIsHolder } from './bridgeTabs';
 import type { BridgeTaskStore } from './bridgeTaskStore';
 
@@ -60,7 +61,7 @@ export function createBlobRelay(deps: BlobRelayDeps): BlobRelay {
         (record.op !== 'composer.attach' && record.op !== 'project.upload') ||
         record.state !== 'running' ||
         record.cancelling !== undefined ||
-        !senderIsHolder(sender, request.docNonce, record)
+        !senderIsHolder(sender, request.docNonce, record, resolveBridgeSite(record.site))
       ) {
         return refuse(bridgeError('unauthorized', 'No running upload holds this page.'));
       }

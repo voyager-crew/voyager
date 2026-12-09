@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import browser from 'webextension-polyfill';
 
+import { GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS } from '@/features/bridge/mediaOrigins';
 import { clampParallelJobs } from '@/features/bridge/parallelJobs';
 import {
+  BRIDGE_SITES,
+  type BridgeSite,
   CATALOG_REFRESH_DEFAULT_HOST,
   type ErrorCode,
   type OpName,
+  isBridgeSite,
   isErrorCode,
   isOpName,
 } from '@/features/bridge/protocol';
@@ -19,57 +23,70 @@ import type {
   BridgeUnpairMessage,
 } from '@/features/bridge/runtimeMessages';
 import { CHATGPT_LOCAL_BRIDGE_PLUGIN_ID } from '@/features/plugins/builtin/chatgptLocalBridge/manifest';
+import {
+  FLOW_LOCAL_BRIDGE_PLUGIN_ID,
+  FLOWMUSIC_LOCAL_BRIDGE_PLUGIN_ID,
+  GEMINI_LOCAL_BRIDGE_PLUGIN_ID,
+  GEMINI_LOCAL_BRIDGE_MANIFEST,
+  NOTEBOOKLM_LOCAL_BRIDGE_PLUGIN_ID,
+} from '@/features/plugins/builtin/googleAiLocalBridge/manifests';
 import { subscribeHostCatalog } from '@/features/plugins/remote/hostCatalogCache';
 import { isPluginEnabled } from '@/features/plugins/storage/pluginDefaults';
-import { loadPluginState, subscribePluginState } from '@/features/plugins/storage/pluginState';
+import {
+  type PluginStateMap,
+  loadPluginState,
+  subscribePluginState,
+} from '@/features/plugins/storage/pluginState';
+
+import { setPluginEnabledWithSiteAccess } from '../utils/pluginEnablement';
+
+export const BRIDGE_PLUGIN_IDS: readonly string[] = [
+  CHATGPT_LOCAL_BRIDGE_PLUGIN_ID,
+  GEMINI_LOCAL_BRIDGE_PLUGIN_ID,
+  FLOW_LOCAL_BRIDGE_PLUGIN_ID,
+  FLOWMUSIC_LOCAL_BRIDGE_PLUGIN_ID,
+  NOTEBOOKLM_LOCAL_BRIDGE_PLUGIN_ID,
+];
 
 export { CHATGPT_LOCAL_BRIDGE_PLUGIN_ID };
 
-/** The loopback origin `voyager serve` listens on; granted only through the pairing gesture. */
 export const BRIDGE_HOST_ORIGINS: readonly string[] = ['http://127.0.0.1/*'];
-
-/** How often an open card asks the background again. */
 export const BRIDGE_STATUS_POLL_MS = 3_000;
 
 export type BridgeServerState = 'online' | 'offline' | 'unknown';
 export type BridgePolicyState = 'allowed' | 'denied' | 'stale' | 'unknown';
 export type BridgeUpgradeSide = 'extension' | 'cli';
 
-/**
- * What `gv.bridge.status` answers, inside `{ ok: true, data }`. The popup reads
- * only these fields; the pairing token never leaves the background.
- */
+export interface BridgeSitePopupStatus {
+  readonly enabled: boolean;
+  readonly permission: boolean;
+  readonly policy: BridgePolicyState;
+}
+
 export interface BridgeStatus {
-  /** Whether `http://127.0.0.1/*` is granted. */
   readonly permission: boolean;
   readonly paired: {
     readonly serverId: string;
     readonly port: number;
     readonly pairedAt: number;
   } | null;
-  /** `online` after a successful poll, `offline` once the server stops answering. */
   readonly server: BridgeServerState;
-  /** `Date.now()` of the last poll the server answered. */
   readonly lastPollAt?: number;
   readonly policy: BridgePolicyState;
-  /** `gvPluginOnlineUpdatesEnabled`; a stale policy cannot refresh while it is off. */
   readonly onlineUpdatesEnabled: boolean;
-  /** `gvBridgeParallel`: jobs may run side by side, each in its own tab. */
   readonly parallel: boolean;
-  /** `gvBridgeParallelJobs`: how many at once while `parallel` is on (2–10). */
   readonly parallelJobs: number;
-  /** The step each running job is on, oldest job first. */
   readonly activeTasks: readonly BridgeActiveTask[];
-  /** The last pairing or connection failure, kept until the next success. */
+  readonly sites?: Readonly<Partial<Record<BridgeSite, BridgeSitePopupStatus>>>;
   readonly lastError?: { readonly code: ErrorCode; readonly upgrade?: BridgeUpgradeSide };
 }
 
 export interface BridgeActiveTask {
   readonly jobId: string;
   readonly op: OpName;
+  readonly site?: BridgeSite;
 }
 
-/** A popup action's outcome; `no-response` means the background never answered. */
 export type BridgeActionResult =
   | { readonly ok: true }
   | {
@@ -102,9 +119,36 @@ function readActiveTasks(value: unknown): BridgeActiveTask[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((task: unknown) =>
     isRecord(task) && typeof task.jobId === 'string' && isOpName(task.op)
-      ? [{ jobId: task.jobId, op: task.op }]
+      ? [
+          {
+            jobId: task.jobId,
+            op: task.op,
+            ...(isBridgeSite(task.site) ? { site: task.site } : {}),
+          },
+        ]
       : [],
   );
+}
+
+function readPolicyState(value: unknown): BridgePolicyState {
+  return value === 'allowed' || value === 'denied' || value === 'stale' ? value : 'unknown';
+}
+
+function readSites(value: unknown): BridgeStatus['sites'] {
+  if (!isRecord(value)) return undefined;
+  const result: Partial<Record<BridgeSite, BridgeSitePopupStatus>> = {};
+  let any = false;
+  for (const site of BRIDGE_SITES) {
+    const entry = value[site];
+    if (!isRecord(entry)) continue;
+    result[site] = {
+      enabled: entry.enabled === true,
+      permission: entry.permission === true,
+      policy: readPolicyState(entry.policy),
+    };
+    any = true;
+  }
+  return any ? result : undefined;
 }
 
 function readLastError(value: unknown): BridgeStatus['lastError'] {
@@ -113,27 +157,24 @@ function readLastError(value: unknown): BridgeStatus['lastError'] {
   return upgrade ? { code: value.code, upgrade } : { code: value.code };
 }
 
-/** Narrow the background's answer; anything malformed reads as "no status". */
 export function parseBridgeStatus(response: unknown): BridgeStatus | null {
   if (!isRecord(response) || response.ok !== true || !isRecord(response.data)) return null;
   const data = response.data;
   const server: BridgeServerState =
     data.server === 'online' || data.server === 'offline' ? data.server : 'unknown';
-  const policy: BridgePolicyState =
-    data.policy === 'allowed' || data.policy === 'denied' || data.policy === 'stale'
-      ? data.policy
-      : 'unknown';
   const lastPollAt = finiteNumber(data.lastPollAt);
+  const sites = readSites(data.sites);
   const lastError = readLastError(data.lastError);
   return {
     permission: data.permission === true,
     paired: readPaired(data.paired),
     server,
-    policy,
+    policy: readPolicyState(data.policy),
     onlineUpdatesEnabled: data.onlineUpdatesEnabled === true,
     parallel: data.parallel === true,
     parallelJobs: clampParallelJobs(data.parallelJobs),
     activeTasks: readActiveTasks(data.activeTasks),
+    ...(sites ? { sites } : {}),
     ...(lastPollAt !== undefined ? { lastPollAt } : {}),
     ...(lastError ? { lastError } : {}),
   };
@@ -162,15 +203,8 @@ async function sendAction(
   }
 }
 
-/**
- * Pair from a click. Call it straight from the handler: the intent goes out
- * before the first await and the permission request is that first await,
- * which Firefox requires of a user gesture.
- */
 export async function pairBridge(port: number, code: string): Promise<BridgeActionResult> {
   const intent: BridgePairIntentMessage = { type: 'gv.bridge.pairIntent', port, code };
-  // Not awaited: Chrome can close the popup while its permission prompt is
-  // open, so the background holds the intent and pairs when the grant lands.
   void browser.runtime.sendMessage(intent).catch(() => {});
   let granted = false;
   try {
@@ -182,7 +216,6 @@ export async function pairBridge(port: number, code: string): Promise<BridgeActi
   return sendAction({ type: 'gv.bridge.pair', port, code });
 }
 
-/** Ask again for loopback access an existing pairing lost; call it straight from a click. */
 export async function requestBridgeAccess(): Promise<boolean> {
   try {
     return await browser.permissions.request({ origins: [...BRIDGE_HOST_ORIGINS] });
@@ -201,25 +234,115 @@ export function enableBridgeRefresh(): Promise<BridgeActionResult> {
 
 export interface BridgeParallelChange {
   readonly enabled?: boolean;
-  /** Whole number within `MIN_PARALLEL_JOBS`–`MAX_PARALLEL_JOBS`. */
   readonly jobs?: number;
 }
 
-/** Allow or stop jobs running side by side, or change how many; the background keeps both. */
 export function setBridgeParallel(change: BridgeParallelChange): Promise<BridgeActionResult> {
   return sendAction({ type: 'gv.bridge.setParallel', ...change });
 }
 
-/** Whether the bridge builtin is on, following later toggles in the plugin list. */
+/** Switch state and writer for Gemini Local Bridge (`gvPluginsState`). */
+export function useLocalBridgeControl(pluginState: PluginStateMap) {
+  const [optimistic, setOptimistic] = useState<boolean | null>(null);
+  useEffect(() => {
+    setOptimistic(null);
+  }, [pluginState]);
+  const enabled = optimistic ?? isPluginEnabled(pluginState, GEMINI_LOCAL_BRIDGE_PLUGIN_ID);
+  const setEnabled = useCallback((next: boolean) => {
+    void setPluginEnabledWithSiteAccess(
+      GEMINI_LOCAL_BRIDGE_MANIFEST,
+      next,
+      undefined,
+      setOptimistic,
+    ).then((outcome) => {
+      if (outcome !== 'enabled' && outcome !== 'disabled') setOptimistic(null);
+    });
+  }, []);
+  return useMemo(() => ({ enabled, setEnabled }), [enabled, setEnabled]);
+}
+
+const GOOGLE_BRIDGE_PLUGIN_IDS: readonly string[] = [
+  GEMINI_LOCAL_BRIDGE_PLUGIN_ID,
+  FLOW_LOCAL_BRIDGE_PLUGIN_ID,
+  FLOWMUSIC_LOCAL_BRIDGE_PLUGIN_ID,
+  NOTEBOOKLM_LOCAL_BRIDGE_PLUGIN_ID,
+];
+
+const MEDIA_ACCESS = { origins: [...GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS] };
+
+/**
+ * The optional hosts Google AI sites serve generated video and audio from.
+ * Turning a bridge on never asks for them; the Local Bridge card offers them
+ * while a Google AI bridge is on and they are missing. `request` must be the
+ * click's first await, as Firefox requires.
+ */
+export function useGoogleBridgeMediaAccess(): {
+  readonly missing: boolean;
+  readonly request: () => Promise<boolean>;
+} {
+  const [googleOn, setGoogleOn] = useState(false);
+  const [granted, setGranted] = useState<boolean | null>(null);
+  useEffect(() => {
+    let active = true;
+    const anyOn = (state: Record<string, { enabled?: boolean }>) =>
+      GOOGLE_BRIDGE_PLUGIN_IDS.some((id) => isPluginEnabled(state, id));
+    void loadPluginState().then((state) => {
+      if (active) setGoogleOn(anyOn(state));
+    });
+    const unsubscribe = subscribePluginState((state) => setGoogleOn(anyOn(state)));
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+  useEffect(() => {
+    const permissions = browser.permissions;
+    if (!googleOn || !permissions?.contains) return;
+    let active = true;
+    const check = (): void => {
+      void permissions.contains(MEDIA_ACCESS).then(
+        (held) => {
+          if (active) setGranted(held);
+        },
+        // An unknown answer hides the offer rather than nagging.
+        () => {
+          if (active) setGranted(true);
+        },
+      );
+    };
+    check();
+    permissions.onAdded?.addListener(check);
+    permissions.onRemoved?.addListener(check);
+    return () => {
+      active = false;
+      permissions.onAdded?.removeListener(check);
+      permissions.onRemoved?.removeListener(check);
+    };
+  }, [googleOn]);
+  const request = useCallback(async (): Promise<boolean> => {
+    try {
+      const held = await browser.permissions.request(MEDIA_ACCESS);
+      setGranted(held);
+      return held;
+    } catch {
+      return false;
+    }
+  }, []);
+  return { missing: googleOn && granted === false, request };
+}
+
+/** Whether ANY of the 5 bridge builtins is on, following later toggles in plugin state. */
 export function useBridgePluginEnabled(): boolean {
   const [enabled, setEnabled] = useState(false);
   useEffect(() => {
     let active = true;
+    const anyOn = (state: Record<string, { enabled?: boolean }>) =>
+      BRIDGE_PLUGIN_IDS.some((id) => isPluginEnabled(state, id));
     void loadPluginState().then((state) => {
-      if (active) setEnabled(isPluginEnabled(state, CHATGPT_LOCAL_BRIDGE_PLUGIN_ID));
+      if (active) setEnabled(anyOn(state));
     });
     const unsubscribe = subscribePluginState((state) => {
-      setEnabled(isPluginEnabled(state, CHATGPT_LOCAL_BRIDGE_PLUGIN_ID));
+      setEnabled(anyOn(state));
     });
     return () => {
       active = false;
@@ -229,11 +352,6 @@ export function useBridgePluginEnabled(): boolean {
   return enabled;
 }
 
-/**
- * The background's bridge status while `active`, asked again every few seconds
- * and whenever host access or the bridge rules' catalog changes. `null` until
- * the background answers.
- */
 export function useBridgeStatus(active: boolean) {
   const [status, setStatus] = useState<BridgeStatus | null>(null);
   const mounted = useRef(true);
@@ -260,9 +378,6 @@ export function useBridgeStatus(active: boolean) {
     const permissions = browser.permissions;
     permissions?.onAdded?.addListener(askAgain);
     permissions?.onRemoved?.addListener(askAgain);
-    // The rules ride in chatgpt.com's catalog (`catalog.refresh`'s default host), so a check
-    // of it, the plugin card's manual one included, can clear a stale notice at once. A
-    // renewal of unchanged rules moves only `fetchedAt`, a bookkeeping write.
     const unsubscribeCatalog = subscribeHostCatalog(CATALOG_REFRESH_DEFAULT_HOST, askAgain, {
       includeBookkeeping: true,
     });

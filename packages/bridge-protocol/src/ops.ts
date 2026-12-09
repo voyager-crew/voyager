@@ -8,12 +8,21 @@
 
 import { PROJECT_OP_NAMES, type ProjectOpParamsMap, type ProjectOpResultMap } from './projectOps';
 
+export const BRIDGE_SITES = ['chatgpt', 'gemini', 'flow', 'flowmusic', 'notebooklm'] as const;
+
+export type BridgeSite = (typeof BRIDGE_SITES)[number];
+
+export function isBridgeSite(value: unknown): value is BridgeSite {
+  return typeof value === 'string' && (BRIDGE_SITES as readonly string[]).includes(value);
+}
+
 export const OP_NAMES = [
   'conversation.open',
   'conversation.close',
   'conversation.ready',
   'model.inspect',
   'model.select',
+  'tools.select',
   'composer.attach',
   'composer.send',
   'turns.waitReply',
@@ -44,6 +53,8 @@ export function isPolicyExemptOp(op: unknown): boolean {
 export const MAX_ATTACHMENTS = 10;
 /** Largest single attachment, zipped folders included (spec Q8). */
 export const MAX_ATTACHMENT_BYTES = 64 * 1024 * 1024;
+export const MAX_TOOLS_SELECT = 16;
+export const MAX_THOUGHTS_LENGTH = 512 * 1024;
 /**
  * A reply's hard cap. A reply ChatGPT is still working on is waited for until
  * then; the real limit is {@link WAIT_REPLY_DEFAULT_STALL_MS} without activity.
@@ -57,11 +68,25 @@ export const WAIT_REPLY_DEFAULT_STABLE_MS = 1_500;
 /** Facts an op saw on the page, kept for diagnosis; never interpreted by the caller. */
 export type Evidence = Readonly<Record<string, unknown>>;
 
-export type ChatMode = 'chat' | 'work' | 'unknown';
+export type ChatMode = 'chat' | 'work' | 'task' | 'unknown';
 
 // conversation.open / conversation.close (run by the service worker)
 
-export type ConversationOpenParams = { readonly new: true } | { readonly conversationId: string };
+export type ConversationOpenParams =
+  | {
+      readonly site?: BridgeSite;
+      readonly new: true;
+      readonly tempChat?: boolean;
+      readonly gemId?: string;
+      readonly notebookId?: string;
+      readonly projectId?: string;
+    }
+  | {
+      readonly site?: BridgeSite;
+      readonly conversationId: string;
+      readonly gemId?: string;
+      readonly projectId?: string;
+    };
 
 export interface ConversationOpenResult {
   readonly tabId: number;
@@ -93,10 +118,12 @@ export interface ConversationCloseResult {
 export type SwitchableMode = Exclude<ChatMode, 'unknown'>;
 
 export interface ConversationReadyParams {
+  readonly site?: BridgeSite;
   readonly expect?: { readonly conversationId?: string };
   /**
-   * The mode the page must end in; defaults to `chat`. A page positively seen
-   * in the other mode is switched with its own mode control, under a lease.
+   * The mode the page must end in; defaults to `chat` on new conversations and
+   * preserves the observed mode on existing conversations when omitted. Mode
+   * switches use the page control under a lease.
    */
   readonly ensureMode?: SwitchableMode;
   /**
@@ -104,6 +131,7 @@ export interface ConversationReadyParams {
    * tab: a long reply leaves the tab behind the person's own.
    */
   readonly restore?: boolean;
+  readonly tempChat?: boolean;
 }
 
 export interface ConversationReadyResult {
@@ -118,7 +146,9 @@ export interface ConversationReadyResult {
 
 // model.inspect (read-only: never opens the menu)
 
-export type ModelInspectParams = Readonly<Record<string, never>>;
+export interface ModelInspectParams {
+  readonly site?: BridgeSite;
+}
 
 export interface ModelInspectResult {
   readonly triggerText: string;
@@ -132,13 +162,34 @@ export interface ModelInspectResult {
 
 export type ModelTarget =
   | { readonly preset: string }
-  | { readonly mode: 'chat'; readonly model: string; readonly effort?: string }
+  | {
+      readonly mode: 'chat' | 'task';
+      readonly model: string;
+      readonly effort?: string;
+      readonly thinking?: string;
+    }
   /** Only for restoring a selection captured earlier. */
-  | { readonly mode: 'chat'; readonly model: string; readonly effortIndex: number };
+  | {
+      readonly mode: 'chat' | 'task';
+      readonly model: string;
+      readonly effortIndex: number;
+      readonly thinking?: string;
+    };
+
+export interface ModelSelectOptions {
+  readonly mediaMode?: 'image' | 'video' | 'audio';
+  readonly videoType?: 'frames' | 'ingredients';
+  readonly aspectRatio?: string;
+  readonly duration?: string;
+  readonly count?: number;
+  readonly agentMode?: boolean;
+}
 
 export interface ModelSelectParams {
+  readonly site?: BridgeSite;
   readonly target: ModelTarget;
   readonly capturePrevious?: boolean;
+  readonly options?: ModelSelectOptions;
 }
 
 export interface ModelSelection {
@@ -160,6 +211,22 @@ export interface ModelSelectResult {
   readonly evidence: Evidence;
 }
 
+// tools.select (leased)
+
+export interface ToolsSelectParams {
+  readonly site?: BridgeSite;
+  readonly tools: readonly string[];
+  readonly exclusive?: boolean;
+}
+
+export interface ToolsSelectResult {
+  readonly requested: readonly string[];
+  readonly active: readonly string[];
+  readonly available: readonly string[];
+  readonly changed: boolean;
+  readonly evidence: Evidence;
+}
+
 // composer.attach
 
 /** A blob the server holds; the page pulls its bytes in chunks (spec §2.7). */
@@ -174,6 +241,7 @@ export interface BlobRef {
 export type AttachMethod = 'paste' | 'input';
 
 export interface ComposerAttachParams {
+  readonly site?: BridgeSite;
   readonly blobs: readonly BlobRef[];
   readonly method?: 'auto' | AttachMethod;
 }
@@ -186,6 +254,7 @@ export interface ComposerAttachResult {
 // composer.send
 
 export interface ComposerSendParams {
+  readonly site?: BridgeSite;
   readonly text: string;
   readonly expectAttachments?: readonly string[];
   /**
@@ -209,6 +278,7 @@ export interface ComposerSendResult {
  * `stallMs` with none of these, and `timeout` at `timeoutMs` whatever happens.
  */
 export interface TurnsWaitReplyParams {
+  readonly site?: BridgeSite;
   readonly conversationId: string;
   readonly afterUserTurnKey: string;
   /** Hard cap. Default and maximum `WAIT_REPLY_MAX_TIMEOUT_MS`. */
@@ -224,6 +294,7 @@ export interface TurnsWaitReplyParams {
    * while the card waits for a click; an older extension ignores this.
    */
   readonly stopOnApproval?: boolean;
+  readonly autoConfirmResearch?: boolean;
 }
 
 export interface TurnsWaitReplyResult {
@@ -256,6 +327,7 @@ export interface ApprovalCardEvidence {
 export type ApprovalChoice = 'always' | 'once';
 
 export interface TurnsApproveParams {
+  readonly site?: BridgeSite;
   readonly conversationId: string;
   /** The prompt whose reply shows the card, as for `turns.waitReply`. */
   readonly afterUserTurnKey: string;
@@ -276,11 +348,12 @@ export interface TurnsApproveResult {
  * conversation's last turn, which must have finished (a reply still being
  * written is `unverified`, never an earlier reply instead).
  */
-export type TurnsReadParams =
+export type TurnsReadParams = { readonly site?: BridgeSite } & (
   | { readonly conversationId: string; readonly assistantTurnKey: string }
-  | { readonly conversationId: string; readonly latest: true };
+  | { readonly conversationId: string; readonly latest: true }
+);
 
-export type FileCandidateKind = 'sandbox' | 'estuary' | 'button';
+export type FileCandidateKind = 'sandbox' | 'estuary' | 'button' | 'media';
 
 /** Most files one `turns.read` lists. */
 export const MAX_FILE_CANDIDATES = 100;
@@ -298,6 +371,7 @@ export interface FileCandidate {
 
 export interface TurnsReadResult {
   readonly markdown: string;
+  readonly thoughts?: string;
   readonly turnKey: string;
   readonly messageId?: string;
   readonly textSha256: string;
@@ -307,6 +381,7 @@ export interface TurnsReadResult {
 // files.download: the bytes reach serve as a blob (see the Blobs section of http.ts)
 
 export interface FilesDownloadParams {
+  readonly site?: BridgeSite;
   readonly conversationId: string;
   readonly assistantTurnKey: string;
   readonly candidate: FileCandidate;
@@ -366,6 +441,7 @@ export interface OpParamsMap extends ProjectOpParamsMap {
   'conversation.ready': ConversationReadyParams;
   'model.inspect': ModelInspectParams;
   'model.select': ModelSelectParams;
+  'tools.select': ToolsSelectParams;
   'composer.attach': ComposerAttachParams;
   'composer.send': ComposerSendParams;
   'turns.waitReply': TurnsWaitReplyParams;
@@ -381,6 +457,7 @@ export interface OpResultMap extends ProjectOpResultMap {
   'conversation.ready': ConversationReadyResult;
   'model.inspect': ModelInspectResult;
   'model.select': ModelSelectResult;
+  'tools.select': ToolsSelectResult;
   'composer.attach': ComposerAttachResult;
   'composer.send': ComposerSendResult;
   'turns.waitReply': TurnsWaitReplyResult;

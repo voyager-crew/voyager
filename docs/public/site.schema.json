@@ -220,7 +220,7 @@
         },
         "allow": {
           "type": "array",
-          "maxItems": 72,
+          "maxItems": 76,
           "uniqueItems": true,
           "items": {
             "type": "string",
@@ -230,6 +230,7 @@
               "conversation.ready",
               "model.inspect",
               "model.select",
+              "tools.select",
               "composer.attach",
               "composer.send",
               "turns.waitReply",

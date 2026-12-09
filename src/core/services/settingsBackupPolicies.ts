@@ -501,6 +501,11 @@ export const NON_SETTINGS_BACKUP_POLICIES = {
     disposition: 'device-local',
     reason: 'Bridge policy high-water mark; restoring an older one could re-allow a revoked op.',
   },
+  [StorageKeys.BRIDGE_SITE_POLICY_HIGH_WATER_PREFIX]: {
+    storage: 'local',
+    disposition: 'device-local',
+    reason: 'Per-site bridge policy high-water marks must not be rolled back by a restore.',
+  },
   [StorageKeys.BRIDGE_OUTBOX]: {
     storage: 'local',
     disposition: 'device-local',

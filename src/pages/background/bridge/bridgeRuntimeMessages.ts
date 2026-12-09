@@ -9,6 +9,7 @@
  */
 import { logger } from '@/core/services/LoggerService';
 import {
+  type BridgeSite,
   type Envelope,
   type ErrorCode,
   type OpName,
@@ -20,6 +21,7 @@ import {
   type BridgeBlobCreateReply,
   type BridgeBlobReadReply,
   type BridgeBlobWriteReply,
+  type BridgeMediaFetchReply,
   isBridgeMessageType,
 } from '@/features/bridge/runtimeMessages';
 
@@ -29,6 +31,7 @@ import type {
   BlobCreateMessageFields,
   BlobWriteMessageFields,
 } from './bridgeBlobUpload';
+import type { MediaFetchMessageFields } from './bridgeMediaFetch';
 import { isBridgeContentSender } from './bridgeTabs';
 
 /** `data` of the `gv.bridge.status` reply (the popup card reads exactly this). */
@@ -49,7 +52,24 @@ export interface BridgeStatusData {
   /** How many at once while `parallel` is on; kept while it is off. */
   readonly parallelJobs: number;
   /** Every task in flight, oldest first: one per running job. */
-  readonly activeTasks: readonly { readonly jobId: string; readonly op: OpName }[];
+  readonly activeTasks: readonly {
+    readonly jobId: string;
+    readonly op: OpName;
+    readonly site?: BridgeSite;
+  }[];
+  /** Per-site enablement, host permission, and policy state. */
+  readonly sites?: Readonly<
+    Partial<
+      Record<
+        BridgeSite,
+        {
+          readonly enabled: boolean;
+          readonly permission: boolean;
+          readonly policy: 'allowed' | 'denied' | 'stale' | 'unknown';
+        }
+      >
+    >
+  >;
   /** Kept until the next successful poll or pairing. */
   readonly lastError?: { readonly code: ErrorCode; readonly upgrade?: UpgradeSide };
 }
@@ -102,6 +122,10 @@ export interface BridgeMessageOwner {
     sender: chrome.runtime.MessageSender,
     message: BlobCommitMessageFields,
   ): Promise<BridgeBlobCommitReply>;
+  mediaFetch?: (
+    sender: chrome.runtime.MessageSender,
+    message: MediaFetchMessageFields,
+  ) => Promise<BridgeMediaFetchReply>;
 }
 
 /** Message types the background answers; the routing table lists the same set. */
@@ -121,6 +145,7 @@ export const BRIDGE_CONTENT_MESSAGE_TYPES = [
   'gv.bridge.blob.create',
   'gv.bridge.blob.write',
   'gv.bridge.blob.commit',
+  'gv.bridge.media.fetch',
 ] as const;
 
 const MAX_ID_LENGTH = 128;
@@ -202,6 +227,22 @@ export function createBridgeRuntimeMessageHandler(
           blobId: fields.blobId,
           offset: fields.offset,
           base64: fields.base64,
+        });
+      }
+      if (type === 'gv.bridge.media.fetch') {
+        if (!owner.mediaFetch) {
+          return Promise.resolve({
+            ok: false,
+            error: bridgeError('unsupported-op', 'Media fetch relay is unavailable.'),
+          });
+        }
+        return owner.mediaFetch(sender, {
+          ...holder,
+          url: fields.url,
+          ...(fields.name !== undefined ? { name: fields.name } : {}),
+          ...(fields.studioCaptureNonce !== undefined
+            ? { studioCaptureNonce: fields.studioCaptureNonce }
+            : {}),
         });
       }
       return owner.blobCommit(sender, { ...holder, blobId: fields.blobId });

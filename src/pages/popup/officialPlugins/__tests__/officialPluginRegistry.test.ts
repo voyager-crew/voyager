@@ -19,9 +19,15 @@ import { OFFICIAL_PLUGIN_TOPIC_IDS } from '../../utils/nativeSiteCapabilities';
 import {
   OFFICIAL_PLUGIN_ENTRIES,
   OFFICIAL_PLUGIN_TOPICS,
+  type OfficialControlId,
+  type OfficialPluginEntry,
   POPUP_LEGACY_SNAPSHOT_KEYS,
   SWITCHED_BY_SETTINGS_CARD,
 } from '../officialPluginRegistry';
+
+const PLUGIN_STATE_CONTROLS = new Set<OfficialControlId>(['localBridge']);
+const isLegacyEntry = (entry: OfficialPluginEntry): boolean =>
+  !entry.control || !PLUGIN_STATE_CONTROLS.has(entry.control);
 
 const en = await loadTranslations('en');
 
@@ -38,7 +44,7 @@ describe('the official plugin list registry', () => {
     const ids = OFFICIAL_PLUGIN_ENTRIES.map((entry) => entry.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const entry of OFFICIAL_PLUGIN_ENTRIES) {
-      expect(isPackagedOfficialPluginId(entry.id), entry.id).toBe(true);
+      expect(isPackagedOfficialPluginId(entry.id) || !isLegacyEntry(entry), entry.id).toBe(true);
     }
     // Every topic is a popup section, so it reorders and anchors like any card.
     expect(OFFICIAL_PLUGIN_TOPICS.map((topic) => topic.id)).toEqual([...OFFICIAL_PLUGIN_TOPIC_IDS]);
@@ -64,9 +70,10 @@ describe('the official plugin list registry', () => {
     ).toEqual([]);
   });
 
-  it('lists only plugins whose switch is their old setting, so a row never writes plugin state', () => {
+  it('lists only legacy-bound plugins with sync switches, except explicit plugin-state controls', () => {
     for (const entry of OFFICIAL_PLUGIN_ENTRIES) {
-      expect(legacyBindingFor(entry.id), entry.id).not.toBeNull();
+      if (isLegacyEntry(entry)) expect(legacyBindingFor(entry.id), entry.id).not.toBeNull();
+      else expect(legacyBindingFor(entry.id), entry.id).toBeNull();
     }
   });
 
@@ -109,7 +116,7 @@ describe('the official plugin list registry', () => {
     // so its key is never missing for long; its backup default (on) never meets a missing key.
     const storedOnFirstRun = new Set<string>([OFFICIAL_PLUGIN_IDS.geminiHighlight]);
     for (const entry of OFFICIAL_PLUGIN_ENTRIES) {
-      if (storedOnFirstRun.has(entry.id)) continue;
+      if (!isLegacyEntry(entry) || storedOnFirstRun.has(entry.id)) continue;
       const binding = legacyBindingFor(entry.id)!;
       expect(Object.hasOwn(defaults, binding.key), binding.key).toBe(true);
       expect(binding.read(defaults[binding.key]), entry.id).toBe(binding.read(undefined));
@@ -130,7 +137,7 @@ describe('the official plugin list registry', () => {
   // unstored and be removed.
   it('follows every key a switch flip writes, so its undo can put each one back', () => {
     const followed = new Set(POPUP_LEGACY_SNAPSHOT_KEYS);
-    const written = OFFICIAL_PLUGIN_ENTRIES.flatMap((entry) =>
+    const written = OFFICIAL_PLUGIN_ENTRIES.filter(isLegacyEntry).flatMap((entry) =>
       [true, false].flatMap((enabled) =>
         Object.keys(
           entry.enableWrite ? entry.enableWrite(enabled, {}) : legacyEnableWrite(entry.id, enabled),

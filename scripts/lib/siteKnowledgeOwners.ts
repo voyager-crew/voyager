@@ -10,6 +10,12 @@ export const SITE_KNOWLEDGE_OWNERS: readonly SiteKnowledgeOwner[] = [
   },
   {
     kind: 'directory',
+    path: 'src/features/plugins/builtin/googleAiLocalBridge/gemini',
+    site: 'gemini',
+    reason: 'Gemini Web local bridge DOM ops and selector policies.',
+  },
+  {
+    kind: 'directory',
     path: 'src/features/timeline/adapters/gemini',
     site: 'gemini',
     reason: 'Gemini native timeline activation and identity.',
@@ -229,6 +235,18 @@ export const SITE_KNOWLEDGE_OWNERS: readonly SiteKnowledgeOwner[] = [
     path: 'src/features/timeline/siteTextData.ts',
     sites: ['gemini', 'aistudio', 'chatgpt', 'claude', 'deepseek', 'kimi'],
     reason: 'Packaged timeline text profile registration.',
+  },
+  {
+    kind: 'table',
+    path: 'src/pages/background/bridge/bridgeSites.ts',
+    sites: ['chatgpt', 'gemini'],
+    reason: 'Local bridge site registry and metadata table.',
+  },
+  {
+    kind: 'table',
+    path: 'src/pages/background/bridge/bridgeTabs.ts',
+    sites: ['chatgpt', 'gemini'],
+    reason: 'Local bridge per-site URL routing and sender verification.',
   },
   {
     kind: 'file',

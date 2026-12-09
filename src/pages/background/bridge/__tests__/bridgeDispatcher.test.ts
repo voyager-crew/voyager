@@ -135,11 +135,20 @@ describe('bridge dispatcher', () => {
 
   it('refuses an op this build cannot run, without acknowledging it', async () => {
     const t = setup();
+    const dispatcher = t.make(undefined, { supportedOps: new Set(['conversation.open']) });
     await t.bridgeTab();
-    await t.dispatcher.onTask(task('model.inspect', 'T1'));
+    await dispatcher.onTask(task('model.inspect', 'T1'));
     expect(t.server.calls).toEqual([
       expect.objectContaining({ kind: 'result', body: expect.objectContaining({ ok: false }) }),
     ]);
+    expect(t.resultOf('T1')?.error?.code).toBe('unsupported-op');
+  });
+
+  it('refuses a Google-only op on ChatGPT, whose page runtime does not run it', async () => {
+    const t = setup();
+    const dispatcher = t.make();
+    await t.bridgeTab();
+    await dispatcher.onTask(task('model.inspect', 'T1'));
     expect(t.resultOf('T1')?.error?.code).toBe('unsupported-op');
   });
 

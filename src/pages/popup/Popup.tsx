@@ -10,22 +10,19 @@ import {
 } from '@/core/utils/browser';
 import { isRTLLanguage } from '@/core/utils/rtl';
 import { getFolderPlatformForHost } from '@/features/folder/platforms';
-import { CHATGPT_EXPORT_PLUGIN_ID } from '@/features/plugins/builtin/chatgptExport/openMessage';
 import { OFFICIAL_PLUGIN_IDS } from '@/features/plugins/sites/featureOwners';
-import { isPluginEnabled } from '@/features/plugins/storage/pluginDefaults';
 
+import { PopupFooterArea } from './PopupFooterArea';
+import { PopupPluginSiteHost } from './PopupPluginSiteHost';
 import { PopupSubView } from './PopupSubView';
 import { AiStudioEnableCard } from './components/AiStudioEnableCard';
-import { CatalogTimelineOptions } from './components/CatalogTimelineOptions';
+import { ChatGptBridgeCard } from './components/ChatGptBridgeCard';
 import { CloudSyncSettings } from './components/CloudSyncSettings';
 import { TopicCardsCreateLine } from './components/CreateYourOwnLine';
-import { DiagnosticsExportCard } from './components/DiagnosticsExportCard';
 import { FolderSettingsCard } from './components/FolderSettingsCard';
 import { KeyboardShortcutSettings } from './components/KeyboardShortcutSettings';
 import { NativeHealthNotice } from './components/NativeHealthNotice';
 import { NativeLocalPluginsSection } from './components/NativeLocalPluginsSection';
-import { PluginSiteSettings } from './components/PluginSiteSettings';
-import { PopupFooter } from './components/PopupFooter';
 import { PopupGeneralSettings } from './components/PopupGeneralSettings';
 import { PopupHeader } from './components/PopupHeader';
 import { PopupLayoutSettings } from './components/PopupLayoutSettings';
@@ -37,12 +34,9 @@ import { PromptManagerSettingsCard } from './components/PromptManagerSettingsCar
 import { SiteAccessCard } from './components/SiteAccessCard';
 import { StorageQuotaCard } from './components/StorageQuotaCard';
 import { ToolbarPinHint } from './components/ToolbarPinHint';
-import { UndoToast } from './components/UndoToast';
 import { useActivePopupTab } from './hooks/useActivePopupTab';
-import {
-  catalogTimelineSettingKeys,
-  useCatalogTimelineSettings,
-} from './hooks/useCatalogTimelineSettings';
+import { useLocalBridgeControl } from './hooks/useBridgeStatus';
+import { useCatalogTimelineSettings } from './hooks/useCatalogTimelineSettings';
 import { useFolderPopupSettings } from './hooks/useFolderPopupSettings';
 import { useFolderStructureCopy } from './hooks/useFolderStructureCopy';
 import { useGeneralPopupSettings } from './hooks/useGeneralPopupSettings';
@@ -65,7 +59,6 @@ import { useSiteAccess } from './hooks/useSiteAccess';
 import { useSitePluginRuns } from './hooks/useSitePluginRuns';
 import { useUndoToast } from './hooks/useUndoToast';
 import { OfficialPluginCards } from './officialPlugins/OfficialPluginCards';
-import { PluginSiteOfficialRows } from './officialPlugins/PluginSiteOfficialRows';
 import { useContextSyncRequest } from './officialPlugins/useContextSyncRequest';
 import { useOfficialPluginList } from './officialPlugins/useOfficialPluginList';
 import { writePopupSyncStorage } from './utils/popupStorage';
@@ -195,6 +188,7 @@ export default function Popup({ sourceTabId }: PopupProps = {}) {
     showStorageManager,
   });
   const undoToast = useUndoToast();
+  const localBridge = useLocalBridgeControl(plugins.pluginState);
   const siteAccess = useSiteAccess({
     activeUrl: tab.activeUrl,
     coverage: promptManager,
@@ -210,25 +204,6 @@ export default function Popup({ sourceTabId }: PopupProps = {}) {
       {content}
     </PopupSection>
   );
-  // A plugin site's rail is a row of its plugin list; its options open under that row.
-  const timelineRail =
-    isPluginSite && catalogTimeline
-      ? {
-          pluginId: catalogTimeline.pluginId,
-          settingKeys: catalogTimelineSettingKeys(catalogTimeline),
-          render: (ownedSettingKeys: readonly string[], name: string, enabled: boolean) => (
-            <CatalogTimelineOptions
-              timeline={catalogTimeline}
-              ownedSettingKeys={ownedSettingKeys}
-              name={name}
-              railEnabled={enabled}
-              onViewStarredHistory={() => setShowStarredHistory(true)}
-              language={language}
-              t={t}
-            />
-          ),
-        }
-      : undefined;
   // Official rows whose manifest covers a plugin site (Visual effects), beside its plugins.
   const pluginSiteOfficialRows =
     isPluginSite && officialPlugins.available
@@ -309,44 +284,18 @@ export default function Popup({ sourceTabId }: PopupProps = {}) {
           pluginSiteOrder: -2,
         })}
         {isPluginSite && (
-          <PluginSiteSettings
+          <PopupPluginSiteHost
             promptSwitch={siteAccess.promptSwitch}
-            promptDataTransfer={promptTransfer}
-            plugins={{
-              manifests: plugins.siteScopedManifests,
-              loading: plugins.pluginsLoading,
-              onRefresh: plugins.refresh,
-              refreshing: plugins.pluginsRefreshing,
-              activeUrl: tab.activeUrl,
-              sourceIds: plugins.pluginSourceIds,
-              blockedUpdates: plugins.pluginBlockedUpdates,
-              catalogHost: plugins.pluginCatalogHost,
-              statuses: plugins.pluginStatuses,
-              timelineRail,
-              officialRows: (
-                <PluginSiteOfficialRows
-                  rows={pluginSiteOfficialRows}
-                  statuses={plugins.pluginStatuses}
-                  nameSources={plugins.siteScopedManifests}
-                  onToggle={officialPlugins.setEnabled}
-                  onSettingsChange={officialPlugins.setSettings}
-                  panelIo={{
-                    values: officialPlugins.panelValues,
-                    write: officialPlugins.writePanel,
-                  }}
-                  language={language}
-                  t={t}
-                />
-              ),
-            }}
-            exportEntry={{
-              enabled: isPluginEnabled(plugins.pluginState, CHATGPT_EXPORT_PLUGIN_ID),
-              activeTabId: tab.activeTabId,
-              // The options page embeds this view in a tab of its own; only the
-              // toolbar popup should get out of the way of the opened dialog.
-              onOpened: sourceTabId === undefined ? () => window.close() : undefined,
-            }}
-            dir={rtl}
+            promptTransfer={promptTransfer}
+            plugins={plugins}
+            tab={tab}
+            catalogTimeline={catalogTimeline}
+            onViewStarredHistory={() => setShowStarredHistory(true)}
+            officialRows={pluginSiteOfficialRows}
+            officialPlugins={officialPlugins}
+            sourceTabId={sourceTabId}
+            language={language}
+            rtl={rtl}
             t={t}
           />
         )}
@@ -410,7 +359,7 @@ export default function Popup({ sourceTabId }: PopupProps = {}) {
           onToggle={officialPlugins.setEnabled}
           onFlip={officialPlugins.flipEnabled}
           onSettingsChange={officialPlugins.setSettings}
-          controls={{ responseNotification: general.responseNotification }}
+          controls={{ responseNotification: general.responseNotification, localBridge }}
           panelIo={{
             values: officialPlugins.panelValues,
             write: officialPlugins.writePanel,
@@ -423,7 +372,13 @@ export default function Popup({ sourceTabId }: PopupProps = {}) {
           t={t}
         />
         {!isPluginSite && <TopicCardsCreateLine sections={sections} dir={rtl} t={t} />}
-        {/* Gemini / AI Studio have no plugin page; My creations gets one section here. */}
+        {/* Gemini only: shared Local Bridge pairing/status card when enabled (hidden during search). */}
+        {!isPluginSite && !isAIStudio && !sections.hasSettingsSearch && (
+          <ChatGptBridgeCard
+            t={t}
+            order={sections.getSectionProps('pluginsConversations').order + 1}
+          />
+        )}
         {wrapSection(
           'localPlugins',
           <NativeLocalPluginsSection
@@ -441,27 +396,17 @@ export default function Popup({ sourceTabId }: PopupProps = {}) {
         )}
       </div>
 
-      <PopupFooter
+      <PopupFooterArea
         extVersion={release.extVersion}
         releaseUrl={release.releaseUrl}
         language={language}
+        activeUrl={tab.activeUrl}
+        diagnosticsLoading={plugins.pluginsLoading || !plugins.pluginStateLoaded}
+        nativeHealth={nativeHealth.entries}
+        diagnosticPlugins={plugins.diagnosticPlugins}
+        undoToast={undoToast}
+        rtl={rtl}
         t={t}
-      >
-        <DiagnosticsExportCard
-          activeUrl={tab.activeUrl}
-          loading={plugins.pluginsLoading || !plugins.pluginStateLoaded}
-          nativeHealth={nativeHealth.entries}
-          plugins={plugins.diagnosticPlugins}
-        />
-      </PopupFooter>
-      <UndoToast
-        offer={undoToast.offer}
-        undoLabel={t('pluginToggleUndo')}
-        onUndo={undoToast.undo}
-        onHover={undoToast.setHovered}
-        onFocusInside={undoToast.setFocused}
-        containerRef={undoToast.containerRef}
-        dir={rtl}
       />
     </div>
   );

@@ -1,6 +1,6 @@
 {
   "name": "@voyager-crew/bridge-protocol",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Wire types and validators shared by the Voyager extension and voyager serve",
   "license": "MIT",
   "author": "Jesse Zhang",

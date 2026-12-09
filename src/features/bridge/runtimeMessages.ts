@@ -1,7 +1,7 @@
 // Extension-internal messages for the Local Bridge (spec §2.3, §3.1–§3.3).
 // The background owns the lease and the server connection; the ChatGPT content
 // runtime executes ops; the popup only talks to the background.
-import type { BridgeError, BridgeTask, OpName } from './protocol';
+import type { BridgeError, BridgeTask, FilesDownloadResult, OpName } from './protocol';
 
 export const BRIDGE_MESSAGE_PREFIX = 'gv.bridge.';
 
@@ -115,6 +115,34 @@ export type BridgeBlobCommitReply =
   | { ok: true; blobId: string; size: number; sha256: string }
   | { ok: false; error: BridgeError };
 
+/**
+ * Ask the background worker to fetch a remote HTTPS media asset (images, videos,
+ * audio stems on Google CDN / signed storage URLs that block page-origin CORS
+ * redirects) and stream it directly into `voyager serve` blobs for the running
+ * `files.download` task.
+ */
+export interface BridgeMediaFetchMessage {
+  type: 'gv.bridge.media.fetch';
+  taskId: string;
+  docNonce: string;
+  url: string;
+  name?: string;
+  /**
+   * NotebookLM Studio audio: the value of {@link STUDIO_CAPTURE_ATTR} on the open
+   * card menu's Download item. The background clicks that one item in the page and
+   * fetches the NotebookLM media address the page opens; `url` is then ignored.
+   */
+  studioCaptureNonce?: string;
+}
+
+/** Marks the one Download menu item a NotebookLM Studio audio download may click. */
+export const STUDIO_CAPTURE_ATTR = 'data-gv-bridge-capture';
+/** Shape of a {@link STUDIO_CAPTURE_ATTR} value: random, so the page cannot guess it. */
+export const STUDIO_CAPTURE_NONCE_RE = /^[A-Za-z0-9_-]{22,64}$/;
+export type BridgeMediaFetchReply =
+  | { ok: true; file: FilesDownloadResult }
+  | { ok: false; error: BridgeError };
+
 // background → content (sent with { documentId } where supported)
 export interface BridgeOpStartMessage {
   type: 'gv.bridge.op.start';
@@ -170,7 +198,8 @@ export type BridgeContentToBackgroundMessage =
   | BridgeBlobReadMessage
   | BridgeBlobCreateMessage
   | BridgeBlobWriteMessage
-  | BridgeBlobCommitMessage;
+  | BridgeBlobCommitMessage
+  | BridgeMediaFetchMessage;
 export type BridgeBackgroundToContentMessage =
   | BridgeOpStartMessage
   | BridgeLeaseProbeMessage
@@ -185,6 +214,7 @@ export type BridgeBackgroundToContentMessage =
 export const LEASED_OPS: ReadonlySet<OpName> = new Set<OpName>([
   'conversation.ready',
   'model.select',
+  'tools.select',
   'composer.attach',
   'composer.send',
   'turns.approve',
@@ -194,6 +224,23 @@ export const LEASED_OPS: ReadonlySet<OpName> = new Set<OpName>([
   'project.upload',
   'project.remove',
 ]);
+
+/** NotebookLM Studio audio cards download through their own menu, which the op opens. */
+const MENU_DRIVEN_DOWNLOAD_REF = /^nb:audio:\d+$/;
+
+/**
+ * Whether a task dispatches page events and so needs a lease: every
+ * {@link LEASED_OPS} op, plus a `files.download` whose candidate is reached
+ * through a page menu rather than an address the page already shows.
+ */
+export function taskNeedsLease(op: OpName, params: unknown): boolean {
+  if (LEASED_OPS.has(op)) return true;
+  if (op !== 'files.download' || typeof params !== 'object' || params === null) return false;
+  const candidate = (params as { candidate?: unknown }).candidate;
+  if (typeof candidate !== 'object' || candidate === null) return false;
+  const controlRef = (candidate as { controlRef?: unknown }).controlRef;
+  return typeof controlRef === 'string' && MENU_DRIVEN_DOWNLOAD_REF.test(controlRef);
+}
 
 export function isBridgeMessageType(type: unknown): type is `gv.bridge.${string}` {
   return typeof type === 'string' && type.startsWith(BRIDGE_MESSAGE_PREFIX);

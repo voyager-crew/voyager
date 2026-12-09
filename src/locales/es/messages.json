@@ -4329,6 +4329,14 @@
     "message": "Permitir acceso",
     "description": "Button that asks again for 127.0.0.1 access"
   },
+  "bridgeAllowMediaDownloads": {
+    "message": "Permitir descargar vídeo y audio",
+    "description": "Button on the Local Bridge card that asks for the optional hosts Google AI sites serve generated video and audio from"
+  },
+  "bridgeMediaAccessHint": {
+    "message": "Los vídeos y el audio que crean los sitios de Google AI se pueden descargar con el puente local cuando lo permitas.",
+    "description": "Line above the button that allows the Local Bridge to download generated video and audio"
+  },
   "bridgePolicyDenied": {
     "message": "Voyager ha desactivado el puente por ahora. Vuelve a comprobarlo tras la próxima actualización.",
     "description": "Shown when Voyager's remote rules switched the bridge off"

@@ -2,14 +2,6 @@ import type { SiteKnowledgeException } from '../siteKnowledgeTypes';
 
 export const BACKGROUND_SITE_KNOWLEDGE_EXCEPTIONS: readonly SiteKnowledgeException[] = [
   {
-    file: 'src/pages/background/bridge/bridgeOwner.ts',
-    kind: 'owner-read',
-    values: {
-      chatgpt: 2,
-    },
-    reason: 'bundled ChatGPT adapter and bridge permission gate.',
-  },
-  {
     file: 'src/pages/background/cloudSyncMessages.ts',
     kind: 'platform-branch',
     values: {

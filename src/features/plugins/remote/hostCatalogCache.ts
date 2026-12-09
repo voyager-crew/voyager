@@ -51,6 +51,8 @@ export interface HostCatalogCacheEntry {
   readonly generatedAt?: string;
   /** Site adapter published with the catalog (JSON form); overrides the bundled one. */
   readonly site?: SiteAdapterData;
+  /** Revision of a published bridge policy whose enclosing site was rejected; deny all. */
+  readonly rejectedBridgeRevision?: number;
 }
 
 const PREFIX = StorageKeys.PLUGIN_HOST_CATALOG_PREFIX;
@@ -99,9 +101,17 @@ export function normalizeHostCatalogCacheEntry(
     status === 'ok' && raw.site !== undefined && readSiteAdapterData(raw.site).result.success
       ? (raw.site as SiteAdapterData)
       : undefined;
+  const rejectedRevision =
+    status === 'ok' &&
+    typeof raw.rejectedBridgeRevision === 'number' &&
+    Number.isSafeInteger(raw.rejectedBridgeRevision) &&
+    raw.rejectedBridgeRevision >= 0
+      ? raw.rejectedBridgeRevision
+      : undefined;
   return {
     host,
     status,
+    ...(rejectedRevision !== undefined ? { rejectedBridgeRevision: rejectedRevision } : {}),
     manifests: status === 'ok' ? manifests : [],
     ...(status === 'ok' && raw.revoked !== undefined
       ? { revoked: readCatalogRevocations(raw.revoked) }
@@ -147,6 +157,7 @@ export function siteAdapterFromEntry(
   return {
     ...bundled,
     catalogRevision: result.data.catalogRevision,
+    bridge: result.data.bridge,
     selectors: overlayPublishedSemanticSelectors(
       bundled.id,
       bundled.selectors,
@@ -197,6 +208,7 @@ export function hostCatalogSignature(raw: unknown): string {
       manifests: raw.status === 'ok' ? raw.manifests : [],
       revoked: raw.status === 'ok' ? readCatalogRevocations(raw.revoked) : [],
       site: raw.status === 'ok' ? (raw.site ?? null) : null,
+      rejectedBridgeRevision: raw.status === 'ok' ? (raw.rejectedBridgeRevision ?? null) : null,
     });
   } catch {
     return '';

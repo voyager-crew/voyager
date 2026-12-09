@@ -4,11 +4,18 @@
  * the measured `g-p-<32 hex>` form passes; names are what a person typed or
  * the page showed.
  */
-import { MAX_ATTACHMENT_BYTES, type BlobRef, type SwitchableMode } from '../ops';
+import {
+  BRIDGE_SITES,
+  MAX_ATTACHMENT_BYTES,
+  type BlobRef,
+  type BridgeSite,
+  type SwitchableMode,
+} from '../ops';
 import {
   MAX_PROJECT_FILES,
   MAX_PROJECT_NAME_LENGTH,
   MAX_PROJECTS,
+  NOTEBOOK_ID_PATTERN,
   PROJECT_ID_PATTERN,
   type ProjectFile,
   type ProjectOpName,
@@ -21,6 +28,7 @@ import {
   fail,
   ID_PATTERN,
   nullableString,
+  optionalLiteral,
   readObject,
   requireArray,
   requireInt,
@@ -44,6 +52,25 @@ const UPLOADED_AT = { maxLength: 64 } as const;
 
 function readProjectId(rec: Record<string, unknown>, path: string, issues: Issue[]): string {
   return requireString(rec, 'projectId', path, issues, { pattern: PROJECT_ID_PATTERN });
+}
+
+function readAnyProjectId(rec: Record<string, unknown>, path: string, issues: Issue[]): string {
+  const id = requireString(rec, 'projectId', path, issues, { maxLength: 128 });
+  if (id !== '' && !PROJECT_ID_PATTERN.test(id) && !NOTEBOOK_ID_PATTERN.test(id)) {
+    fail(issues, at(path, 'projectId'), 'must be a valid projectId or notebookId');
+  }
+  return id;
+}
+
+function readSiteProjectId(
+  rec: Record<string, unknown>,
+  path: string,
+  issues: Issue[],
+  site: BridgeSite | undefined,
+): string {
+  return site === 'gemini' || site === 'flow' || site === 'notebooklm'
+    ? readAnyProjectId(rec, path, issues)
+    : readProjectId(rec, path, issues);
 }
 
 /** A person's project name: trimmed text with no line breaks. */
@@ -83,35 +110,50 @@ export const PROJECT_PARAM_READERS: {
   readonly [K in ProjectOpName]: Reader<ProjectOpParamsMap[K]>;
 } = {
   'project.list': (raw, path, issues) => {
-    readObject(raw, path, issues);
-    return {};
+    const rec = readObject(raw, path, issues);
+    const site = optionalLiteral(rec, 'site', path, issues, BRIDGE_SITES);
+    return site === undefined ? {} : { site };
   },
   'project.create': (raw, path, issues) => {
     const rec = readObject(raw, path, issues);
-    return { name: readProjectName(rec, path, issues) };
+    const site = optionalLiteral(rec, 'site', path, issues, BRIDGE_SITES);
+    return {
+      ...(site === undefined ? {} : { site }),
+      name: readProjectName(rec, path, issues),
+    };
   },
   'project.open': (raw, path, issues) => {
     const rec = readObject(raw, path, issues);
+    const site = optionalLiteral(rec, 'site', path, issues, BRIDGE_SITES);
     return {
-      projectId: readProjectId(rec, path, issues),
+      ...(site === undefined ? {} : { site }),
+      projectId: readSiteProjectId(rec, path, issues, site),
       view: requireLiteral(rec, 'view', path, issues, VIEWS),
     };
   },
   'project.files': (raw, path, issues) => {
     const rec = readObject(raw, path, issues);
-    return { projectId: readProjectId(rec, path, issues) };
+    const site = optionalLiteral(rec, 'site', path, issues, BRIDGE_SITES);
+    return {
+      ...(site === undefined ? {} : { site }),
+      projectId: readSiteProjectId(rec, path, issues, site),
+    };
   },
   'project.upload': (raw, path, issues) => {
     const rec = readObject(raw, path, issues);
+    const site = optionalLiteral(rec, 'site', path, issues, BRIDGE_SITES);
     return {
-      projectId: readProjectId(rec, path, issues),
+      ...(site === undefined ? {} : { site }),
+      projectId: readSiteProjectId(rec, path, issues, site),
       blob: readBlobRef(rec.blob, at(path, 'blob'), issues),
     };
   },
   'project.remove': (raw, path, issues) => {
     const rec = readObject(raw, path, issues);
+    const site = optionalLiteral(rec, 'site', path, issues, BRIDGE_SITES);
     return {
-      projectId: readProjectId(rec, path, issues),
+      ...(site === undefined ? {} : { site }),
+      projectId: readSiteProjectId(rec, path, issues, site),
       name: requireString(rec, 'name', path, issues, SHOWN_NAME),
     };
   },
@@ -131,7 +173,7 @@ export const PROJECT_RESULT_READERS: {
       (item, itemPath, list) => {
         const entry = readObject(item, itemPath, list);
         return {
-          projectId: readProjectId(entry, itemPath, list),
+          projectId: readAnyProjectId(entry, itemPath, list),
           name: requireString(entry, 'name', itemPath, list, SHOWN_NAME),
         };
       },
@@ -144,7 +186,7 @@ export const PROJECT_RESULT_READERS: {
   'project.create': (raw, path, issues) => {
     const rec = readObject(raw, path, issues);
     return {
-      projectId: readProjectId(rec, path, issues),
+      projectId: readAnyProjectId(rec, path, issues),
       name: requireString(rec, 'name', path, issues, SHOWN_NAME),
       url: requireString(rec, 'url', path, issues, HTTPS_URL),
       evidence: requireRecord(rec, 'evidence', path, issues),
@@ -164,7 +206,7 @@ export const PROJECT_RESULT_READERS: {
       switchedMode = { from, to };
     }
     return {
-      projectId: readProjectId(rec, path, issues),
+      projectId: readAnyProjectId(rec, path, issues),
       url: requireString(rec, 'url', path, issues, HTTPS_URL),
       view,
       name: nullableString(rec, 'name', path, issues, SHOWN_NAME),
@@ -174,7 +216,7 @@ export const PROJECT_RESULT_READERS: {
   },
   'project.files': (raw, path, issues) => {
     const rec = readObject(raw, path, issues);
-    return { projectId: readProjectId(rec, path, issues), files: readFiles(rec, path, issues) };
+    return { projectId: readAnyProjectId(rec, path, issues), files: readFiles(rec, path, issues) };
   },
   'project.upload': (raw, path, issues) => {
     const rec = readObject(raw, path, issues);
@@ -184,7 +226,7 @@ export const PROJECT_RESULT_READERS: {
       fail(issues, at(path, 'files'), 'must list the uploaded file exactly once');
     }
     return {
-      projectId: readProjectId(rec, path, issues),
+      projectId: readAnyProjectId(rec, path, issues),
       uploaded,
       files,
       evidence: requireRecord(rec, 'evidence', path, issues),
@@ -198,7 +240,7 @@ export const PROJECT_RESULT_READERS: {
       fail(issues, at(path, 'files'), 'must not list the removed file');
     }
     return {
-      projectId: readProjectId(rec, path, issues),
+      projectId: readAnyProjectId(rec, path, issues),
       removed,
       files,
       evidence: requireRecord(rec, 'evidence', path, issues),

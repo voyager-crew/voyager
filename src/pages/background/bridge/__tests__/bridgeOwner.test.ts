@@ -1,12 +1,58 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { StorageKeys } from '@/core/types/common';
+import { EXTENSION_VERSION } from '@/core/utils/version';
+import { hostCatalogStorageKey } from '@/features/plugins/remote/hostCatalogCache';
 
 import { BRIDGE_SESSION_KEYS } from '../bridgeTaskStore';
 import { contentSender } from './bridgeTestKit';
 import { PAIRING, READ, TOKEN, json, setup } from './ownerTestKit';
 
 describe('bridge owner', () => {
+  it('persists catalog revocations while idle, including snapshots replaced before the next read', async () => {
+    const revision = Number.MAX_SAFE_INTEGER - 1;
+    const host = 'flow.google.com';
+    const key = hostCatalogStorageKey(host);
+    const highWaterKey = `${StorageKeys.BRIDGE_SITE_POLICY_HIGH_WATER_PREFIX}flow`;
+    const allowed = {
+      host,
+      status: 'ok',
+      manifests: [],
+      fetchedAt: Date.now(),
+      extensionVersion: EXTENSION_VERSION,
+      site: {
+        id: 'flow',
+        label: 'Flow',
+        matches: ['https://flow.google.com/*'],
+        selectors: {},
+        capabilities: [],
+        theme: { hostSelector: 'html', lightSelector: 'html', darkSelector: 'html' },
+        catalogRevision: revision,
+        bridge: { format: 1, allow: ['composer.send'] },
+      },
+    };
+    const revoked = { ...allowed, site: { ...allowed.site, bridge: { format: 1, allow: [] } } };
+    const t = setup({
+      local: { [key]: allowed, [highWaterKey]: { revision, allow: ['composer.send'] } },
+    });
+    // No pairing, running task or polling loop. The event carries the only copy of the narrowing.
+    t.owner.onStorageChanged({ [key]: { oldValue: allowed, newValue: revoked } }, 'local');
+    await t.owner.idle();
+    expect(t.local.values[highWaterKey]).toEqual({ revision, allow: [] });
+    t.owner.onStorageChanged({ [key]: { oldValue: revoked, newValue: allowed } }, 'local');
+    await t.owner.idle();
+    expect(t.local.values[highWaterKey]).toEqual({ revision, allow: [] });
+
+    // A second owner receives both events before its asynchronous storage read completes.
+    const racing = setup({
+      local: { [key]: allowed, [highWaterKey]: { revision, allow: ['composer.send'] } },
+    });
+    racing.owner.onStorageChanged({ [key]: { oldValue: allowed, newValue: revoked } }, 'local');
+    racing.owner.onStorageChanged({ [key]: { oldValue: revoked, newValue: allowed } }, 'local');
+    await racing.owner.idle();
+    expect(racing.local.values[highWaterKey]).toEqual({ revision, allow: [] });
+  });
+
   it('matches a page report that wakes a fresh worker to the task stored before it stopped', async () => {
     const t = setup({
       local: { [StorageKeys.BRIDGE_PAIRING]: PAIRING },
@@ -188,6 +234,13 @@ describe('bridge owner', () => {
         parallel: false,
         parallelJobs: 3,
         activeTasks: [],
+        sites: {
+          chatgpt: { enabled: false, permission: true, policy: 'allowed' },
+          gemini: { enabled: false, permission: false, policy: 'allowed' },
+          flow: { enabled: false, permission: false, policy: 'allowed' },
+          flowmusic: { enabled: false, permission: false, policy: 'allowed' },
+          notebooklm: { enabled: false, permission: false, policy: 'allowed' },
+        },
       },
     });
   });

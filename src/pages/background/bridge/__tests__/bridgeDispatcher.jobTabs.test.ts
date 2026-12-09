@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { type ValidatedBridgeTask } from '@/features/bridge/protocol';
 
@@ -50,6 +50,43 @@ describe('bridge dispatcher: the tab each job runs in', () => {
     const newer = await t.bridgeTab('doc-2', false, 'J2');
     await t.dispatcher.onTask(task('turns.read', 'T1', 'CALL'));
     expect(startedIn(t, 'T1')).toBe(newer);
+  });
+
+  it('unscoped raw calls borrow ChatGPT only, while explicitly scoped calls choose Gemini', async () => {
+    const t = setup();
+    const legacy = await t.bridgeTab('doc-chat', false, 'J-chat');
+    const newer = await t.bridgeTab('doc-gemini', false, 'J-gemini');
+    const record = (await t.store.getTab(newer))!;
+    await t.store.setTab({ ...record, site: 'gemini', openedAt: record.openedAt + 1 });
+    await t.dispatcher.onTask(task('turns.read', 'T1', 'CALL'));
+    expect(startedIn(t, 'T1')).toBe(legacy);
+    expect(t.policy.checkOp).toHaveBeenCalledWith('turns.read', 'chatgpt');
+    await t.dispatcher.onDone(contentSender(legacy), {
+      taskId: 'T1',
+      docNonce: 'doc-chat',
+      outcome: { ok: false, error: { code: 'cancelled', message: 'test' } },
+    });
+    const scoped = {
+      ...task('composer.send', 'T2', 'CALL2'),
+      op: 'composer.send' as const,
+      params: { text: 'hi', site: 'gemini' as const },
+    };
+    await t.dispatcher.onTask(scoped);
+    expect(startedIn(t, 'T2')).toBe(newer);
+    expect(t.policy.checkOp).toHaveBeenCalledWith('composer.send', 'gemini');
+  });
+
+  it('unscoped conversation.open checks only the default-site policy, never the newest Google tab', async () => {
+    const t = setup();
+    const newer = await t.bridgeTab('doc-gemini', false, 'J-gemini');
+    const record = (await t.store.getTab(newer))!;
+    await t.store.setTab({ ...record, site: 'gemini' });
+    t.policy.denied = { code: 'policy-denied', message: 'legacy policy denied' };
+    await t.dispatcher.onTask(task('conversation.open', 'T1', 'OPEN'));
+    expect(t.policy.checkOp).toHaveBeenCalledWith('conversation.open', 'chatgpt');
+    expect(t.policy.refreshIfOld).toHaveBeenCalledWith('chatgpt');
+    expect(t.resultOf('T1')).toMatchObject({ ok: false, error: { code: 'policy-denied' } });
+    expect(vi.mocked(t.page.api.create)).not.toHaveBeenCalled();
   });
 
   it("refuses a job that opened no tab beside jobs side by side, rather than lend it a job's tab between two ops", async () => {

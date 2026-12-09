@@ -25,12 +25,7 @@
  * `aria-pressed`, and often opens in Work. It is switched in place with that
  * pair's chat button only: the bridge never presses Work or leaves the project.
  */
-import type {
-  ChatMode,
-  ConversationReadyParams,
-  ConversationReadyResult,
-  SwitchableMode,
-} from '@/features/bridge/protocol';
+import type { ConversationReadyParams, ConversationReadyResult } from '@/features/bridge/protocol';
 import { chatgptActionSelector } from '@/features/plugins/builtin/chatgptActionTargets';
 import { chatgptPageData } from '@/features/plugins/builtin/chatgptPageData';
 import type { LocalizedLabels } from '@/features/plugins/sites/sections/modelPickerData';
@@ -79,7 +74,7 @@ function readSurfaceMode(): string | null {
 function modeLabels(
   adapter: SiteAdapter | null,
   kind: 'composerLabels' | 'switchLabels',
-  mode: SwitchableMode,
+  mode: 'chat' | 'work',
 ): readonly string[] {
   const labels: LocalizedLabels | undefined = adapter?.pageHooks?.modes[mode][kind];
   return labels ? allLabels(labels) : [];
@@ -88,9 +83,9 @@ function modeLabels(
 export function readMode(
   field: HTMLElement,
   adapter: SiteAdapter | null = null,
-): { mode: ChatMode; labels: string[] } {
+): { mode: 'chat' | 'work' | 'unknown'; labels: string[] } {
   const labels = composerLabels(field);
-  const says = (mode: SwitchableMode): boolean => {
+  const says = (mode: 'chat' | 'work'): boolean => {
     const known = modeLabels(adapter, 'composerLabels', mode);
     return labels.some((label) => known.includes(label));
   };
@@ -107,7 +102,8 @@ export function readMode(
   if (pressed === 'unknown') return { mode: 'unknown', labels };
   // No switch to read (an existing conversation): the placeholder decides.
   // Contradicting evidence is no evidence.
-  const mode: ChatMode = chat && !work ? 'chat' : work && !chat ? 'work' : 'unknown';
+  const mode: 'chat' | 'work' | 'unknown' =
+    chat && !work ? 'chat' : work && !chat ? 'work' : 'unknown';
   return { mode, labels };
 }
 
@@ -184,6 +180,13 @@ export async function runConversationReady(
 
   const target = params.ensureMode ?? 'chat';
   let { mode, labels } = readMode(shell.field, adapter);
+  if (target !== 'chat' && target !== 'work') {
+    ctx.fail('mode-unavailable', `ChatGPT does not support ${target} mode.`, {
+      mode,
+      target,
+      composerLabels: labels,
+    });
+  }
   const projects = projectsDataOf(adapter);
   const inProject = projects !== null && projectIdOf(projects) !== null;
   let switchedMode: ConversationReadyResult['switchedMode'];

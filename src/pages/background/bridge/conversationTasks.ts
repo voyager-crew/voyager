@@ -1,8 +1,6 @@
 /**
- * The tab ops the service worker runs itself: `conversation.open` (open a
- * tab, then its `conversation.ready` step), `conversation.close` (switch the
- * mode back if a bridge op moved it, then close), and the switch-back after a
- * job gave an op up.
+ * The tab ops the service worker runs itself: `conversation.open`,
+ * `conversation.close`, and the mode switch-back after a job gave an op up.
  */
 import type {
   BridgeTask,
@@ -12,6 +10,7 @@ import type {
   ValidatedBridgeTask,
 } from '@/features/bridge/protocol';
 
+import { bridgeSiteMeta, resolveBridgeSite } from './bridgeSites';
 import { type ContentHolder, conversationUrl } from './bridgeTabs';
 import type { BridgeTabRecord, BridgeTaskRecord } from './bridgeTaskStore';
 import { fail, holderOf, notCancelling, parseAck } from './dispatchOutcome';
@@ -27,20 +26,13 @@ export function createConversationTasks(
   const { store, lease, tabs } = deps;
   const { finish, leaseFor, leaseAfterLeftRestore, concludeClose, startOp } = settle;
 
-  /**
-   * After the job gave an op up (timeout, abort), switch its tab back to the mode a
-   * bridge op moved it from: a failed job leaves the tab open and may never send the
-   * close that would. Once, untracked, in a background tab too, and only while no task
-   * runs: its lease is one no job knows of, so a leased op that comes meanwhile waits it out
-   * (`leaseAfterLeftRestore`). A refusal is final.
-   */
   const restoreLeftMode = async (ended: BridgeTaskRecord): Promise<void> => {
     if (ended.op === 'conversation.close' || (await store.listTasks()).length > 0) return;
     const tab = await ownTab(store, ended.jobId);
     if (!tab?.restoreMode) return;
     const holder = holderOf(tab);
     if (!holder || !(await tabs.exists(tab.tabId))) return;
-    if (await deps.policy.checkOp('conversation.ready')) return;
+    if (await deps.policy.checkOp('conversation.ready', resolveBridgeSite(tab.site))) return;
     const taskId = `${ended.taskId}${LEFT_RESTORE_SUFFIX}`;
     const got = await leaseFor(taskId, 'conversation.ready', holder);
     if ('refused' in got) return;
@@ -64,7 +56,6 @@ export function createConversationTasks(
     } catch {
       // No receiver: nothing runs, so the lease goes below.
     }
-    // Its report finds no task and only frees this lease (see `onDone`).
     if (!parseAck(reply).accepted) await lease.release(leaseId);
   };
 
@@ -74,37 +65,39 @@ export function createConversationTasks(
     parallel: boolean,
   ) => {
     const current = await store.getTask(task.taskId);
-    if (!current || current.cancelling) return; // stopped meanwhile
+    if (!current || current.cancelling) return;
+    const site = resolveBridgeSite(task.params.site);
     const conversationId = 'conversationId' in task.params ? task.params.conversationId : undefined;
+    const tempChat = 'tempChat' in task.params ? task.params.tempChat : undefined;
     let tabId: number;
     try {
-      tabId = await tabs.open(task.jobId, conversationUrl(conversationId), config.openTabActive, {
+      tabId = await tabs.open(task.jobId, conversationUrl(task.params), config.openTabActive, {
         parallel,
+        site,
       });
     } catch (error) {
       return finish(task.taskId, fail('tab-closed', `Could not open a tab: ${String(error)}`), {
         releaseLease: false,
       });
     }
-    // Every phase spends the task's own deadline, which the server counts from dispatch.
     const updated = await store.updateTask(
       task.taskId,
       {
         state: 'running',
         tabId,
+        site,
         phase: 'awaiting-hello',
         ...(conversationId ? { expectConversationId: conversationId } : {}),
+        ...(tempChat !== undefined ? { tempChat } : {}),
       },
       notCancelling,
     );
     if (!updated) return;
     scheduleTick(updated.deadline - now());
-    // A hello sent before the tab was recorded here was turned away; ask for it again.
     void tabs.requestHello(tabId);
   };
 
   const startReady = async (taskId: string, holder: ContentHolder) => {
-    // Claimed in one step: a repeated hello must not start the ready step twice.
     const claimed = await store.updateTask(
       taskId,
       { phase: 'ready', ...holder, lastProgressAt: now() },
@@ -123,6 +116,7 @@ export function createConversationTasks(
       return;
     }
     const deadline = Math.min(running.deadline, got.lease.deadline);
+    const defaultEnsureMode = bridgeSiteMeta(resolveBridgeSite(running.site)).defaultEnsureMode;
     const readyTask: BridgeTask = {
       taskId,
       jobId: running.jobId,
@@ -132,7 +126,8 @@ export function createConversationTasks(
         ...(running.expectConversationId
           ? { expect: { conversationId: running.expectConversationId } }
           : {}),
-        ensureMode: 'chat',
+        ...(defaultEnsureMode !== undefined ? { ensureMode: defaultEnsureMode } : {}),
+        ...(running.tempChat !== undefined ? { tempChat: running.tempChat } : {}),
       },
       deadlineMs: Math.max(0, deadline - now()),
       issuedAt: now(),
@@ -141,7 +136,6 @@ export function createConversationTasks(
     scheduleTick(running.deadline + config.deadlineGraceMs - now());
   };
 
-  /** Switch the tab back to the mode a bridge op switched it from; false when that cannot start. */
   const restoreMode = async (
     task: Extract<ValidatedBridgeTask, { op: 'conversation.close' }>,
     tab: BridgeTabRecord,
@@ -152,8 +146,6 @@ export function createConversationTasks(
     if (!(await tabs.exists(tab.tabId))) return false;
     const until = record.deadline - config.closeMarginMs;
     if (until <= now()) return false;
-    // The CLI closes a failed job's tab, often while that switch-back still holds the page:
-    // closing the tab meanwhile would cut the switch short.
     const got = await leaseAfterLeftRestore(task.taskId, 'conversation.ready', holder, until);
     if ('refused' in got) return false;
     const { leaseId } = got.lease;
@@ -164,7 +156,7 @@ export function createConversationTasks(
     );
     if (!running) {
       await lease.release(leaseId);
-      return true; // stopped meanwhile: the stop reports it
+      return true;
     }
     const deadline = Math.min(until, got.lease.deadline);
     const readyTask: BridgeTask = {
@@ -189,17 +181,13 @@ export function createConversationTasks(
       return finish(
         task.taskId,
         fail('bad-request', 'Only the tab this job opened can be closed.'),
-        {
-          releaseLease: false,
-        },
+        { releaseLease: false },
       );
     }
     if (!tab.restoreMode) return concludeClose(task.taskId, tab.tabId, undefined);
-    // A failed restore never keeps the tab open; the result says it was not restored.
     if (!(await restoreMode(task, tab))) await concludeClose(task.taskId, tab.tabId, false);
   };
 
-  /** Remember the mode a ready step switched the tab from, until it is back in it. */
   const noteMode = async (tabId: number, ready: ConversationReadyResult): Promise<void> => {
     const tab = await store.getTab(tabId);
     if (!tab) return;
@@ -210,7 +198,6 @@ export function createConversationTasks(
     }
   };
 
-  /** The `conversation.ready` result of an open, wrapped into the open's own result. */
   const openResult = (record: BridgeTaskRecord, ready: TaskResultRequest): TaskResultRequest => {
     if (!ready.ok || record.tabId === undefined || !record.docNonce) return ready;
     const data = ready.data as ConversationReadyResult;

@@ -1,0 +1,315 @@
+/**
+ * Read-only DOM and route helpers for Flow Music (`www.flowmusic.app`).
+ */
+import { readComposer } from '@/core/services/composer';
+import { isEditable } from '@/core/services/composer/find';
+
+import {
+  isRendered,
+  isVisuallyVisible,
+  isVoyagerUiElement,
+  normalizeForCompare,
+  queryAll,
+} from '../shared/domUtils';
+import { buttonLabelText, isButtonClickable } from '../shared/siteHelpers';
+
+const CONV_ID_RE = /^\/(?:c|session|chat|track)\/([A-Za-z0-9_-]{1,128})$/i;
+const SINGLE_SEG_RE = /^\/([A-Za-z0-9_-]{4,128})$/;
+
+export const DEFAULT_FLOWMUSIC_CONVERSATION_ID = 'flowmusic-session';
+
+export function readFlowMusicConversationId(pathname: string = location.pathname): string | null {
+  const m = CONV_ID_RE.exec(pathname) ?? SINGLE_SEG_RE.exec(pathname);
+  return m ? m[1] : null;
+}
+
+export function flowMusicRouteMatches(
+  expectedId: string,
+  pathname: string = location.pathname,
+): boolean {
+  if (expectedId === DEFAULT_FLOWMUSIC_CONVERSATION_ID) return true;
+  return readFlowMusicConversationId(pathname) === expectedId;
+}
+
+export function findFlowMusicComposerField(): HTMLElement | null {
+  const selectors = [
+    'textarea[aria-label="Chat message"]',
+    'textarea[placeholder*="歌曲"]',
+    'textarea[placeholder*="song" i]',
+    'textarea[placeholder*="music" i]',
+    'textarea',
+    '[role="textbox"]',
+  ];
+  for (const sel of selectors) {
+    for (const el of queryAll<HTMLElement>(document, sel)) {
+      if (isEditable(el) && isRendered(el)) return el;
+    }
+  }
+  return null;
+}
+
+export function flowMusicComposerRootOf(field: HTMLElement): HTMLElement {
+  return (
+    field.closest<HTMLElement>('form, .chat-composer, [data-testid*="composer"], .composer') ??
+    field.parentElement ??
+    field
+  );
+}
+
+export function isFlowMusicComposerElement(target: Element): boolean {
+  if (target.matches('textarea[aria-label="Chat message"], textarea, [role="textbox"]')) {
+    return true;
+  }
+  return Boolean(target.closest('form, .chat-composer, [data-testid*="composer"]'));
+}
+
+export function readFlowMusicDraft(field: HTMLElement): string {
+  return normalizeForCompare(readComposer(field));
+}
+
+export function findFlowMusicSendButton(field: HTMLElement): HTMLElement | null {
+  const root = flowMusicComposerRootOf(field);
+  for (const sel of [
+    'button[aria-label="Send message"]',
+    'button[aria-label*="发送"]',
+    'button[aria-label*="Send" i]',
+    'button[type="submit"]',
+  ]) {
+    const btn = queryAll<HTMLElement>(root, sel).find(
+      (el) => isRendered(el) && !isFlowMusicStopButton(el),
+    );
+    if (btn) return btn;
+  }
+  return (
+    queryAll<HTMLElement>(document, 'button[aria-label="Send message"]').find(
+      (el) => isRendered(el) && !isFlowMusicStopButton(el),
+    ) ?? null
+  );
+}
+
+export function isFlowMusicStopButton(el: Element): boolean {
+  return /^(?:stop|停止)$|\b(?:stop|cancel)\b.*\b(?:generating|generation|composing)\b|停止生成|取消生成/i.test(
+    buttonLabelText(el),
+  );
+}
+
+export function hasFlowMusicBusy(): boolean {
+  const visible = (element: HTMLElement): boolean =>
+    isVisuallyVisible(element) && !isVoyagerUiElement(element);
+  if (
+    queryAll<HTMLElement>(document, 'button').some((b) => visible(b) && isFlowMusicStopButton(b))
+  ) {
+    return true;
+  }
+  if (
+    queryAll<HTMLElement>(
+      document,
+      'mat-progress-spinner, [aria-busy="true"], .generating, .loading-track, .animate-spin',
+    ).some(visible)
+  ) {
+    return true;
+  }
+  // Playback seekbars also use role="progressbar"; require a generation/loading label.
+  return queryAll<HTMLElement>(document, '[role="progressbar"]').some(
+    (el) => visible(el) && /generat|compos|loading|生成|加载/i.test(buttonLabelText(el)),
+  );
+}
+
+export function findFlowMusicSettingsButton(): HTMLButtonElement | null {
+  return (
+    queryAll<HTMLButtonElement>(
+      document,
+      'button[aria-label="Chat settings"], button[aria-label*="settings" i], button[aria-label*="设置"]',
+    ).find(isRendered) ?? null
+  );
+}
+
+export function findFlowMusicFileInput(kind: 'audio' | 'image' | 'any'): HTMLInputElement | null {
+  if (kind === 'audio') {
+    const exact = document.querySelector<HTMLInputElement>(
+      'input[type="file"][aria-label="Upload audio file"]',
+    );
+    if (exact) return exact;
+  }
+  if (kind === 'image') {
+    const exact = document.querySelector<HTMLInputElement>(
+      'input[type="file"][aria-label="Upload image file"]',
+    );
+    if (exact) return exact;
+  }
+  return queryAll<HTMLInputElement>(document, 'input[type="file"]')[0] ?? null;
+}
+
+export function readFlowMusicAttachmentChips(root: HTMLElement): HTMLElement[] {
+  return queryAll<HTMLElement>(
+    root,
+    '.attachment-chip, [data-testid*="attachment"], [data-test-id*="attachment"], .file-chip, mat-chip-row',
+  ).filter(isRendered);
+}
+
+export function readFlowMusicUserTurns(): HTMLElement[] {
+  return queryAll<HTMLElement>(
+    document,
+    '[data-role="user"], [data-message-author="user"], .user-message, .message-user, [data-testid*="user-message"]',
+  ).filter(isRendered);
+}
+
+export function readFlowMusicAssistantTurns(): HTMLElement[] {
+  return queryAll<HTMLElement>(
+    document,
+    '[data-role="assistant"], [data-message-author="assistant"], .assistant-message, .message-assistant, [data-testid*="assistant-message"]',
+  ).filter(isRendered);
+}
+
+export function readTurnKey(el: Element, prefix: string, index: number): string {
+  for (const attr of ['data-turn-key', 'data-message-id', 'id']) {
+    const v = el.getAttribute(attr)?.trim();
+    if (v) return v;
+  }
+  return `${prefix}-${index}`;
+}
+
+export function readAudioElements(scope: ParentNode = document): HTMLAudioElement[] {
+  return queryAll<HTMLAudioElement>(scope, 'audio').filter((el) => {
+    const src =
+      el.getAttribute('src')?.trim() || el.querySelector('source')?.getAttribute('src')?.trim();
+    return Boolean(src) && (isRendered(el) || el.isConnected);
+  });
+}
+
+export function readAudioSrc(audio: HTMLAudioElement): string {
+  return (
+    audio.currentSrc?.trim() ||
+    audio.getAttribute('src')?.trim() ||
+    audio.querySelector('source')?.getAttribute('src')?.trim() ||
+    ''
+  );
+}
+
+export interface FlowMusicTrackCard {
+  readonly title: string;
+  readonly description: string;
+  readonly card: HTMLElement;
+  readonly playButton: HTMLElement;
+}
+
+/**
+ * Live Flow Music (`/session/<uuid>`) renders generated tracks as cards with
+ * `button[aria-label^="Play "]` instead of `<audio>` or `<article>` elements.
+ */
+export function readFlowMusicTrackCards(root: ParentNode = document): FlowMusicTrackCard[] {
+  const results: FlowMusicTrackCard[] = [];
+  const seen = new Map<HTMLElement, Set<string>>();
+
+  for (const playButton of queryAll<HTMLElement>(root, 'button[aria-label^="Play "]')) {
+    if (!isVisuallyVisible(playButton) || isVoyagerUiElement(playButton)) continue;
+    const rawLabel = playButton.getAttribute('aria-label') ?? '';
+    const title = normalizeForCompare(rawLabel.replace(/^Play\s+/i, ''));
+    if (!title) continue;
+
+    const card =
+      playButton.closest<HTMLElement>('div.group') ??
+      playButton.parentElement?.parentElement ??
+      playButton.parentElement ??
+      playButton;
+
+    let titles = seen.get(card);
+    if (titles?.has(title)) continue;
+    if (!titles) {
+      titles = new Set<string>();
+      seen.set(card, titles);
+    }
+    titles.add(title);
+
+    const clone = card.cloneNode(true) as HTMLElement;
+    for (const noise of clone.querySelectorAll(
+      'button, svg, mat-icon, gem-icon, [aria-hidden="true"]',
+    )) {
+      noise.remove();
+    }
+    let description = normalizeForCompare(clone.textContent ?? '');
+    if (description.toLowerCase().startsWith(title.toLowerCase())) {
+      description = description
+        .slice(title.length)
+        .replace(/^[\s·•\-:|–—]+/, '')
+        .trim();
+    }
+
+    results.push({ title, description, card, playButton });
+  }
+
+  return results;
+}
+
+export interface FlowMusicSongLink {
+  readonly songId: string;
+  readonly title: string;
+  /** The track's audio address the page itself loaded, or null when it has not loaded it. */
+  readonly audioUrl: string | null;
+  readonly element: HTMLAnchorElement;
+}
+
+const SONG_ID_SOURCE = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const SONG_HREF_RE = new RegExp(`^/song/(${SONG_ID_SOURCE})(?:[/?#]|$)`, 'i');
+export const FLOW_MUSIC_SONG_REF_RE = new RegExp(`^fm:song:(${SONG_ID_SOURCE})$`, 'i');
+const AUDIO_FILE_RE = /^(.+)\.(?:m4a|mp3|wav|ogg|aac)$/i;
+
+/**
+ * The audio address the page loaded for `songId`: an HTTPS resource whose file
+ * name is the song's id. Never an address built from the id, which the page did
+ * not supply.
+ */
+function observedSongAudioUrl(songId: string): string | null {
+  const entries =
+    typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function'
+      ? performance.getEntriesByType('resource')
+      : [];
+  const wanted = songId.toLowerCase();
+  for (const entry of entries) {
+    let url: URL;
+    try {
+      url = new URL(entry.name);
+    } catch {
+      continue;
+    }
+    if (url.protocol !== 'https:') continue;
+    const file = url.pathname.split('/').pop() ?? '';
+    if (AUDIO_FILE_RE.exec(file)?.[1]?.toLowerCase() === wanted) return url.href;
+  }
+  return null;
+}
+
+/**
+ * Live Flow Music sessions render track links (`a[href^="/song/<uuid>"]`) while
+ * playing audio via detached media/Web Audio rather than DOM `<audio>` tags.
+ */
+export function readFlowMusicSongLinks(scope: ParentNode = document): FlowMusicSongLink[] {
+  const results: FlowMusicSongLink[] = [];
+  const seen = new Set<string>();
+  const main =
+    scope === document ? (document.querySelector<HTMLElement>('main') ?? document) : scope;
+  const links = queryAll<HTMLAnchorElement>(main, 'a[href^="/song/"]');
+  const fallbackLinks =
+    links.length === 0 && main !== document
+      ? queryAll<HTMLAnchorElement>(document, 'a[href^="/song/"]')
+      : links;
+
+  for (const anchor of fallbackLinks) {
+    if (!isRendered(anchor) || isVoyagerUiElement(anchor)) continue;
+    const href = anchor.getAttribute('href')?.trim() ?? '';
+    const match = SONG_HREF_RE.exec(href);
+    if (!match) continue;
+    const songId = match[1];
+    if (seen.has(songId)) continue;
+    seen.add(songId);
+    const title =
+      normalizeForCompare(anchor.textContent ?? '') ||
+      normalizeForCompare(anchor.getAttribute('aria-label') ?? '') ||
+      `Track ${results.length + 1}`;
+    results.push({ songId, title, audioUrl: observedSongAudioUrl(songId), element: anchor });
+  }
+
+  return results;
+}
+
+export { isButtonClickable };

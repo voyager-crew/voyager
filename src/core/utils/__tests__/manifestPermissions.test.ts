@@ -1,6 +1,8 @@
 import { TextDecoder, TextEncoder } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS } from '@/features/bridge/mediaOrigins';
+
 import manifestDev from '../../../../manifest.dev.json';
 import manifestChrome from '../../../../manifest.json';
 
@@ -75,6 +77,22 @@ afterAll(() => {
 });
 
 describe('manifest permissions', () => {
+  it('declares every optional media relay permission on Chrome, development, Firefox and Safari', () => {
+    for (const manifest of [manifestChrome, manifestDev, firefoxManifest, safariManifest]) {
+      expect(manifest.optional_host_permissions).toEqual(
+        expect.arrayContaining([...GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS]),
+      );
+    }
+  });
+  it('never makes a media relay host required, so an update asks no one for new access', () => {
+    for (const manifest of [manifestChrome, manifestDev, firefoxManifest, safariManifest]) {
+      for (const origin of GOOGLE_BRIDGE_OPTIONAL_MEDIA_ORIGINS) {
+        expect((manifest as { host_permissions?: string[] }).host_permissions ?? []).not.toContain(
+          origin,
+        );
+      }
+    }
+  });
   it('keeps all-site access optional', () => {
     expect(manifestChrome.host_permissions).not.toContain('<all_urls>');
     // Deliberate addition: the local bridge reaches `voyager serve` on 127.0.0.1,
@@ -82,7 +100,16 @@ describe('manifest permissions', () => {
     // figure sandbox is asked for by the first report export that needs it.
     expect(manifestChrome.optional_host_permissions).toEqual([
       'https://chatgpt.com/*',
+      'https://flow.google.com/*',
+      'https://www.flowmusic.app/*',
+      'https://flowmusic.app/*',
+      'https://notebook.google.com/*',
+      'https://notebooklm.google.com/*',
       'https://*.scf.usercontent.goog/*',
+      'https://*.googlevideo.com/*',
+      'https://*.gvt1.com/*',
+      'https://*.usercontent.google.com/*',
+      'https://flow-content.google/*',
       'http://127.0.0.1/*',
       '<all_urls>',
     ]);

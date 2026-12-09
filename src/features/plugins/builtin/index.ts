@@ -36,6 +36,7 @@ import { GEMINI_TIMELINE_MANIFEST } from './geminiTimelineManifest';
 import { GEMINI_USAGE_STATUS_MANIFEST } from './geminiUsageStatusManifest';
 import { GEMINI_WATERMARK_DOWNLOAD_MANIFEST } from './geminiWatermarkDownloadManifest';
 import { GEMINI_WATERMARK_PREVIEW_MANIFEST } from './geminiWatermarkPreviewManifest';
+import { GOOGLE_AI_LOCAL_BRIDGE_MANIFESTS } from './googleAiLocalBridge/manifests';
 import { timelineManifest } from './timelineManifest';
 import { VISUAL_EFFECTS_MANIFEST } from './visualEffectsManifest';
 
@@ -321,6 +322,7 @@ export const BUILTIN_PLUGINS: readonly PluginManifest[] = [
   },
   CHATGPT_RESPONSE_NOTIFICATION_MANIFEST,
   CHATGPT_LOCAL_BRIDGE_MANIFEST,
+  ...GOOGLE_AI_LOCAL_BRIDGE_MANIFESTS,
   // Not listed where it cannot run (Firefox, Safari), so no switch does nothing.
   ...(isChatGptProUsageSupported() ? [CHATGPT_PRO_USAGE_MANIFEST] : []),
   GEMINI_SAFARI_ENTER_FIX_MANIFEST,

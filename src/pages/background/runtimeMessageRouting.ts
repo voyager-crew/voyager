@@ -194,6 +194,7 @@ const HANDLED_BACKGROUND_MESSAGE_TYPES = new Set([
   'gv.bridge.blob.create',
   'gv.bridge.blob.write',
   'gv.bridge.blob.commit',
+  'gv.bridge.media.fetch',
 ]);
 
 export function isHandledBackgroundRuntimeMessage(message: unknown): boolean {

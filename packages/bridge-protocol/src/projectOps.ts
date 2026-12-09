@@ -10,7 +10,7 @@
  *   name that is already listed and a caller replaces a file by removing it first;
  * - removing a file takes effect at once, with no confirmation and no undo.
  */
-import type { BlobRef, Evidence, SwitchableMode } from './ops';
+import type { BlobRef, BridgeSite, Evidence, SwitchableMode } from './ops';
 
 export const PROJECT_OP_NAMES = [
   'project.list',
@@ -29,6 +29,9 @@ export function isProjectOpName(value: unknown): value is ProjectOpName {
 
 /** The id in a project's routes (`/g/<id>/project`, `/g/<id>-<slug>/c/<conversation>`). */
 export const PROJECT_ID_PATTERN = /^g-p-[0-9a-f]{32}$/;
+/** The id of a Gemini notebook (`/notebook/<uuid>`). */
+export const NOTEBOOK_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAX_PROJECT_NAME_LENGTH = 200;
 /** Far more than a project holds; a longer list is junk. */
 export const MAX_PROJECT_FILES = 500;
@@ -47,7 +50,9 @@ export interface ProjectFile {
 
 // project.list (passive): the projects the sidebar lists.
 
-export type ProjectListParams = Readonly<Record<string, never>>;
+export interface ProjectListParams {
+  readonly site?: BridgeSite;
+}
 
 export interface ProjectListResult {
   readonly projects: readonly ProjectSummary[];
@@ -57,6 +62,7 @@ export interface ProjectListResult {
 // project.create (leased): the sidebar's new-project dialog.
 
 export interface ProjectCreateParams {
+  readonly site?: BridgeSite;
   readonly name: string;
 }
 
@@ -73,6 +79,7 @@ export interface ProjectCreateResult {
 export type ProjectView = 'chat' | 'sources';
 
 export interface ProjectOpenParams {
+  readonly site?: BridgeSite;
   readonly projectId: string;
   readonly view: ProjectView;
 }
@@ -91,6 +98,7 @@ export interface ProjectOpenResult {
 // project.files (leased: it may click the sources view open).
 
 export interface ProjectFilesParams {
+  readonly site?: BridgeSite;
   readonly projectId: string;
 }
 
@@ -102,6 +110,7 @@ export interface ProjectFilesResult {
 // project.upload (leased): one file, under a name the project does not hold yet.
 
 export interface ProjectUploadParams {
+  readonly site?: BridgeSite;
   readonly projectId: string;
   readonly blob: BlobRef;
 }
@@ -117,6 +126,7 @@ export interface ProjectUploadResult {
 // project.remove (leased): immediate and final.
 
 export interface ProjectRemoveParams {
+  readonly site?: BridgeSite;
   readonly projectId: string;
   readonly name: string;
 }
