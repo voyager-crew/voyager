@@ -144,6 +144,8 @@ describe('timestamp diagnostics', () => {
       'turns with a shown time': '0',
       articles: '4',
       'prompts/reply ids per article': '1/1 ×2, 1/0 ×1, 2/2 ×1',
+      // The two-prompt article lists both replies after both prompts: the first prompt has none.
+      'reply ids per prompt': '0 ×2, 1 ×2, 2+ ×1',
       'reply id shapes': 'r_hex16 ×3, other(len 17: lower+upper+digit+_+-+:) ×1',
       'batchexecute responses': '5',
       rpcids: 'hNvQHb 1, MaZiqc 4',

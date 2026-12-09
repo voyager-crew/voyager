@@ -14,7 +14,7 @@ import {
 } from '@/core/services/siteCheckDiagnostics';
 import { extractConversationIdFromUrl } from '@/core/utils/conversationIdentity';
 
-import { getLegacyTurnIndex, REACT_TURN_ID_ATTRIBUTE } from '../fork/turnId';
+import { getLegacyTurnIndex, REACT_TURN_ID_ATTRIBUTE, readReactReplyIds } from '../fork/turnId';
 import { isGeminiConversationRoute } from '../timeline/conversationRoute';
 import { latestHistoryRpcStats, watchHistoryRpcStats } from './historyRpcStats';
 import { historyTimestampStore } from './historyTimestamps';
@@ -53,12 +53,20 @@ function reactRows(doc: Document): DiagnosticRow[] {
     for (const id of ids) shapes.push(describeIdShape(id));
     return `${prompts}/${ids.size}`;
   });
+  // How many reply ids answer each prompt, as `readReactTurnKey` pairs them: 1 is a usable key.
+  const perPrompt = articles.flatMap((article) =>
+    Array.from(article.querySelectorAll(GEMINI_REACT_USER_TURN_HOST), (prompt) => {
+      const size = readReactReplyIds(prompt)?.size ?? 0;
+      return size > 1 ? '2+' : String(size);
+    }),
+  );
   return [
     { key: 'articles', value: articles.length },
     {
       key: 'prompts/reply ids per article',
       value: formatHistogram(perArticle),
     },
+    { key: 'reply ids per prompt', value: formatHistogram(perPrompt) },
     { key: 'reply id shapes', value: formatHistogram(shapes, 4) },
   ];
 }

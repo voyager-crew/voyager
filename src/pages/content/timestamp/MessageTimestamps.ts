@@ -24,13 +24,21 @@ function isRowFlex(element: HTMLElement): boolean {
 /**
  * The node a React prompt's label goes before: the section itself, or the wrapper that holds it
  * when the section sits in a row, so the label never shares a line with the bubble. It never
- * leaves the exchange `article`.
+ * leaves the `article`, nor climbs into a wrapper that holds another prompt: one article can hold
+ * the whole chat, and a label above that wrapper would sit above an earlier prompt.
  */
 function aboveReactTurn(section: HTMLElement): HTMLElement {
   let anchor = section;
   for (let i = 0; i < 3; i++) {
     const parent = anchor.parentElement;
-    if (!parent || parent.matches(GEMINI_REACT_EXCHANGE_OWNER) || !isRowFlex(parent)) break;
+    if (
+      !parent ||
+      parent.matches(GEMINI_REACT_EXCHANGE_OWNER) ||
+      !isRowFlex(parent) ||
+      parent.querySelectorAll(GEMINI_REACT_USER_TURN_HOST).length > 1
+    ) {
+      break;
+    }
     anchor = parent;
   }
   return anchor;

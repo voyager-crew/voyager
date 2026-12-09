@@ -1,4 +1,8 @@
-import { GEMINI_REACT_EXCHANGE_OWNER, GEMINI_REACT_USER_TURN_HOST } from '@/core/gemini/turnOwners';
+import {
+  GEMINI_REACT_EXCHANGE_OWNER,
+  GEMINI_REACT_REPLY_HOST,
+  GEMINI_REACT_USER_TURN_HOST,
+} from '@/core/gemini/turnOwners';
 
 const USER_TURN_ID_RE = /^u-(\d+)(?:(?:-|~c).+)?$/;
 const SERVER_RESPONSE_ID_RE = /^r_([0-9a-f]{8,})$/i;
@@ -30,21 +34,49 @@ export function readServerTurnId(el: Element | null | undefined): string | null 
 }
 
 /**
- * A per-turn key for a React-frontend user prompt, from the turn id Gemini gives the reply in the
- * same exchange `article`: a value in the response-id format becomes the `s-` id history uses, any
- * other value is kept as `rt-<value>`. Null unless the exchange holds exactly one prompt and one id,
- * so a key never names another turn. Timestamps alone key by it; timeline ids are unchanged.
+ * The reply ids that answer a React-frontend prompt: those on the reply sections after the prompt
+ * and before the next prompt, in document order. One `article` can hold the whole chat (the
+ * reporter's 2.4.0 diagnostics in #1113 showed two prompts and two reply ids in one article), so
+ * the article alone cannot pair a prompt with its reply. Null when `el` is not inside a prompt in
+ * an article of the chat scrollport.
+ */
+export function readReactReplyIds(el: Element | null | undefined): Set<string> | null {
+  if (!el || typeof el.closest !== 'function') return null;
+  const article = el.closest(GEMINI_REACT_EXCHANGE_OWNER);
+  const prompt =
+    el.closest(GEMINI_REACT_USER_TURN_HOST) ??
+    (el.querySelectorAll(GEMINI_REACT_USER_TURN_HOST).length === 1
+      ? el.querySelector(GEMINI_REACT_USER_TURN_HOST)
+      : null);
+  if (!article || !prompt || !article.contains(prompt)) return null;
+  const hosts = Array.from(
+    article.querySelectorAll(`${GEMINI_REACT_USER_TURN_HOST}, ${GEMINI_REACT_REPLY_HOST}`),
+  );
+  const start = hosts.indexOf(prompt);
+  if (start < 0) return null;
+  const ids = new Set<string>();
+  for (const host of hosts.slice(start + 1)) {
+    if (host.matches(GEMINI_REACT_USER_TURN_HOST)) break;
+    for (const node of [
+      host,
+      ...Array.from(host.querySelectorAll(`[${REACT_TURN_ID_ATTRIBUTE}]`)),
+    ]) {
+      const id = node.getAttribute(REACT_TURN_ID_ATTRIBUTE);
+      if (id !== null) ids.add(id.trim());
+    }
+  }
+  return ids;
+}
+
+/**
+ * A per-turn key for a React-frontend user prompt, from the turn id Gemini gives its reply: a value
+ * in the response-id format becomes the `s-` id history uses, any other value is kept as
+ * `rt-<value>`. Null unless the prompt's reply carries exactly one id, so a key never names another
+ * turn. Timestamps alone key by it; timeline ids are unchanged.
  */
 export function readReactTurnKey(el: Element | null | undefined): string | null {
-  if (!el || typeof el.closest !== 'function') return null;
-  const exchange = el.closest(GEMINI_REACT_EXCHANGE_OWNER);
-  if (!exchange || exchange.querySelectorAll(GEMINI_REACT_USER_TURN_HOST).length !== 1) return null;
-  const ids = new Set(
-    Array.from(exchange.querySelectorAll(`[${REACT_TURN_ID_ATTRIBUTE}]`), (node) =>
-      (node.getAttribute(REACT_TURN_ID_ATTRIBUTE) ?? '').trim(),
-    ),
-  );
-  if (ids.size !== 1) return null;
+  const ids = readReactReplyIds(el);
+  if (!ids || ids.size !== 1) return null;
   const [id] = ids;
   if (!id) return null;
   return makeServerTurnId(id) ?? `rt-${id}`;

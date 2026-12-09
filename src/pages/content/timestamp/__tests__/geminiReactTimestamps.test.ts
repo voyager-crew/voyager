@@ -1,9 +1,11 @@
 // @vitest-environment-options { "url": "https://gemini.google.com/app/a" }
 /**
  * Message times on the React frontend some accounts get (#1113). The fixture keeps the structure
- * and data attributes of the reporter's Site check picks: each exchange is an `article` in
+ * and data attributes of the reporter's Site check picks: the turns sit in an `article` in
  * `[data-chat-scrollport]`, the prompt a `section[data-test-id="user-query"]`, and the reply's
- * inner node carries `data-model-response-turn-id`. The later picks also show a `data-turn-id` on
+ * inner node carries `data-model-response-turn-id`. The 2.4.0 diagnostics showed one article
+ * holding two prompts and two reply ids, so `chatArticle` puts every exchange in one article, the
+ * newest in `latest-turn-exchange`; `exchange` keeps one article per exchange. The later picks also show a `data-turn-id` on
  * the prompt section, which Voyager's own turn source writes (the earlier picks, taken before
  * Voyager knew this UI, lack it). Values were redacted in the reports, so these are made up; the
  * default prompt id is not positional, as a native one would be.
@@ -29,14 +31,17 @@ let ext: ExtensionFake;
 let stopTimestamps: () => void;
 let stopHistory: () => void;
 
-function exchange(
+/** One exchange's wrapper with its prompt and reply sections. */
+function turn(
   prompt: string,
   replyId: string | null,
   promptTurnId: string | null = `native-${prompt.toLowerCase().replace(/\W+/g, '-')}`,
+  latest = false,
 ): string {
   const id = replyId === null ? '' : ` data-model-response-turn-id="${replyId}"`;
   const turnId = promptTurnId === null ? '' : ` data-turn-id="${promptTurnId}"`;
-  return `<article><div><div>
+  const marker = latest ? ' data-testid="latest-turn-exchange"' : '';
+  return `<div${marker}>
     <section data-test-id="user-query"${turnId}>
       <div data-testid="user-prompt-bubble"><div data-testid="user-prompt-content"><p>${prompt}</p></div></div>
     </section>
@@ -44,7 +49,22 @@ function exchange(
       <div${id} data-highlight-to-ask-host data-inline-copy-host><div><p><span>answer</span></p></div></div>
       <div role="toolbar" data-testid="chat-response-action-bar"></div>
     </section>
-  </div></div></article>`;
+  </div>`;
+}
+
+/** An article holding one exchange. */
+function exchange(prompt: string, replyId: string | null, promptTurnId?: string | null): string {
+  return `<article><div>${turn(prompt, replyId, promptTurnId)}</div></article>`;
+}
+
+/** One article holding every exchange of the chat, as the reporter's 2.4.0 diagnostics showed. */
+function chatArticle(...turns: string[]): string {
+  return `<article><div>${turns.join('')}</div></article>`;
+}
+
+/** The wrapper that lists a chat article's exchanges. */
+function exchangeList(): HTMLElement {
+  return document.querySelector<HTMLElement>('[data-chat-scrollport] article > div')!;
 }
 
 function mountConversation(...exchanges: string[]): HTMLElement {
@@ -205,12 +225,82 @@ describe('message timestamps on the Gemini React frontend', () => {
     );
   });
 
-  it('gives no key when an exchange cannot name a single turn', () => {
-    const list = mountConversation(exchange('Only prompt', 'turn-a'));
-    const article = list.querySelector('article')!;
-    expect(readReactTurnKey(promptSection('Only prompt'))).toBe('rt-turn-a');
-    article.querySelector('div')!.insertAdjacentHTML('beforeend', exchange('Second', 'turn-b'));
-    // Two prompts in one article: which reply id is the first prompt's would be a guess.
-    expect(readReactTurnKey(promptSection('Only prompt'))).toBeNull();
+  it('pairs each prompt with the reply after it when one article holds the whole chat', () => {
+    mountConversation(
+      chatArticle(
+        turn('First prompt', 'r_aaaaaaaaaaaaaaaa'),
+        turn('Second prompt', 'r_bbbbbbbbbbbbbbbb', undefined, true),
+      ),
+    );
+    expect(readReactTurnKey(promptSection('First prompt'))).toBe('s-aaaaaaaaaaaaaaaa');
+    expect(readReactTurnKey(promptSection('Second prompt'))).toBe('s-bbbbbbbbbbbbbbbb');
+    const bubble = promptSection('Second prompt').querySelector(
+      '[data-testid="user-prompt-bubble"]',
+    );
+    expect(readReactTurnKey(bubble)).toBe('s-bbbbbbbbbbbbbbbb');
+  });
+
+  it("gives no key to a prompt whose own reply has no id or two, never the next turn's", () => {
+    mountConversation(chatArticle(turn('Pending prompt', null), turn('Odd prompt', 'turn-a')));
+    promptSection('Odd prompt').nextElementSibling!.insertAdjacentHTML(
+      'beforeend',
+      '<div data-model-response-turn-id="turn-b"></div>',
+    );
+    expect(readReactTurnKey(promptSection('Pending prompt'))).toBeNull();
+    expect(readReactTurnKey(promptSection('Odd prompt'))).toBeNull();
+  });
+
+  it('records and shows a new prompt sent into a chat whose article holds every exchange', async () => {
+    mountConversation(chatArticle(turn('Earlier prompt', 'r_aaaaaaaaaaaaaaaa', undefined, true)));
+    await startTimestamps();
+    await settle(801);
+    expect(saved()).toBeUndefined();
+
+    exchangeList()
+      .querySelector('[data-testid="latest-turn-exchange"]')!
+      .removeAttribute('data-testid');
+    exchangeList().insertAdjacentHTML(
+      'beforeend',
+      turn('New prompt', 'r_bbbbbbbbbbbbbbbb', undefined, true),
+    );
+    await settle(201);
+
+    expect(saved()?.['s-bbbbbbbbbbbbbbbb']).toBe(Date.now() - 1);
+    expect(promptSection('New prompt').previousElementSibling?.textContent).toContain('2026-09-05');
+    expect(promptSection('Earlier prompt').previousElementSibling).toBeNull();
+  });
+
+  it('keeps the label above its own prompt when row wrappers hold the whole chat', async () => {
+    mountConversation(chatArticle(turn('Earlier prompt', 'r_aaaaaaaaaaaaaaaa')));
+    await startTimestamps();
+    await settle(801);
+    exchangeList().insertAdjacentHTML('beforeend', turn('New prompt', 'r_bbbbbbbbbbbbbbbb'));
+    for (const row of [exchangeList(), ...Array.from(exchangeList().children)]) {
+      (row as HTMLElement).style.display = 'flex';
+      (row as HTMLElement).style.flexDirection = 'row';
+    }
+    await settle(201);
+
+    const label = document.querySelector('.gv-timestamp');
+    expect(label?.parentElement).toBe(exchangeList());
+    expect(label?.nextElementSibling?.textContent).toContain('New prompt');
+    expect(label?.nextElementSibling?.textContent).not.toContain('Earlier prompt');
+  });
+
+  it('shows the server time of a history turn in a chat held by one article', async () => {
+    mountConversation(
+      chatArticle(
+        turn('Old prompt', 'r_9f3b2c1d4e5a6b70'),
+        turn('Later prompt', 'r_0a1b2c3d4e5f6071', undefined, true),
+      ),
+    );
+    await startTimestamps();
+    await settle(801);
+    captureHistory('r_9f3b2c1d4e5a6b70', 'Old prompt');
+    await settle(0);
+    expect(promptSection('Old prompt').previousElementSibling?.textContent).toBe(
+      '2024-01-01 00:00:01',
+    );
+    expect(promptSection('Later prompt').previousElementSibling).toBeNull();
   });
 });
