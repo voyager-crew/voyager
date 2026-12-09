@@ -13,6 +13,8 @@ import {
   resolvePlacementViewOperation,
 } from '@/core/selectors/placement';
 
+import { findDerivedSidebarRoot, readDerivedSidebarMount } from './derivedSidebarMount';
+
 export type FolderAnchor = 'above-recents' | 'above-notebooks';
 type SidebarKey = Parameters<typeof geminiSidebarSelector>[0];
 
@@ -45,8 +47,12 @@ function readSidebar(view: GeminiSelectorView): HTMLElement | null {
   return sidebar;
 }
 
+/** The overflow container, else the rebuilt sidebar's sidenav when it holds Gemini's rows. */
 export function findSidebar(): HTMLElement | null {
-  return resolveGeminiSidebarOperation(readSidebar, (sidebar) => sidebar !== null).value;
+  return (
+    resolveGeminiSidebarOperation(readSidebar, (sidebar) => sidebar !== null).value ??
+    findDerivedSidebarRoot()
+  );
 }
 
 function readNotebooks(sidebar: HTMLElement | null, view: GeminiSelectorView): HTMLElement | null {
@@ -134,6 +140,8 @@ export interface GeminiSidebarMount {
   sidebar: HTMLElement;
   anchor: HTMLElement;
   view: GeminiSelectorView;
+  /** `overflow`: the packaged anchors; `derived`: above the rebuilt sidebar's row list. */
+  source: 'overflow' | 'derived';
 }
 
 export function findSidebarMount(preference: FolderAnchor): GeminiSidebarMount | null {
@@ -145,7 +153,10 @@ export function findSidebarMount(preference: FolderAnchor): GeminiSidebarMount |
     },
     (mount) => mount !== null,
   );
-  return operation.value ? { ...operation.value, view: operation.view } : null;
+  if (operation.value) return { ...operation.value, view: operation.view, source: 'overflow' };
+  // Only a page with no overflow container at all reaches the derived place.
+  const derived = readDerivedSidebarMount().mount;
+  return derived ? { ...derived, view: getBundledGeminiSelectorView(), source: 'derived' } : null;
 }
 
 export function findSidebarVisibilityHost(): HTMLElement | null {

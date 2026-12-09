@@ -20,6 +20,8 @@ import { SidebarRecoveryWatchers } from './sidebarRecoveryWatchers';
 
 export type { FolderAnchor } from './sidebarMountDom';
 export type FolderMountMode = 'sidebar' | 'floating';
+/** Where the folders show now, for the site check. */
+export type FolderMountStatus = 'inline-overflow' | 'inline-derived' | 'floating' | 'none';
 
 export interface FolderSidebarRuntimeOptions {
   createPanel: () => HTMLElement;
@@ -42,6 +44,7 @@ const HIDDEN_PANEL_GRACE_MS = 1500;
 /** Owns the folder panel's place in Gemini, including temporary floating fallback episodes. */
 export class FolderSidebarRuntime {
   private sidebarElement: HTMLElement | null = null;
+  private mountSource: GeminiSidebarMount['source'] = 'overflow';
   private panelElement: HTMLElement | null = null;
   private anchorPreference: FolderAnchor = 'above-recents';
   private running = false;
@@ -96,6 +99,13 @@ export class FolderSidebarRuntime {
 
   get isFallbackActive(): boolean {
     return this.fallbackActive;
+  }
+
+  get mountStatus(): FolderMountStatus {
+    if (!this.running) return 'none';
+    if (this.mode === 'floating' || this.fallbackActive) return 'floating';
+    if (!this.panelElement?.isConnected) return 'none';
+    return this.mountSource === 'derived' ? 'inline-derived' : 'inline-overflow';
   }
 
   async loadAnchor(): Promise<void> {
@@ -176,6 +186,7 @@ export class FolderSidebarRuntime {
         const parent = anchor.parentElement;
         if (!parent) return;
         this.sidebarElement = mountSidebar;
+        this.mountSource = mount.source;
 
         removeStrayFolderPanels(parent);
         const panel = this.options.createPanel();
