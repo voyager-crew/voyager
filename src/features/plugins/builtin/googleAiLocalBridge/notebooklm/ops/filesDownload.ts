@@ -16,6 +16,7 @@ import { pageCandidateHref } from '../../shared/domUtils';
 import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
 import {
+  STUDIO_ARTIFACT_CARD_SELECTOR,
   findMenuDownloadItem,
   findMenuOpenedBy,
   readNotebookLmId,
@@ -127,7 +128,7 @@ function resolveNotebookCandidate(params: FilesDownloadParams): {
   const btnMatch = /^nb:btn:(\d+)$/.exec(candidate.controlRef);
   if (btnMatch) {
     const el = studio.downloads[Number(btnMatch[1])];
-    const card = el?.closest('.artifact-card, [data-artifact-id], artifact-library > *');
+    const card = el?.closest(STUDIO_ARTIFACT_CARD_SELECTOR);
     const siblingMedia = card?.querySelector<HTMLElement>('audio, video') ?? null;
     const pageHref =
       (el instanceof HTMLAnchorElement ? el.getAttribute('href')?.trim() : null) ??

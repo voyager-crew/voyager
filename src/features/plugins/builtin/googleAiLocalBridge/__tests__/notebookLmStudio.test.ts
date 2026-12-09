@@ -235,4 +235,65 @@ describe('Studio audio cards', () => {
     expect(errorCode(bridge.outcome())).toBe('cancelled');
     expect(menu.clicks).toBe(0);
   });
+
+  it('lists both cards separately when artifact-library wraps artifact-library-item elements in an ungrouped container', async () => {
+    mountStudio(`
+      <div class="artifact-library-ungrouped-items">
+        <artifact-library-item>
+          <div class="artifact-item-button" data-testid="artifact-item">
+            <span>First Overview</span>
+            <button type="button" aria-label="播放">play_arrow</button>
+            <button type="button" aria-label="更多" aria-haspopup="menu">more_vert</button>
+          </div>
+        </artifact-library-item>
+        <artifact-library-item>
+          <div class="artifact-item-button" data-testid="artifact-item">
+            <span>Second Overview</span>
+            <button type="button" aria-label="播放">play_arrow</button>
+            <button type="button" aria-label="更多" aria-haspopup="menu">more_vert</button>
+          </div>
+        </artifact-library-item>
+      </div>
+    `);
+    const items = [...document.querySelectorAll<HTMLElement>('artifact-library-item')];
+    const menu1 = wireMenu(items[0]);
+    const menu2 = wireMenu(items[1]);
+
+    bridge = createSiteHarness(NOTEBOOKLM_BRIDGE_CONFIG, (msg) => {
+      if (msg.type === 'gv.bridge.media.fetch' && typeof msg.studioCaptureNonce === 'string') {
+        const marked = menu2.panel?.querySelector(`[${CAPTURE_ATTR}="${msg.studioCaptureNonce}"]`);
+        expect(marked).not.toBeNull();
+        return {
+          ok: true,
+          file: {
+            blobId: 'blob-second',
+            name: 'second.m4a',
+            size: 512,
+            sha256: 'c'.repeat(64),
+            mime: 'audio/mp4',
+          },
+        };
+      }
+      return undefined;
+    });
+
+    bridge.start('turns.read', { conversationId: nbAudio, latest: true });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        files: [
+          { kind: 'button', label: 'First Overview', controlRef: 'nb:audio:0' },
+          { kind: 'button', label: 'Second Overview', controlRef: 'nb:audio:1' },
+        ],
+      },
+    });
+
+    bridge.start('files.download', audioDownload(1, 'Second Overview'), { leaseId: 'lease-dual' });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { blobId: 'blob-second' } });
+    expect(menu1.clicks).toBe(0);
+    expect(menu2.clicks).toBe(1);
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+  });
 });

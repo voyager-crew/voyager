@@ -15,6 +15,7 @@ import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
 import { buttonLabelText, elementToMarkdown } from '../../shared/siteHelpers';
 import {
+  STUDIO_ARTIFACT_CARD_SELECTOR,
   hasNotebookLmBusy,
   readNotebookAssistantTurns,
   readNotebookLmId,
@@ -55,7 +56,7 @@ function discoverStudioCandidates(turn: HTMLElement): FileCandidate[] {
       '';
     if (!src || seenHrefs.has(src)) continue;
     seenHrefs.add(src);
-    const card = media.closest('.artifact-card, [data-artifact-id], artifact-library > *');
+    const card = media.closest(STUDIO_ARTIFACT_CARD_SELECTOR);
     const title = normalizeForCompare(
       media.getAttribute('aria-label') ||
         card?.querySelector('.artifact-title, h3, h4')?.textContent ||

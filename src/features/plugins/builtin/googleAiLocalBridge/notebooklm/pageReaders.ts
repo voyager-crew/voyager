@@ -200,6 +200,8 @@ export interface NotebookStudioAudioCard {
   readonly hasOwnDownload: boolean;
 }
 
+export const STUDIO_ARTIFACT_CARD_SELECTOR =
+  'artifact-library-item, [data-testid="artifact-item"], .artifact-item-button, .artifact-card, [data-artifact-id], artifact-library > *';
 const STUDIO_CARD_DOWNLOADS =
   'audio, video, a[download], button[aria-label*="Download" i], button[aria-label*="下载"]';
 const MORE_LABEL_RE = /更多|more_vert|\bmore\b/i;
@@ -272,9 +274,7 @@ export function readStudioArtifacts(): {
     (el) => isRendered(el) && isStudioPlayButton(el),
   )) {
     const card =
-      btn.closest<HTMLElement>('.artifact-card, [data-artifact-id], artifact-library > *') ??
-      btn.parentElement ??
-      btn;
+      btn.closest<HTMLElement>(STUDIO_ARTIFACT_CARD_SELECTOR) ?? btn.parentElement ?? btn;
     if (seenCards.has(card)) continue;
     seenCards.add(card);
     const titleEl = card.querySelector('.artifact-title, .artifact-name, h3, h4');
@@ -296,10 +296,7 @@ export function readStudioArtifacts(): {
     });
   }
   return {
-    elements: queryAll<HTMLElement>(
-      studio,
-      'artifact-library > *, .artifact-card, [data-artifact-id]',
-    ).filter(isRendered),
+    elements: queryAll<HTMLElement>(studio, STUDIO_ARTIFACT_CARD_SELECTOR).filter(isRendered),
     media: queryAll<HTMLMediaElement>(studio, 'audio, video').filter((el) => {
       const src =
         el.getAttribute('src')?.trim() || el.querySelector('source')?.getAttribute('src')?.trim();
