@@ -22,6 +22,7 @@ import { NativeSidebarObserver } from '@/pages/content/folder/NativeSidebarObser
 import { FloatingFolderUI } from '@/pages/content/folder/floatingFolderUI';
 import { createFolderDialogs } from '@/pages/content/folder/folderDialogs';
 import { folderDebug } from '@/pages/content/folder/folderManagerDebug';
+import { startFolderMountDiagnostics } from '@/pages/content/folder/folderMountDiagnostics';
 import { openNativeRename } from '@/pages/content/folder/gemini/nativeRename';
 import { createFolderHeaderMenus } from '@/pages/content/folder/headerMenus';
 import { HideArchivedNudgeState } from '@/pages/content/folder/hideArchivedNudgeState';
@@ -271,6 +272,12 @@ export class GeminiFoldersView extends GeminiFolderSessionView {
       await this.loadSettings();
       if (this.isDestroyed) return;
       this.setupStorageListener();
+      this.lifetimeCleanup.push(
+        startFolderMountDiagnostics({
+          status: () => this.sidebarRuntime.mountStatus,
+          floatingChosen: () => this.floatingModeEnabled,
+        }),
+      );
       this.attachBatchDelete();
       // The session tracks activity for the view only while it shows the folders.
       await this.session.startActivity();
