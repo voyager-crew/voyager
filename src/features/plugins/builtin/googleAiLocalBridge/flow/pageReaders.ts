@@ -78,7 +78,7 @@ export function findFlowComposerField(): HTMLElement | null {
 export function flowComposerRootOf(field: HTMLElement): HTMLElement {
   return (
     field.closest<HTMLElement>(
-      'flow-composer, .composer-container, [data-test-id*="composer"], .prompt-bar, form',
+      'flow-base-prompt-box, flow-composer, .composer-container, [data-test-id*="composer"], .prompt-bar, form',
     ) ??
     field.parentElement ??
     field
@@ -87,7 +87,9 @@ export function flowComposerRootOf(field: HTMLElement): HTMLElement {
 
 export function isFlowComposerElement(target: Element): boolean {
   if (
-    target.closest('flow-composer, .composer-container, [data-test-id*="composer"], .prompt-bar')
+    target.closest(
+      'flow-base-prompt-box, flow-composer, .composer-container, [data-test-id*="composer"], .prompt-bar',
+    )
   ) {
     return true;
   }

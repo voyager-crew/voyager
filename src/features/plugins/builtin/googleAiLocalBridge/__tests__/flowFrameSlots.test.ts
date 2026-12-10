@@ -9,6 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FLOW_BRIDGE_CONFIG } from '../flow';
+import { readFlowGeneratedMedia } from '../flow/pageReaders';
 import { encodeBase64, sha256OfBytes } from '../shared/blobRelay';
 import {
   FakeDataTransfer,
@@ -53,7 +54,9 @@ function mountFrames(consent: boolean) {
         <button type="button" aria-label="Swap first and last frames">swap_horiz</button>
         <div class="frame-trigger"><button type="button" class="empty-chip">End</button></div>
       </flow-ingredient-bar>
-      <div role="textbox" contenteditable="true" aria-label="What do you want to create?"></div>
+      <div class="prompt-box-body"><flow-rich-text-editor><div class="prosemirror-editor">
+        <div role="textbox" contenteditable="true" aria-label="What do you want to create?"></div>
+      </div></flow-rich-text-editor></div>
     </flow-base-prompt-box>
     <div class="cdk-overlay-container"></div>`;
   const filled: Record<string, string> = {};
@@ -163,6 +166,16 @@ describe('Google Flow composer.attach in frames mode', () => {
     });
     await untilSettled(() => Boolean(bridge.outcome()));
     expect(errorCode(bridge.outcome())).toBe('attachment-rejected');
+  });
+
+  it('does not count the frame thumbnails in the composer as generated media', async () => {
+    mountFrames(false);
+    await attach(['start.png', 'end.png']);
+    const grid = document.createElement('main');
+    grid.innerHTML = `<img alt="Generated video thumbnail" src="https://flow.google.com/asb/clip">`;
+    document.body.prepend(grid);
+    grid.append(document.querySelector('flow-base-prompt-box')!);
+    expect(readFlowGeneratedMedia().map((m) => m.label)).toEqual(['Generated video thumbnail']);
   });
 
   it('stops for the person at the image-rights notice and never agrees', async () => {
