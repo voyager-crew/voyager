@@ -1,7 +1,8 @@
 /**
  * `composer.attach` (leased) for Google Flow (`flow.google.com`):
- * uploads reference frames or ingredients via `input[type="file"]` (or clicks
- * `在提示框中添加素材` / `Add` trigger to reveal it), then waits for chips to settle.
+ * uploads ingredients via `input[type="file"]` (or clicks `在提示框中添加素材` /
+ * `Add` to reveal it), then waits for chips to settle; in frames mode the
+ * files go into the Start and End slots (`./frameSlots.ts`).
  */
 import type { ComposerAttachParams, ComposerAttachResult } from '@/features/bridge/protocol';
 
@@ -24,6 +25,7 @@ import {
   readFlowAttachmentChips,
   readFlowDraft,
 } from '../pageReaders';
+import { fillFrameSlots, findFrameSlots } from './frameSlots';
 
 const COMPOSER_TIMEOUT_MS = 10_000;
 const PREVIEW_TIMEOUT_MS = 25_000;
@@ -85,6 +87,17 @@ export async function runFlowComposerAttach(
   const root = flowComposerRootOf(field);
   if (!field.isConnected) ctx.fail('selector-missing', 'The Flow composer went away.');
   checkComposerFree(ctx, field, activity);
+
+  // Frames mode has Start and End slots instead of a file input: in order.
+  const slots = findFrameSlots();
+  if (slots.length > 0) {
+    const dispatchedAt = ctx.now();
+    await fillFrameSlots(ctx, slots, files);
+    return {
+      attached: names.map((name) => ({ name, method: 'input' })),
+      evidence: { files: names.length, bytes: totalBytes, settledMs: ctx.now() - dispatchedAt },
+    };
+  }
 
   let fileInput = findFlowFileInput(root);
   if (!fileInput) {

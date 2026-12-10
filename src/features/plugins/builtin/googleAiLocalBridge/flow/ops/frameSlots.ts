@@ -1,0 +1,101 @@
+/**
+ * Flow's frames mode (December 2026): the composer holds a Start and an End
+ * slot instead of a file input. Each slot opens a "Select a frame image"
+ * picker whose "Upload media" button adds a file input to the page; the file
+ * goes in there, and the slot shows the image once Flow has taken it. The
+ * first upload on an account shows an image-rights notice only the person
+ * may agree to, so the op stops there instead of answering it.
+ */
+import { isRendered, normalizeForCompare, queryAll } from '../../shared/domUtils';
+import { budgetRemaining } from '../../shared/opContext';
+import type { SiteOpContext } from '../../shared/runtime';
+import { buttonLabelText, injectFilesIntoInput } from '../../shared/siteHelpers';
+
+const STEP_TIMEOUT_MS = 8_000;
+const FILL_TIMEOUT_MS = 30_000;
+
+/** The Start and End slots, in that order, when the composer is in frames mode. */
+export function findFrameSlots(): HTMLElement[] {
+  return queryAll<HTMLElement>(document, 'flow-ingredient-bar .frame-trigger').filter(
+    (slot) => isRendered(slot) && !slot.closest('flow-agent-panel'),
+  );
+}
+
+function isSlotFilled(slot: HTMLElement): boolean {
+  return slot.querySelector('.empty-chip') === null || slot.querySelector('img') !== null;
+}
+
+function findConsentDialog(): HTMLElement | null {
+  const byTag = document.querySelector<HTMLElement>('flow-upload-consent-dialog');
+  if (byTag && isRendered(byTag)) return byTag;
+  return (
+    queryAll<HTMLElement>(document, '[role="dialog"], mat-dialog-container').find(
+      (dialog) =>
+        isRendered(dialog) &&
+        /rights to use this image|使用此图片的权利/i.test(
+          normalizeForCompare(dialog.textContent ?? ''),
+        ),
+    ) ?? null
+  );
+}
+
+function findUploadButton(): HTMLButtonElement | null {
+  return (
+    queryAll<HTMLButtonElement>(document, '.cdk-overlay-pane button').find(
+      (btn) => isRendered(btn) && /upload\s*media|上传媒体/i.test(buttonLabelText(btn)),
+    ) ?? null
+  );
+}
+
+/** `files[i]` into slot `i` (Start, then End); refuses more files than slots. */
+export async function fillFrameSlots(
+  ctx: SiteOpContext['ctx'],
+  slots: readonly HTMLElement[],
+  files: readonly File[],
+): Promise<void> {
+  if (files.length > slots.length) {
+    ctx.fail(
+      'bad-request',
+      `Google Flow frames take at most ${slots.length} images (Start, End).`,
+      {
+        given: files.length,
+      },
+    );
+  }
+  for (const [index, file] of files.entries()) {
+    const slot = slots[index];
+    if (!slot) break;
+    const chip = slot.querySelector<HTMLElement>('button') ?? slot;
+    const inputsBefore = new Set(queryAll<HTMLInputElement>(document, 'input[type="file"]'));
+    ctx.click(chip);
+    const upload = await ctx.waitFor(findUploadButton, {
+      timeoutMs: budgetRemaining(ctx, STEP_TIMEOUT_MS),
+    });
+    if (!upload) ctx.fail('selector-missing', 'Google Flow frame picker has no "Upload media".');
+    ctx.click(upload);
+    const input = await ctx.waitFor(
+      () => {
+        const inputs = queryAll<HTMLInputElement>(document, 'input[type="file"]');
+        return inputs.find((el) => !inputsBefore.has(el)) ?? inputs.at(-1) ?? null;
+      },
+      { timeoutMs: budgetRemaining(ctx, STEP_TIMEOUT_MS) },
+    );
+    if (!input) ctx.fail('selector-missing', 'Google Flow frame picker gave no file input.');
+    injectFilesIntoInput(ctx, input, [file], 'Google Flow');
+    const outcome = await ctx.waitFor(
+      () => (findConsentDialog() ? 'consent' : isSlotFilled(slot) ? 'filled' : null),
+      { timeoutMs: budgetRemaining(ctx, FILL_TIMEOUT_MS) },
+    );
+    if (outcome === 'consent') {
+      ctx.fail(
+        'permission-missing',
+        'Google Flow asks the person to agree to its image-rights notice ("Rights to use this image") once: agree in the page, then run again.',
+      );
+    }
+    if (outcome !== 'filled') {
+      ctx.fail('attachment-rejected', `Google Flow did not take ${file.name} as a frame.`, {
+        slot: index === 0 ? 'start' : 'end',
+      });
+    }
+  }
+}

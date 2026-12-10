@@ -1,0 +1,132 @@
+// @vitest-environment jsdom
+// @vitest-environment-options { "url": "https://flow.google.com/" }
+/**
+ * Flow's frames mode (December 2026): composer.attach puts the first file in
+ * the Start slot and the second in End, each through the slot's picker and its
+ * "Upload media" file input; Flow's image-rights notice stops the op for the
+ * person instead of being answered.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { FLOW_BRIDGE_CONFIG } from '../flow';
+import { encodeBase64, sha256OfBytes } from '../shared/blobRelay';
+import {
+  FakeDataTransfer,
+  type SiteHarness,
+  bindFileInputFiles,
+  createSiteHarness,
+  errorCode,
+  untilSettled,
+} from './siteHarness';
+
+vi.mock('@/core/utils/userEvent', () => ({ isUserEvent: vi.fn(() => false) }));
+vi.mock('webextension-polyfill', () => ({
+  default: { runtime: { sendMessage: vi.fn(async () => undefined) } },
+}));
+
+let bridge: SiteHarness;
+const bytes = new TextEncoder().encode('png-frame-bytes');
+
+beforeEach(() => {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+  });
+  vi.stubGlobal('DataTransfer', FakeDataTransfer);
+  Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+});
+
+afterEach(() => {
+  const running = bridge?.runtime.runningTaskId;
+  if (running) bridge.runtime.abort(running);
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+/** A frames-mode composer; `consent` shows the rights notice on the first upload. */
+function mountFrames(consent: boolean) {
+  history.replaceState(null, '', '/project/55555555-6666-7777-8888-999999999999');
+  document.body.innerHTML = `
+    <flow-base-prompt-box>
+      <flow-ingredient-bar>
+        <div class="frame-trigger"><button type="button" class="empty-chip">Start</button></div>
+        <button type="button" aria-label="Swap first and last frames">swap_horiz</button>
+        <div class="frame-trigger"><button type="button" class="empty-chip">End</button></div>
+      </flow-ingredient-bar>
+      <div role="textbox" contenteditable="true" aria-label="What do you want to create?"></div>
+    </flow-base-prompt-box>
+    <div class="cdk-overlay-container"></div>`;
+  const filled: Record<string, string> = {};
+  const overlay = document.querySelector('.cdk-overlay-container')!;
+  for (const slot of document.querySelectorAll<HTMLElement>('.frame-trigger')) {
+    const label = slot.textContent!.trim();
+    slot.querySelector('button')!.addEventListener('click', () => {
+      overlay.innerHTML = `<div class="cdk-overlay-pane"><h2>Select a frame image</h2><button type="button">upload Upload media</button></div>`;
+      overlay.querySelector('button')!.addEventListener('click', () => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.multiple = true;
+        bindFileInputFiles(input);
+        input.addEventListener('change', () => {
+          if (consent) {
+            overlay.insertAdjacentHTML(
+              'beforeend',
+              `<div class="cdk-overlay-pane"><mat-dialog-container role="dialog"><flow-upload-consent-dialog><h2>Rights to use this image</h2><button>Cancel</button><button>I agree</button></flow-upload-consent-dialog></mat-dialog-container></div>`,
+            );
+            return;
+          }
+          filled[label] = input.files?.[0]?.name ?? '';
+          overlay.innerHTML = '';
+          slot.innerHTML = `<button type="button" class="frame-chip"><img src="blob:x" alt=""></button>`;
+        });
+        document.body.append(input);
+      });
+    });
+  }
+  return filled;
+}
+
+async function attach(names: string[]) {
+  const sha256 = await sha256OfBytes(bytes);
+  bridge = createSiteHarness(FLOW_BRIDGE_CONFIG, (msg) =>
+    msg.type === 'gv.bridge.blob.read' ? { ok: true, base64: encodeBase64(bytes) } : undefined,
+  );
+  bridge.start('composer.attach', {
+    blobs: names.map((name, i) => ({
+      blobId: `b${i}`,
+      name,
+      size: bytes.length,
+      sha256,
+      mime: 'image/png',
+    })),
+  });
+  await untilSettled(() => Boolean(bridge.outcome()));
+  return bridge.outcome();
+}
+
+describe('Google Flow composer.attach in frames mode', () => {
+  it('puts the first image in Start and the second in End', async () => {
+    const filled = mountFrames(false);
+    expect(await attach(['start.png', 'end.png'])).toMatchObject({
+      ok: true,
+      data: { attached: [{ name: 'start.png' }, { name: 'end.png' }] },
+    });
+    expect(filled).toEqual({ Start: 'start.png', End: 'end.png' });
+  });
+
+  it('stops for the person at the image-rights notice and never agrees', async () => {
+    mountFrames(true);
+    let agreed = false;
+    document.addEventListener('click', (event) => {
+      if ((event.target as HTMLElement).textContent === 'I agree') agreed = true;
+    });
+    const outcome = await attach(['start.png']);
+    expect(errorCode(outcome)).toBe('permission-missing');
+    expect(agreed).toBe(false);
+  });
+
+  it('refuses a third image', async () => {
+    mountFrames(false);
+    expect(errorCode(await attach(['a.png', 'b.png', 'c.png']))).toBe('bad-request');
+  });
+});
