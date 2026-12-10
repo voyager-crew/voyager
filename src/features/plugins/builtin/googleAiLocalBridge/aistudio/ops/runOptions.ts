@@ -7,12 +7,12 @@ import type { ModelSelectOptions } from '@/features/bridge/protocol';
 
 import { isRendered, queryAll } from '../../shared/domUtils';
 import { budgetRemaining, type OpContext } from '../../shared/opContext';
+import { setFieldValue } from '../../shared/siteHelpers';
 import {
   findMatSelect,
   findSettingsItem,
   pickMatSelect,
   pickRadio,
-  setFieldValue,
   slugOf,
 } from '../settingsControls';
 

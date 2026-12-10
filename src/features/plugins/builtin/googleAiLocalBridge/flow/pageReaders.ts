@@ -142,16 +142,19 @@ export function findFlowSettingsTrigger(): HTMLButtonElement | null {
   );
 }
 
+/** The agent toggle shows its state only in its icon: `spark_on` or `spark_off`. */
+function iconName(btn: Element): string {
+  const icon = btn.querySelector('mat-icon');
+  return (icon?.getAttribute('fonticon') ?? icon?.textContent ?? '').trim().toLowerCase();
+}
+
 export function findFlowAgentToggle(): HTMLButtonElement | null {
   for (const btn of queryAll<HTMLButtonElement>(document, 'button')) {
     if (!isRendered(btn)) continue;
     const label = buttonLabelText(btn);
     if (/flow\s*(?:智能体|agent)/i.test(label)) return btn;
-    const icon = btn.querySelector('mat-icon');
-    const iconName = (icon?.getAttribute('fonticon') ?? icon?.textContent ?? '')
-      .trim()
-      .toLowerCase();
-    if (iconName === 'spark_off' || iconName === 'spark_on') return btn;
+    const icon = iconName(btn);
+    if (icon === 'spark_off' || icon === 'spark_on') return btn;
   }
   return null;
 }
@@ -171,10 +174,9 @@ export function isFlowAgentActive(btn: HTMLElement | null): boolean {
   if (btn.getAttribute('aria-pressed') === 'true' || btn.getAttribute('aria-checked') === 'true') {
     return true;
   }
-  const icon = btn.querySelector('mat-icon');
-  const iconName = (icon?.getAttribute('fonticon') ?? icon?.textContent ?? '').trim().toLowerCase();
-  if (iconName === 'spark_on') return true;
-  if (iconName === 'spark_off') return false;
+  const icon = iconName(btn);
+  if (icon === 'spark_on') return true;
+  if (icon === 'spark_off') return false;
   return btn.classList.contains('active') || btn.classList.contains('is-active');
 }
 

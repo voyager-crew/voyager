@@ -14,7 +14,7 @@ import {
 import { normalizeForCompare } from '../../shared/domUtils';
 import { OpFailure, budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
-import { RECENT_INPUT_MS } from '../../shared/siteHelpers';
+import { RECENT_INPUT_MS, setFieldValue } from '../../shared/siteHelpers';
 import {
   AISTUDIO_MUSIC_ID,
   AISTUDIO_NEW_CHAT_ID,
@@ -28,7 +28,6 @@ import {
   readAiStudioDraft,
   readAiStudioPromptId,
 } from '../pageReaders';
-import { setFieldValue } from '../settingsControls';
 import { readAiStudioSong, readAiStudioTurns } from '../turnReaders';
 import { failOnPaymentGate } from './conversationReady';
 

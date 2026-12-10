@@ -1,8 +1,8 @@
 /**
- * The run settings panel (`ms-run-settings`): Material selects, radio
- * toggles, number fields and switches, each driven by a click and checked
- * afterwards. Choices are compared as slugs: "Extra High" is `extra-high`,
- * "Images & text" is `images-and-text`.
+ * The run settings panel (`ms-run-settings`): Material selects and radio
+ * toggles, each driven by a click and checked afterwards. Choices are
+ * compared as slugs: "Extra High" is `extra-high`, "Images & text" is
+ * `images-and-text`.
  */
 import {
   isEnabledButton,
@@ -161,22 +161,4 @@ export async function pickRadio(
   );
   if (!applied) ctx.fail('unverified', `AI Studio did not take the ${what} "${wanted}".`);
   return true;
-}
-
-/** Set a text or number field the way typing does, so Angular's form sees it. */
-export function setFieldValue(
-  ctx: OpContext,
-  field: HTMLInputElement | HTMLTextAreaElement,
-  value: string,
-): void {
-  const proto =
-    field instanceof HTMLTextAreaElement
-      ? HTMLTextAreaElement.prototype
-      : HTMLInputElement.prototype;
-  ctx.guard();
-  const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
-  if (setter) setter.call(field, value);
-  else field.value = value;
-  ctx.dispatch(field, new Event('input', { bubbles: true }));
-  ctx.dispatch(field, new Event('change', { bubbles: true }));
 }

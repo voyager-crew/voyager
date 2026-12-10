@@ -5,8 +5,8 @@
  */
 import { isRendered, normalizeForCompare, pressEscape, queryAll } from '../../shared/domUtils';
 import { budgetRemaining, type OpContext } from '../../shared/opContext';
+import { setFieldValue } from '../../shared/siteHelpers';
 import { findAiStudioModelCard, readAiStudioModel } from '../pageReaders';
-import { setFieldValue } from '../settingsControls';
 
 const PICKER_TIMEOUT_MS = 6_000;
 const ROW_TIMEOUT_MS = 4_000;

@@ -59,12 +59,12 @@ export async function runFlowMusicModelSelect(
   if (options.ghostwriter) steps.push(['ghostwriter', options.ghostwriter]);
   if (options.producer) steps.push(['producer', options.producer]);
 
-  const previousInstrument = (await readSetting(ctx, trigger, 'instrument')).current;
+  const previousInstrument = await readSetting(ctx, trigger, 'instrument');
   const changes: string[] = [];
   for (const [setting, value] of steps) {
-    if ((await chooseSetting(ctx, trigger, setting, value)).changed) changes.push(setting);
+    if (await chooseSetting(ctx, trigger, setting, value)) changes.push(setting);
   }
-  const instrument = (await readSetting(ctx, trigger, 'instrument')).current;
+  const instrument = await readSetting(ctx, trigger, 'instrument');
   const selection = (label: string | null) => ({
     modelId: null,
     modelLabel: label ?? '',

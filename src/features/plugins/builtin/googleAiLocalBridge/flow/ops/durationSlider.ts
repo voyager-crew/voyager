@@ -6,10 +6,16 @@
 import { isRendered, normalizeForCompare, queryAll } from '../../shared/domUtils';
 import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
+import { setFieldValue } from '../../shared/siteHelpers';
 
 const SETTLE_TIMEOUT_MS = 3_000;
 
-export function findDurationSlider(surface: HTMLElement): HTMLInputElement | null {
+export type LengthOutcome =
+  | { readonly ok: true; readonly slider: HTMLInputElement }
+  /** `range` ("3s-15s") when a slider is there and its header readable. */
+  | { readonly ok: false; readonly range: string | null };
+
+function findLengthSlider(surface: HTMLElement): HTMLInputElement | null {
   return (
     queryAll<HTMLInputElement>(surface, 'input[type="range"]').find(
       (input) =>
@@ -29,15 +35,14 @@ function headerSeconds(surface: HTMLElement): number | null {
 }
 
 /** Seconds the slider allows, from its range and the header's offset; null when unreadable. */
-export function sliderSeconds(surface: HTMLElement, slider: HTMLInputElement) {
+function sliderSeconds(surface: HTMLElement, slider: HTMLInputElement) {
   const shown = headerSeconds(surface);
   if (shown === null) return null;
   const offset = shown - Number(slider.value);
   return { offset, min: offset + Number(slider.min || 0), max: offset + Number(slider.max || 0) };
 }
 
-/** Moves the slider to `seconds`; true when the header then shows it. */
-export async function setDurationSlider(
+async function moveSlider(
   ctx: SiteOpContext['ctx'],
   surface: HTMLElement,
   slider: HTMLInputElement,
@@ -46,13 +51,24 @@ export async function setDurationSlider(
   const range = sliderSeconds(surface, slider);
   if (!range || seconds < range.min || seconds > range.max) return false;
   if (headerSeconds(surface) === seconds) return true;
-  ctx.guard();
-  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-  setValue?.call(slider, String(seconds - range.offset));
-  ctx.dispatch(slider, new Event('input', { bubbles: true }));
-  ctx.dispatch(slider, new Event('change', { bubbles: true }));
+  setFieldValue(ctx, slider, String(seconds - range.offset));
   const settled = await ctx.waitFor(() => (headerSeconds(surface) === seconds ? true : null), {
     timeoutMs: budgetRemaining(ctx, SETTLE_TIMEOUT_MS),
   });
   return settled === true;
+}
+
+/** Moves the popover's Length slider to `seconds`; ok once the header shows them. */
+export async function slideLength(
+  ctx: SiteOpContext['ctx'],
+  surface: HTMLElement,
+  seconds: number | null,
+): Promise<LengthOutcome> {
+  const slider = findLengthSlider(surface);
+  if (!slider) return { ok: false, range: null };
+  if (seconds !== null && (await moveSlider(ctx, surface, slider, seconds))) {
+    return { ok: true, slider };
+  }
+  const range = sliderSeconds(surface, slider);
+  return { ok: false, range: range ? `${range.min}s-${range.max}s` : null };
 }

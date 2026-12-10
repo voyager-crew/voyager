@@ -42,7 +42,7 @@ function menus(): HTMLElement[] {
  * The menu the Chat settings button opened: Radix labels it with the button's
  * id. Another open menu (the account menu can be open on load) is never it.
  */
-export function findSettingsMenu(trigger: HTMLElement): HTMLElement | null {
+function findSettingsMenu(trigger: HTMLElement): HTMLElement | null {
   const open = menus();
   const byTrigger = trigger.id
     ? open.find((menu) => menu.getAttribute('aria-labelledby') === trigger.id)
@@ -62,7 +62,7 @@ function menuItems(menu: ParentNode): HTMLElement[] {
 }
 
 /** A choice's name: its first labelled child ("Lyria 3.5"), or its text before a dash. */
-export function choiceName(item: Element): string {
+function choiceName(item: Element): string {
   const first = Array.from(item.querySelectorAll('span, div, p')).find(
     (el) => el.children.length === 0 && normalizeForCompare(el.textContent ?? '') !== '',
   );
@@ -70,7 +70,7 @@ export function choiceName(item: Element): string {
   return normalizeForCompare(text ?? '');
 }
 
-export function nameMatches(name: string, wanted: string): boolean {
+function nameMatches(name: string, wanted: string): boolean {
   const have = name.toLowerCase();
   const want = normalizeForCompare(wanted).toLowerCase();
   if (have === want) return true;
@@ -104,7 +104,7 @@ async function press(
   return later === true;
 }
 
-export async function openSettingsMenu(ctx: OpContext, trigger: HTMLElement): Promise<HTMLElement> {
+async function openSettingsMenu(ctx: OpContext, trigger: HTMLElement): Promise<HTMLElement> {
   const existing = findSettingsMenu(trigger);
   if (existing) return existing;
   // Another open menu would swallow the press, or be mistaken for this one.
@@ -117,7 +117,7 @@ export async function openSettingsMenu(ctx: OpContext, trigger: HTMLElement): Pr
   );
 }
 
-export async function closeSettingsMenu(ctx: OpContext): Promise<void> {
+async function closeSettingsMenu(ctx: OpContext): Promise<void> {
   for (let round = 0; round < 3 && menus().length > 0; round += 1) {
     pressEscape(document);
     await ctx.waitFor(() => (menus().length === 0 ? true : null), {
@@ -126,7 +126,7 @@ export async function closeSettingsMenu(ctx: OpContext): Promise<void> {
   }
 }
 
-export function findSettingItem(menu: ParentNode, setting: FlowMusicSetting): HTMLElement | null {
+function findSettingItem(menu: ParentNode, setting: FlowMusicSetting): HTMLElement | null {
   return menuItems(menu).find((item) => SETTING_RE[setting].test(itemText(item))) ?? null;
 }
 
@@ -151,11 +151,6 @@ async function openSubmenu(
   return menu ?? ctx.fail('menu-not-found', 'A Flow Music settings submenu did not open.');
 }
 
-export interface SettingRead {
-  readonly current: string | null;
-  readonly choices: readonly string[];
-}
-
 /** The setting's current choice, from the item's trailing text, among the submenu's choices. */
 function currentOf(item: HTMLElement, choices: readonly string[]): string | null {
   const text = itemText(item).toLowerCase();
@@ -165,14 +160,14 @@ function currentOf(item: HTMLElement, choices: readonly string[]): string | null
 
 /**
  * Pick `wanted` in `setting`'s submenu; refuses `model-not-found` with the
- * choices when none matches. Returns the choice shown before and whether it changed.
+ * choices when none matches. Returns whether the choice changed.
  */
 export async function chooseSetting(
   ctx: OpContext,
   trigger: HTMLElement,
   setting: FlowMusicSetting,
   wanted: string,
-): Promise<{ readonly before: string | null; readonly changed: boolean }> {
+): Promise<boolean> {
   const root = await openSettingsMenu(ctx, trigger);
   const item =
     findSettingItem(root, setting) ??
@@ -191,33 +186,33 @@ export async function chooseSetting(
   }
   if (before !== null && before === choices[index]) {
     await closeSettingsMenu(ctx);
-    return { before, changed: false };
+    return false;
   }
   ctx.click(options[index]);
   await closeSettingsMenu(ctx);
-  const after = await readSetting(ctx, trigger, setting);
-  if (after.current !== choices[index]) {
+  const shown = await readSetting(ctx, trigger, setting);
+  if (shown !== choices[index]) {
     ctx.fail('unverified', `Flow Music did not switch ${setting} to "${choices[index]}".`, {
-      shown: after.current,
+      shown,
     });
   }
-  return { before, changed: true };
+  return true;
 }
 
+/** The choice `setting` shows; null when the menu has no such item or no choice matches. */
 export async function readSetting(
   ctx: OpContext,
   trigger: HTMLElement,
   setting: FlowMusicSetting,
-): Promise<SettingRead> {
+): Promise<string | null> {
   const root = await openSettingsMenu(ctx, trigger);
   const item = findSettingItem(root, setting);
   if (!item) {
     await closeSettingsMenu(ctx);
-    return { current: null, choices: [] };
+    return null;
   }
   const submenu = await openSubmenu(ctx, root, item);
-  const choices = menuItems(submenu).map(choiceName);
-  const current = currentOf(item, choices);
+  const current = currentOf(item, menuItems(submenu).map(choiceName));
   await closeSettingsMenu(ctx);
-  return { current, choices };
+  return current;
 }
