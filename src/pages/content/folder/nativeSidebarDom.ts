@@ -141,10 +141,17 @@ export function findNativeConversationLinkById(conversationId: string): HTMLAnch
     }
   }
 
-  for (const link of document.querySelectorAll<HTMLAnchorElement>(
-    '[data-test-id="conversation"] a[data-conversation-id]',
+  const bundled = getBundledGeminiSelectorView();
+  for (const row of document.querySelectorAll<HTMLElement>(
+    geminiSidebarSelector('sidebar.row', bundled),
   )) {
-    if (normalizeConversationId(link.getAttribute('data-conversation-id')) === normalizedId) {
+    const link = row.querySelector<HTMLAnchorElement>(
+      geminiSidebarSelector('sidebar.conversationLinks', bundled),
+    );
+    if (
+      link &&
+      normalizeConversationId(link.getAttribute('data-conversation-id')) === normalizedId
+    ) {
       return link;
     }
   }
