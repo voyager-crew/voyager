@@ -139,6 +139,24 @@ describe('Google Flow composer.attach in frames mode', () => {
     expect(filled).toEqual({ Start: 'start.png', End: 'end.png' });
   });
 
+  it('counts filled frame slots at send, since they show no file names', async () => {
+    mountFrames(false);
+    await attach(['start.png', 'end.png']);
+    bridge.start('composer.send', {
+      text: 'Push in',
+      expectAttachments: ['start.png', 'end.png'],
+    });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(errorCode(bridge.outcome())).not.toBe('attachment-rejected');
+
+    bridge.start('composer.send', {
+      text: 'Push in',
+      expectAttachments: ['start.png', 'end.png', 'extra.png'],
+    });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(errorCode(bridge.outcome())).toBe('attachment-rejected');
+  });
+
   it('stops for the person at the image-rights notice and never agrees', async () => {
     mountFrames(true);
     let agreed = false;

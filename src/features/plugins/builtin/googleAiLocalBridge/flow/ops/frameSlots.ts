@@ -22,7 +22,7 @@ export function findFrameSlots(): HTMLElement[] {
   );
 }
 
-function isSlotFilled(slot: HTMLElement): boolean {
+export function isSlotFilled(slot: HTMLElement): boolean {
   return slot.querySelector('.empty-chip') === null || slot.querySelector('img') !== null;
 }
 
