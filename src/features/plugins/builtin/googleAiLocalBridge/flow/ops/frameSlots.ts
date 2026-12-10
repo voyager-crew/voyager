@@ -1,8 +1,9 @@
 /**
  * Flow's frames mode (December 2026): the composer holds a Start and an End
  * slot instead of a file input. Each slot opens a "Select a frame image"
- * picker whose "Upload media" button adds a file input to the page; the file
- * goes in there, and the slot shows the image once Flow has taken it. The
+ * picker whose "Upload media" button adds a file input to the page. The file
+ * goes in there, lands in the picker's asset list selected, and "Add to
+ * prompt" puts it in the slot. The
  * first upload on an account shows an image-rights notice only the person
  * may agree to, so the op stops there instead of answering it.
  */
@@ -35,6 +36,22 @@ function findConsentDialog(): HTMLElement | null {
         /rights to use this image|使用此图片的权利/i.test(
           normalizeForCompare(dialog.textContent ?? ''),
         ),
+    ) ?? null
+  );
+}
+
+/** "Add to prompt", once the picker has selected the asset named `name`. */
+function findAddToPrompt(name: string): HTMLButtonElement | null {
+  const active = queryAll<HTMLElement>(document, '.cdk-overlay-pane .asset-item-active').find(
+    (item) => isRendered(item) && normalizeForCompare(item.textContent ?? '').includes(name),
+  );
+  if (!active) return null;
+  return (
+    queryAll<HTMLButtonElement>(document, '.cdk-overlay-pane button').find(
+      (btn) =>
+        isRendered(btn) &&
+        !btn.disabled &&
+        /add\s*to\s*prompt|添加到提示/i.test(buttonLabelText(btn)),
     ) ?? null
   );
 }
@@ -82,10 +99,16 @@ export async function fillFrameSlots(
     );
     if (!input) ctx.fail('selector-missing', 'Google Flow frame picker gave no file input.');
     injectFilesIntoInput(ctx, input, [file], 'Google Flow');
-    const outcome = await ctx.waitFor(
-      () => (findConsentDialog() ? 'consent' : isSlotFilled(slot) ? 'filled' : null),
-      { timeoutMs: budgetRemaining(ctx, FILL_TIMEOUT_MS) },
-    );
+    const name = normalizeForCompare(file.name);
+    const settled = () => (findConsentDialog() ? 'consent' : isSlotFilled(slot) ? 'filled' : null);
+    let outcome = await ctx.waitFor(() => settled() ?? (findAddToPrompt(name) ? 'picked' : null), {
+      timeoutMs: budgetRemaining(ctx, FILL_TIMEOUT_MS),
+    });
+    if (outcome === 'picked') {
+      const add = findAddToPrompt(name);
+      if (add) ctx.click(add);
+      outcome = await ctx.waitFor(settled, { timeoutMs: budgetRemaining(ctx, STEP_TIMEOUT_MS) });
+    }
     if (outcome === 'consent') {
       ctx.fail(
         'permission-missing',

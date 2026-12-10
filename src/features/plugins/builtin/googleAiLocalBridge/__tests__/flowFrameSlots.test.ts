@@ -3,7 +3,7 @@
 /**
  * Flow's frames mode (December 2026): composer.attach puts the first file in
  * the Start slot and the second in End, each through the slot's picker and its
- * "Upload media" file input; Flow's image-rights notice stops the op for the
+ * "Upload media" file input, then "Add to prompt"; Flow's image-rights notice stops the op for the
  * person instead of being answered.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -75,9 +75,17 @@ function mountFrames(consent: boolean) {
             );
             return;
           }
-          filled[label] = input.files?.[0]?.name ?? '';
-          overlay.innerHTML = '';
-          slot.innerHTML = `<button type="button" class="frame-chip"><img src="blob:x" alt=""></button>`;
+          const name = input.files?.[0]?.name ?? '';
+          const pane = overlay.querySelector('.cdk-overlay-pane')!;
+          pane.insertAdjacentHTML(
+            'beforeend',
+            `<button type="button" class="asset-item asset-item-active">${name}</button><button type="button" class="detail-add-to-prompt-btn">Add to prompt</button>`,
+          );
+          pane.querySelector('.detail-add-to-prompt-btn')!.addEventListener('click', () => {
+            filled[label] = name;
+            overlay.innerHTML = '';
+            slot.innerHTML = `<button type="button" class="frame-chip"><img src="blob:x" alt=""></button>`;
+          });
         });
         document.body.append(input);
       });
