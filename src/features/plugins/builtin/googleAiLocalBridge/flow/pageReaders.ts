@@ -123,10 +123,11 @@ export function findFlowSettingsTrigger(): HTMLButtonElement | null {
     if (match) return match;
   }
 
+  // The page header has its own "Settings" (view settings): never the composer's.
   const fallback = queryAll<HTMLButtonElement>(
     document,
     'button[aria-label*="settings" i], button[aria-label*="设置"]',
-  ).find(isFlowBtn);
+  ).find((btn) => isFlowBtn(btn) && !btn.closest('header'));
   if (fallback) return fallback;
 
   return (
@@ -153,6 +154,16 @@ export function findFlowAgentToggle(): HTMLButtonElement | null {
     if (iconName === 'spark_off' || iconName === 'spark_on') return btn;
   }
   return null;
+}
+
+/** The agent side panel's close button, while that panel holds the only composer. */
+export function findFlowAgentPanelClose(): HTMLButtonElement | null {
+  return (
+    queryAll<HTMLButtonElement>(
+      document,
+      'flow-agent-panel button[aria-label="Close"], flow-agent-panel button[aria-label="关闭"]',
+    ).find(isRendered) ?? null
+  );
 }
 
 export function isFlowAgentActive(btn: HTMLElement | null): boolean {

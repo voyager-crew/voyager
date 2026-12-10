@@ -22,7 +22,13 @@ import {
 import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
 import { cleanTextWithoutIcons, visibleOptionText } from '../../shared/siteHelpers';
-import { findFlowAgentToggle, findFlowSettingsTrigger, isFlowAgentActive } from '../pageReaders';
+import {
+  findFlowAgentPanelClose,
+  findFlowAgentToggle,
+  findFlowSettingsTrigger,
+  isFlowAgentActive,
+} from '../pageReaders';
+import { findDurationSlider, setDurationSlider, sliderSeconds } from './durationSlider';
 
 const MENU_TIMEOUT_MS = 5_000;
 
@@ -62,6 +68,15 @@ function surfaceOptions(surface: HTMLElement): HTMLElement[] {
     surface,
     '[role="menuitemradio"], [role="menuitem"], [role="option"], [role="radio"], [role="tab"], button',
   ).filter((el) => isVisuallyVisible(el) && !isVoyagerUiElement(el));
+}
+
+/** Items of a menu opened from the settings popover (the model family list). */
+function nestedMenuLabels(surface: HTMLElement): string[] {
+  const scope = document.querySelector('.cdk-overlay-container') ?? document;
+  return queryAll<HTMLElement>(scope, '[role="menuitem"], [role="menuitemradio"], [role="option"]')
+    .filter((el) => !surface.contains(el) && isVisuallyVisible(el))
+    .map(visibleOptionText)
+    .filter(Boolean);
 }
 
 function isDropdownTrigger(el: HTMLElement): boolean {
@@ -241,6 +256,16 @@ export async function runFlowModelSelect(
   let changed = false;
   const opts = params.options;
 
+  // A new project can open with the agent's side panel holding the only composer.
+  const panelClose = opts?.agentMode === false ? findFlowAgentPanelClose() : null;
+  if (panelClose) {
+    ctx.click(panelClose);
+    changed = true;
+    await ctx.waitFor(() => (findFlowAgentToggle() ? true : null), {
+      timeoutMs: budgetRemaining(ctx, MENU_TIMEOUT_MS),
+    });
+  }
+
   if (opts?.agentMode !== undefined) {
     const agentBtn = findFlowAgentToggle();
     if (!agentBtn) {
@@ -323,14 +348,12 @@ export async function runFlowModelSelect(
           modelMatchesQuery(label, el, normalizedQuery),
         );
         if (!nestedOpt) {
+          const available = nestedMenuLabels(surface);
           await closeSettings(ctx, trigger);
           return ctx.fail(
             'model-not-found',
             `Model "${rawModel}" was not found in Google Flow settings.`,
-            {
-              model: rawModel,
-              available: surfaceOptions(surface).map(visibleOptionText),
-            },
+            { model: rawModel, available },
           );
         }
         modelOpt = nestedOpt;
@@ -415,9 +438,31 @@ export async function runFlowModelSelect(
       const lower = label.toLowerCase();
       return lower === dur || (Boolean(num) && (lower === `${num}s` || lower === `${num}秒`));
     });
+    const slider = opt ? null : findDurationSlider(surface);
+    if (opt) {
+      if (clickOptionIfUnselected(ctx, opt)) changed = true;
+    } else if (slider && num && (await setDurationSlider(ctx, surface, slider, Number(num)))) {
+      changed = true;
+    } else {
+      const range = slider ? sliderSeconds(surface, slider) : null;
+      await closeSettings(ctx, trigger);
+      return ctx.fail(
+        'bad-request',
+        `Duration "${opts.duration}" was not found in Flow settings.`,
+        range ? { available: [`${range.min}s-${range.max}s`] } : undefined,
+      );
+    }
+  }
+
+  if (opts?.resolution) {
+    const res = opts.resolution.trim().toLowerCase();
+    const opt = matchOption(surface, (label) => label.toLowerCase().startsWith(res));
     if (!opt) {
       await closeSettings(ctx, trigger);
-      return ctx.fail('bad-request', `Duration "${opts.duration}" was not found in Flow settings.`);
+      return ctx.fail(
+        'bad-request',
+        `Resolution "${opts.resolution}" was not found in Flow settings.`,
+      );
     }
     if (clickOptionIfUnselected(ctx, opt)) changed = true;
   }

@@ -16,6 +16,7 @@ import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
 import { cleanTextWithoutIcons } from '../../shared/siteHelpers';
 import {
+  findFlowChangelogDialog,
   findFlowComposerField,
   findFlowNewProjectButton,
   isFlowProjectUuid,
@@ -106,14 +107,20 @@ export async function runFlowProjectCreate(
   ctx.allowRoute('/project/');
   ctx.click(newBtn);
 
-  const projectId = await ctx.waitFor(
-    () => {
-      const id = readFlowProjectId();
-      if (id) ctx.allowRoute(location.pathname);
-      return id && isFlowProjectUuid(id) && findFlowComposerField() ? id : null;
-    },
+  // A new project can open under a "What's new" dialog that hides the composer.
+  const inProject = () => {
+    const id = readFlowProjectId();
+    if (id) ctx.allowRoute(location.pathname);
+    return id && isFlowProjectUuid(id) ? id : null;
+  };
+  const arrived = await ctx.waitFor(
+    () => (inProject() && (findFlowComposerField() || findFlowChangelogDialog()) ? true : null),
     { timeoutMs: budgetRemaining(ctx, OPEN_TIMEOUT_MS) },
   );
+  if (arrived) await dismissFlowChangelogIfPresent(ctx);
+  const projectId = await ctx.waitFor(() => (findFlowComposerField() ? inProject() : null), {
+    timeoutMs: budgetRemaining(ctx, OPEN_TIMEOUT_MS),
+  });
   if (!projectId) {
     return ctx.fail('unverified', 'Google Flow did not create a new project workspace.', {
       route: location.pathname,
