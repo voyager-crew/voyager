@@ -7,10 +7,14 @@ type NativeMenuItemTemplateOptions = {
   excludedClassNames?: string[];
 };
 
-const TEMPLATE_ITEM_SELECTOR = 'button.mat-mdc-menu-item, gem-menu-item';
+const TEMPLATE_ITEM_SELECTOR = 'button.mat-mdc-menu-item, gem-menu-item, [role="menuitem"]';
 
 function isGemMenuItem(el: Element): boolean {
   return el.tagName.toLowerCase() === 'gem-menu-item';
+}
+
+function isRoleMenuItem(el: Element): boolean {
+  return el.getAttribute('role') === 'menuitem';
 }
 
 function findTemplateMenuItem(
@@ -20,7 +24,9 @@ function findTemplateMenuItem(
   const directChildren = Array.from(menuContent.children).filter(
     (node): node is HTMLElement =>
       node instanceof HTMLElement &&
-      (isGemMenuItem(node) || node.classList.contains('mat-mdc-menu-item')),
+      (isGemMenuItem(node) ||
+        node.classList.contains('mat-mdc-menu-item') ||
+        isRoleMenuItem(node)),
   );
   const nested = Array.from(menuContent.querySelectorAll<HTMLElement>(TEMPLATE_ITEM_SELECTOR));
   const candidates: HTMLElement[] = [...directChildren];
@@ -61,13 +67,78 @@ function updateMenuItemLabel(button: HTMLElement, label: string): void {
     return;
   }
 
+  // Generic Base UI / React menuitem structure: find the visible label text node
+  // anywhere inside the item while skipping icons and decorative elements.
+  const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+  const labelTextNodes: Text[] = [];
+  let current: Node | null = walker.nextNode();
+  while (current) {
+    if (current.nodeType === Node.TEXT_NODE && (current.textContent?.trim() ?? '') !== '') {
+      const parentEl = current.parentElement;
+      const inIgnored =
+        parentEl?.closest('svg, mat-icon, style, script, [aria-hidden="true"]') !== null;
+      if (!inIgnored) labelTextNodes.push(current as Text);
+    }
+    current = walker.nextNode();
+  }
+  if (labelTextNodes.length > 0) {
+    labelTextNodes[labelTextNodes.length - 1].textContent = label;
+    return;
+  }
+
+  const svg = button.querySelector('svg');
+  if (svg?.parentElement) {
+    svg.parentElement.appendChild(document.createTextNode(label));
+    return;
+  }
+
   // Last resort: replace direct text content
   button.textContent = label;
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function updateSvgMenuIcon(svg: SVGElement, iconName: string): void {
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.8');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.replaceChildren();
+
+  const paths =
+    iconName === 'download'
+      ? ['M12 3v12', 'm7 10 5 5 5-5', 'M5 21h14']
+      : ['M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z'];
+  for (const d of paths) {
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    svg.appendChild(path);
+  }
+}
+
 function updateMenuItemIcon(button: HTMLElement, iconName: string): void {
   const icon = button.querySelector('mat-icon') as HTMLElement | null;
-  if (!icon) return;
+  if (!icon) {
+    const svg = button.querySelector('svg');
+    if (svg) {
+      updateSvgMenuIcon(svg, iconName);
+      return;
+    }
+    const ligatureSpan = Array.from(
+      button.querySelectorAll<HTMLElement>('span[aria-hidden="true"]'),
+    ).find(
+      (span) =>
+        span.children.length === 0 && /^[a-z0-9_]+$/i.test(span.textContent?.trim() ?? ''),
+    );
+    if (ligatureSpan) {
+      ligatureSpan.style.fontFamily = '"Google Symbols", "Material Symbols Outlined"';
+      ligatureSpan.textContent = iconName;
+    }
+    return;
+  }
 
   // The lumi-symbols font in lr26+ Gemini only ships a subset of glyphs (no
   // `download` etc). Material Symbols icons like `download` live in
@@ -101,6 +172,9 @@ function updateMenuItemIcon(button: HTMLElement, iconName: string): void {
 function clearTemplateSpecificAttributes(button: HTMLElement): void {
   const attributesToRemove = [
     'data-test-id',
+    'data-ve-uid',
+    'data-highlighted',
+    'data-selected',
     'id',
     'jslog',
     'jscontroller',
@@ -146,6 +220,10 @@ export function createMenuItemFromNativeTemplate({
   button.setAttribute('aria-disabled', 'false');
   if (button instanceof HTMLButtonElement) {
     button.disabled = false;
+  } else if (isRoleMenuItem(button) && !isGemMenuItem(button)) {
+    button.style.cursor = 'pointer';
+    button.addEventListener('mouseenter', () => button.setAttribute('data-highlighted', ''));
+    button.addEventListener('mouseleave', () => button.removeAttribute('data-highlighted'));
   }
 
   const description = tooltip || label;

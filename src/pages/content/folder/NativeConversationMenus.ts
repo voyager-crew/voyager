@@ -68,9 +68,11 @@ function mayHostMenuPanel(node: HTMLElement): boolean {
   const className = typeof node.className === 'string' ? node.className : '';
   return (
     node.tagName === 'GEM-MENU' ||
+    node.getAttribute('role') === 'menu' ||
     className.includes('mat-mdc-menu-panel') ||
     className.includes('cdk-overlay') ||
     node.parentElement?.closest('.cdk-overlay-container') != null ||
+    (!className.includes('gv-') && node.querySelector('[role="menu"]:not([class*="gv-"])') !== null) ||
     (hasOnlineMenuTargets() &&
       (node.closest(menuPackaged['menu.nativePanels']) !== null ||
         node.querySelector(menuPackaged['menu.nativePanels']) !== null))
@@ -121,6 +123,7 @@ export class NativeConversationMenus {
   private readonly injectionTasks = createMenuTaskQueue();
   private activeDeletes = new Set<AbortController>();
   private readonly deleteTracker: NativeDeleteTracker;
+  private lastConversationTrigger: { element: HTMLElement; timestamp: number } | null = null;
 
   constructor(private readonly callbacks: NativeConversationMenuCallbacks) {
     this.deleteTracker = new NativeDeleteTracker({
@@ -144,6 +147,7 @@ export class NativeConversationMenus {
     retireOnlineMenuActions('.gv-move-to-folder-btn');
     this.teardownMoveMenuTriggerListener();
     this.deleteTracker.stop();
+    this.lastConversationTrigger = null;
     this.menuTimers.forEach((timerId) => window.clearTimeout(timerId));
     this.menuTimers.clear();
   }
@@ -199,6 +203,18 @@ export class NativeConversationMenus {
     this.injectionTasks.schedule(() => this.tryInjectMoveToFolderOnPanel(panel), 30);
   }
 
+  private getRecentConversationTrigger(explicit?: HTMLElement | null): HTMLElement | null {
+    if (explicit?.isConnected) return explicit;
+    if (
+      this.lastConversationTrigger &&
+      this.lastConversationTrigger.element.isConnected &&
+      Date.now() - this.lastConversationTrigger.timestamp < 3000
+    ) {
+      return this.lastConversationTrigger.element;
+    }
+    return null;
+  }
+
   // Inject the "Move to folder" item into a native conversation menu panel,
   // retrying while the menu content renders. Conversation info is resolved
   // lazily on click (from the menu trigger or the open page) so a transient
@@ -206,30 +222,36 @@ export class NativeConversationMenus {
   private tryInjectMoveToFolderOnPanel(
     panel: HTMLElement,
     retriesLeft: number = MOVE_MENU_INJECTION_RETRY_LIMIT,
+    explicitTrigger?: HTMLElement | null,
   ): void {
     if (this.callbacks.getContext().isDestroyed || !panel.isConnected) return;
 
-    if (!getConversationMenuContext(panel)) return;
+    const knownTrigger = this.getRecentConversationTrigger(explicitTrigger);
+    if (!getConversationMenuContext(panel, knownTrigger)) return;
 
     const label = getTranslationSyncUnsafe('conversation_move_to_folder');
-    const injected = injectConversationMenuMoveToFolderButton(panel, {
-      label,
-      tooltip: label,
-      onClick: () => {
-        // Gemini can link the expanded trigger after the panel is injected.
-        const context = getConversationMenuContext(panel);
-        const info = context ? this.resolveConversationInfoForMenu(context) : null;
-        if (info) {
-          this.callbacks.onMoveToFolder(info, context?.trigger ?? null);
-        } else {
-          debug('warn', 'Move to folder: could not resolve conversation info on click');
-        }
+    const injected = injectConversationMenuMoveToFolderButton(
+      panel,
+      {
+        label,
+        tooltip: label,
+        onClick: () => {
+          // Gemini can link the expanded trigger after the panel is injected.
+          const context = getConversationMenuContext(panel, knownTrigger);
+          const info = context ? this.resolveConversationInfoForMenu(context) : null;
+          if (info) {
+            this.callbacks.onMoveToFolder(info, context?.trigger ?? null);
+          } else {
+            debug('warn', 'Move to folder: could not resolve conversation info on click');
+          }
+        },
       },
-    });
+      knownTrigger,
+    );
 
     if (!injected && retriesLeft > 0) {
       this.injectionTasks.schedule(
-        () => this.tryInjectMoveToFolderOnPanel(panel, retriesLeft - 1),
+        () => this.tryInjectMoveToFolderOnPanel(panel, retriesLeft - 1, knownTrigger),
         MOVE_MENU_INJECTION_RETRY_DELAY_MS,
       );
     }
@@ -286,6 +308,7 @@ export class NativeConversationMenus {
       if (!trigger) return;
 
       this.deleteTracker.clearCandidate();
+      this.lastConversationTrigger = { element: trigger, timestamp: Date.now() };
       this.injectIntoTriggerPanels(trigger);
     };
 
@@ -297,6 +320,7 @@ export class NativeConversationMenus {
       if (this.callbacks.getContext().isDestroyed) return;
       if (event instanceof KeyboardEvent && event.key === 'Escape') {
         this.deleteTracker.clearCandidate();
+        this.lastConversationTrigger = null;
       }
       this.lastInputModality = 'keyboard';
     };
@@ -325,11 +349,13 @@ export class NativeConversationMenus {
           panelIds.forEach((id) => {
             const panel = document.getElementById(id);
             if (panel instanceof HTMLElement && isMenuPanel(panel)) {
-              this.tryInjectMoveToFolderOnPanel(panel);
+              this.tryInjectMoveToFolderOnPanel(panel, MOVE_MENU_INJECTION_RETRY_LIMIT, trigger);
             }
           });
         } else {
-          getMenuPanels().forEach((panel) => this.tryInjectMoveToFolderOnPanel(panel));
+          getMenuPanels().forEach((panel) =>
+            this.tryInjectMoveToFolderOnPanel(panel, MOVE_MENU_INJECTION_RETRY_LIMIT, trigger),
+          );
         }
       }, attempt * MOVE_MENU_INJECTION_RETRY_DELAY_MS);
     }

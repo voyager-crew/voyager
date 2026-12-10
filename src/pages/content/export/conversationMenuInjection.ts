@@ -118,7 +118,10 @@ function closeMenuOverlay(menuPanel: HTMLElement): void {
   }
 
   try {
-    menuPanel.remove();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    if (menuPanel.isConnected) {
+      menuPanel.remove();
+    }
   } catch {}
 }
 
@@ -161,7 +164,10 @@ function createMenuItemButton({
   return button;
 }
 
-export function isConversationMenuPanel(menuPanel: HTMLElement): boolean {
+export function isConversationMenuPanel(
+  menuPanel: HTMLElement,
+  knownTrigger?: HTMLElement | null,
+): boolean {
   if (!isMenuPanel(menuPanel)) return false;
   if (menuPanel.classList.contains('gds-mode-switch-menu')) return false;
   if (menuPanel.querySelector('.bard-mode-list-button')) return false;
@@ -182,16 +188,30 @@ export function isConversationMenuPanel(menuPanel: HTMLElement): boolean {
   if (hasDeepResearchReportMarkers(menuContent)) return false;
 
   const hasShareButton = Boolean(menuContent.querySelector('[data-test-id="share-button"]'));
-  if (!hasShareButton) return false;
-
-  const trigger = resolveExpandedMenuTrigger(menuPanel);
+  const trigger = resolveExpandedMenuTrigger(menuPanel) ?? knownTrigger ?? null;
   const triggerTestId = trigger?.getAttribute('data-test-id') || '';
-  return CONVERSATION_MENU_TRIGGER_TEST_IDS.has(triggerTestId);
+  if (hasShareButton) {
+    return CONVERSATION_MENU_TRIGGER_TEST_IDS.has(triggerTestId);
+  }
+
+  // Base UI conversation menus render <div role="menu"> with <div role="menuitem">
+  // items that omit data-test-id; accept when linked to a conversation ⋮ trigger.
+  if (
+    CONVERSATION_MENU_TRIGGER_TEST_IDS.has(triggerTestId) &&
+    menuContent.querySelector(MENU_ITEM_SELECTOR) !== null
+  ) {
+    return true;
+  }
+
+  return false;
 }
 
-export function getConversationMenuContext(menuPanel: HTMLElement): ConversationMenuContext | null {
-  if (!isConversationMenuPanel(menuPanel)) return null;
-  const trigger = resolveExpandedMenuTrigger(menuPanel);
+export function getConversationMenuContext(
+  menuPanel: HTMLElement,
+  knownTrigger?: HTMLElement | null,
+): ConversationMenuContext | null {
+  if (!isConversationMenuPanel(menuPanel, knownTrigger)) return null;
+  const trigger = resolveExpandedMenuTrigger(menuPanel) ?? knownTrigger ?? null;
   return {
     menuType: trigger && isSidebarConversationTrigger(trigger) ? 'sidebar' : 'top',
     trigger,
@@ -340,8 +360,9 @@ export function injectReportMenuExportButton(
 export function injectConversationMenuMoveToFolderButton(
   menuPanel: HTMLElement,
   options: ConversationMenuExportOptions,
+  knownTrigger?: HTMLElement | null,
 ): HTMLElement | null {
-  if (!isConversationMenuPanel(menuPanel)) return null;
+  if (!isConversationMenuPanel(menuPanel, knownTrigger)) return null;
   const menuContent = findMenuContent(menuPanel);
   if (!menuContent) return null;
 

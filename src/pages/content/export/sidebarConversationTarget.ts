@@ -84,7 +84,9 @@ function readTitleFromConversationScope(scope: HTMLElement): string | null {
 
 function getCandidateFromScope(scope: HTMLElement): ConversationCandidate | null {
   const link = (
-    scope.matches('a[href]') ? scope : scope.querySelector('a[href]')
+    scope.matches('a[href]')
+      ? scope
+      : (scope.querySelector('a[href]') ?? scope.querySelector('[data-conversation-id]'))
   ) as HTMLAnchorElement | null;
 
   const href = link?.href || '';
@@ -92,7 +94,10 @@ function getCandidateFromScope(scope: HTMLElement): ConversationCandidate | null
   const idFromJslog =
     extractConversationIdFromJslog(scope.getAttribute('jslog')) ||
     extractConversationIdFromJslog(link?.getAttribute('jslog'));
-  const conversationId = idFromHref || idFromJslog;
+  const idFromData =
+    normalizeConversationId(scope.getAttribute('data-conversation-id')) ||
+    normalizeConversationId(link?.getAttribute('data-conversation-id'));
+  const conversationId = idFromHref || idFromJslog || idFromData;
   if (!conversationId) return null;
 
   const title = readTitleFromConversationScope(scope);

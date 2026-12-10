@@ -258,7 +258,13 @@
       "div[role=\"listitem\"]:not([data-user=\"true\"])"
     ]
   ],
-  ["profiles/sidebar.overflow", ["[data-test-id=\"overflow-container\"]"]],
+  [
+    "profiles/sidebar.overflow",
+    [
+      "[data-test-id=\"overflow-container\"]",
+      "nav:has([data-test-id=\"conversation\"]):not(:has([data-test-id=\"overflow-container\"])):not(:has(nav [data-test-id=\"conversation\"])):not([role=\"main\"] nav):not(chat-window nav):not(dialog nav):not([role=\"dialog\"] nav)"
+    ]
+  ],
   [
     "profiles/sidebar.notebooks",
     [
@@ -273,13 +279,27 @@
   ["profiles/sidebar.row", ["[data-test-id=\"conversation\"]"]],
   ["profiles/sidebar.rowContainer", [".chat-history", "[class*=\"conversation\"]"]],
   ["profiles/sidebar.openHost", ["chat-app.side-nav-open", "#app-root.side-nav-open"]],
-  ["profiles/sidebar.host", ["bard-sidenav", "side-nav"]],
+  [
+    "profiles/sidebar.host",
+    [
+      "bard-sidenav",
+      "side-nav",
+      "nav:has([data-test-id=\"conversation\"]):not(:has([data-test-id=\"overflow-container\"])):not(:has(nav [data-test-id=\"conversation\"])):not([role=\"main\"] nav):not(chat-window nav):not(dialog nav):not([role=\"dialog\"] nav)"
+    ]
+  ],
   ["profiles/sidebar.visibilityHost", ["chat-app", "#app-root"]],
   [
     "profiles/sidebar.links",
-    ["[data-test-id=\"conversation\"] a[href]", "a[data-test-id=\"conversation\"][href]"]
+    [
+      "[data-test-id=\"conversation\"] a[href]",
+      "a[data-test-id=\"conversation\"][href]",
+      "[data-test-id=\"conversation\"] a[data-conversation-id]"
+    ]
   ],
-  ["profiles/sidebar.conversationLinks", ["a[href*=\"/app/\"]", "a[href*=\"/gem/\"]"]],
+  [
+    "profiles/sidebar.conversationLinks",
+    ["a[href*=\"/app/\"]", "a[href*=\"/gem/\"]", "a[data-conversation-id]"]
+  ],
   [
     "profiles/sidebar.title",
     [

@@ -133,7 +133,10 @@ export function findNativeConversationLinkById(conversationId: string): HTMLAnch
   );
 
   for (const link of links) {
-    if (extractConversationIdFromHref(link.href) === normalizedId) {
+    if (
+      extractConversationIdFromHref(link.href) === normalizedId ||
+      normalizeConversationId(link.getAttribute('data-conversation-id')) === normalizedId
+    ) {
       return link;
     }
   }
@@ -179,6 +182,14 @@ export function isConversationInDOM(
         const row = link.closest('[data-test-id="conversation"]');
         if (row instanceof HTMLElement) matchingRows.add(row);
       });
+    const normalizedId = normalizeConversationId(conversationId);
+    if (normalizedId) {
+      packagedConversationRows(sidebar).forEach((row) => {
+        if (normalizeConversationId(extractConversationIdFromElement(row)) === normalizedId) {
+          matchingRows.add(row);
+        }
+      });
+    }
 
     const existingRow = Array.from(matchingRows).find(
       (row) => !ignoreHiddenRows || isRenderedNativeConversationRow(row),
