@@ -22,7 +22,11 @@ export function findFrameSlots(): HTMLElement[] {
   );
 }
 
+/** Holds an image and is done loading it (a loading chip reads aria-busy="true"). */
 export function isSlotFilled(slot: HTMLElement): boolean {
+  if (slot.querySelector('[aria-busy="true"], [role="progressbar"], mat-progress-spinner')) {
+    return false;
+  }
   return slot.querySelector('.empty-chip') === null || slot.querySelector('img') !== null;
 }
 

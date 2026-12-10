@@ -101,7 +101,9 @@ function mountFrames(consent: boolean) {
             filled[label] =
               pane.querySelector('.asset-item-active .asset-title')?.textContent ?? '';
             overlay.innerHTML = '';
-            slot.innerHTML = `<button type="button" class="frame-chip"><img src="blob:x" alt=""></button>`;
+            // The chip loads its image first; send must not see it busy.
+            slot.innerHTML = `<button type="button" class="frame-chip" aria-busy="true"><img src="blob:x" alt=""></button>`;
+            setTimeout(() => slot.querySelector('button')!.setAttribute('aria-busy', 'false'), 500);
           });
         });
         document.body.append(input);
@@ -147,7 +149,7 @@ describe('Google Flow composer.attach in frames mode', () => {
       expectAttachments: ['start.png', 'end.png'],
     });
     await untilSettled(() => Boolean(bridge.outcome()));
-    expect(errorCode(bridge.outcome())).not.toBe('attachment-rejected');
+    expect(['attachment-rejected', 'composer-busy']).not.toContain(errorCode(bridge.outcome()));
 
     bridge.start('composer.send', {
       text: 'Push in',
