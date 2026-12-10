@@ -24,9 +24,7 @@ function findTemplateMenuItem(
   const directChildren = Array.from(menuContent.children).filter(
     (node): node is HTMLElement =>
       node instanceof HTMLElement &&
-      (isGemMenuItem(node) ||
-        node.classList.contains('mat-mdc-menu-item') ||
-        isRoleMenuItem(node)),
+      (isGemMenuItem(node) || node.classList.contains('mat-mdc-menu-item') || isRoleMenuItem(node)),
   );
   const nested = Array.from(menuContent.querySelectorAll<HTMLElement>(TEMPLATE_ITEM_SELECTOR));
   const candidates: HTMLElement[] = [...directChildren];
@@ -130,8 +128,7 @@ function updateMenuItemIcon(button: HTMLElement, iconName: string): void {
     const ligatureSpan = Array.from(
       button.querySelectorAll<HTMLElement>('span[aria-hidden="true"]'),
     ).find(
-      (span) =>
-        span.children.length === 0 && /^[a-z0-9_]+$/i.test(span.textContent?.trim() ?? ''),
+      (span) => span.children.length === 0 && /^[a-z0-9_]+$/i.test(span.textContent?.trim() ?? ''),
     );
     if (ligatureSpan) {
       ligatureSpan.style.fontFamily = '"Google Symbols", "Material Symbols Outlined"';

@@ -141,6 +141,14 @@ export function findNativeConversationLinkById(conversationId: string): HTMLAnch
     }
   }
 
+  for (const link of document.querySelectorAll<HTMLAnchorElement>(
+    '[data-test-id="conversation"] a[data-conversation-id]',
+  )) {
+    if (normalizeConversationId(link.getAttribute('data-conversation-id')) === normalizedId) {
+      return link;
+    }
+  }
+
   return null;
 }
 

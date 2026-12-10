@@ -72,7 +72,8 @@ function mayHostMenuPanel(node: HTMLElement): boolean {
     className.includes('mat-mdc-menu-panel') ||
     className.includes('cdk-overlay') ||
     node.parentElement?.closest('.cdk-overlay-container') != null ||
-    (!className.includes('gv-') && node.querySelector('[role="menu"]:not([class*="gv-"])') !== null) ||
+    (!className.includes('gv-') &&
+      node.querySelector('[role="menu"]:not([class*="gv-"])') !== null) ||
     (hasOnlineMenuTargets() &&
       (node.closest(menuPackaged['menu.nativePanels']) !== null ||
         node.querySelector(menuPackaged['menu.nativePanels']) !== null))

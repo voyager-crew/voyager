@@ -110,7 +110,7 @@
     "sidebar.json/sidebar.overflow",
     [
       "[data-test-id=\"overflow-container\"]",
-      "nav:has([data-test-id=\"conversation\"]):not(:has([data-test-id=\"overflow-container\"])):not(:has(nav [data-test-id=\"conversation\"])):not([role=\"main\"] nav):not(chat-window nav):not(dialog nav):not([role=\"dialog\"] nav)"
+      "nav:has([data-test-id=\"conversation\"]):not(:has([data-test-id=\"overflow-container\"])):not(:has(nav [data-test-id=\"conversation\"])):not([role=\"main\"] nav):not(chat-window nav):not(dialog nav):not([role=\"dialog\"] nav):not(top-bar-actions nav):not(bard-sidenav-content nav)"
     ]
   ],
   [
@@ -135,17 +135,13 @@
     [
       "bard-sidenav",
       "side-nav",
-      "nav:has([data-test-id=\"conversation\"]):not(:has([data-test-id=\"overflow-container\"])):not(:has(nav [data-test-id=\"conversation\"])):not([role=\"main\"] nav):not(chat-window nav):not(dialog nav):not([role=\"dialog\"] nav)"
+      "nav:has([data-test-id=\"conversation\"]):not(:has([data-test-id=\"overflow-container\"])):not(:has(nav [data-test-id=\"conversation\"])):not([role=\"main\"] nav):not(chat-window nav):not(dialog nav):not([role=\"dialog\"] nav):not(top-bar-actions nav):not(bard-sidenav-content nav)"
     ]
   ],
   ["sidebar.json/sidebar.visibilityHost", ["chat-app", "#app-root"]],
   [
     "sidebar.json/sidebar.links",
-    [
-      "[data-test-id=\"conversation\"] a[href]",
-      "a[data-test-id=\"conversation\"][href]",
-      "[data-test-id=\"conversation\"] a[data-conversation-id]"
-    ]
+    ["[data-test-id=\"conversation\"] a[href]", "a[data-test-id=\"conversation\"][href]"]
   ],
   [
     "sidebar.json/sidebar.conversationLinks",

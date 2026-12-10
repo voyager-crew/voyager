@@ -162,7 +162,12 @@
     "menu-packaged.json/menu.responseTrigger",
     "[data-test-id=\"more-menu-button\"], [data-testid=\"response-more-button\"]"
   ],
-  ["menu.json/menu.panels", [".mat-mdc-menu-panel[role=\"menu\"], gem-menu, div[role=\"menu\"]:not([class*=\"gv-\"])"]],
+  [
+    "menu.json/menu.panels",
+    [
+      ".mat-mdc-menu-panel[role=\"menu\"], gem-menu, div[role=\"menu\"]:not([class*=\"gv-\"]):has(> [role=\"menuitem\"])"
+    ]
+  ],
   ["menu.json/menu.content", [".mat-mdc-menu-content"]],
   [
     "model-picker.json/modelPicker.trigger",

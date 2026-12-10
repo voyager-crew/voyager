@@ -1,6 +1,7 @@
 // @vitest-environment-options {"url":"https://gemini.google.com/app/test"}
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { getBundledGeminiSelectorView } from '@/core/gemini/selectors';
 import { getSiteSelectorView } from '@/core/selectors';
 import { StorageKeys } from '@/core/types/common';
 import { EXTENSION_VERSION } from '@/core/utils/version';
@@ -136,7 +137,7 @@ it.each(['OFF', 'build off', 'missing cache', 'unchanged cache', 'failed cache']
     if (mode === 'unchanged cache') {
       const stored = cache();
       stored[hostCatalogStorageKey(host)].site.locators = {
-        'sidebar.overflow': ['[data-test-id="overflow-container"]'],
+        'sidebar.overflow': [...getBundledGeminiSelectorView().profiles['sidebar.overflow']],
       };
       local.resolve(stored);
     }
