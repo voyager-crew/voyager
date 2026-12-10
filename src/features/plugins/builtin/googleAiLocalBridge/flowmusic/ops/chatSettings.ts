@@ -38,10 +38,19 @@ function menus(): HTMLElement[] {
   return queryAll<HTMLElement>(document, '[role="menu"]').filter(isRendered);
 }
 
-export function findSettingsMenu(): HTMLElement | null {
+/**
+ * The menu the Chat settings button opened: Radix labels it with the button's
+ * id. Another open menu (the account menu can be open on load) is never it.
+ */
+export function findSettingsMenu(trigger: HTMLElement): HTMLElement | null {
+  const open = menus();
+  const byTrigger = trigger.id
+    ? open.find((menu) => menu.getAttribute('aria-labelledby') === trigger.id)
+    : undefined;
   return (
-    menus().find((menu) => /chat settings/i.test(menu.getAttribute('aria-label') ?? '')) ??
-    menus()[0] ??
+    byTrigger ??
+    open.find((menu) => /chat settings/i.test(menu.getAttribute('aria-label') ?? '')) ??
+    open.find((menu) => findSettingItem(menu, 'instrument') !== null) ??
     null
   );
 }
@@ -96,12 +105,16 @@ async function press(
 }
 
 export async function openSettingsMenu(ctx: OpContext, trigger: HTMLElement): Promise<HTMLElement> {
-  const existing = findSettingsMenu();
+  const existing = findSettingsMenu(trigger);
   if (existing) return existing;
-  if (!(await press(ctx, trigger, () => findSettingsMenu() !== null))) {
+  // Another open menu would swallow the press, or be mistaken for this one.
+  await closeSettingsMenu(ctx);
+  if (!(await press(ctx, trigger, () => findSettingsMenu(trigger) !== null))) {
     ctx.fail('menu-not-found', 'Flow Music Chat settings did not open.');
   }
-  return findSettingsMenu() ?? ctx.fail('menu-not-found', 'Flow Music Chat settings closed.');
+  return (
+    findSettingsMenu(trigger) ?? ctx.fail('menu-not-found', 'Flow Music Chat settings closed.')
+  );
 }
 
 export async function closeSettingsMenu(ctx: OpContext): Promise<void> {

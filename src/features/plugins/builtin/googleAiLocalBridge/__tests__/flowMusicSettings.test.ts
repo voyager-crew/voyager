@@ -60,6 +60,39 @@ describe('Flow Music Chat settings', () => {
     expect(document.querySelector('[role="menu"]')).toBeNull();
   });
 
+  it('closes another open menu first and never reads it as Chat settings', async () => {
+    // Live 2026-12-09: a new tab can load with the account menu open.
+    const account = document.createElement('div');
+    account.setAttribute('role', 'menu');
+    account.innerHTML =
+      '<div role="menuitem">Customize Producer</div><div role="menuitem">30530 credits</div>';
+    document.body.append(account);
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') account.remove();
+    });
+    const outcome = await run('model.select', {
+      target: { mode: 'chat', model: 'Lyria 3 Pro' },
+    });
+    expect(outcome).toMatchObject({ ok: true, data: { changed: true } });
+    expect(state.instrument).toBe('Lyria 3 Pro');
+    expect(account.isConnected).toBe(false);
+  });
+
+  it('presses Chat settings, not the sidebar account button that comes first', async () => {
+    const account = document.createElement('button');
+    account.type = 'button';
+    account.setAttribute('aria-label', 'Settings menu');
+    const pressed = vi.fn();
+    account.addEventListener('click', pressed);
+    account.addEventListener('pointerdown', pressed);
+    document.body.prepend(account);
+    const outcome = await run('model.select', {
+      target: { mode: 'chat', model: 'Lyria 3 Pro' },
+    });
+    expect(outcome).toMatchObject({ ok: true });
+    expect(pressed).not.toHaveBeenCalled();
+  });
+
   it('leaves a setting that already shows the choice, and "current" keeps the instrument', async () => {
     const outcome = await run('model.select', {
       target: { mode: 'chat', model: 'current' },
