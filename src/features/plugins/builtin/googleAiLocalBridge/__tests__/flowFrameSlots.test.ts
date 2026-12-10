@@ -178,6 +178,37 @@ describe('Google Flow composer.attach in frames mode', () => {
     expect(readFlowGeneratedMedia().map((m) => m.label)).toEqual(['Generated video thumbnail']);
   });
 
+  it('takes the new clip from the front of the grid, where Flow lists the newest', async () => {
+    mountFrames(false);
+    const grid = document.createElement('main');
+    grid.innerHTML = `<img alt="end upload" src="https://flow.google.com/asb/end"><img alt="start upload" src="https://flow.google.com/asb/start">`;
+    document.body.prepend(grid);
+    bridge = createSiteHarness(FLOW_BRIDGE_CONFIG, () => undefined);
+    const projectId = '55555555-6666-7777-8888-999999999999';
+    bridge.start('turns.waitReply', {
+      conversationId: projectId,
+      afterUserTurnKey: 'flow-batch-2',
+      stableMs: 200,
+    });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(bridge.outcome()).toBeUndefined();
+    grid.insertAdjacentHTML(
+      'afterbegin',
+      `<img alt="Generated video thumbnail" src="https://flow.google.com/asb/clip">`,
+    );
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { assistantTurnKey: 'flow-gen-2-3' },
+    });
+
+    bridge.start('turns.read', { conversationId: projectId, assistantTurnKey: 'flow-gen-2-3' });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    const read = JSON.stringify(bridge.outcome());
+    expect(read).toContain('Generated video thumbnail');
+    expect(read).not.toContain('upload');
+  });
+
   it('stops for the person at the image-rights notice and never agrees', async () => {
     mountFrames(true);
     let agreed = false;

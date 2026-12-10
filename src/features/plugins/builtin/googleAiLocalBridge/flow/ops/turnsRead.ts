@@ -17,6 +17,7 @@ import { buttonLabelText } from '../../shared/siteHelpers';
 import {
   type FlowMediaEntry,
   findFlowSettingsTrigger,
+  flowBatch,
   hasFlowGeneratingBusy,
   readFlowAccountEvidence,
   readFlowGeneratedMedia,
@@ -36,14 +37,14 @@ function selectBatchEntries(
     const start = Number(match[1]);
     const end = Number(match[2]);
     return {
-      entries: all.slice(start, end > start ? end : undefined),
+      entries: end > start ? flowBatch(all, start, end) : flowBatch(all, start),
       turnKey: params.assistantTurnKey,
     };
   }
   const batchMatch = /^flow-batch-(\d+)$/.exec(params.assistantTurnKey);
   if (batchMatch) {
     const start = Number(batchMatch[1]);
-    return { entries: all.slice(start), turnKey: params.assistantTurnKey };
+    return { entries: flowBatch(all, start), turnKey: params.assistantTurnKey };
   }
   return { entries: all, turnKey: params.assistantTurnKey };
 }

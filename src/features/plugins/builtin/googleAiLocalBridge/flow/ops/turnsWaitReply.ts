@@ -17,6 +17,7 @@ import type { SiteOpContext } from '../../shared/runtime';
 import { PROGRESS_EVERY_MS } from '../../shared/siteHelpers';
 import {
   flowAssetContainer,
+  flowBatch,
   hasFlowGeneratingBusy,
   readFlowGeneratedMedia,
   readFlowProjectId,
@@ -79,7 +80,7 @@ export async function runFlowTurnsWaitReply(
     const busy = hasFlowGeneratingBusy();
     sawBusy ||= busy;
     const media = readFlowGeneratedMedia();
-    const generated = media.slice(baseline);
+    const generated = flowBatch(media, baseline);
     const nextSig = generated.map((m) => `${m.kind}:${m.src}`).join('|');
     if (nextSig !== signature) {
       signature = nextSig;

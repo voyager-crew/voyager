@@ -349,6 +349,15 @@ export function readFlowGeneratedMedia(): FlowMediaEntry[] {
   return entries;
 }
 
+/**
+ * The grid lists newest first, so a batch keyed by counts (`before` assets
+ * existed when it was sent, `after` once it finished) sits at the front.
+ */
+export function flowBatch<T>(all: readonly T[], before: number, after?: number): T[] {
+  const from = after === undefined ? 0 : Math.max(0, all.length - after);
+  return all.slice(from, Math.max(from, all.length - before));
+}
+
 export function hasFlowGeneratingBusy(): boolean {
   const container = flowAssetContainer();
   if (
