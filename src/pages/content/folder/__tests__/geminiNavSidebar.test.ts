@@ -42,6 +42,9 @@ function mountNewNavSidebar(
   ],
   width = 280,
 ) {
+  // Row ancestry from a real pick in #1113: the rows sit in plain divs; a <nav> is assumed further up.
+  const hidden = document.createElement('div');
+  hidden.setAttribute('aria-hidden', 'false');
   const outer = document.createElement('div');
   outer.className = 'x9f619 xng3xce xc342km x1a2a7pz x1t3mt7q x43nm81 x10o0m1q x16fucec';
   const mid = document.createElement('div');
@@ -74,16 +77,17 @@ function mountNewNavSidebar(
     wrapper.appendChild(titleSpan);
     link.appendChild(wrapper);
     row.appendChild(link);
-    nav.appendChild(row);
+    inner.appendChild(row);
     rows.push(row);
   }
 
-  inner.appendChild(nav);
   mid.appendChild(inner);
   outer.appendChild(mid);
-  document.body.appendChild(outer);
+  hidden.appendChild(outer);
+  nav.appendChild(hidden);
+  document.body.appendChild(nav);
 
-  return { outer, nav, rows };
+  return { outer, nav, list: inner, rows };
 }
 
 function createConversationMenuPanel(): HTMLElement {
@@ -128,13 +132,13 @@ describe('Gemini new <nav> sidebar support', () => {
   });
 
   it('mounts FolderSidebarRuntime into <nav> without degrading to floating fallback', async () => {
-    const { nav, rows } = mountNewNavSidebar();
+    const { list, rows } = mountNewNavSidebar();
     const harness = createSidebarRuntimeHarness();
 
     try {
       await harness.runtime.start('sidebar');
       expect(harness.runtime.panel).not.toBeNull();
-      expect(harness.runtime.panel?.parentElement).toBe(nav);
+      expect(harness.runtime.panel?.parentElement).toBe(list);
       expect(harness.runtime.panel?.nextElementSibling).toBe(rows[0]);
       expect(harness.runtime.panel?.style.display).toBe('');
 
@@ -376,7 +380,16 @@ describe('Gemini new <nav> sidebar support', () => {
       expect(iconSpan?.style.fontFamily).toContain('Google Symbols');
       expect(injected?.textContent).toBe('folder_openconversation_move_to_folder');
 
+      const escapes: EventTarget[] = [];
+      const recordEscape = (event: KeyboardEvent) => {
+        if (event.key === 'Escape' && event.target) escapes.push(event.target);
+      };
+      document.addEventListener('keydown', recordEscape);
       injected!.click();
+      document.removeEventListener('keydown', recordEscape);
+      // Closed from inside the menu, as a keyboard user would; React keeps its node.
+      expect(escapes).toEqual([panel]);
+      expect(panel.isConnected).toBe(true);
       expect(onMoveToFolder).toHaveBeenCalledWith(
         {
           id: 'feedface12345678',
@@ -388,5 +401,52 @@ describe('Gemini new <nav> sidebar support', () => {
     } finally {
       menus.stop();
     }
+  });
+
+  it('keeps Angular menus on the share-item rule even right after a ⋮ click', () => {
+    const { nav, rows } = mountNewNavSidebar([{ id: 'abcabcabcabcabca', title: 'Angular' }]);
+    const trigger = document.createElement('button');
+    trigger.setAttribute('data-test-id', 'actions-menu-button');
+    rows[0].appendChild(trigger);
+
+    const panel = document.createElement('div');
+    panel.className = 'mat-mdc-menu-panel';
+    panel.setAttribute('role', 'menu');
+    panel.innerHTML =
+      '<div class="mat-mdc-menu-content">' +
+      '<button class="mat-mdc-menu-item" role="menuitem"><mat-icon fonticon="edit"></mat-icon><span>Rename</span></button>' +
+      '</div>';
+    document.body.appendChild(panel);
+
+    expect(getConversationMenuContext(panel, trigger)).toBeNull();
+
+    const menus = new NativeConversationMenus({
+      getContext: () => ({
+        sidebar: nav,
+        storageKey: 'gvFolderData:test',
+        accountIsolationEnabled: true,
+        isDestroyed: false,
+      }),
+      onMoveToFolder: vi.fn(),
+      onConfirmedDelete: vi.fn(),
+    });
+    try {
+      menus.startTracking();
+      menus.observePanels();
+      trigger.click();
+      vi.advanceTimersByTime(1000);
+      expect(panel.querySelector('.gv-move-to-folder-btn')).toBeNull();
+    } finally {
+      menus.stop();
+    }
+  });
+
+  it('files a row by data-conversation-id only when the value is a hex id', () => {
+    const { rows } = mountNewNavSidebar([
+      { id: 'c_0123abcd', title: 'Prefixed' },
+      { id: 'not-a-conversation', title: 'Other' },
+    ]);
+    expect(extractConversationId(rows[0])).toBe('c_0123abcd');
+    expect(extractConversationId(rows[1])).toBe('');
   });
 });

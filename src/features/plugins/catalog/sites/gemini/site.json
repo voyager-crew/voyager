@@ -41,7 +41,7 @@
         },
         {
           "attribute": "data-conversation-id",
-          "pattern": "^((?:c_)?[a-zA-Z0-9_-]+)$",
+          "pattern": "^(c_[a-f0-9]+)$",
           "descendants": true
         }
       ],

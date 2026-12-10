@@ -11,14 +11,15 @@ function matchHexIdInHref(href: string): string | null {
   return null;
 }
 
-/** Normalized id from `data-conversation-id` on the row or its link (new nav sidebar). */
+// Stored ids are `c_<hex>`; any other attribute value is not a conversation we can file.
+const DATA_CONVERSATION_ID = /^(?:c_)?([a-f0-9]+)$/;
+
+/** The hex id from `data-conversation-id` on the row or its link, without the `c_` prefix. */
 function extractHexIdFromDataAttribute(element: Element): string | null {
   const raw =
     element.getAttribute('data-conversation-id') ??
     element.querySelector('[data-conversation-id]')?.getAttribute('data-conversation-id');
-  const trimmed = raw?.trim();
-  if (!trimmed) return null;
-  return trimmed.replace(/^c_/i, '') || null;
+  return raw?.trim().match(DATA_CONVERSATION_ID)?.[1] ?? null;
 }
 
 /** A native row's conversation id, or `''` when the row names none it can be filed under. */

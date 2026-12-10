@@ -124,7 +124,6 @@ export class NativeConversationMenus {
   private readonly injectionTasks = createMenuTaskQueue();
   private activeDeletes = new Set<AbortController>();
   private readonly deleteTracker: NativeDeleteTracker;
-  private lastConversationTrigger: { element: HTMLElement; timestamp: number } | null = null;
 
   constructor(private readonly callbacks: NativeConversationMenuCallbacks) {
     this.deleteTracker = new NativeDeleteTracker({
@@ -148,7 +147,6 @@ export class NativeConversationMenus {
     retireOnlineMenuActions('.gv-move-to-folder-btn');
     this.teardownMoveMenuTriggerListener();
     this.deleteTracker.stop();
-    this.lastConversationTrigger = null;
     this.menuTimers.forEach((timerId) => window.clearTimeout(timerId));
     this.menuTimers.clear();
   }
@@ -204,18 +202,6 @@ export class NativeConversationMenus {
     this.injectionTasks.schedule(() => this.tryInjectMoveToFolderOnPanel(panel), 30);
   }
 
-  private getRecentConversationTrigger(explicit?: HTMLElement | null): HTMLElement | null {
-    if (explicit?.isConnected) return explicit;
-    if (
-      this.lastConversationTrigger &&
-      this.lastConversationTrigger.element.isConnected &&
-      Date.now() - this.lastConversationTrigger.timestamp < 3000
-    ) {
-      return this.lastConversationTrigger.element;
-    }
-    return null;
-  }
-
   // Inject the "Move to folder" item into a native conversation menu panel,
   // retrying while the menu content renders. Conversation info is resolved
   // lazily on click (from the menu trigger or the open page) so a transient
@@ -227,7 +213,8 @@ export class NativeConversationMenus {
   ): void {
     if (this.callbacks.getContext().isDestroyed || !panel.isConnected) return;
 
-    const knownTrigger = this.getRecentConversationTrigger(explicitTrigger);
+    // The ⋮ trigger this click opened; only a Base UI panel may fall back to it.
+    const knownTrigger = explicitTrigger?.isConnected ? explicitTrigger : null;
     if (!getConversationMenuContext(panel, knownTrigger)) return;
 
     const label = getTranslationSyncUnsafe('conversation_move_to_folder');
@@ -309,7 +296,6 @@ export class NativeConversationMenus {
       if (!trigger) return;
 
       this.deleteTracker.clearCandidate();
-      this.lastConversationTrigger = { element: trigger, timestamp: Date.now() };
       this.injectIntoTriggerPanels(trigger);
     };
 
@@ -321,7 +307,6 @@ export class NativeConversationMenus {
       if (this.callbacks.getContext().isDestroyed) return;
       if (event instanceof KeyboardEvent && event.key === 'Escape') {
         this.deleteTracker.clearCandidate();
-        this.lastConversationTrigger = null;
       }
       this.lastInputModality = 'keyboard';
     };

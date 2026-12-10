@@ -15,7 +15,12 @@ import {
   retireOnlineMenuAction,
   retireOnlineMenuActions,
 } from './menuLifetime';
-import { findMenuContent, usesOnlineMenuPanel, isMenuPanel } from './menuTargets';
+import {
+  findMenuContent,
+  usesOnlineMenuPanel,
+  isMenuPanel,
+  isSelfContainedRoleMenu,
+} from './menuTargets';
 
 export { MENU_PANEL_SELECTOR, findMenuContent } from './menuTargets';
 
@@ -117,11 +122,17 @@ function closeMenuOverlay(menuPanel: HTMLElement): void {
     return;
   }
 
+  // React owns a Base UI panel: removing its node breaks the next render. Close it the way a
+  // keyboard user does, with Escape from inside the menu, so it never reaches as a page-wide key.
+  if (isSelfContainedRoleMenu(menuPanel)) {
+    menuPanel.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    return;
+  }
+
   try {
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    if (menuPanel.isConnected) {
-      menuPanel.remove();
-    }
+    menuPanel.remove();
   } catch {}
 }
 
@@ -188,22 +199,33 @@ export function isConversationMenuPanel(
   if (hasDeepResearchReportMarkers(menuContent)) return false;
 
   const hasShareButton = Boolean(menuContent.querySelector('[data-test-id="share-button"]'));
-  const trigger = resolveExpandedMenuTrigger(menuPanel) ?? knownTrigger ?? null;
+  const trigger = resolveConversationMenuTrigger(menuPanel, knownTrigger);
   const triggerTestId = trigger?.getAttribute('data-test-id') || '';
   if (hasShareButton) {
     return CONVERSATION_MENU_TRIGGER_TEST_IDS.has(triggerTestId);
   }
 
-  // Base UI conversation menus render <div role="menu"> with <div role="menuitem">
-  // items that omit data-test-id; accept when linked to a conversation ⋮ trigger.
-  if (
+  // Base UI conversation menus have no share item; only a Base UI panel opened by a
+  // conversation ⋮ trigger qualifies. Angular panels keep the share-button rule above.
+  return (
+    isSelfContainedRoleMenu(menuPanel) &&
     CONVERSATION_MENU_TRIGGER_TEST_IDS.has(triggerTestId) &&
     menuContent.querySelector(MENU_ITEM_SELECTOR) !== null
-  ) {
-    return true;
-  }
+  );
+}
 
-  return false;
+/**
+ * The expanded trigger, or for a Base UI panel only, the ⋮ trigger the person just
+ * clicked when Gemini has not linked it yet. Angular panels never borrow a trigger.
+ */
+function resolveConversationMenuTrigger(
+  menuPanel: HTMLElement,
+  knownTrigger?: HTMLElement | null,
+): HTMLElement | null {
+  const expanded = resolveExpandedMenuTrigger(menuPanel);
+  if (expanded) return expanded;
+  if (!knownTrigger?.isConnected || !isSelfContainedRoleMenu(menuPanel)) return null;
+  return knownTrigger;
 }
 
 export function getConversationMenuContext(
@@ -211,7 +233,7 @@ export function getConversationMenuContext(
   knownTrigger?: HTMLElement | null,
 ): ConversationMenuContext | null {
   if (!isConversationMenuPanel(menuPanel, knownTrigger)) return null;
-  const trigger = resolveExpandedMenuTrigger(menuPanel) ?? knownTrigger ?? null;
+  const trigger = resolveConversationMenuTrigger(menuPanel, knownTrigger);
   return {
     menuType: trigger && isSidebarConversationTrigger(trigger) ? 'sidebar' : 'top',
     trigger,

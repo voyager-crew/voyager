@@ -69,7 +69,11 @@ function nativeItems(panel: HTMLElement): HTMLElement[] {
   );
 }
 
-function isSelfContainedRoleMenu(panel: HTMLElement): boolean {
+/**
+ * Gemini's React interface renders a Base UI `div[role="menu"]` whose `role="menuitem"`
+ * rows are its direct children; Angular `mat-menu` panels never match.
+ */
+export function isSelfContainedRoleMenu(panel: HTMLElement): boolean {
   return (
     !panel.classList.contains('mat-mdc-menu-panel') &&
     panel.getAttribute('role') === 'menu' &&
