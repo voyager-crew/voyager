@@ -57,6 +57,7 @@ function mountFrames(consent: boolean) {
     </flow-base-prompt-box>
     <div class="cdk-overlay-container"></div>`;
   const filled: Record<string, string> = {};
+  const uploaded: string[] = [];
   const overlay = document.querySelector('.cdk-overlay-container')!;
   for (const slot of document.querySelectorAll<HTMLElement>('.frame-trigger')) {
     const label = slot.textContent!.trim();
@@ -77,12 +78,28 @@ function mountFrames(consent: boolean) {
           }
           const name = input.files?.[0]?.name ?? '';
           const pane = overlay.querySelector('.cdk-overlay-pane')!;
+          // Flow lists the upload; it starts selected only when nothing else is listed.
+          const first = uploaded.length === 0;
+          uploaded.unshift(name);
+          const rows = uploaded.map((n) => {
+            const active = first && n === name ? ' asset-item-active' : '';
+            return `<button type="button" role="option" class="asset-item${active}"><span class="asset-title">${n}</span></button>`;
+          });
           pane.insertAdjacentHTML(
             'beforeend',
-            `<button type="button" class="asset-item asset-item-active">${name}</button><button type="button" class="detail-add-to-prompt-btn">Add to prompt</button>`,
+            `${rows.join('')}<button type="button" class="detail-add-to-prompt-btn">Add to prompt</button>`,
           );
+          for (const item of pane.querySelectorAll<HTMLElement>('.asset-item')) {
+            item.addEventListener('click', () => {
+              for (const other of pane.querySelectorAll('.asset-item')) {
+                other.classList.remove('asset-item-active');
+              }
+              item.classList.add('asset-item-active');
+            });
+          }
           pane.querySelector('.detail-add-to-prompt-btn')!.addEventListener('click', () => {
-            filled[label] = name;
+            filled[label] =
+              pane.querySelector('.asset-item-active .asset-title')?.textContent ?? '';
             overlay.innerHTML = '';
             slot.innerHTML = `<button type="button" class="frame-chip"><img src="blob:x" alt=""></button>`;
           });

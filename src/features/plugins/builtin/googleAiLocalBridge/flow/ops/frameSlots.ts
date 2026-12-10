@@ -2,8 +2,8 @@
  * Flow's frames mode (December 2026): the composer holds a Start and an End
  * slot instead of a file input. Each slot opens a "Select a frame image"
  * picker whose "Upload media" button adds a file input to the page. The file
- * goes in there, lands in the picker's asset list selected, and "Add to
- * prompt" puts it in the slot. The
+ * goes in there and lands in the picker's asset list (selected only when it
+ * is the first); selecting it and "Add to prompt" put it in the slot. The
  * first upload on an account shows an image-rights notice only the person
  * may agree to, so the op stops there instead of answering it.
  */
@@ -40,12 +40,29 @@ function findConsentDialog(): HTMLElement | null {
   );
 }
 
+/** The picker's asset row titled `name` (the upload lands there, not always selected). */
+function findAsset(name: string): HTMLElement | null {
+  return (
+    queryAll<HTMLElement>(document, '.cdk-overlay-pane .asset-item').find(
+      (item) =>
+        isRendered(item) &&
+        normalizeForCompare(
+          item.querySelector('.asset-title')?.textContent ?? item.textContent ?? '',
+        ) === name,
+    ) ?? null
+  );
+}
+
+function isActive(item: HTMLElement): boolean {
+  return (
+    item.classList.contains('asset-item-active') || item.getAttribute('aria-selected') === 'true'
+  );
+}
+
 /** "Add to prompt", once the picker has selected the asset named `name`. */
 function findAddToPrompt(name: string): HTMLButtonElement | null {
-  const active = queryAll<HTMLElement>(document, '.cdk-overlay-pane .asset-item-active').find(
-    (item) => isRendered(item) && normalizeForCompare(item.textContent ?? '').includes(name),
-  );
-  if (!active) return null;
+  const asset = findAsset(name);
+  if (!asset || !isActive(asset)) return null;
   return (
     queryAll<HTMLButtonElement>(document, '.cdk-overlay-pane button').find(
       (btn) =>
@@ -101,11 +118,19 @@ export async function fillFrameSlots(
     injectFilesIntoInput(ctx, input, [file], 'Google Flow');
     const name = normalizeForCompare(file.name);
     const settled = () => (findConsentDialog() ? 'consent' : isSlotFilled(slot) ? 'filled' : null);
-    let outcome = await ctx.waitFor(() => settled() ?? (findAddToPrompt(name) ? 'picked' : null), {
+    let outcome = await ctx.waitFor(() => settled() ?? (findAsset(name) ? 'listed' : null), {
       timeoutMs: budgetRemaining(ctx, FILL_TIMEOUT_MS),
     });
-    if (outcome === 'picked') {
-      const add = findAddToPrompt(name);
+    if (outcome === 'listed') {
+      // A row still uploading may ignore the click, so it is clicked until it is selected.
+      const add = await ctx.waitFor(
+        () => {
+          const asset = findAsset(name);
+          if (asset && !isActive(asset)) ctx.click(asset);
+          return findAddToPrompt(name);
+        },
+        { timeoutMs: budgetRemaining(ctx, FILL_TIMEOUT_MS) },
+      );
       if (add) ctx.click(add);
       outcome = await ctx.waitFor(settled, { timeoutMs: budgetRemaining(ctx, STEP_TIMEOUT_MS) });
     }
