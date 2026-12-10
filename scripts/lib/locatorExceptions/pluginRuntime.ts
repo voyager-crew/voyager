@@ -16,7 +16,7 @@ export const PLUGIN_RUNTIME_LITERAL_EXCEPTIONS: readonly LocatorLiteralException
       'AI Studio run settings open Angular Material select overlays; reading their options is structural and must not consume Gemini model-picker locators.',
   },
   {
-    file: 'src/features/plugins/builtin/googleAiLocalBridge/flow/ops/modelSelect.ts',
+    file: 'src/features/plugins/builtin/googleAiLocalBridge/flow/ops/settingsSurface.ts',
     kind: 'protocol',
     values: {
       '.cdk-overlay-container': 4,
@@ -24,6 +24,13 @@ export const PLUGIN_RUNTIME_LITERAL_EXCEPTIONS: readonly LocatorLiteralException
     },
     reason:
       'Flow uses its own Angular overlay hierarchy for ordered settings and nested dropdown discovery. These native structural selectors coincide with Gemini profiles but must not consume Gemini-specific remote locators.',
+  },
+  {
+    file: 'src/features/plugins/builtin/googleAiLocalBridge/flow/ops/frameSlots.ts',
+    kind: 'protocol',
+    values: { '.cdk-overlay-pane': 3 },
+    reason:
+      "Flow's frame picker (Upload media, the asset list, Add to prompt) opens in its own Angular overlay pane. The native structural selector coincides with Gemini profiles but must not consume Gemini-specific remote locators.",
   },
   {
     file: 'src/features/plugins/builtin/chatgptActionTargets.ts',
