@@ -106,13 +106,7 @@
       "bard-sidenav button[aria-label=\"Open sidebar\"]"
     ]
   ],
-  [
-    "sidebar.json/sidebar.overflow",
-    [
-      "[data-test-id=\"overflow-container\"]",
-      "nav:has([data-test-id=\"conversation\"]):not(:has([data-test-id=\"overflow-container\"])):not(:has(nav [data-test-id=\"conversation\"])):not([role=\"main\"] nav):not(chat-window nav):not(dialog nav):not([role=\"dialog\"] nav):not(top-bar-actions nav):not(bard-sidenav-content nav)"
-    ]
-  ],
+  ["sidebar.json/sidebar.overflow", ["[data-test-id=\"overflow-container\"]"]],
   [
     "sidebar.json/sidebar.notebooks",
     [

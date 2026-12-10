@@ -118,13 +118,14 @@ describe('Gemini new <nav> sidebar support', () => {
     vi.restoreAllMocks();
   });
 
-  it('finds the <nav> sidebar, anchors before the first conversation, and detects open state', () => {
-    const { nav, rows } = mountNewNavSidebar();
+  it("finds the <nav> sidebar, anchors above the rows' list, and detects open state", () => {
+    const { nav, list } = mountNewNavSidebar();
 
     expect(findSidebar()).toBe(nav);
     const mount = findSidebarMount('above-recents');
     expect(mount?.sidebar).toBe(nav);
-    expect(mount?.anchor).toBe(rows[0]);
+    expect(mount?.anchor).toBe(list);
+    expect(mount?.source).toBe('derived');
     expect(isSidebarOpen()).toBe(true);
 
     setOffsetWidth(nav, 60);
@@ -132,14 +133,14 @@ describe('Gemini new <nav> sidebar support', () => {
   });
 
   it('mounts FolderSidebarRuntime into <nav> without degrading to floating fallback', async () => {
-    const { list, rows } = mountNewNavSidebar();
+    const { list } = mountNewNavSidebar();
     const harness = createSidebarRuntimeHarness();
 
     try {
       await harness.runtime.start('sidebar');
       expect(harness.runtime.panel).not.toBeNull();
-      expect(harness.runtime.panel?.parentElement).toBe(list);
-      expect(harness.runtime.panel?.nextElementSibling).toBe(rows[0]);
+      expect(harness.runtime.panel?.parentElement).toBe(list.parentElement);
+      expect(harness.runtime.panel?.nextElementSibling).toBe(list);
       expect(harness.runtime.panel?.style.display).toBe('');
 
       await vi.advanceTimersByTimeAsync(10_000);
@@ -174,7 +175,8 @@ describe('Gemini new <nav> sidebar support', () => {
     document.body.appendChild(mainWrapper);
 
     expect(findSidebar()).toBe(innerNav);
-    expect(findSidebarMount('above-recents')?.anchor).toBe(mainRow);
+    // One row cannot prove where the list is; the panel stays floating.
+    expect(findSidebarMount('above-recents')).toBeNull();
     mainWrapper.remove();
 
     const legacyNav = document.createElement('nav');
