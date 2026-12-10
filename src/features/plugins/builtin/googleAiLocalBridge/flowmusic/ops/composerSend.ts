@@ -160,9 +160,12 @@ export async function runFlowMusicComposerSend(
     conversationId = settledId ?? DEFAULT_FLOWMUSIC_CONVERSATION_ID;
   }
 
+  // New sessions stay on `/session?…` with no id in the address: the placeholder
+  // serves this run's turn ops only; `turns.waitReply` reports the id if one appears.
   return {
     conversationId,
     url: location.href,
     userTurnKey: confirmed.userTurnKey,
+    ...(conversationId === DEFAULT_FLOWMUSIC_CONVERSATION_ID ? { ephemeral: true } : {}),
   };
 }

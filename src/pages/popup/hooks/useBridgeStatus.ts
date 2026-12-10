@@ -24,6 +24,8 @@ import type {
 } from '@/features/bridge/runtimeMessages';
 import { CHATGPT_LOCAL_BRIDGE_PLUGIN_ID } from '@/features/plugins/builtin/chatgptLocalBridge/manifest';
 import {
+  AISTUDIO_LOCAL_BRIDGE_MANIFEST,
+  AISTUDIO_LOCAL_BRIDGE_PLUGIN_ID,
   FLOW_LOCAL_BRIDGE_PLUGIN_ID,
   FLOWMUSIC_LOCAL_BRIDGE_PLUGIN_ID,
   GEMINI_LOCAL_BRIDGE_PLUGIN_ID,
@@ -46,6 +48,7 @@ export const BRIDGE_PLUGIN_IDS: readonly string[] = [
   FLOW_LOCAL_BRIDGE_PLUGIN_ID,
   FLOWMUSIC_LOCAL_BRIDGE_PLUGIN_ID,
   NOTEBOOKLM_LOCAL_BRIDGE_PLUGIN_ID,
+  AISTUDIO_LOCAL_BRIDGE_PLUGIN_ID,
 ];
 
 export { CHATGPT_LOCAL_BRIDGE_PLUGIN_ID };
@@ -241,23 +244,27 @@ export function setBridgeParallel(change: BridgeParallelChange): Promise<BridgeA
   return sendAction({ type: 'gv.bridge.setParallel', ...change });
 }
 
-/** Switch state and writer for Gemini Local Bridge (`gvPluginsState`). */
-export function useLocalBridgeControl(pluginState: PluginStateMap) {
+/**
+ * Switch state and writer for the official Local Bridge row (`gvPluginsState`):
+ * Gemini's, or AI Studio's on an AI Studio tab, since the two sites share the list.
+ */
+export function useLocalBridgeControl(pluginState: PluginStateMap, aiStudio = false) {
+  const manifest = aiStudio ? AISTUDIO_LOCAL_BRIDGE_MANIFEST : GEMINI_LOCAL_BRIDGE_MANIFEST;
   const [optimistic, setOptimistic] = useState<boolean | null>(null);
   useEffect(() => {
     setOptimistic(null);
   }, [pluginState]);
-  const enabled = optimistic ?? isPluginEnabled(pluginState, GEMINI_LOCAL_BRIDGE_PLUGIN_ID);
-  const setEnabled = useCallback((next: boolean) => {
-    void setPluginEnabledWithSiteAccess(
-      GEMINI_LOCAL_BRIDGE_MANIFEST,
-      next,
-      undefined,
-      setOptimistic,
-    ).then((outcome) => {
-      if (outcome !== 'enabled' && outcome !== 'disabled') setOptimistic(null);
-    });
-  }, []);
+  const enabled = optimistic ?? isPluginEnabled(pluginState, manifest.id);
+  const setEnabled = useCallback(
+    (next: boolean) => {
+      void setPluginEnabledWithSiteAccess(manifest, next, undefined, setOptimistic).then(
+        (outcome) => {
+          if (outcome !== 'enabled' && outcome !== 'disabled') setOptimistic(null);
+        },
+      );
+    },
+    [manifest],
+  );
   return useMemo(() => ({ enabled, setEnabled }), [enabled, setEnabled]);
 }
 

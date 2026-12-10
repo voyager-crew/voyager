@@ -160,6 +160,8 @@ describe('Flow Music live track card detection', () => {
     const secondId = '7d1c0e55-0b4f-4c1e-a2f4-3c9b8e1d2a60';
     const loadedUrl = (id: string) =>
       `https://storage.googleapis.com/producer-app-public/clips/${id}.m4a`;
+    // Live 2026-12-10: every song is served here, played or not.
+    const clipsUrl = (id: string) => `https://media.flowmusic.app/clips/${id}.m4a`;
     let resources: string[];
 
     function mountSongs(path: string) {
@@ -203,7 +205,7 @@ describe('Flow Music live track card detection', () => {
       );
     });
 
-    it('lists only songs whose audio the page loaded, each under its own id', async () => {
+    it('lists every song in the session, each under its own id', async () => {
       mountSongs('/session/sess-song-links');
       resources = [loadedUrl(secondId), 'https://example.com/unrelated.m4a'];
       startHarness([]);
@@ -211,14 +213,23 @@ describe('Flow Music live track card detection', () => {
       await untilSettled(() => Boolean(bridge.outcome()));
       const outcome = bridge.outcome() as { ok: true; data: { files: unknown[] } };
       expect(outcome.ok).toBe(true);
-      expect(outcome.data.files).toEqual([
-        {
-          kind: 'media',
-          label: 'Night Bus',
-          href: loadedUrl(secondId),
-          controlRef: `fm:song:${secondId}`,
-        },
-      ]);
+      expect(outcome.data.files).toEqual(
+        expect.arrayContaining([
+          {
+            kind: 'media',
+            label: 'Quiet Hours Loop',
+            href: clipsUrl(firstId),
+            controlRef: `fm:song:${firstId}`,
+          },
+          {
+            kind: 'media',
+            label: 'Night Bus',
+            href: loadedUrl(secondId),
+            controlRef: `fm:song:${secondId}`,
+          },
+        ]),
+      );
+      expect(outcome.data.files).toHaveLength(2);
     });
 
     it("downloads the song its id names, from the address the page loaded, never the caller's", async () => {
@@ -241,10 +252,15 @@ describe('Flow Music live track card detection', () => {
       expect(fetched).toEqual([loadedUrl(secondId)]);
     });
 
-    it('refuses a song the page has not loaded instead of building its address', async () => {
+    it("fetches a song the page has not played from Flow Music's clips address, never the caller's", async () => {
       mountSongs('/session/sess-song-links');
       const fetched: string[] = [];
       startHarness(fetched);
+      // The page's own fetch fails here, so the relay gets the same address.
+      const pageFetch = vi.fn(async () => {
+        throw new TypeError('offline');
+      });
+      vi.stubGlobal('fetch', pageFetch);
       bridge.start('files.download', {
         conversationId: 'sess-song-links',
         assistantTurnKey: 'fm-tracks-0-1',
@@ -252,15 +268,14 @@ describe('Flow Music live track card detection', () => {
           kind: 'media',
           label: 'Quiet Hours Loop',
           controlRef: `fm:song:${firstId}`,
-          href: loadedUrl(firstId),
+          href: 'https://drive.usercontent.google.com/forged-private-file',
         },
       });
       await untilSettled(() => Boolean(bridge.outcome()));
-      expect(bridge.outcome()).toMatchObject({
-        ok: false,
-        error: { code: 'unsupported-data', message: expect.stringContaining('Play it once') },
-      });
-      expect(fetched).toEqual([]);
+      expect(bridge.outcome()).toMatchObject({ ok: true, data: { blobId: 'blob-fm-song' } });
+      expect(pageFetch).toHaveBeenCalledWith(clipsUrl(firstId), { credentials: 'omit' });
+      vi.unstubAllGlobals();
+      expect(fetched).toEqual([clipsUrl(firstId)]);
     });
   });
 });

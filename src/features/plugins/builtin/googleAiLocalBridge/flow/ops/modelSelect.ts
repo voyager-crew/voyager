@@ -11,20 +11,23 @@ import type {
   ModelSelectResult,
 } from '@/features/bridge/protocol';
 
-import {
-  isRendered,
-  isVisuallyVisible,
-  isVoyagerUiElement,
-  normalizeForCompare,
-  pressEscape,
-  queryAll,
-} from '../../shared/domUtils';
 import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
 import { cleanTextWithoutIcons, visibleOptionText } from '../../shared/siteHelpers';
-import { findFlowAgentToggle, findFlowSettingsTrigger, isFlowAgentActive } from '../pageReaders';
+import {
+  findFlowAgentPanelClose,
+  findFlowAgentToggle,
+  findFlowSettingsTrigger,
+  isFlowAgentActive,
+} from '../pageReaders';
+import {
+  type FlowSettings,
+  type OptionMatch,
+  isOptionSelected,
+  openFlowSettings,
+} from './settingsSurface';
 
-const MENU_TIMEOUT_MS = 5_000;
+const AGENT_TIMEOUT_MS = 5_000;
 
 const THINKING_PATTERNS: readonly { index: number; pattern: RegExp }[] = [
   { index: 0, pattern: /^(?:低|low)(?:\s|$)/i },
@@ -39,188 +42,63 @@ const MODEL_ALIASES: Readonly<Record<string, string>> = {
   veo: 'veo',
 };
 
-function findSettingsSurface(): HTMLElement | null {
-  const selectors = [
-    '.cdk-overlay-container [role="menu"]',
-    '.cdk-overlay-container [role="dialog"]',
-    '.cdk-overlay-container .cdk-overlay-pane',
-    '[role="menu"]',
-    '[role="dialog"]',
-    '[role="listbox"]',
-    '.flow-settings-popover',
-  ];
-  for (const selector of selectors) {
-    for (const el of queryAll<HTMLElement>(document, selector)) {
-      if (isVisuallyVisible(el) && !isVoyagerUiElement(el)) return el;
-    }
-  }
-  return null;
-}
-
-function surfaceOptions(surface: HTMLElement): HTMLElement[] {
-  return queryAll<HTMLElement>(
-    surface,
-    '[role="menuitemradio"], [role="menuitem"], [role="option"], [role="radio"], [role="tab"], button',
-  ).filter((el) => isVisuallyVisible(el) && !isVoyagerUiElement(el));
-}
-
-function isDropdownTrigger(el: HTMLElement): boolean {
-  if (el.hasAttribute('aria-haspopup') || el.hasAttribute('aria-expanded')) return true;
-  const raw = normalizeForCompare(el.textContent ?? '').toLowerCase();
-  if (raw.includes('arrow_drop_down') || raw.includes('expand_more')) return true;
-  const role = el.getAttribute('role');
-  if (role === 'menuitemradio' || role === 'radio' || role === 'option' || role === 'tab') {
-    return false;
-  }
-  const aria = (el.getAttribute('aria-label') ?? '').toLowerCase();
-  return /选择模型|model|宽高比|aspect/.test(aria);
-}
-
-function isOptionSelected(el: HTMLElement): boolean {
-  return (
-    el.getAttribute('aria-checked') === 'true' ||
-    el.getAttribute('aria-selected') === 'true' ||
-    el.getAttribute('aria-pressed') === 'true' ||
-    el.classList.contains('selected') ||
-    el.classList.contains('is-selected') ||
-    el.classList.contains('active')
-  );
-}
-
-function matchOption(
-  surface: HTMLElement,
-  predicate: (label: string, el: HTMLElement) => boolean,
-): HTMLElement | null {
-  return (
-    surfaceOptions(surface).find(
-      (el) => !isDropdownTrigger(el) && predicate(visibleOptionText(el), el),
-    ) ?? null
-  );
-}
-
 function normalizeModelQuery(s: string): string {
   return s.trim().toLowerCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ');
 }
 
-function modelMatchesQuery(label: string, el: HTMLElement, normalizedQuery: string): boolean {
-  const normLabel = normalizeModelQuery(label);
-  const normId = normalizeModelQuery(
-    el.getAttribute('data-model-id') ?? el.getAttribute('data-test-id') ?? '',
-  );
-  return (
-    normLabel === normalizedQuery ||
-    normLabel.includes(normalizedQuery) ||
-    normId.includes(normalizedQuery)
-  );
-}
-
-function findModelDropdownButton(surface: HTMLElement): HTMLElement | null {
-  const byAria = queryAll<HTMLElement>(
-    surface,
-    'button[aria-label*="选择模型"], button[aria-label*="model" i]',
-  ).find((el) => isVisuallyVisible(el) && !isVoyagerUiElement(el));
-  if (byAria) return byAria;
-  return (
-    surfaceOptions(surface).find(
-      (el) =>
-        el.tagName.toLowerCase() === 'button' &&
-        /nano\s*banana|omni|veo/i.test(visibleOptionText(el)),
-    ) ?? null
-  );
-}
-
-function findAspectRatioDropdownButton(surface: HTMLElement): HTMLElement | null {
-  const byAria = queryAll<HTMLElement>(
-    surface,
-    'button[aria-label*="宽高比"], button[aria-label*="aspect" i]',
-  ).find((el) => isVisuallyVisible(el) && !isVoyagerUiElement(el));
-  if (byAria) return byAria;
-  return (
-    surfaceOptions(surface).find(
-      (el) => isDropdownTrigger(el) && /\d+:\d+/.test(visibleOptionText(el)),
-    ) ?? null
-  );
-}
-
-async function selectFromNestedOverlay(
-  ctx: SiteOpContext['ctx'],
-  surface: HTMLElement,
-  dropdownBtn: HTMLElement,
-  predicate: (label: string, el: HTMLElement) => boolean,
-): Promise<HTMLElement | null> {
-  ctx.click(dropdownBtn);
-  const overlayScope = document.querySelector('.cdk-overlay-container') ?? document;
-  const findNested = (): HTMLElement | null => {
-    const candidates = queryAll<HTMLElement>(
-      overlayScope,
-      '[role="menuitemradio"], [role="menuitem"], [role="option"], [role="radio"], button',
-    ).filter(
-      (el) =>
-        isVisuallyVisible(el) &&
-        !isVoyagerUiElement(el) &&
-        el !== dropdownBtn &&
-        !isDropdownTrigger(el),
+function modelMatching(rawModel: string): OptionMatch {
+  const query = normalizeModelQuery(MODEL_ALIASES[rawModel.trim().toLowerCase()] ?? rawModel);
+  return (label, el) => {
+    const normLabel = normalizeModelQuery(label);
+    const normId = normalizeModelQuery(
+      el.getAttribute('data-model-id') ?? el.getAttribute('data-test-id') ?? '',
     );
-    const outside = candidates.filter((el) => !surface.contains(el));
-    return (
-      outside.find((el) => predicate(visibleOptionText(el), el)) ??
-      candidates.find((el) => predicate(visibleOptionText(el), el)) ??
-      null
-    );
+    return normLabel === query || normLabel.includes(query) || normId.includes(query);
   };
-  const nestedOpt = await ctx.waitFor(findNested, {
-    timeoutMs: budgetRemaining(ctx, MENU_TIMEOUT_MS),
-  });
-  if (!nestedOpt) return null;
-  if (!isOptionSelected(nestedOpt)) {
-    ctx.click(nestedOpt);
-    await ctx.waitFor(
-      () => (!isVisuallyVisible(nestedOpt) || isOptionSelected(nestedOpt) ? true : null),
-      { timeoutMs: budgetRemaining(ctx, MENU_TIMEOUT_MS) },
-    );
-  }
-  return nestedOpt;
 }
 
-async function ensureSettingsOpen(
-  ctx: SiteOpContext['ctx'],
-  trigger: HTMLButtonElement,
-): Promise<HTMLElement> {
-  const existing = findSettingsSurface();
-  if (existing) return existing;
-  ctx.click(trigger);
-  const opened = await ctx.waitFor(() => findSettingsSurface(), {
-    timeoutMs: budgetRemaining(ctx, MENU_TIMEOUT_MS),
-  });
-  if (!opened) ctx.fail('menu-not-found', 'Google Flow settings popover did not open.');
-  return opened;
+const isSelectedModel: OptionMatch = (label, el) =>
+  isOptionSelected(el) &&
+  (Boolean(el.getAttribute('data-model-id') || el.getAttribute('data-test-id')) ||
+    /nano\s*banana|omni|veo/i.test(label));
+
+function thinkingLevels(settings: FlowSettings): HTMLElement[] {
+  return settings
+    .options()
+    .filter((el) => THINKING_PATTERNS.some(({ pattern }) => pattern.test(visibleOptionText(el))));
 }
 
-async function closeSettings(ctx: SiteOpContext['ctx'], trigger: HTMLButtonElement): Promise<void> {
-  if (!findSettingsSurface()) return;
-  pressEscape(document);
-  const closed = await ctx.waitFor(() => (findSettingsSurface() ? null : true), {
-    timeoutMs: budgetRemaining(ctx, 1_500),
-  });
-  if (!closed && isRendered(trigger)) {
-    ctx.click(trigger);
-    await ctx.waitFor(() => (findSettingsSurface() ? null : true), {
-      timeoutMs: budgetRemaining(ctx, 1_500),
-    });
-  }
-}
-
-function resolveThinkingIndex(raw: string | number | undefined): number | null {
+function resolveThinkingIndex(raw: string | number): number | null {
   if (typeof raw === 'number') return raw >= 0 && raw <= 2 ? raw : null;
-  if (typeof raw !== 'string') return null;
   const match = THINKING_PATTERNS.find(({ pattern }) => pattern.test(raw.trim()));
   return match ? match.index : null;
 }
 
-function clickOptionIfUnselected(ctx: SiteOpContext['ctx'], option: HTMLElement): boolean {
-  if (isOptionSelected(option)) return false;
-  ctx.click(option);
-  return true;
+/**
+ * Closes the agent's side panel when the agent goes off (a new project can open
+ * with it holding the only composer), then sets the toggle. True when it clicked.
+ */
+async function setAgentMode(ctx: SiteOpContext['ctx'], agentMode: boolean): Promise<boolean> {
+  let changed = false;
+  const wait = (done: () => boolean) =>
+    ctx.waitFor(() => (done() ? true : null), {
+      timeoutMs: budgetRemaining(ctx, AGENT_TIMEOUT_MS),
+    });
+  const panelClose = agentMode ? null : findFlowAgentPanelClose();
+  if (panelClose) {
+    ctx.click(panelClose);
+    changed = true;
+    await wait(() => findFlowAgentToggle() !== null);
+  }
+  const agentBtn =
+    findFlowAgentToggle() ??
+    ctx.fail('selector-missing', 'Flow Agent toggle button was not found.');
+  if (isFlowAgentActive(agentBtn) !== agentMode) {
+    ctx.click(agentBtn);
+    changed = true;
+    await wait(() => isFlowAgentActive(agentBtn) === agentMode);
+  }
+  return changed;
 }
 
 export async function runFlowModelInspect(): Promise<ModelInspectResult> {
@@ -238,222 +116,153 @@ export async function runFlowModelSelect(
   { ctx }: SiteOpContext,
   params: ModelSelectParams,
 ): Promise<ModelSelectResult> {
-  let changed = false;
   const opts = params.options;
+  const target = params.target;
+  const agentChanged =
+    opts?.agentMode === undefined ? false : await setAgentMode(ctx, opts.agentMode);
 
-  if (opts?.agentMode !== undefined) {
-    const agentBtn = findFlowAgentToggle();
-    if (!agentBtn) {
-      return ctx.fail('selector-missing', 'Flow Agent toggle button was not found.');
-    }
-    if (isFlowAgentActive(agentBtn) !== opts.agentMode) {
-      ctx.click(agentBtn);
-      changed = true;
-      await ctx.waitFor(() => (isFlowAgentActive(agentBtn) === opts.agentMode ? true : null), {
-        timeoutMs: budgetRemaining(ctx, MENU_TIMEOUT_MS),
-      });
-    }
-  }
+  const trigger =
+    findFlowSettingsTrigger() ??
+    ctx.fail('selector-missing', 'Google Flow settings trigger was not found.');
+  const settings = await openFlowSettings(ctx, trigger);
 
-  const trigger = findFlowSettingsTrigger();
-  if (!trigger) return ctx.fail('selector-missing', 'Google Flow settings trigger was not found.');
-  const surface = await ensureSettingsOpen(ctx, trigger);
-
-  const rawModel = 'preset' in params.target ? params.target.preset : params.target.model;
+  const rawModel = 'preset' in target ? target.preset : target.model;
   const previousLabel = cleanTextWithoutIcons(trigger) || visibleOptionText(trigger);
-  const thinkingOptions = surfaceOptions(surface).filter((el) =>
-    THINKING_PATTERNS.some(({ pattern }) => pattern.test(visibleOptionText(el))),
-  );
-  const prevThinkingIdx = thinkingOptions.findIndex(isOptionSelected);
+  const levels = thinkingLevels(settings);
+  const prevThinkingIdx = levels.findIndex(isOptionSelected);
+  const effortMax = levels.length > 0 ? levels.length - 1 : null;
   const previous = {
     modelId: null,
     modelLabel: previousLabel,
     effortIndex: prevThinkingIdx >= 0 ? prevThinkingIdx : null,
-    effortMax: thinkingOptions.length > 0 ? thinkingOptions.length - 1 : null,
+    effortMax,
   };
 
   if (opts?.mediaMode) {
     const pattern = opts.mediaMode === 'image' ? /^(?:图片|image)$/i : /^(?:视频|video)$/i;
-    const modeOpt = matchOption(surface, (label) => pattern.test(label));
-    if (!modeOpt) {
-      await closeSettings(ctx, trigger);
-      return ctx.fail('mode-unavailable', `Flow media mode "${opts.mediaMode}" was not found.`);
-    }
-    if (clickOptionIfUnselected(ctx, modeOpt)) changed = true;
+    await settings.choose(
+      { kind: 'option', match: (label) => pattern.test(label) },
+      { code: 'mode-unavailable', message: `Flow media mode "${opts.mediaMode}" was not found.` },
+    );
   }
 
   if (opts?.videoType) {
     const pattern = opts.videoType === 'frames' ? /^(?:帧|frames)$/i : /^(?:素材|ingredients)$/i;
-    const typeOpt = matchOption(surface, (label) => pattern.test(label));
-    if (!typeOpt) {
-      await closeSettings(ctx, trigger);
-      return ctx.fail('mode-unavailable', `Flow video type "${opts.videoType}" was not found.`);
-    }
-    if (clickOptionIfUnselected(ctx, typeOpt)) changed = true;
+    await settings.choose(
+      { kind: 'option', match: (label) => pattern.test(label) },
+      { code: 'mode-unavailable', message: `Flow video type "${opts.videoType}" was not found.` },
+    );
   }
 
-  const isCurrent = rawModel.trim().toLowerCase() === 'current';
-  const normalizedQuery = normalizeModelQuery(
-    MODEL_ALIASES[rawModel.trim().toLowerCase()] ?? rawModel,
-  );
-  let modelOpt: HTMLElement | null = isCurrent
-    ? matchOption(
-        surface,
-        (label, el) =>
-          isOptionSelected(el) &&
-          (Boolean(el.getAttribute('data-model-id') || el.getAttribute('data-test-id')) ||
-            /nano\s*banana|omni|veo/i.test(label)),
-      )
-    : matchOption(surface, (label, el) => modelMatchesQuery(label, el, normalizedQuery));
-
-  let chosenModelLabel = (modelOpt ? visibleOptionText(modelOpt) : '') || previousLabel;
-  if (!isCurrent && modelOpt) {
-    if (clickOptionIfUnselected(ctx, modelOpt)) changed = true;
-  } else {
-    const dropdownBtn = findModelDropdownButton(surface);
-    if (isCurrent) {
-      if (dropdownBtn) chosenModelLabel = visibleOptionText(dropdownBtn) || chosenModelLabel;
-    } else if (dropdownBtn) {
-      const btnLabel = visibleOptionText(dropdownBtn);
-      if (modelMatchesQuery(btnLabel, dropdownBtn, normalizedQuery)) {
-        modelOpt = dropdownBtn;
-        chosenModelLabel = btnLabel;
-      } else {
-        const nestedOpt = await selectFromNestedOverlay(ctx, surface, dropdownBtn, (label, el) =>
-          modelMatchesQuery(label, el, normalizedQuery),
+  const model =
+    rawModel.trim().toLowerCase() === 'current'
+      ? settings.current(isSelectedModel, 'model')
+      : await settings.choose(
+          { kind: 'menu', match: modelMatching(rawModel), menu: 'model' },
+          {
+            code: 'model-not-found',
+            message: `Model "${rawModel}" was not found in Google Flow settings.`,
+            details: { model: rawModel },
+            listOffered: true,
+          },
         );
-        if (!nestedOpt) {
-          await closeSettings(ctx, trigger);
-          return ctx.fail(
-            'model-not-found',
-            `Model "${rawModel}" was not found in Google Flow settings.`,
-            {
-              model: rawModel,
-              available: surfaceOptions(surface).map(visibleOptionText),
-            },
-          );
-        }
-        modelOpt = nestedOpt;
-        chosenModelLabel = visibleOptionText(nestedOpt) || visibleOptionText(dropdownBtn);
-        changed = true;
-      }
-    } else {
-      await closeSettings(ctx, trigger);
-      return ctx.fail(
-        'model-not-found',
-        `Model "${rawModel}" was not found in Google Flow settings.`,
-        {
-          model: rawModel,
-          available: surfaceOptions(surface).map(visibleOptionText),
-        },
-      );
-    }
-  }
 
   const thinkingQuery =
-    'preset' in params.target
+    'preset' in target
       ? undefined
-      : (params.target.thinking ??
-        ('effort' in params.target ? params.target.effort : undefined) ??
-        ('effortIndex' in params.target ? params.target.effortIndex : undefined));
-  let chosenEffortIdx = prevThinkingIdx >= 0 ? prevThinkingIdx : null;
+      : (target.thinking ??
+        ('effort' in target ? target.effort : undefined) ??
+        ('effortIndex' in target ? target.effortIndex : undefined));
+  let chosenEffortIdx = previous.effortIndex;
   if (thinkingQuery !== undefined) {
     const desiredIdx = resolveThinkingIndex(thinkingQuery);
     if (desiredIdx === null) {
-      await closeSettings(ctx, trigger);
-      return ctx.fail(
-        'effort-unavailable',
-        `Unsupported thinking level "${String(thinkingQuery)}".`,
-      );
+      return settings.refuse({
+        code: 'effort-unavailable',
+        message: `Unsupported thinking level "${String(thinkingQuery)}".`,
+      });
     }
-    const currentThinking = surfaceOptions(surface).filter((el) =>
-      THINKING_PATTERNS.some(({ pattern }) => pattern.test(visibleOptionText(el))),
+    const current = thinkingLevels(settings);
+    const element =
+      current.find((el) => THINKING_PATTERNS[desiredIdx]?.pattern.test(visibleOptionText(el))) ??
+      current[desiredIdx];
+    await settings.choose(
+      { kind: 'element', element },
+      {
+        code: 'effort-unavailable',
+        message: 'Thinking level option is unavailable in Flow settings.',
+      },
     );
-    const targetThinking =
-      currentThinking.find((el) =>
-        THINKING_PATTERNS[desiredIdx]?.pattern.test(visibleOptionText(el)),
-      ) ?? currentThinking[desiredIdx];
-    if (!targetThinking) {
-      await closeSettings(ctx, trigger);
-      return ctx.fail(
-        'effort-unavailable',
-        'Thinking level option is unavailable in Flow settings.',
-      );
-    }
-    if (clickOptionIfUnselected(ctx, targetThinking)) changed = true;
     chosenEffortIdx = desiredIdx;
   }
 
   if (opts?.aspectRatio) {
     const ratio = opts.aspectRatio.trim();
-    const directRatio = matchOption(surface, (label) => label.includes(ratio));
-    if (directRatio) {
-      if (clickOptionIfUnselected(ctx, directRatio)) changed = true;
-    } else {
-      const ratioBtn = findAspectRatioDropdownButton(surface);
-      if (!ratioBtn) {
-        await closeSettings(ctx, trigger);
-        return ctx.fail('bad-request', `Aspect ratio "${ratio}" was not found in Flow settings.`);
-      }
-      if (!visibleOptionText(ratioBtn).includes(ratio)) {
-        const nestedRatio = await selectFromNestedOverlay(ctx, surface, ratioBtn, (label) =>
-          label.includes(ratio),
-        );
-        if (!nestedRatio) {
-          await closeSettings(ctx, trigger);
-          return ctx.fail('bad-request', `Aspect ratio "${ratio}" was not found in Flow settings.`);
-        }
-        changed = true;
-      }
-    }
+    await settings.choose(
+      { kind: 'menu', match: (label) => label.includes(ratio), menu: 'aspectRatio' },
+      { code: 'bad-request', message: `Aspect ratio "${ratio}" was not found in Flow settings.` },
+    );
   }
 
   if (opts?.duration) {
     const dur = opts.duration.trim().toLowerCase();
     const num = dur.replace(/[^\d.]/g, '');
-    const opt = matchOption(surface, (label) => {
+    const match: OptionMatch = (label) => {
       const lower = label.toLowerCase();
       return lower === dur || (Boolean(num) && (lower === `${num}s` || lower === `${num}秒`));
-    });
-    if (!opt) {
-      await closeSettings(ctx, trigger);
-      return ctx.fail('bad-request', `Duration "${opts.duration}" was not found in Flow settings.`);
-    }
-    if (clickOptionIfUnselected(ctx, opt)) changed = true;
+    };
+    await settings.choose(
+      { kind: 'length', match, seconds: num ? Number(num) : null },
+      {
+        code: 'bad-request',
+        message: `Duration "${opts.duration}" was not found in Flow settings.`,
+        listOffered: true,
+      },
+    );
+  }
+
+  if (opts?.resolution) {
+    const res = opts.resolution.trim().toLowerCase();
+    await settings.choose(
+      { kind: 'option', match: (label) => label.toLowerCase().startsWith(res) },
+      {
+        code: 'bad-request',
+        message: `Resolution "${opts.resolution}" was not found in Flow settings.`,
+      },
+    );
   }
 
   if (opts?.count !== undefined) {
-    const targetCount = opts.count;
-    const opt = matchOption(surface, (label) => {
-      const lower = label.toLowerCase();
-      return lower === `x${targetCount}` || lower === `${targetCount}`;
-    });
-    if (!opt) {
-      await closeSettings(ctx, trigger);
-      return ctx.fail(
-        'bad-request',
-        `Generation count "x${targetCount}" was not found in Flow settings.`,
-      );
-    }
-    if (clickOptionIfUnselected(ctx, opt)) changed = true;
+    const count = opts.count;
+    await settings.choose(
+      {
+        kind: 'option',
+        match: (label) => [`x${count}`, `${count}`].includes(label.toLowerCase()),
+      },
+      {
+        code: 'bad-request',
+        message: `Generation count "x${count}" was not found in Flow settings.`,
+      },
+    );
   }
 
-  await closeSettings(ctx, trigger);
+  await settings.close();
 
-  const agentBtn = findFlowAgentToggle();
   return {
-    changed,
+    changed: agentChanged || settings.changed,
     ...(params.capturePrevious ? { previous } : {}),
     observed: {
       modelId:
-        modelOpt?.getAttribute('data-model-id') ?? modelOpt?.getAttribute('data-test-id') ?? null,
-      modelLabel: chosenModelLabel || cleanTextWithoutIcons(trigger),
+        model.element?.getAttribute('data-model-id') ??
+        model.element?.getAttribute('data-test-id') ??
+        null,
+      modelLabel: model.label || previousLabel || cleanTextWithoutIcons(trigger),
       effortIndex: chosenEffortIdx,
-      effortMax: thinkingOptions.length > 0 ? thinkingOptions.length - 1 : null,
+      effortMax,
     },
     evidence: {
       triggerText: cleanTextWithoutIcons(trigger),
-      agentMode: isFlowAgentActive(agentBtn),
+      agentMode: isFlowAgentActive(findFlowAgentToggle()),
       ...(opts ? { options: opts } : {}),
     },
   };

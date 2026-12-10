@@ -1,6 +1,6 @@
 /**
- * Reusable DOM, login, file-input injection, and Markdown extraction helpers
- * shared by Flow, Flow Music, and NotebookLM page runtimes.
+ * Reusable DOM, login, file-input and field-value injection, and Markdown
+ * extraction helpers shared by the Google AI site runtimes.
  */
 import type { BlobRef } from '@/features/bridge/protocol';
 
@@ -75,6 +75,27 @@ export function injectFilesIntoInput(
   }
   ctx.dispatch(input, new Event('input', { bubbles: true }));
   ctx.dispatch(input, new Event('change', { bubbles: true }));
+}
+
+/**
+ * Set a field the way typing does: the prototype's setter, then `input` and
+ * `change`, so Angular's form and range sliders see the new value.
+ */
+export function setFieldValue(
+  ctx: OpContext,
+  field: HTMLInputElement | HTMLTextAreaElement,
+  value: string,
+): void {
+  const proto =
+    field instanceof HTMLTextAreaElement
+      ? HTMLTextAreaElement.prototype
+      : HTMLInputElement.prototype;
+  ctx.guard();
+  const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+  if (setter) setter.call(field, value);
+  else field.value = value;
+  ctx.dispatch(field, new Event('input', { bubbles: true }));
+  ctx.dispatch(field, new Event('change', { bubbles: true }));
 }
 
 export function isButtonClickable(btn: HTMLElement | null): btn is HTMLElement {

@@ -4,7 +4,10 @@
  */
 import { StorageKeys } from '@/core/types/common';
 import { resolveWatermarkSettings } from '@/core/utils/watermarkSettings';
-import { GEMINI_LOCAL_BRIDGE_PLUGIN_ID } from '@/features/plugins/builtin/googleAiLocalBridge/manifests';
+import {
+  AISTUDIO_LOCAL_BRIDGE_PLUGIN_ID,
+  GEMINI_LOCAL_BRIDGE_PLUGIN_ID,
+} from '@/features/plugins/builtin/googleAiLocalBridge/manifests';
 import { OFFICIAL_PLUGIN_IDS } from '@/features/plugins/sites/featureOwners';
 import type { LegacySettingSnapshot } from '@/features/plugins/storage/legacySettingBindings';
 
@@ -503,6 +506,14 @@ export const OFFICIAL_PLUGIN_ENTRIES: readonly OfficialPluginEntry[] = [
   },
   {
     id: GEMINI_LOCAL_BRIDGE_PLUGIN_ID,
+    topic: 'pluginsConversations',
+    searchKeys: [],
+    searchAliases: ['local bridge cli voyager 127.0.0.1 pair 本地桥 桥接 命令行 配对'],
+    control: 'localBridge',
+  },
+  // AI Studio's own bridge; only one of the two is ever listed, by the tab's site.
+  {
+    id: AISTUDIO_LOCAL_BRIDGE_PLUGIN_ID,
     topic: 'pluginsConversations',
     searchKeys: [],
     searchAliases: ['local bridge cli voyager 127.0.0.1 pair 本地桥 桥接 命令行 配对'],

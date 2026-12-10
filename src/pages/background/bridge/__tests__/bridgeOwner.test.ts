@@ -240,6 +240,7 @@ describe('bridge owner', () => {
           flow: { enabled: false, permission: false, policy: 'allowed' },
           flowmusic: { enabled: false, permission: false, policy: 'allowed' },
           notebooklm: { enabled: false, permission: false, policy: 'allowed' },
+          aistudio: { enabled: false, permission: false, policy: 'allowed' },
         },
       },
     });

@@ -115,11 +115,20 @@ export function hasFlowMusicBusy(): boolean {
   );
 }
 
+/**
+ * The composer's Chat settings button. The exact label wins: the sidebar's
+ * account button ("Settings menu") comes first in the document and also
+ * contains "settings" (live 2026-12-09).
+ */
 export function findFlowMusicSettingsButton(): HTMLButtonElement | null {
+  const exact = queryAll<HTMLButtonElement>(document, 'button[aria-label="Chat settings"]').find(
+    isRendered,
+  );
+  if (exact) return exact;
   return (
     queryAll<HTMLButtonElement>(
       document,
-      'button[aria-label="Chat settings"], button[aria-label*="settings" i], button[aria-label*="设置"]',
+      'button[aria-label*="chat settings" i], button[aria-label*="设置"]',
     ).find(isRendered) ?? null
   );
 }
@@ -169,8 +178,9 @@ export function readTurnKey(el: Element, prefix: string, index: number): string 
   return `${prefix}-${index}`;
 }
 
-export function readAudioElements(scope: ParentNode = document): HTMLAudioElement[] {
-  return queryAll<HTMLAudioElement>(scope, 'audio').filter((el) => {
+export function readAudioElements(scope?: ParentNode): HTMLAudioElement[] {
+  const root = scope ?? document.querySelector('main') ?? document;
+  return queryAll<HTMLAudioElement>(root, 'audio').filter((el) => {
     const src =
       el.getAttribute('src')?.trim() || el.querySelector('source')?.getAttribute('src')?.trim();
     return Boolean(src) && (isRendered(el) || el.isConnected);
@@ -200,12 +210,16 @@ export interface FlowMusicTrackCard {
 export function readFlowMusicTrackCards(root: ParentNode = document): FlowMusicTrackCard[] {
   const results: FlowMusicTrackCard[] = [];
   const seen = new Map<HTMLElement, Set<string>>();
+  // The bottom player sits outside <main> and keeps showing the last track played,
+  // often one from another session.
+  const scope = root === document ? (document.querySelector('main') ?? document) : root;
 
-  for (const playButton of queryAll<HTMLElement>(root, 'button[aria-label^="Play "]')) {
+  for (const playButton of queryAll<HTMLElement>(scope, 'button[aria-label^="Play "]')) {
     if (!isVisuallyVisible(playButton) || isVoyagerUiElement(playButton)) continue;
     const rawLabel = playButton.getAttribute('aria-label') ?? '';
     const title = normalizeForCompare(rawLabel.replace(/^Play\s+/i, ''));
-    if (!title) continue;
+    // The bottom player's "Play previous track" / "Play next track" are not tracks.
+    if (!title || /^(previous|next) track$/i.test(title)) continue;
 
     const card =
       playButton.closest<HTMLElement>('div.group') ??
@@ -234,6 +248,8 @@ export function readFlowMusicTrackCards(root: ParentNode = document): FlowMusicT
         .replace(/^[\s·•\-:|–—]+/, '')
         .trim();
     }
+    // The bottom player repeats the playing track with only its clock ("0:000:00").
+    if (/^[\d:\s]*$/.test(description) && results.some((r) => r.title === title)) continue;
 
     results.push({ title, description, card, playButton });
   }
@@ -276,7 +292,9 @@ function observedSongAudioUrl(songId: string): string | null {
     const file = url.pathname.split('/').pop() ?? '';
     if (AUDIO_FILE_RE.exec(file)?.[1]?.toLowerCase() === wanted) return url.href;
   }
-  return null;
+  // A track not played yet: Flow Music serves every song at this address
+  // (live 2026-12-10, two songs: /clips/<songId>.m4a, audio/mp4).
+  return `https://media.flowmusic.app/clips/${wanted}.m4a`;
 }
 
 /**
@@ -288,13 +306,8 @@ export function readFlowMusicSongLinks(scope: ParentNode = document): FlowMusicS
   const seen = new Set<string>();
   const main =
     scope === document ? (document.querySelector<HTMLElement>('main') ?? document) : scope;
-  const links = queryAll<HTMLAnchorElement>(main, 'a[href^="/song/"]');
-  const fallbackLinks =
-    links.length === 0 && main !== document
-      ? queryAll<HTMLAnchorElement>(document, 'a[href^="/song/"]')
-      : links;
-
-  for (const anchor of fallbackLinks) {
+  // Never the bottom player's link outside <main>: it is the last track played.
+  for (const anchor of queryAll<HTMLAnchorElement>(main, 'a[href^="/song/"]')) {
     if (!isRendered(anchor) || isVoyagerUiElement(anchor)) continue;
     const href = anchor.getAttribute('href')?.trim() ?? '';
     const match = SONG_HREF_RE.exec(href);

@@ -5,7 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { StorageKeys } from '@/core/types/common';
-import { GEMINI_LOCAL_BRIDGE_PLUGIN_ID } from '@/features/plugins/builtin/googleAiLocalBridge/manifests';
+import {
+  AISTUDIO_LOCAL_BRIDGE_PLUGIN_ID,
+  GEMINI_LOCAL_BRIDGE_PLUGIN_ID,
+} from '@/features/plugins/builtin/googleAiLocalBridge/manifests';
 import { OFFICIAL_PLUGIN_IDS } from '@/features/plugins/sites/featureOwners';
 import { loadAllTranslations, loadTranslations } from '@/utils/translations';
 
@@ -392,7 +395,11 @@ describe('the official plugin list in the popup', () => {
         ['pluginsInput', [OFFICIAL_PLUGIN_IDS.aistudioEnterSend]],
         [
           'pluginsConversations',
-          [OFFICIAL_PLUGIN_IDS.aistudioBatchDelete, OFFICIAL_PLUGIN_IDS.aistudioSiteCheck],
+          [
+            OFFICIAL_PLUGIN_IDS.aistudioBatchDelete,
+            AISTUDIO_LOCAL_BRIDGE_PLUGIN_ID,
+            OFFICIAL_PLUGIN_IDS.aistudioSiteCheck,
+          ],
         ],
       ]);
       expect(toggle(OFFICIAL_PLUGIN_IDS.aistudioEnterSend).checked).toBe(expected);

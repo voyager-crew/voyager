@@ -219,4 +219,27 @@ describe('Google Flow nested dropdowns, Voyager UI exclusion, and async project.
       data: { projects: [] },
     });
   });
+
+  it('project.create closes the "What\'s new" dialog a new project opens under', async () => {
+    const projId = '55555555-6666-7777-8888-999999999999';
+    history.replaceState(null, '', '/');
+    document.body.innerHTML = `<flow-projects-page><button type="button" aria-label="New project">New project</button></flow-projects-page>`;
+    document.querySelector('button')!.addEventListener('click', () => {
+      history.pushState(null, '', `/project/${projId}`);
+      // The project shell arrives under the changelog; the composer only after it closes.
+      document.body.innerHTML = `<div role="dialog"><iframe title="Changelog"></iframe><button type="button">View all changelogs</button><button type="button">Get started</button></div>`;
+      const start = [...document.querySelectorAll('button')].find(
+        (b) => b.textContent === 'Get started',
+      )!;
+      start.addEventListener('click', () => {
+        document.body.innerHTML = `<h1 class="project-title">Dec 10 - 00:53</h1><flow-composer><textarea aria-label="What do you want to create?"></textarea></flow-composer>`;
+      });
+    });
+    bridge = createSiteHarness(FLOW_BRIDGE_CONFIG);
+
+    bridge.start('project.create', { site: 'flow', name: 'office at dawn' });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { projectId: projId } });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
 });

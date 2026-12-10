@@ -203,6 +203,8 @@ function sanitizeFileName(raw: string, mime: string, fallbackBase: string): stri
 function filenameFromUrl(url: string): string {
   try {
     const parsed = new URL(url, location.href);
+    // A data: URL's "path" is its payload and a blob: URL's is an origin plus a UUID: no name in either.
+    if (parsed.protocol === 'data:' || parsed.protocol === 'blob:') return '';
     const segment = parsed.pathname.split('/').filter(Boolean).at(-1);
     if (segment && !segment.startsWith('blob:') && segment.length <= 180) {
       return decodeURIComponent(segment);
@@ -254,6 +256,38 @@ async function canvasImageBytes(
  * fetch (`gv.bridge.media.fetch`), or loaded `<img>` canvas, then upload as a
  * chunked blob.
  */
+/**
+ * The page's own media host (Flow Music serves tracks from
+ * media.flowmusic.app to www.flowmusic.app) is read with the page's fetch,
+ * which the site's CORS already allows; the background relay only knows
+ * Google's media hosts.
+ */
+async function fetchSameSiteBytes(
+  url: string,
+): Promise<{ bytes: Uint8Array; mime: string } | null> {
+  let target: URL;
+  try {
+    target = new URL(url, location.href);
+  } catch {
+    return null;
+  }
+  const site = (host: string): string => host.split('.').slice(-2).join('.');
+  if (target.protocol !== 'https:' || site(target.hostname) !== site(location.hostname)) {
+    return null;
+  }
+  try {
+    const response = await fetch(target.href, { credentials: 'omit' });
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    return {
+      bytes: new Uint8Array(await blob.arrayBuffer()),
+      mime: (blob.type || FALLBACK_MIME).slice(0, MAX_MIME),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function downloadUrlToBlob(
   ctx: OpContext,
   url: string,
@@ -283,9 +317,14 @@ export async function downloadUrlToBlob(
       !/\.(?:mp4|webm|mp3|wav|ogg|aac|flac|m4a)(?:$|[?#])/i.test(url);
     const fetched = tryImageRelay ? await fetchImageViaExtensionRuntime(url) : null;
     if (ctx.signal.aborted) ctx.fail('cancelled', 'The download was stopped.');
+    const sameSite = fetched ? null : await fetchSameSiteBytes(url);
+    if (ctx.signal.aborted) ctx.fail('cancelled', 'The download was stopped.');
     if (fetched) {
       bytes = decodeBase64Bytes(fetched.base64);
       mime = fetched.contentType.slice(0, MAX_MIME) || FALLBACK_MIME;
+    } else if (sameSite) {
+      bytes = sameSite.bytes;
+      mime = sameSite.mime;
     } else if (fetchMedia) {
       const relayed = await fetchMedia(ctx, url, fallbackName);
       if (relayed) return relayed;

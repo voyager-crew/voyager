@@ -277,10 +277,12 @@ export async function runGeminiComposerSend(
       { timeoutMs: confirmMs, recheckMs: 300 },
     );
     if (confirmed && !confirmed.left) {
+      // A temporary chat has no reopenable id: callers must not pass it to conversation.open.
       return {
         conversationId: confirmed.conversationId,
         url: location.href,
         userTurnKey: confirmed.userTurnKey,
+        ...(confirmed.conversationId === GEMINI_TEMP_CONVERSATION_ID ? { ephemeral: true } : {}),
       };
     }
     return sendUnverified(null, {

@@ -14,8 +14,9 @@ import {
 import { isRendered, normalizeForCompare, queryAll } from '../../shared/domUtils';
 import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
-import { cleanTextWithoutIcons } from '../../shared/siteHelpers';
+import { cleanTextWithoutIcons, setFieldValue } from '../../shared/siteHelpers';
 import {
+  findFlowChangelogDialog,
   findFlowComposerField,
   findFlowNewProjectButton,
   isFlowProjectUuid,
@@ -71,6 +72,11 @@ function readFlowProjectLinks(): { projectId: string; name: string; link: HTMLAn
   return [...byId.values()];
 }
 
+function readProjectHeading(): string {
+  const heading = document.querySelector('h1, [data-test-id="project-title"], .project-title');
+  return normalizeForCompare(heading?.textContent ?? '');
+}
+
 export async function runFlowProjectList({ ctx }: SiteOpContext): Promise<ProjectListResult> {
   let entries = readFlowProjectLinks();
   if (entries.length === 0) {
@@ -106,14 +112,20 @@ export async function runFlowProjectCreate(
   ctx.allowRoute('/project/');
   ctx.click(newBtn);
 
-  const projectId = await ctx.waitFor(
-    () => {
-      const id = readFlowProjectId();
-      if (id) ctx.allowRoute(location.pathname);
-      return id && isFlowProjectUuid(id) && findFlowComposerField() ? id : null;
-    },
+  // A new project can open under a "What's new" dialog that hides the composer.
+  const inProject = () => {
+    const id = readFlowProjectId();
+    if (id) ctx.allowRoute(location.pathname);
+    return id && isFlowProjectUuid(id) ? id : null;
+  };
+  const arrived = await ctx.waitFor(
+    () => (inProject() && (findFlowComposerField() || findFlowChangelogDialog()) ? true : null),
     { timeoutMs: budgetRemaining(ctx, OPEN_TIMEOUT_MS) },
   );
+  if (arrived) await dismissFlowChangelogIfPresent(ctx);
+  const projectId = await ctx.waitFor(() => (findFlowComposerField() ? inProject() : null), {
+    timeoutMs: budgetRemaining(ctx, OPEN_TIMEOUT_MS),
+  });
   if (!projectId) {
     return ctx.fail('unverified', 'Google Flow did not create a new project workspace.', {
       route: location.pathname,
@@ -126,16 +138,9 @@ export async function runFlowProjectCreate(
   ).find(isRendered);
   let finalName = params.name;
   if (titleInput && params.name) {
-    ctx.guard();
-    titleInput.value = params.name;
-    ctx.dispatch(titleInput, new Event('input', { bubbles: true }));
-    ctx.dispatch(titleInput, new Event('change', { bubbles: true }));
+    setFieldValue(ctx, titleInput, params.name);
   } else {
-    const heading = document.querySelector('h1, [data-test-id="project-title"], .project-title');
-    finalName =
-      normalizeForCompare(heading?.textContent ?? '') ||
-      params.name ||
-      `Flow ${projectId.slice(0, 8)}`;
+    finalName = readProjectHeading() || params.name || `Flow ${projectId.slice(0, 8)}`;
   }
 
   return {
@@ -194,9 +199,8 @@ export async function runFlowProjectOpen(
     });
   }
 
-  const heading = document.querySelector('h1, [data-test-id="project-title"], .project-title');
   const listedName = readFlowProjectLinks().find((e) => e.projectId === projectId)?.name ?? null;
-  const name = normalizeForCompare(heading?.textContent ?? '') || listedName;
+  const name = readProjectHeading() || listedName;
 
   return {
     projectId,

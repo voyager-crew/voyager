@@ -1,3 +1,4 @@
+import { mountFlowMusicSettingsMenu } from './flowMusicSettingsFixture';
 import { bindFileInputFiles } from './siteHarness';
 
 export function mountFlowMusicPage(options: { loggedIn?: boolean } = {}) {
@@ -20,7 +21,7 @@ export function mountFlowMusicPage(options: { loggedIn?: boolean } = {}) {
       <input type="file" aria-label="Upload audio file" accept="audio/*" />
       <input type="file" aria-label="Upload image file" accept="image/*" />
       <textarea aria-label="Chat message" placeholder="Describe a song..."></textarea>
-      <button type="button" aria-label="Chat settings">Lyria 2</button>
+      <button type="button" aria-label="Chat settings">Settings</button>
       <button type="button" aria-label="Send message">Send</button>
     </form>
   `;
@@ -28,53 +29,7 @@ export function mountFlowMusicPage(options: { loggedIn?: boolean } = {}) {
   const settingsBtn = document.querySelector<HTMLButtonElement>(
     'button[aria-label="Chat settings"]',
   )!;
-  let selectedModel = 'Lyria 2';
-  let selectedDuration = '30s';
-  let instrumental = false;
-  settingsBtn.addEventListener('click', () => {
-    const existing = document.querySelector('.chat-settings-popover');
-    if (existing) {
-      existing.remove();
-      settingsBtn.setAttribute('aria-expanded', 'false');
-      return;
-    }
-    settingsBtn.setAttribute('aria-expanded', 'true');
-    const pop = document.createElement('div');
-    pop.className = 'chat-settings-popover';
-    pop.setAttribute('role', 'menu');
-    pop.innerHTML = `
-      <button type="button" role="menuitemradio" data-model-id="lyria-2" aria-checked="${selectedModel === 'Lyria 2'}">Lyria 2</button>
-      <button type="button" role="menuitemradio" data-model-id="lyria-pro" aria-checked="${selectedModel === 'Lyria Pro'}">Lyria Pro</button>
-      <button type="button" role="menuitemradio" aria-checked="${selectedDuration === '30s'}">30s</button>
-      <button type="button" role="menuitemradio" aria-checked="${selectedDuration === '60s'}">60s</button>
-      <button type="button" role="menuitemcheckbox" data-tool-id="instrumental" aria-checked="${instrumental}">Instrumental</button>
-    `;
-    pop.querySelector('[data-model-id="lyria-pro"]')!.addEventListener('click', (e) => {
-      selectedModel = 'Lyria Pro';
-      (e.currentTarget as HTMLElement).setAttribute('aria-checked', 'true');
-      settingsBtn.textContent = 'Lyria Pro';
-    });
-    for (const durBtn of pop.querySelectorAll('button')) {
-      if (durBtn.textContent === '60s') {
-        durBtn.addEventListener('click', () => {
-          selectedDuration = '60s';
-          durBtn.setAttribute('aria-checked', 'true');
-        });
-      }
-    }
-    pop.querySelector('[data-tool-id="instrumental"]')!.addEventListener('click', (e) => {
-      instrumental = !instrumental;
-      (e.currentTarget as HTMLElement).setAttribute('aria-checked', String(instrumental));
-    });
-    document.body.appendChild(pop);
-  });
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      document.querySelector('.chat-settings-popover')?.remove();
-      settingsBtn.setAttribute('aria-expanded', 'false');
-    }
-  });
+  mountFlowMusicSettingsMenu(settingsBtn);
 
   const attachBox = document.querySelector('.attachments')!;
   for (const input of document.querySelectorAll<HTMLInputElement>('input[type="file"]')) {

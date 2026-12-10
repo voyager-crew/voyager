@@ -52,6 +52,8 @@ describe('bridgeSites metadata registry', () => {
     expect(bridgeSiteForUrl('https://gemini.google.com/app/abc')).toBe('gemini');
     expect(bridgeSiteForUrl('https://flow.google.com/project/p1')).toBe('flow');
     expect(bridgeSiteForUrl('https://example.com/')).toBeNull();
+    expect(bridgeSiteForUrl('https://aistudio.google.com/prompts/new_chat')).toBe('aistudio');
+    expect(bridgeSiteMeta('aistudio').bundledAllow).not.toContain('project.list');
   });
 });
 
@@ -86,6 +88,18 @@ describe('bridgeTabs multi-site routing & sender checks', () => {
     expect(conversationUrl({ site: 'notebooklm', new: true, notebookId: 'nb-7' })).toBe(
       'https://notebook.google.com/notebook/nb-7',
     );
+  });
+
+  it('opens a new AI Studio chat with its model in the URL, and a saved prompt by id', () => {
+    expect(conversationUrl({ site: 'aistudio', new: true, model: 'lyria-3.5' })).toBe(
+      'https://aistudio.google.com/prompts/new_chat?model=lyria-3.5',
+    );
+    expect(conversationUrl({ site: 'aistudio', new: true })).toBe(
+      'https://aistudio.google.com/prompts/new_chat',
+    );
+    expect(
+      conversationUrl({ site: 'aistudio', conversationId: '11XVTPnE30jhqOL4MF9fogEyHKkw4_nES' }),
+    ).toBe('https://aistudio.google.com/prompts/11XVTPnE30jhqOL4MF9fogEyHKkw4_nES');
   });
 
   it('rejects senders from a mismatched bridge site', () => {

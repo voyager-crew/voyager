@@ -338,5 +338,30 @@
       "host": "localhost"
     },
     "issuePath": "host"
+  },
+  {
+    "name": "model on an existing conversation",
+    "kind": "opParams",
+    "op": "conversation.open",
+    "input": {
+      "conversationId": "abc",
+      "model": "gemini-4-neon"
+    },
+    "issuePath": "model"
+  },
+  {
+    "name": "unknown image background",
+    "kind": "opParams",
+    "op": "model.select",
+    "input": {
+      "target": {
+        "mode": "chat",
+        "model": "m"
+      },
+      "options": {
+        "background": "clear"
+      }
+    },
+    "issuePath": "options.background"
   }
 ]

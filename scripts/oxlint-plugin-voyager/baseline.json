@@ -126,6 +126,7 @@
     "voyager/no-unapproved-host-request": {
       "src/features/plugins/builtin/chatgptLocalBridge/ops/generatedImages.ts": 1,
       "src/features/plugins/builtin/claudeUsage/index.ts": 3,
+      "src/features/plugins/builtin/googleAiLocalBridge/shared/blobRelay.ts": 1,
       "src/features/plugins/remote/hostCatalogRefresh.ts": 1,
       "src/pages/content/chatGptJump/account.ts": 1,
       "src/pages/content/contextSync/capture.ts": 3,

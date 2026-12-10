@@ -13,6 +13,7 @@ import {
   type FilesDownloadResult,
   type OpParamsMap,
   type OpResultMap,
+  type TurnsWaitReplyResult,
 } from '../ops';
 import {
   at,
@@ -71,6 +72,18 @@ const readFileCandidate: Reader<FileCandidate> = (raw, path, issues) => {
     label: requireString(rec, 'label', path, issues, { maxLength: 1_000, allowEmpty: true }),
     ...(href === undefined ? {} : { href }),
     controlRef: requireString(rec, 'controlRef', path, issues, { maxLength: 256 }),
+  };
+};
+
+const readSavedConversation: Reader<NonNullable<TurnsWaitReplyResult['conversation']>> = (
+  raw,
+  path,
+  issues,
+) => {
+  const rec = readObject(raw, path, issues);
+  return {
+    conversationId: readConversationId(rec, path, issues),
+    url: requireString(rec, 'url', path, issues, { pattern: /^https:\/\//, maxLength: 4096 }),
   };
 };
 
@@ -160,11 +173,16 @@ export const TURNS_RESULT_READERS: {
 } = {
   'turns.waitReply': (raw, path, issues) => {
     const rec = readObject(raw, path, issues);
+    const conversation =
+      rec.conversation === undefined
+        ? undefined
+        : readSavedConversation(rec.conversation, at(path, 'conversation'), issues);
     return {
       assistantTurnKey: requireString(rec, 'assistantTurnKey', path, issues, TURN_KEY),
       status: requireLiteral(rec, 'status', path, issues, ['complete'] as const),
       elapsedMs: requireInt(rec, 'elapsedMs', path, issues),
       evidence: requireRecord(rec, 'evidence', path, issues),
+      ...(conversation === undefined ? {} : { conversation }),
     };
   },
   'turns.approve': (raw, path, issues) => {

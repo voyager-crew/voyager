@@ -208,7 +208,8 @@ export async function runFlowMusicTurnsRead(
   }
 
   const { turn, turnKey, audios, tracks } = target;
-  const scope = turn ?? document.body;
+  // Never the bottom player outside <main>: it shows the last track played anywhere.
+  const scope = turn ?? document.querySelector<HTMLElement>('main') ?? document.body;
   const trackCards = tracks.length > 0 ? tracks : readFlowMusicTrackCards(scope);
   if (!turn && audios.length === 0 && trackCards.length === 0) {
     return ctx.fail('selector-missing', 'No Flow Music reply or audio track was found.');

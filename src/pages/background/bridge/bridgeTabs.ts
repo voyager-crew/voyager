@@ -63,6 +63,14 @@ export function conversationUrl(conversationIdOrParams?: string | ConversationOp
   if (site === 'flowmusic') {
     return conversationId ? `${origin}/session/${seg(conversationId)}` : `${origin}/`;
   }
+  if (site === 'aistudio') {
+    if (conversationId) return `${origin}/prompts/${seg(conversationId)}`;
+    const model = 'model' in params ? params.model : undefined;
+    // A music model id redirects to `/new_music?model=<id>` on its own.
+    return model
+      ? `${origin}/prompts/new_chat?model=${encodeURIComponent(model)}`
+      : `${origin}/prompts/new_chat`;
+  }
   // notebooklm
   const nb = notebookId ?? projectId ?? conversationId;
   return nb ? `${origin}/notebook/${seg(nb)}` : `${origin}/`;

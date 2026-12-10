@@ -147,5 +147,17 @@
       "revision": 7
     },
     "issuePath": "extensionVersion"
+  },
+  {
+    "name": "non-boolean ephemeral",
+    "kind": "opResult",
+    "op": "composer.send",
+    "input": {
+      "conversationId": "abc",
+      "url": "https://aistudio.google.com/",
+      "userTurnKey": "t",
+      "ephemeral": "yes"
+    },
+    "issuePath": "ephemeral"
   }
 ]

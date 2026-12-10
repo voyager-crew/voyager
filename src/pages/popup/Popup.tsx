@@ -188,7 +188,7 @@ export default function Popup({ sourceTabId }: PopupProps = {}) {
     showStorageManager,
   });
   const undoToast = useUndoToast();
-  const localBridge = useLocalBridgeControl(plugins.pluginState);
+  const localBridge = useLocalBridgeControl(plugins.pluginState, isAIStudio);
   const siteAccess = useSiteAccess({
     activeUrl: tab.activeUrl,
     coverage: promptManager,

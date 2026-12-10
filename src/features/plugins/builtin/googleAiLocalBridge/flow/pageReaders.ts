@@ -78,7 +78,7 @@ export function findFlowComposerField(): HTMLElement | null {
 export function flowComposerRootOf(field: HTMLElement): HTMLElement {
   return (
     field.closest<HTMLElement>(
-      'flow-composer, .composer-container, [data-test-id*="composer"], .prompt-bar, form',
+      'flow-base-prompt-box, flow-composer, .composer-container, [data-test-id*="composer"], .prompt-bar, form',
     ) ??
     field.parentElement ??
     field
@@ -87,7 +87,9 @@ export function flowComposerRootOf(field: HTMLElement): HTMLElement {
 
 export function isFlowComposerElement(target: Element): boolean {
   if (
-    target.closest('flow-composer, .composer-container, [data-test-id*="composer"], .prompt-bar')
+    target.closest(
+      'flow-base-prompt-box, flow-composer, .composer-container, [data-test-id*="composer"], .prompt-bar',
+    )
   ) {
     return true;
   }
@@ -123,10 +125,11 @@ export function findFlowSettingsTrigger(): HTMLButtonElement | null {
     if (match) return match;
   }
 
+  // The page header has its own "Settings" (view settings): never the composer's.
   const fallback = queryAll<HTMLButtonElement>(
     document,
     'button[aria-label*="settings" i], button[aria-label*="设置"]',
-  ).find(isFlowBtn);
+  ).find((btn) => isFlowBtn(btn) && !btn.closest('header'));
   if (fallback) return fallback;
 
   return (
@@ -141,18 +144,31 @@ export function findFlowSettingsTrigger(): HTMLButtonElement | null {
   );
 }
 
+/** The agent toggle shows its state only in its icon: `spark_on` or `spark_off`. */
+function iconName(btn: Element): string {
+  const icon = btn.querySelector('mat-icon');
+  return (icon?.getAttribute('fonticon') ?? icon?.textContent ?? '').trim().toLowerCase();
+}
+
 export function findFlowAgentToggle(): HTMLButtonElement | null {
   for (const btn of queryAll<HTMLButtonElement>(document, 'button')) {
     if (!isRendered(btn)) continue;
     const label = buttonLabelText(btn);
     if (/flow\s*(?:智能体|agent)/i.test(label)) return btn;
-    const icon = btn.querySelector('mat-icon');
-    const iconName = (icon?.getAttribute('fonticon') ?? icon?.textContent ?? '')
-      .trim()
-      .toLowerCase();
-    if (iconName === 'spark_off' || iconName === 'spark_on') return btn;
+    const icon = iconName(btn);
+    if (icon === 'spark_off' || icon === 'spark_on') return btn;
   }
   return null;
+}
+
+/** The agent side panel's close button, while that panel holds the only composer. */
+export function findFlowAgentPanelClose(): HTMLButtonElement | null {
+  return (
+    queryAll<HTMLButtonElement>(
+      document,
+      'flow-agent-panel button[aria-label="Close"], flow-agent-panel button[aria-label="关闭"]',
+    ).find(isRendered) ?? null
+  );
 }
 
 export function isFlowAgentActive(btn: HTMLElement | null): boolean {
@@ -160,10 +176,9 @@ export function isFlowAgentActive(btn: HTMLElement | null): boolean {
   if (btn.getAttribute('aria-pressed') === 'true' || btn.getAttribute('aria-checked') === 'true') {
     return true;
   }
-  const icon = btn.querySelector('mat-icon');
-  const iconName = (icon?.getAttribute('fonticon') ?? icon?.textContent ?? '').trim().toLowerCase();
-  if (iconName === 'spark_on') return true;
-  if (iconName === 'spark_off') return false;
+  const icon = iconName(btn);
+  if (icon === 'spark_on') return true;
+  if (icon === 'spark_off') return false;
   return btn.classList.contains('active') || btn.classList.contains('is-active');
 }
 
@@ -332,6 +347,15 @@ export function readFlowGeneratedMedia(): FlowMediaEntry[] {
     });
   }
   return entries;
+}
+
+/**
+ * The grid lists newest first, so a batch keyed by counts (`before` assets
+ * existed when it was sent, `after` once it finished) sits at the front.
+ */
+export function flowBatch<T>(all: readonly T[], before: number, after?: number): T[] {
+  const from = after === undefined ? 0 : Math.max(0, all.length - after);
+  return all.slice(from, Math.max(from, all.length - before));
 }
 
 export function hasFlowGeneratingBusy(): boolean {

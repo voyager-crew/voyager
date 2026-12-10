@@ -21,6 +21,7 @@ import {
   readFlowGeneratedMedia,
   readFlowProjectId,
 } from '../pageReaders';
+import { findFrameSlots, isSlotFilled } from './frameSlots';
 
 const COMPOSER_TIMEOUT_MS = 10_000;
 const FILL_CONFIRM_MS = 1_500;
@@ -50,11 +51,20 @@ export async function runFlowComposerSend(
     ctx.fail('composer-busy', 'The Flow composer holds a draft.', { reason: 'draft' });
   }
   const expected = params.expectAttachments ?? [];
+  // Frame slots show the image but not its name, so frames count filled slots.
+  const frameSlots = findFrameSlots();
   const chips = readFlowAttachmentChips(root);
-  if (expected.length === 0 && chips.length > 0) {
+  const held = frameSlots.length > 0 ? frameSlots.filter(isSlotFilled).length : chips.length;
+  if (expected.length === 0 && held > 0) {
     ctx.fail('composer-busy', 'The Flow composer holds attachments.', { reason: 'attachments' });
   }
-  if (expected.length > 0) {
+  if (frameSlots.length > 0 && expected.length > 0 && held !== expected.length) {
+    ctx.fail('attachment-rejected', 'A frame is missing from the Flow composer.', {
+      expected: expected.length,
+      filled: held,
+    });
+  }
+  if (frameSlots.length === 0 && expected.length > 0) {
     const missing = expected.filter((n) => !chips.some((c) => chipMatchesName(c, n)));
     if (missing.length > 0) {
       ctx.fail('attachment-rejected', 'An expected ingredient is not in the Flow composer.', {

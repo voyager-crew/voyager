@@ -11,7 +11,6 @@ import {
   type BlobRef,
   type ChatMode,
   type ConversationReadyResult,
-  type ModelSelectOptions,
   type ModelSelection,
   type ModelTarget,
   type OpName,
@@ -29,7 +28,6 @@ import {
   nullableString,
   optionalArray,
   optionalBoolean,
-  optionalInt,
   optionalLiteral,
   optionalString,
   readObject,
@@ -46,6 +44,7 @@ import {
   type Reader,
   type Validation,
 } from '../read';
+import { readModelSelectOptions } from './modelOptions';
 import { TURNS_PARAM_READERS, TURNS_RESULT_READERS } from './opsTurns';
 import { PROJECT_PARAM_READERS, PROJECT_RESULT_READERS } from './projectOps';
 
@@ -56,6 +55,8 @@ const HTTPS_URL = { pattern: /^https:\/\//, maxLength: 4096 } as const;
 const TURN_KEY = { maxLength: 256 } as const;
 const LABEL = { maxLength: 200, allowEmpty: true } as const;
 const FILE_NAME = { pattern: /^[^/\\\0]+$/, maxLength: 255 } as const;
+/** A site's model id, e.g. `gemini-4-neon` or `lyria-3.5`. */
+const MODEL_ID = { pattern: /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/ } as const;
 
 function readConversationId(rec: Record<string, unknown>, path: string, issues: Issue[]): string {
   return requireString(rec, 'conversationId', path, issues, { pattern: ID_PATTERN });
@@ -145,31 +146,6 @@ const readReady: Reader<ConversationReadyResult> = (raw, path, issues) => {
   };
 };
 
-function readModelSelectOptions(raw: unknown, path: string, issues: Issue[]): ModelSelectOptions {
-  const rec = readObject(raw, path, issues);
-  const mediaMode = optionalLiteral(rec, 'mediaMode', path, issues, [
-    'image',
-    'video',
-    'audio',
-  ] as const);
-  const videoType = optionalLiteral(rec, 'videoType', path, issues, [
-    'frames',
-    'ingredients',
-  ] as const);
-  const aspectRatio = optionalString(rec, 'aspectRatio', path, issues, { maxLength: 16 });
-  const duration = optionalString(rec, 'duration', path, issues, { maxLength: 16 });
-  const count = optionalInt(rec, 'count', path, issues, { min: 1, max: 8 });
-  const agentMode = optionalBoolean(rec, 'agentMode', path, issues);
-  return {
-    ...(mediaMode === undefined ? {} : { mediaMode }),
-    ...(videoType === undefined ? {} : { videoType }),
-    ...(aspectRatio === undefined ? {} : { aspectRatio }),
-    ...(duration === undefined ? {} : { duration }),
-    ...(count === undefined ? {} : { count }),
-    ...(agentMode === undefined ? {} : { agentMode }),
-  };
-}
-
 function readOptionalProjectOrNotebookId(
   rec: Record<string, unknown>,
   path: string,
@@ -202,6 +178,7 @@ const PARAM_READERS: { readonly [K in OpName]: Reader<OpParamsMap[K]> } = {
       }
       const tempChat = optionalBoolean(rec, 'tempChat', path, issues);
       const notebookId = optionalString(rec, 'notebookId', path, issues, { pattern: ID_PATTERN });
+      const model = optionalString(rec, 'model', path, issues, MODEL_ID);
       return {
         ...(site === undefined ? {} : { site }),
         new: true,
@@ -209,8 +186,11 @@ const PARAM_READERS: { readonly [K in OpName]: Reader<OpParamsMap[K]> } = {
         ...(gemId === undefined ? {} : { gemId }),
         ...(notebookId === undefined ? {} : { notebookId }),
         ...(projectId === undefined ? {} : { projectId }),
+        ...(model === undefined ? {} : { model }),
       };
     }
+    if (rec.model !== undefined)
+      fail(issues, at(path, 'model'), 'only a new conversation takes a model');
     return {
       ...(site === undefined ? {} : { site }),
       conversationId: readConversationId(rec, path, issues),
@@ -378,10 +358,12 @@ const RESULT_READERS: { readonly [K in OpName]: Reader<OpResultMap[K]> } = {
   },
   'composer.send': (raw, path, issues) => {
     const rec = readObject(raw, path, issues);
+    const ephemeral = optionalBoolean(rec, 'ephemeral', path, issues);
     return {
       conversationId: readConversationId(rec, path, issues),
       url: requireString(rec, 'url', path, issues, HTTPS_URL),
       userTurnKey: requireString(rec, 'userTurnKey', path, issues, TURN_KEY),
+      ...(ephemeral === undefined ? {} : { ephemeral }),
     };
   },
 };

@@ -1,6 +1,6 @@
 /**
  * Metadata registry for all Local Bridge sites (`chatgpt`, `gemini`, `flow`,
- * `flowmusic`, `notebooklm`) sharing `127.0.0.1:47321`.
+ * `flowmusic`, `notebooklm`, `aistudio`) sharing `127.0.0.1:47321`.
  */
 import {
   BRIDGE_SITES,
@@ -11,6 +11,7 @@ import {
 } from '@/features/bridge/protocol';
 import { CHATGPT_LOCAL_BRIDGE_PLUGIN_ID } from '@/features/plugins/builtin/chatgptLocalBridge/manifest';
 import {
+  AISTUDIO_LOCAL_BRIDGE_PLUGIN_ID,
   FLOW_LOCAL_BRIDGE_PLUGIN_ID,
   FLOWMUSIC_LOCAL_BRIDGE_PLUGIN_ID,
   GEMINI_LOCAL_BRIDGE_PLUGIN_ID,
@@ -148,6 +149,30 @@ export const BRIDGE_SITE_TABLE: Readonly<Record<BridgeSite, BridgeSiteMeta>> = {
       'project.create',
       'project.open',
       'project.upload',
+      'catalog.refresh',
+    ],
+  },
+  aistudio: {
+    site: 'aistudio',
+    pluginId: AISTUDIO_LOCAL_BRIDGE_PLUGIN_ID,
+    origin: 'https://aistudio.google.com',
+    catalogHost: 'aistudio.google.com',
+    hostPatterns: ['https://aistudio.google.com/*'],
+    hostnames: ['aistudio.google.com'],
+    policyMode: 'bundled-with-remote-override',
+    defaultEnsureMode: 'chat',
+    bundledAllow: [
+      'conversation.open',
+      'conversation.close',
+      'conversation.ready',
+      'model.inspect',
+      'model.select',
+      'tools.select',
+      'composer.attach',
+      'composer.send',
+      'turns.waitReply',
+      'turns.read',
+      'files.download',
       'catalog.refresh',
     ],
   },
