@@ -150,7 +150,7 @@
   ["menu-packaged.json/menu.items", "button.mat-mdc-menu-item, gem-menu-item, [role=\"menuitem\"]"],
   [
     "menu-packaged.json/menu.sidebar",
-    "[data-test-id=\"overflow-container\"], [data-test-id=\"all-conversations\"], nav:has([data-test-id=\"conversation\"])"
+    "[data-test-id=\"overflow-container\"], [data-test-id=\"all-conversations\"], nav:has([data-test-id=\"conversation\"]), bard-sidenav, [data-test-id=\"conversation\"]"
   ],
   ["menu-packaged.json/menu.expandedTrigger", "[aria-haspopup=\"menu\"][aria-expanded=\"true\"]"],
   ["menu-packaged.json/menu.backdrop", ".cdk-overlay-backdrop"],

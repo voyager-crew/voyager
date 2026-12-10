@@ -1,7 +1,7 @@
 {
   "menu.nativePanels": "[role=\"menu\"], gem-menu",
   "menu.items": "button.mat-mdc-menu-item, gem-menu-item, [role=\"menuitem\"]",
-  "menu.sidebar": "[data-test-id=\"overflow-container\"], [data-test-id=\"all-conversations\"], nav:has([data-test-id=\"conversation\"])",
+  "menu.sidebar": "[data-test-id=\"overflow-container\"], [data-test-id=\"all-conversations\"], nav:has([data-test-id=\"conversation\"]), bard-sidenav, [data-test-id=\"conversation\"]",
   "menu.expandedTrigger": "[aria-haspopup=\"menu\"][aria-expanded=\"true\"]",
   "menu.backdrop": ".cdk-overlay-backdrop",
   "menu.conversationTriggers": "[data-test-id=\"actions-menu-button\"], [data-test-id=\"conversation-actions-menu-icon-button\"]",

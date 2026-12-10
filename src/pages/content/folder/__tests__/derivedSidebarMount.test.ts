@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { getConversationMenuContext } from '../../export/conversationMenuInjection';
 import { readDerivedSidebarMount } from '../derivedSidebarMount';
+import { extractConversationId } from '../nativeConversationIds';
 import { findSidebar, findSidebarMount } from '../sidebarMountDom';
 import { mountReactGeminiSidebar } from './reactSidebarFixture';
 import { createSidebarRuntimeHarness, mountSidebar, setLayout } from './sidebarRuntimeHarness';
@@ -111,5 +113,55 @@ describe('folders in Gemini rebuilt sidebar (#1113)', () => {
     recentsSection.remove();
     mountReactGeminiSidebar();
     expect(findSidebarMount('above-recents')).toBeNull();
+  });
+
+  it('never mounts into a pane kept out of reach while the sidebar is open', () => {
+    const { appRoot } = mountReactGeminiSidebar();
+    appRoot.querySelector('[aria-hidden="false"]')!.setAttribute('aria-hidden', 'true');
+    const read = readDerivedSidebarMount();
+    expect(read.reason).toBe('list-hidden');
+    expect(read.mount).toBeNull();
+  });
+
+  it('hides the inline panel when the list it sat above can no longer be derived', async () => {
+    const { rows } = mountReactGeminiSidebar();
+    await harness.runtime.start('sidebar');
+    const panel = harness.runtime.panel!;
+    expect(harness.runtime.mountStatus).toBe('inline-derived');
+
+    rows.slice(1).forEach((row) => row.parentElement!.remove());
+    await vi.advanceTimersByTimeAsync(14_000);
+
+    expect(harness.floating.open).toHaveBeenCalled();
+    expect(panel.isConnected && panel.style.display !== 'none').toBe(false);
+  });
+
+  it("reads a sidebar ⋮ menu as the row's own, with no <nav> or Angular list around it", () => {
+    const { rows } = mountReactGeminiSidebar();
+    const trigger = document.createElement('button');
+    trigger.id = 'row-trigger';
+    trigger.setAttribute('data-test-id', 'actions-menu-button');
+    trigger.setAttribute('aria-haspopup', 'menu');
+    trigger.setAttribute('aria-expanded', 'true');
+    trigger.setAttribute('aria-controls', 'row-menu');
+    rows[1].appendChild(trigger);
+    const panel = document.createElement('div');
+    panel.id = 'row-menu';
+    panel.setAttribute('role', 'menu');
+    const item = document.createElement('div');
+    item.setAttribute('role', 'menuitem');
+    item.textContent = 'Pin';
+    panel.appendChild(item);
+    document.body.appendChild(panel);
+
+    expect(getConversationMenuContext(panel)).toEqual({ menuType: 'sidebar', trigger });
+  });
+
+  it('files an Angular row by its own data-conversation-id when jslog and href are missing', () => {
+    const row = document.createElement('gem-nav-list-item');
+    row.setAttribute('data-test-id', 'conversation');
+    row.setAttribute('data-conversation-id', 'c_481a0da02aae6f25');
+    document.body.appendChild(row);
+    expect(extractConversationId(row)).toBe('c_481a0da02aae6f25');
   });
 });

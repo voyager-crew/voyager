@@ -13,6 +13,7 @@ import { getBundledGeminiSelectorView, getGeminiSelectorView } from '@/core/gemi
 import { geminiSidebarSelector } from '@/core/gemini/sidebar/queries';
 
 const OUR_UI = '.gv-folder-container, [data-gv-shadow-surface]';
+const UNREACHABLE = '[aria-hidden="true"], [inert]';
 /** The packaged sidenav host (`bard-sidenav`) and open-sidebar marker; never an online profile. */
 const packaged = (key: 'sidebar.host' | 'sidebar.openHost' | 'sidebar.row') =>
   geminiSidebarSelector(key, getBundledGeminiSelectorView());
@@ -108,7 +109,10 @@ export function readDerivedSidebarMount(doc: Document = document): DerivedSideba
   if (list.closest(packaged('sidebar.row'))) {
     return result('list-in-row', list);
   }
-  if (open && !isLaidOut(list)) return result('list-hidden', list);
+  // A laid-out list can still be a pane kept out of reach (a preserved view); never mount there.
+  if (open && (!isLaidOut(list) || list.closest(UNREACHABLE) !== null)) {
+    return result('list-hidden', list);
+  }
   return result(null, list);
 }
 

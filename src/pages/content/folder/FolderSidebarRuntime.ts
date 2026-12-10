@@ -408,6 +408,9 @@ export class FolderSidebarRuntime {
     this.anchorMissingSince ??= now;
     if (now - this.anchorMissingSince < ANCHOR_MISSING_GRACE_MS) return;
     this.reportMissingAnchor();
+    // A panel left where no mount is found any more (a derived list down to one row) must
+    // not show beside the floating one; a found mount restores it through the usable check.
+    if (this.panelElement?.isConnected) this.panelElement.style.display = 'none';
     await this.openFallback();
   }
 

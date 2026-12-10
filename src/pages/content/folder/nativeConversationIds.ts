@@ -13,12 +13,16 @@ export function normalizeConversationHex(value: string | null | undefined): stri
   return match ? match[1].toLowerCase() : null;
 }
 
-/** The raw `data-conversation-id` on a row's link (or the row itself), unchecked. */
+/**
+ * The raw `data-conversation-id` on the row itself (Angular's `gem-nav-list-item` carries
+ * one) or on its link (the rebuilt sidebar's `a[data-conversation-id]`), unchecked.
+ */
 export function readConversationIdAttribute(scope: Element): string | null {
-  const link = scope.matches(CONVERSATION_ID_LINK)
-    ? scope
-    : scope.querySelector(CONVERSATION_ID_LINK);
-  return link?.getAttribute(CONVERSATION_ID_ATTRIBUTE) ?? null;
+  return (
+    scope.getAttribute(CONVERSATION_ID_ATTRIBUTE) ??
+    scope.querySelector(CONVERSATION_ID_LINK)?.getAttribute(CONVERSATION_ID_ATTRIBUTE) ??
+    null
+  );
 }
 
 /** The hex a row's `a[data-conversation-id]` names, when its value has a conversation id's shape. */
