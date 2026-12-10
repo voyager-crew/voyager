@@ -30,14 +30,19 @@
   },
   "folders": {
     "format": 1,
-    "sidebar": "[data-test-id=\"overflow-container\"]",
+    "sidebar": "[data-test-id=\"overflow-container\"], nav:has([data-test-id=\"conversation\"]):not(:has([data-test-id=\"overflow-container\"])):not(:has(nav [data-test-id=\"conversation\"])):not([role=\"main\"] nav):not(chat-window nav):not(dialog nav):not([role=\"dialog\"] nav):not(top-bar-actions nav):not(bard-sidenav-content nav)",
     "rows": {
       "row": "[data-test-id=\"conversation\"]",
-      "link": "a[href*=\"/app/\"], a[href*=\"/gem/\"]",
+      "link": "a[href*=\"/app/\"], a[href*=\"/gem/\"], a[data-conversation-id]",
       "idSources": [
         {
           "attribute": "jslog",
           "pattern": "[\",\\[](c_[a-f0-9]+)[\",\\]]"
+        },
+        {
+          "attribute": "data-conversation-id",
+          "pattern": "^(c_[a-f0-9]+)$",
+          "descendants": true
         }
       ],
       "drag": "html5"
@@ -53,6 +58,9 @@
             {
               "find": "[data-test-id=\"all-conversations\"]",
               "closest": "expandable-section"
+            },
+            {
+              "find": "[data-test-id=\"conversation\"]"
             }
           ]
         },

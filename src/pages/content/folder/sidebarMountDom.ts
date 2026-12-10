@@ -124,6 +124,7 @@ function readAnchorCandidate(sidebar: HTMLElement, view: GeminiSelectorView): HT
   if (view.remoteKeys.has('sidebar.section')) return null;
   return (
     firstConversation?.closest<HTMLElement>(geminiSidebarSelector('sidebar.rowContainer', view)) ??
+    (view.remoteKeys.has('sidebar.rowContainer') ? null : firstConversation) ??
     null
   );
 }

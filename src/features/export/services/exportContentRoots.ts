@@ -44,7 +44,7 @@ function bundledMessageContent(element: HTMLElement, siteId: string): HTMLElemen
 
   if (!messageContent) {
     // Last resort: use element directly
-    logger.warn('[DOMContentExtractor] Response container not found, using element directly');
+    logger.debug('[DOMContentExtractor] Response container not found, using element directly');
     messageContent = element;
   }
 

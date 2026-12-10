@@ -11,6 +11,17 @@ function matchHexIdInHref(href: string): string | null {
   return null;
 }
 
+// Stored ids are `c_<hex>`; any other attribute value is not a conversation we can file.
+const DATA_CONVERSATION_ID = /^(?:c_)?([a-f0-9]+)$/;
+
+/** The hex id from `data-conversation-id` on the row or its link, without the `c_` prefix. */
+function extractHexIdFromDataAttribute(element: Element): string | null {
+  const raw =
+    element.getAttribute('data-conversation-id') ??
+    element.querySelector('[data-conversation-id]')?.getAttribute('data-conversation-id');
+  return raw?.trim().match(DATA_CONVERSATION_ID)?.[1] ?? null;
+}
+
 /** A native row's conversation id, or `''` when the row names none it can be filed under. */
 export function extractConversationId(element: HTMLElement): string {
   // Strategy 1: Extract from jslog attribute
@@ -38,6 +49,10 @@ export function extractConversationId(element: HTMLElement): string {
   const hexFromHref = link ? matchHexIdInHref(link.href) : null;
   // Enforce c_ prefix to match jslog format standard
   if (hexFromHref) return `c_${hexFromHref}`;
+
+  // Strategy 3: Extract from data-conversation-id (new nav sidebar)
+  const hexFromData = extractHexIdFromDataAttribute(element);
+  if (hexFromData) return `c_${hexFromData}`;
 
   // No readable id: the row cannot be filed. A made-up id named nothing stored and
   // changed on every read; stored `conv_` ids from older builds stay readable.
@@ -69,6 +84,11 @@ export function extractConversationData(
   if (!hexId) {
     const link = element.querySelector(CONVERSATION_LINK_SELECTOR) as HTMLAnchorElement | null;
     if (link) hexId = matchHexIdInHref(link.href);
+  }
+
+  // Try data-conversation-id on the new nav sidebar
+  if (!hexId) {
+    hexId = extractHexIdFromDataAttribute(element);
   }
 
   if (!hexId) {
@@ -137,10 +157,11 @@ export function extractConversationIdFromElement(element: Element): string | und
     const href = link.href;
     const appMatch = href.match(/\/app\/([^/?#]+)/);
     const gemMatch = href.match(/\/gem\/[^/]+\/([^/?#]+)/);
-    return appMatch?.[1] || gemMatch?.[1];
+    if (appMatch?.[1] || gemMatch?.[1]) return appMatch?.[1] || gemMatch?.[1];
   }
 
-  return undefined;
+  // Strategy 3: Extract from data-conversation-id
+  return extractHexIdFromDataAttribute(element) ?? undefined;
 }
 
 export function extractNativeConversationId(conversationEl: HTMLElement): string | null {
@@ -153,8 +174,8 @@ export function extractNativeConversationId(conversationEl: HTMLElement): string
 
   if (links.length === 0) {
     debugWarn('extractId: no conversation link found under scope');
-    // Fallback to jslog parsing on the conversation element tree
-    return extractHexIdFromJslog(scope);
+    // Fallback to jslog or data-conversation-id on the conversation element tree
+    return extractHexIdFromJslog(scope) || extractHexIdFromDataAttribute(scope);
   }
 
   const link = links.length > 1 ? pickSmallestLink(links) : links[0];
@@ -268,8 +289,8 @@ export function extractNativeConversationUrl(
   const link = scope.querySelector(CONVERSATION_LINK_SELECTOR);
   if (!link) {
     debugWarn('extractUrl: no conversation link found under scope');
-    // Fallback: construct from extracted id (via jslog) if possible
-    const hex = extractHexIdFromJslog(scope);
+    // Fallback: construct from extracted id (via jslog or data-conversation-id) if possible
+    const hex = extractHexIdFromJslog(scope) || extractHexIdFromDataAttribute(scope);
     if (hex) {
       const fullFromJslog = buildConversationUrlFromId(hex, accountIsolationEnabled);
       debugLog('extractUrl(jslog fallback):', fullFromJslog);

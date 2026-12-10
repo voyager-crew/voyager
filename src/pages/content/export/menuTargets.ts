@@ -69,10 +69,24 @@ function nativeItems(panel: HTMLElement): HTMLElement[] {
   );
 }
 
+/**
+ * Gemini's React interface renders a Base UI `div[role="menu"]` whose `role="menuitem"`
+ * rows are its direct children; Angular `mat-menu` panels never match.
+ */
+export function isSelfContainedRoleMenu(panel: HTMLElement): boolean {
+  return (
+    !panel.classList.contains('mat-mdc-menu-panel') &&
+    panel.getAttribute('role') === 'menu' &&
+    Array.from(panel.children).some((child) => child.getAttribute('role') === 'menuitem')
+  );
+}
+
 function contentInView(panel: HTMLElement, view: GeminiSelectorView): HTMLElement | null {
   if (!panel.matches(view.profiles['menu.panels'].join(','))) return null;
   if (panel.tagName === 'GEM-MENU') return panel;
-  return panel.querySelector<HTMLElement>(view.profiles['menu.content'].join(','));
+  const content = panel.querySelector<HTMLElement>(view.profiles['menu.content'].join(','));
+  if (content) return content;
+  return isSelfContainedRoleMenu(panel) ? panel : null;
 }
 
 /** The native item collection proves the complete insertion parent, not just one matching item. */
@@ -117,12 +131,14 @@ function readMenuSurface(panel: HTMLElement) {
 
 export function findMenuContent(panel: HTMLElement): HTMLElement | null {
   // Preserve the old standalone reader as well as the guarded injection call sites.
-  if (!hasOnlineMenuTargets())
-    return panel.tagName === 'GEM-MENU'
-      ? panel
-      : panel.querySelector<HTMLElement>(
-          getBundledGeminiSelectorView().profiles['menu.content'].join(','),
-        );
+  if (!hasOnlineMenuTargets()) {
+    if (panel.tagName === 'GEM-MENU') return panel;
+    const content = panel.querySelector<HTMLElement>(
+      getBundledGeminiSelectorView().profiles['menu.content'].join(','),
+    );
+    if (content) return content;
+    return isSelfContainedRoleMenu(panel) ? panel : null;
+  }
   return readMenuSurface(panel).value.content;
 }
 

@@ -147,10 +147,10 @@
     ]
   ],
   ["menu-packaged.json/menu.nativePanels", "[role=\"menu\"], gem-menu"],
-  ["menu-packaged.json/menu.items", "button.mat-mdc-menu-item, gem-menu-item"],
+  ["menu-packaged.json/menu.items", "button.mat-mdc-menu-item, gem-menu-item, [role=\"menuitem\"]"],
   [
     "menu-packaged.json/menu.sidebar",
-    "[data-test-id=\"overflow-container\"], [data-test-id=\"all-conversations\"]"
+    "[data-test-id=\"overflow-container\"], [data-test-id=\"all-conversations\"], nav:has([data-test-id=\"conversation\"])"
   ],
   ["menu-packaged.json/menu.expandedTrigger", "[aria-haspopup=\"menu\"][aria-expanded=\"true\"]"],
   ["menu-packaged.json/menu.backdrop", ".cdk-overlay-backdrop"],
@@ -162,7 +162,12 @@
     "menu-packaged.json/menu.responseTrigger",
     "[data-test-id=\"more-menu-button\"], [data-testid=\"response-more-button\"]"
   ],
-  ["menu.json/menu.panels", [".mat-mdc-menu-panel[role=\"menu\"], gem-menu"]],
+  [
+    "menu.json/menu.panels",
+    [
+      ".mat-mdc-menu-panel[role=\"menu\"], gem-menu, div[role=\"menu\"]:not([class*=\"gv-\"]):has(> [role=\"menuitem\"])"
+    ]
+  ],
   ["menu.json/menu.content", [".mat-mdc-menu-content"]],
   [
     "model-picker.json/modelPicker.trigger",

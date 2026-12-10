@@ -119,11 +119,11 @@ describe('Gemini page profiles', () => {
   it('keeps the turn fix and the other sidebar fixes when one surface has an unparsable locator', async () => {
     document.body.innerHTML = `
       <div class="remote-user">Question only the fix finds</div>
-      <nav class="online-sidebar">
+      <section class="online-sidebar">
         <a data-test-id="conversation" class="online-row" data-conversation-id="kept">
           <span class="title-text">Kept chat</span>
         </a>
-      </nav>`;
+      </section>`;
     const service = await hydrate({
       'turn.user': ['.remote-user'],
       'sidebar.overflow': ['.online-sidebar'],

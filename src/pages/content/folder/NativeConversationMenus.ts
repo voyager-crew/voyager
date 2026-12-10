@@ -68,9 +68,12 @@ function mayHostMenuPanel(node: HTMLElement): boolean {
   const className = typeof node.className === 'string' ? node.className : '';
   return (
     node.tagName === 'GEM-MENU' ||
+    node.getAttribute('role') === 'menu' ||
     className.includes('mat-mdc-menu-panel') ||
     className.includes('cdk-overlay') ||
     node.parentElement?.closest('.cdk-overlay-container') != null ||
+    (!className.includes('gv-') &&
+      node.querySelector('[role="menu"]:not([class*="gv-"])') !== null) ||
     (hasOnlineMenuTargets() &&
       (node.closest(menuPackaged['menu.nativePanels']) !== null ||
         node.querySelector(menuPackaged['menu.nativePanels']) !== null))
@@ -206,30 +209,37 @@ export class NativeConversationMenus {
   private tryInjectMoveToFolderOnPanel(
     panel: HTMLElement,
     retriesLeft: number = MOVE_MENU_INJECTION_RETRY_LIMIT,
+    explicitTrigger?: HTMLElement | null,
   ): void {
     if (this.callbacks.getContext().isDestroyed || !panel.isConnected) return;
 
-    if (!getConversationMenuContext(panel)) return;
+    // The ⋮ trigger this click opened; only a Base UI panel may fall back to it.
+    const knownTrigger = explicitTrigger?.isConnected ? explicitTrigger : null;
+    if (!getConversationMenuContext(panel, knownTrigger)) return;
 
     const label = getTranslationSyncUnsafe('conversation_move_to_folder');
-    const injected = injectConversationMenuMoveToFolderButton(panel, {
-      label,
-      tooltip: label,
-      onClick: () => {
-        // Gemini can link the expanded trigger after the panel is injected.
-        const context = getConversationMenuContext(panel);
-        const info = context ? this.resolveConversationInfoForMenu(context) : null;
-        if (info) {
-          this.callbacks.onMoveToFolder(info, context?.trigger ?? null);
-        } else {
-          debug('warn', 'Move to folder: could not resolve conversation info on click');
-        }
+    const injected = injectConversationMenuMoveToFolderButton(
+      panel,
+      {
+        label,
+        tooltip: label,
+        onClick: () => {
+          // Gemini can link the expanded trigger after the panel is injected.
+          const context = getConversationMenuContext(panel, knownTrigger);
+          const info = context ? this.resolveConversationInfoForMenu(context) : null;
+          if (info) {
+            this.callbacks.onMoveToFolder(info, context?.trigger ?? null);
+          } else {
+            debug('warn', 'Move to folder: could not resolve conversation info on click');
+          }
+        },
       },
-    });
+      knownTrigger,
+    );
 
     if (!injected && retriesLeft > 0) {
       this.injectionTasks.schedule(
-        () => this.tryInjectMoveToFolderOnPanel(panel, retriesLeft - 1),
+        () => this.tryInjectMoveToFolderOnPanel(panel, retriesLeft - 1, knownTrigger),
         MOVE_MENU_INJECTION_RETRY_DELAY_MS,
       );
     }
@@ -325,11 +335,13 @@ export class NativeConversationMenus {
           panelIds.forEach((id) => {
             const panel = document.getElementById(id);
             if (panel instanceof HTMLElement && isMenuPanel(panel)) {
-              this.tryInjectMoveToFolderOnPanel(panel);
+              this.tryInjectMoveToFolderOnPanel(panel, MOVE_MENU_INJECTION_RETRY_LIMIT, trigger);
             }
           });
         } else {
-          getMenuPanels().forEach((panel) => this.tryInjectMoveToFolderOnPanel(panel));
+          getMenuPanels().forEach((panel) =>
+            this.tryInjectMoveToFolderOnPanel(panel, MOVE_MENU_INJECTION_RETRY_LIMIT, trigger),
+          );
         }
       }, attempt * MOVE_MENU_INJECTION_RETRY_DELAY_MS);
     }

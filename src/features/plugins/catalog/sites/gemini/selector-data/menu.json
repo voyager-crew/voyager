@@ -1,4 +1,6 @@
 {
-  "menu.panels": [".mat-mdc-menu-panel[role=\"menu\"], gem-menu"],
+  "menu.panels": [
+    ".mat-mdc-menu-panel[role=\"menu\"], gem-menu, div[role=\"menu\"]:not([class*=\"gv-\"]):has(> [role=\"menuitem\"])"
+  ],
   "menu.content": [".mat-mdc-menu-content"]
 }
