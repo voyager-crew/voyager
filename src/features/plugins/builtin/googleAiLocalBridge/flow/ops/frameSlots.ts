@@ -11,9 +11,11 @@ import { isRendered, normalizeForCompare, queryAll } from '../../shared/domUtils
 import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
 import { buttonLabelText, injectFilesIntoInput } from '../../shared/siteHelpers';
+import { hasFlowGeneratingBusy } from '../pageReaders';
 
 const STEP_TIMEOUT_MS = 8_000;
 const FILL_TIMEOUT_MS = 30_000;
+const SETTLE_TIMEOUT_MS = 30_000;
 
 /** The Start and End slots, in that order, when the composer is in frames mode. */
 export function findFrameSlots(): HTMLElement[] {
@@ -150,4 +152,9 @@ export async function fillFrameSlots(
       });
     }
   }
+  // Each upload also lands in the project grid with a loading percentage, which
+  // reads as a generation in progress; send refuses until those tiles settle.
+  await ctx.waitFor(() => (hasFlowGeneratingBusy() ? null : true), {
+    timeoutMs: budgetRemaining(ctx, SETTLE_TIMEOUT_MS),
+  });
 }

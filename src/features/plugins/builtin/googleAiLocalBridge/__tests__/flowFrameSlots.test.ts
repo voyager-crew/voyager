@@ -104,6 +104,12 @@ function mountFrames(consent: boolean) {
             // The chip loads its image first; send must not see it busy.
             slot.innerHTML = `<button type="button" class="frame-chip" aria-busy="true"><img src="blob:x" alt=""></button>`;
             setTimeout(() => slot.querySelector('button')!.setAttribute('aria-busy', 'false'), 500);
+            // The upload also shows in the project grid, loading, for a while longer.
+            const tile = document.createElement('div');
+            tile.className = 'loading-percentage';
+            tile.textContent = '40%';
+            document.body.append(tile);
+            setTimeout(() => tile.remove(), 2_000);
           });
         });
         document.body.append(input);
