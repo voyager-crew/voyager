@@ -10,6 +10,7 @@ import { requireBundledSiteAdapter } from '../../catalog/sites';
 import { buildIssueUrl } from './issueLink';
 import {
   SITE_CHECK_FORMAT,
+  type SiteCheckReport,
   buildSiteCheckReport,
   formatSiteCheckMarkdown,
   serializeSiteCheckReport,
@@ -48,7 +49,7 @@ describe('site check diagnostics section', () => {
     expect(formatSiteCheckMarkdown(built)).not.toContain('#### Diagnostics');
   });
 
-  it('carries each provider in the JSON and as a table after the plugins in the Markdown', () => {
+  it('carries each provider in the JSON and as a table before the pick in the Markdown', () => {
     registerSiteCheckDiagnostics('gemini-timestamps', () => ({
       rows: [
         { key: 'interface', value: 'react' },
@@ -71,12 +72,12 @@ describe('site check diagnostics section', () => {
     expect(json.diagnostics[1].rows).toContainEqual({ key: 'collector mounted', value: 'yes' });
 
     const markdown = formatSiteCheckMarkdown(built);
-    const plugins = markdown.indexOf('#### Plugins on this page');
     const section = markdown.indexOf('#### Diagnostics');
     const picked = markdown.indexOf('#### Picked element');
-    expect(plugins).toBeGreaterThan(-1);
-    expect(section).toBeGreaterThan(plugins);
+    const plugins = markdown.indexOf('<summary>Plugins on this page (1)</summary>');
+    expect(section).toBeGreaterThan(-1);
     expect(picked).toBeGreaterThan(section);
+    expect(plugins).toBeGreaterThan(picked);
     expect(markdown).toContain(
       '**gemini-timestamps**\n\n| Key | Value |\n| --- | --- |\n| interface | react |\n| collector mounted | yes |\n| turn markers | 7 |',
     );
@@ -103,5 +104,55 @@ describe('site check diagnostics section', () => {
     const url = buildIssueUrl(report());
     expect(url).not.toContain('row1');
     expect(url.length).toBeLessThan(1000);
+  });
+});
+
+describe('site check Markdown shape', () => {
+  const row = (
+    source: string,
+    name: string,
+    selector: string,
+    verdict: SiteCheckReport['selectors'][number]['verdict'] = 'ok',
+  ) => ({
+    source,
+    name,
+    selector,
+    count: verdict === 'ok' ? 3 : 0,
+    expect: 'conversation' as const,
+    verdict,
+  });
+
+  it('says a selector once for every plugin reading it, and folds the healthy ones', () => {
+    const built = {
+      ...report(),
+      selectors: [
+        row('site', 'assistantTurn', 'model-response'),
+        row('voyager.gemini-export', 'assistantTurn', 'model-response'),
+        row('voyager.gemini-mermaid', 'assistantTurn', 'model-response'),
+        row('site', 'composer', 'rich-textarea', 'missing'),
+      ],
+    };
+    const markdown = formatSiteCheckMarkdown(built);
+    expect(markdown.match(/`model-response`/g)).toHaveLength(1);
+    expect(markdown).toContain('| site, export, mermaid | assistantTurn | 3 |');
+    const broken = markdown.indexOf('| site | composer | 0 |');
+    const folded = markdown.indexOf(
+      '<summary>Other selectors (1 distinct, 4 checked in all)</summary>',
+    );
+    expect(broken).toBeGreaterThan(-1);
+    expect(folded).toBeGreaterThan(broken);
+    expect(markdown).toContain(`<!-- ${SITE_CHECK_FORMAT} -->`);
+  });
+
+  it('does not call a conversation page healthy when no message area showed', () => {
+    const built = {
+      ...report(),
+      selectors: [
+        { ...row('site', 'userTurn', 'user-query'), count: 0, verdict: 'not-here' as const },
+      ],
+    };
+    const markdown = formatSiteCheckMarkdown(built);
+    expect(markdown).toContain('**No message area showed on this conversation page**');
+    expect(markdown).not.toContain('Every selector expected on this page matched');
   });
 });
