@@ -109,6 +109,19 @@ describe('menu close focus release', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it('blurs the inner <button> of a <gem-icon-button> trigger host after a pointer close', async () => {
+    const host = document.createElement('gem-icon-button');
+    host.setAttribute('data-test-id', 'actions-menu-button');
+    const inner = document.createElement('button');
+    host.appendChild(inner);
+    document.body.appendChild(host);
+    inner.focus();
+    expect(document.activeElement).toBe(inner);
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await closeMenu();
+    expect(document.activeElement).not.toBe(inner);
+  });
+
   it('leaves focus alone when the active element is not a conversation trigger', async () => {
     const other = document.createElement('input');
     document.body.appendChild(other);

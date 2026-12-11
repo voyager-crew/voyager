@@ -8,7 +8,15 @@ import {
   getDeleteKeywords,
   menuDebug,
 } from './nativeMenuShared';
-import { isVisibleElement, isVoyagerOwned, newNativeDialog } from './nativeOwnership';
+import {
+  isShownDialog,
+  isVisibleElement,
+  isVoyagerOwned,
+  newNativeDialog,
+} from './nativeOwnership';
+
+/** A test id naming the confirm action as a whole word (`confirm-button`, `confirm_delete`). */
+const CONFIRM_TEST_ID = /(^|[-_])confirm([-_]|$)/;
 
 /**
  * Confirms Gemini's delete dialog. After a Delete from a Base UI popup the
@@ -78,9 +86,9 @@ function findLegacyConfirmButton(keywords: string[]): FoundButton | null {
 }
 
 /**
- * The confirm action of `dialog`: its confirm test id, else the one button
- * whose whole label is a delete keyword ("Do not delete" never matches
- * "delete"), else the last of its actions.
+ * The confirm action of `dialog`: the one button whose test id names confirm,
+ * else the one button whose whole label is a delete keyword ("Do not delete"
+ * never matches "delete"). Anything less proven clicks nothing.
  */
 export function findDialogConfirmAction(
   dialog: HTMLElement,
@@ -91,7 +99,7 @@ export function findDialogConfirmAction(
   );
   const byTestId = buttons.filter((button) => {
     const testId = button.getAttribute('data-test-id')?.toLowerCase() ?? '';
-    return testId.includes('confirm') && !testId.includes('cancel');
+    return CONFIRM_TEST_ID.test(testId) && !/cancel|\bnot?\b/.test(testId);
   });
   if (byTestId.length === 1) {
     return { button: byTestId[0], log: ['Clicked confirmation button (dialog test-id)'] };
@@ -99,31 +107,30 @@ export function findDialogConfirmAction(
   const byLabel = buttons.filter((button) =>
     keywords.includes(extractMenuItemVisibleText(button).toLowerCase()),
   );
-  if (byLabel.length === 1) {
-    return { button: byLabel[0], log: ['Clicked confirmation button (dialog label)'] };
-  }
-  if (byLabel.length === 0 && buttons.length >= 2) {
-    return { button: buttons[buttons.length - 1], log: ['Clicked last action of the dialog'] };
-  }
-  return null;
+  return byLabel.length === 1
+    ? { button: byLabel[0], log: ['Clicked confirmation button (dialog label)'] }
+    : null;
 }
 
 /** Binds to the first native dialog that appeared after the Delete click, then confirms it. */
 function ownedDialogFinder(before: ReadonlySet<HTMLElement>, keywords: string[]) {
   let bound: HTMLElement | null = null;
   return (): FindResult => {
-    if (bound && !bound.isConnected) return 'lost';
+    if (bound && (!bound.isConnected || !isShownDialog(bound))) return 'lost';
     bound ??= newNativeDialog(before);
     return bound ? findDialogConfirmAction(bound, keywords) : null;
   };
 }
 
-/** Confirms Gemini's delete dialog if one appears; no dialog is fine. */
+/**
+ * Confirms Gemini's delete dialog. Angular: no dialog is fine (as before).
+ * React: true only when the bound dialog's confirm was actually clicked.
+ */
 export async function confirmDeleteIfNeeded(
   isCurrent: () => boolean,
   signal: AbortSignal,
   click?: NativeDeleteClick | null,
-): Promise<void> {
+): Promise<boolean> {
   const keywords = getDeleteKeywords();
   const find =
     click?.via === 'owned'
@@ -138,4 +145,5 @@ export async function confirmDeleteIfNeeded(
       'ms',
     );
   }
+  return click?.via === 'owned' ? outcome === 'clicked' : true;
 }

@@ -329,6 +329,7 @@ export class GeminiFoldersView extends GeminiFolderSessionView {
     this.session.stopActivity();
     this.sidebarRuntime.stop();
     this.paginationNudge.cancel();
+    this.archivedRows.stop();
     // With the folders off nothing would show the native rows hide-filed hid.
     this.hideArchivedConversations = false;
     this.applyHideArchivedSetting();

@@ -360,10 +360,9 @@ export class NativeConversationMenus {
       ) {
         return;
       }
+      // Focus can land on the <button> inside a <gem-icon-button> trigger.
       const active = document.activeElement as HTMLElement | null;
-      if (active && active.matches?.(CONVERSATION_MENU_TRIGGER_SELECTOR)) {
-        active.blur();
-      }
+      if (active?.closest?.(CONVERSATION_MENU_TRIGGER_SELECTOR)) active.blur();
     }, 0);
   }
 
@@ -456,8 +455,8 @@ export class NativeConversationMenus {
 
     await delay(NATIVE_ACTION_TIMING.DIALOG_APPEAR_DELAY, action.signal);
     if (!isCurrent()) return false;
-    await confirmDeleteIfNeeded(isCurrent, action.signal, deleteClick);
-    if (!isCurrent()) return false;
+    const confirmed = await confirmDeleteIfNeeded(isCurrent, action.signal, deleteClick);
+    if (!isCurrent() || !confirmed) return false;
     await delay(NATIVE_ACTION_TIMING.DELETION_COMPLETE_DELAY, action.signal);
 
     return isCurrent();
@@ -495,7 +494,7 @@ export class NativeConversationMenus {
     return waitForRenameButtonAndClick(trigger);
   }
 
-  /** Closes only the Base UI popup `trigger` owns; Angular rename leaves its menu as before. */
+  // Base UI popup only: Angular rename leaves its menu as main did.
   closeOpenMenu(trigger: HTMLElement): void {
     closeOwnedMenu(trigger);
   }

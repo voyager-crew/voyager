@@ -33,8 +33,17 @@ export class NativeArchivedRows {
   private legacyActionsProbe: { present: boolean; at: number } | null = null;
   /** One deferred hide per React row, cancelled when that row is revealed or re-applied. */
   private readonly pendingHides = new Map<HTMLElement, () => void>();
+  /** Active reveals per React row; the row is hidden again only when the last one ends. */
+  private readonly reveals = new Map<HTMLElement, { count: number; restore: () => void }>();
 
   constructor(private readonly options: NativeArchivedRowsOptions) {}
+
+  /** Teardown: drops every deferred hide (observer and timer) and reveal count. */
+  stop(): void {
+    for (const cancel of Array.from(this.pendingHides.values())) cancel();
+    this.pendingHides.clear();
+    this.reveals.clear();
+  }
 
   /** Applies the setting to every native row. */
   applyAll(rows: Iterable<Element>): void {
@@ -62,6 +71,13 @@ export class NativeArchivedRows {
 
   /** Shows a hidden row while its native menu is used; the returned function hides it again. */
   reveal(conversationEl: HTMLElement): () => void {
+    const react = isReactSidebarRow(conversationEl);
+    const active = this.reveals.get(conversationEl);
+    if (react && active) {
+      // Join the reveal already showing this row; the last one to end hides it.
+      active.count += 1;
+      return this.endReveal(conversationEl);
+    }
     // A hide still waiting on an earlier menu must not fire during this rename.
     const hadPendingHide = this.cancelPendingHide(conversationEl);
     const wasArchived = conversationEl.classList.contains(ARCHIVED_CLASS);
@@ -73,18 +89,37 @@ export class NativeArchivedRows {
     conversationEl.classList.remove(ARCHIVED_CLASS);
     // React mounts the ⋮ only on a laid-out row: cloak it in place of scrolling to it.
     // Angular keeps scrolling the plainly revealed row into view.
-    if (isReactSidebarRow(conversationEl)) conversationEl.classList.add(ARCHIVED_STEALTH_CLASS);
+    if (react) conversationEl.classList.add(ARCHIVED_STEALTH_CLASS);
     actionsContainer?.classList.remove(ARCHIVED_ACTIONS_CLASS);
-    return () => {
+    const restore = () => {
       if (this.options.isHidingArchived()) {
         this.setArchived(conversationEl, true);
       } else {
         conversationEl.classList.remove(ARCHIVED_STEALTH_CLASS);
       }
     };
+    if (!react) return restore;
+    this.reveals.set(conversationEl, { count: 1, restore });
+    return this.endReveal(conversationEl);
+  }
+
+  /** One end of a React row's reveal; the row is restored once the last active reveal ends. */
+  private endReveal(conv: HTMLElement): () => void {
+    let ended = false;
+    return () => {
+      const active = this.reveals.get(conv);
+      if (ended || !active) return;
+      ended = true;
+      active.count -= 1;
+      if (active.count > 0) return;
+      this.reveals.delete(conv);
+      active.restore();
+    };
   }
 
   private setArchived(conv: HTMLElement, isArchived: boolean): void {
+    // A refresh must not hide a React row while a reveal is still using it.
+    if (isArchived && this.reveals.has(conv)) return;
     this.cancelPendingHide(conv);
     if (isArchived && isReactSidebarRow(conv)) {
       const openMenus = openBaseUiMenus();

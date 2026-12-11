@@ -11,6 +11,8 @@ import { isReactSidebarRow } from './reactSidebar';
 
 const MORE_BUTTON_SELECTOR = '[data-test-id="actions-menu-button"]';
 const STEALTH_CLASS = 'gv-conversation-archived-stealth';
+/** Set on the owned React popup while folder rename drives it, so only that popup is hidden. */
+const RENAME_PENDING_ATTR = 'data-gv-rename-pending';
 
 interface TriggerSession {
   /** Base UI menus mounted before the click; a popup that was already open is never ours. */
@@ -53,7 +55,13 @@ function claimedByAnother(panel: HTMLElement, trigger: HTMLElement): boolean {
   ).some((el) => el !== trigger && !isVoyagerOwned(el));
 }
 
+/** Base UI marks its open trigger; without that mark no popup is linked to it. */
+function isExpanded(trigger: HTMLElement): boolean {
+  return trigger.isConnected && trigger.getAttribute('aria-expanded') === 'true';
+}
+
 function findOwnedPanel(trigger: HTMLElement, session: TriggerSession): HTMLElement | null {
+  if (!isExpanded(trigger)) return null;
   for (const id of controlledIds(trigger)) {
     const named = document.getElementById(id);
     if (!named || isVoyagerOwned(named)) continue;
@@ -65,9 +73,6 @@ function findOwnedPanel(trigger: HTMLElement, session: TriggerSession): HTMLElem
     if (panel) return panel;
   }
   if (controlledIds(trigger).length > 0) return null;
-  if (trigger.hasAttribute('aria-expanded') && trigger.getAttribute('aria-expanded') !== 'true') {
-    return null;
-  }
   const fresh = openBaseUiMenus().filter((panel) => !session.menusBefore.has(panel));
   if (fresh.length !== 1 || claimedByAnother(fresh[0], trigger)) return null;
   return fresh[0];
@@ -85,8 +90,7 @@ export function ownedBaseUiMenu(trigger: HTMLElement): HTMLElement | null | 'los
     const ids = controlledIds(trigger);
     if (
       !owned.isConnected ||
-      !trigger.isConnected ||
-      trigger.getAttribute('aria-expanded') === 'false' ||
+      !isExpanded(trigger) ||
       (ids.length > 0 && !ids.some((id) => isWithinId(owned, id)))
     ) {
       return 'lost';
@@ -119,11 +123,22 @@ export function closeOwnedMenu(trigger: HTMLElement): boolean {
   return true;
 }
 
-/** Waits (capped) until the popup `trigger` owns unmounts, so hiding its row never moves it. */
-export function waitForOwnedMenuClose(trigger: HTMLElement, timeoutMs = 350): Promise<void> {
+/** Hides the popup a React row's trigger owns while rename clicks through it (no menu flash). */
+export function markOwnedMenuRenaming(trigger: HTMLElement): void {
+  const panel = ownedBaseUiMenu(trigger);
+  if (panel && panel !== 'lost' && isReactMenuTrigger(trigger)) {
+    panel.setAttribute(RENAME_PENDING_ATTR, '');
+  }
+}
+
+/**
+ * Waits (capped) until the popup `trigger` owns unmounts, so hiding its row
+ * never moves it; a popup still mounted afterwards is shown again.
+ */
+export async function waitForOwnedMenuClose(trigger: HTMLElement, timeoutMs = 350): Promise<void> {
   const panel = sessions.get(trigger)?.owned;
-  if (!panel?.isConnected) return Promise.resolve();
-  return waitForDisconnect(panel, timeoutMs);
+  if (panel?.isConnected) await waitForDisconnect(panel, timeoutMs);
+  panel?.removeAttribute(RENAME_PENDING_ATTR);
 }
 
 function waitForDisconnect(panel: HTMLElement, timeoutMs = 350): Promise<void> {

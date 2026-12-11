@@ -39,20 +39,43 @@ export function nativeDialogs(): HTMLElement[] {
   );
 }
 
+/**
+ * Whether a dialog surface is shown. Base UI positions its popups `fixed`, whose
+ * `offsetParent` is always null, so prefer `checkVisibility` where it exists.
+ */
+export function isShownDialog(el: HTMLElement): boolean {
+  if (typeof el.checkVisibility === 'function') {
+    return el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  }
+  const style = window.getComputedStyle(el);
+  if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
+    return false;
+  }
+  return el.offsetParent !== null || style.position === 'fixed';
+}
+
 /** A native dialog that is actually open: shown and not one of Voyager's own panels. */
 export function hasOpenNativeDialog(): boolean {
-  return nativeDialogs().some((dialog) => isVisibleElement(dialog));
+  return nativeDialogs().some((dialog) => isShownDialog(dialog));
 }
 
-/** The dialogs mounted now, so a later lookup accepts only one that appears afterwards. */
+/**
+ * The dialogs shown now. A dialog mounted hidden and revealed later is not in
+ * it, so a later lookup can accept a dialog Gemini reveals after the click.
+ */
 export function snapshotDialogs(): Set<HTMLElement> {
-  return new Set(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR));
+  return new Set(
+    Array.from(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR)).filter(isShownDialog),
+  );
 }
 
-/** The one native dialog mounted after `before`, or null when none or several did. */
+/** The one shown native dialog that was not shown at `before`, or null when none or several. */
 export function newNativeDialog(before: ReadonlySet<HTMLElement>): HTMLElement | null {
   const fresh = nativeDialogs().filter(
-    (dialog) => !before.has(dialog) && !dialog.parentElement?.closest(DIALOG_SELECTOR),
+    (dialog) =>
+      !before.has(dialog) &&
+      !dialog.parentElement?.closest(DIALOG_SELECTOR) &&
+      isShownDialog(dialog),
   );
   return fresh.length === 1 ? fresh[0] : null;
 }

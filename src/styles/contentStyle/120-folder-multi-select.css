@@ -115,9 +115,10 @@
   pointer-events: none !important;
 }
 
-/* React sidebar only (set by nativeRename): suppress the visual flash of the
- * transient Base UI ⋮ menu while folder rename clicks its Rename item. */
-html.gv-native-rename-pending div[role='menu']:not([class*='gv-']) {
+/* React sidebar only (set by nativeMenuTrigger on the one popup the row's
+ * trigger owns): suppress the flash of that transient Base UI ⋮ menu while
+ * folder rename clicks its Rename item. */
+[role='menu'][data-gv-rename-pending] {
   opacity: 0.001 !important;
   pointer-events: none !important;
 }

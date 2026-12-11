@@ -6,16 +6,19 @@ import {
   type ConversationMenuContext,
   getConversationMenuContext,
 } from '../export/conversationMenuInjection';
+import { isSelfContainedRoleMenu } from '../export/menuTargets';
 import { normalizeConversationId } from './folderConversationIdentity';
 import { getCurrentConversationId } from './nativeConversationIds';
+import { findDialogConfirmAction } from './nativeDeleteConfirm';
 import {
   extractMenuItemIconNames,
   extractMenuItemVisibleText,
+  getDeleteKeywords,
   isDeleteIconName,
   matchesDeleteKeyword,
   menuDebug as debug,
 } from './nativeMenuActions';
-import { isVoyagerOwned, snapshotDialogs } from './nativeOwnership';
+import { isVoyagerOwned, newNativeDialog, snapshotDialogs } from './nativeOwnership';
 import { type NativeSidebarReadContext, isConversationInDOM } from './nativeSidebarDom';
 
 export interface NativeDeleteScope {
@@ -49,33 +52,22 @@ export function getNativeDeleteMenuContext(target: HTMLElement): ConversationMen
   const context = panel ? getConversationMenuContext(panel) : null;
   if (!context) return null;
 
-  const iconNames = extractMenuItemIconNames(action);
-  const visibleText = extractMenuItemVisibleText(action).toLowerCase();
-  const rawText = action.textContent?.trim().toLowerCase() || '';
-  const isDeleteAction =
-    action.getAttribute('data-test-id') === 'delete-button' ||
-    iconNames.some((name) => isDeleteIconName(name)) ||
-    (!!visibleText && matchesDeleteKeyword(visibleText)) ||
-    matchesDeleteKeyword(rawText);
-  return isDeleteAction ? context : null;
-}
+  if (action.getAttribute('data-test-id') === 'delete-button') return context;
+  if (panel && isSelfContainedRoleMenu(panel)) {
+    // Base UI item: its icon glyph, or a label that is exactly a delete keyword.
+    const isDelete =
+      extractMenuItemIconNames(action).some((name) => isDeleteIconName(name)) ||
+      getDeleteKeywords().includes(extractMenuItemVisibleText(action).toLowerCase());
+    return isDelete ? context : null;
+  }
 
-/**
- * The button `target` hit in the delete dialog. Angular's Material dialog is
- * accepted as before; any other dialog only if it is native and appeared after
- * the Delete item was clicked (`before`), so Voyager's panels and dialogs that
- * were already open never confirm or cancel the delete.
- */
-function getDialogButton(
-  target: HTMLElement,
-  before: ReadonlySet<HTMLElement> | null,
-): HTMLElement | null {
-  const button = target.closest('button, [role="button"]') as HTMLElement | null;
-  if (!button) return null;
-  if (button.closest('.mat-mdc-dialog-container')) return button;
-  const dialog = button.closest<HTMLElement>('[role="dialog"], [role="alertdialog"]');
-  if (!dialog || !before || before.has(dialog) || isVoyagerOwned(dialog)) return null;
-  return button;
+  const icon = action.querySelector('mat-icon, .material-icons');
+  const iconName =
+    icon?.getAttribute('fonticon') ||
+    icon?.getAttribute('data-mat-icon-name') ||
+    icon?.textContent?.trim().toLowerCase();
+  const text = action.textContent?.trim().toLowerCase() || '';
+  return isDeleteIconName(iconName) || matchesDeleteKeyword(text) ? context : null;
 }
 
 function isNativeDeleteCompletionRoute(): boolean {
@@ -109,6 +101,8 @@ export class NativeDeleteTracker {
   private candidateWasCurrent = false;
   /** Dialogs open when the Delete item was clicked; the confirmation is a later one. */
   private candidateDialogsBefore: Set<HTMLElement> | null = null;
+  /** The one native dialog that opened after the armed Delete; only it resolves the delete. */
+  private candidateDialog: HTMLElement | null = null;
 
   private currentNativeDeletionChecks = new Set<string>();
   private pendingNativeDeletionScopes = new Map<string, NativeDeleteScope>();
@@ -195,12 +189,36 @@ export class NativeDeleteTracker {
     this.candidateScope = null;
     this.candidateWasCurrent = false;
     this.candidateDialogsBefore = null;
+    this.candidateDialog = null;
+  }
+
+  /**
+   * The button `target` hit in the armed delete's dialog. Angular's Material
+   * dialog is accepted as before. Any other dialog must be the sole native
+   * dialog shown after the Delete was armed, bound on first sight, so Voyager
+   * panels, earlier dialogs and later unrelated ones never resolve the delete.
+   */
+  private dialogButton(
+    target: HTMLElement,
+  ): { button: HTMLElement; bound: HTMLElement | null } | null {
+    const button = target.closest('button, [role="button"]') as HTMLElement | null;
+    if (!button) return null;
+    if (button.closest('.mat-mdc-dialog-container')) return { button, bound: null };
+    const dialog = button.closest<HTMLElement>('[role="dialog"], [role="alertdialog"]');
+    if (!dialog || !this.candidateDialogsBefore) return null;
+    this.candidateDialog ??= newNativeDialog(this.candidateDialogsBefore);
+    return dialog === this.candidateDialog ? { button, bound: dialog } : null;
   }
 
   private isConfirmationTarget(target: HTMLElement): boolean {
     if (!this.candidateId) return false;
-    const button = getDialogButton(target, this.candidateDialogsBefore);
-    if (!button) return false;
+    const hit = this.dialogButton(target);
+    if (!hit) return false;
+    // Outside Material: only the proven confirm (test id or exact label) counts.
+    if (hit.bound) {
+      return findDialogConfirmAction(hit.bound, getDeleteKeywords())?.button === hit.button;
+    }
+    const button = hit.button;
 
     const testId = button.getAttribute('data-test-id')?.toLowerCase() || '';
     if (testId.includes('cancel')) return false;
@@ -212,7 +230,7 @@ export class NativeDeleteTracker {
 
   private isCancellationTarget(target: HTMLElement): boolean {
     if (!this.candidateId) return false;
-    const button = getDialogButton(target, this.candidateDialogsBefore);
+    const button = this.dialogButton(target)?.button;
     if (!button) return false;
 
     const testId = button.getAttribute('data-test-id')?.toLowerCase() || '';

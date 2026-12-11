@@ -22,6 +22,11 @@ function makeVisible(el: HTMLElement, parent: HTMLElement = document.body): void
   Object.defineProperty(el, 'offsetParent', { configurable: true, get: () => parent });
 }
 
+/** Base UI marks its trigger expanded while the popup it opened is up. */
+function expandOnClick(trigger: HTMLElement): void {
+  trigger.addEventListener('click', () => trigger.setAttribute('aria-expanded', 'true'));
+}
+
 function createBaseUiMenu(
   id: string,
   items: Array<{ icon?: string; svg?: boolean; label: string; onClick?: () => void }>,
@@ -161,13 +166,17 @@ describe('Base UI conversation menu actions on Gemini React sidebar', () => {
     row.appendChild(trigger);
 
     let escaped = false;
+    expandOnClick(trigger);
     trigger.addEventListener('click', () => {
       const panel = createBaseUiMenu('base-ui-timeout-menu', [
         { icon: 'share_2', label: '共用' },
         { icon: 'push_pin', label: '釘選' },
       ]);
       panel.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') escaped = true;
+        if (event.key !== 'Escape') return;
+        escaped = true;
+        trigger.setAttribute('aria-expanded', 'false');
+        panel.parentElement?.remove();
       });
     });
 
@@ -218,6 +227,7 @@ describe('Base UI conversation menu actions on Gemini React sidebar', () => {
     row.appendChild(trigger);
 
     let confirmed = false;
+    expandOnClick(trigger);
     trigger.addEventListener('click', () => {
       const panel = createBaseUiMenu('base-ui-delete-menu', [
         { icon: 'share_2', label: '共用' },
@@ -232,6 +242,7 @@ describe('Base UI conversation menu actions on Gemini React sidebar', () => {
             cancelBtn.textContent = '取消';
             const confirmBtn = document.createElement('button');
             confirmBtn.textContent = '刪除';
+            makeVisible(dialog);
             makeVisible(cancelBtn, dialog);
             makeVisible(confirmBtn, dialog);
             confirmBtn.addEventListener('click', () => {
@@ -303,6 +314,8 @@ describe('Base UI conversation menu actions on Gemini React sidebar', () => {
       dialog.setAttribute('role', 'dialog');
       const confirmBtn = document.createElement('button');
       confirmBtn.textContent = '刪除';
+      makeVisible(dialog);
+      makeVisible(confirmBtn, dialog);
       dialog.appendChild(confirmBtn);
       document.body.appendChild(dialog);
       confirmBtn.click();
@@ -387,6 +400,7 @@ describe('Base UI conversation menu actions on Gemini React sidebar', () => {
         if (row.querySelector('[data-test-id="actions-menu-button"]')) return;
         const trigger = document.createElement('button');
         trigger.setAttribute('data-test-id', 'actions-menu-button');
+        expandOnClick(trigger);
         trigger.addEventListener('click', () => {
           const panel = createBaseUiMenu(`base-ui-hover-delete-${i}`, [
             {
@@ -398,6 +412,7 @@ describe('Base UI conversation menu actions on Gemini React sidebar', () => {
                 dialog.setAttribute('role', 'dialog');
                 const confirmBtn = document.createElement('button');
                 confirmBtn.textContent = '刪除';
+                makeVisible(dialog);
                 makeVisible(confirmBtn, dialog);
                 confirmBtn.addEventListener('click', () => {
                   deleted.push(id);
@@ -448,16 +463,14 @@ describe('Base UI conversation menu actions on Gemini React sidebar', () => {
 
     let clickedRename = false;
     let sawStealthDuringClick = false;
-    let sawPendingClassDuringClick = false;
+    let sawPendingMarkDuringClick = false;
     const trigger = document.createElement('button');
     trigger.setAttribute('data-test-id', 'actions-menu-button');
+    expandOnClick(trigger);
     trigger.addEventListener('click', () => {
       sawStealthDuringClick =
         row.classList.contains('gv-conversation-archived-stealth') &&
         !row.classList.contains('gv-conversation-archived');
-      sawPendingClassDuringClick = document.documentElement.classList.contains(
-        'gv-native-rename-pending',
-      );
       // Mount Base UI menu asynchronously in a microtask (before any 100ms polling tick).
       queueMicrotask(() => {
         const panel = createBaseUiMenu('base-ui-stealth-rename-menu', [
@@ -466,6 +479,8 @@ describe('Base UI conversation menu actions on Gemini React sidebar', () => {
             label: '重新命名',
             onClick: () => {
               clickedRename = true;
+              // Only the popup this row's trigger owns is hidden during the rename.
+              sawPendingMarkDuringClick = panel.hasAttribute('data-gv-rename-pending');
               panel.parentElement?.remove();
             },
           },
@@ -505,10 +520,9 @@ describe('Base UI conversation menu actions on Gemini React sidebar', () => {
       expect(ok).toBe(true);
       expect(clickedRename).toBe(true);
       expect(sawStealthDuringClick).toBe(true);
-      expect(sawPendingClassDuringClick).toBe(true);
+      expect(sawPendingMarkDuringClick).toBe(true);
       expect(row.classList.contains('gv-conversation-archived')).toBe(true);
       expect(row.classList.contains('gv-conversation-archived-stealth')).toBe(false);
-      expect(document.documentElement.classList.contains('gv-native-rename-pending')).toBe(false);
     } finally {
       menus.stop();
     }

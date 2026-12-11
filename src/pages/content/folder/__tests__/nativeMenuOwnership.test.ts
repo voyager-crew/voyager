@@ -28,6 +28,7 @@ function dialog(className: string, labels: string[], clicks: string[], name: str
   const el = document.createElement('div');
   if (className) el.className = className;
   el.setAttribute('role', 'dialog');
+  makeVisible(el);
   for (const label of labels) {
     const button = document.createElement('button');
     button.textContent = label;
@@ -108,7 +109,6 @@ describe('native menu actions stay on the row they act for', () => {
 
   afterEach(() => {
     document.body.replaceChildren();
-    document.documentElement.classList.remove('gv-native-rename-pending');
     window.history.replaceState({}, '', originalPath);
     vi.restoreAllMocks();
     vi.useRealTimers();
@@ -336,14 +336,16 @@ describe('the Angular sidebar keeps its pre-React behaviour', () => {
     let renamed = false;
     row.querySelector('button')!.addEventListener('click', () => {
       sawStealth = row.classList.contains('gv-conversation-archived-stealth');
-      sawPending = document.documentElement.classList.contains('gv-native-rename-pending');
       overlay.innerHTML =
         '<div class="cdk-overlay-pane"><div class="mat-mdc-menu-panel" role="menu"><div class="mat-mdc-menu-content">' +
         '<button role="menuitem" data-test-id="rename-button"><mat-icon fonticon="edit">edit</mat-icon>Rename</button>' +
         '</div></div></div>';
       const item = overlay.querySelector<HTMLElement>('[data-test-id="rename-button"]')!;
       makeVisible(item);
-      item.addEventListener('click', () => (renamed = true));
+      item.addEventListener('click', () => {
+        renamed = true;
+        sawPending = document.querySelector('[data-gv-rename-pending]') !== null;
+      });
     });
 
     const archivedRows = new NativeArchivedRows({

@@ -11,7 +11,6 @@ import { folderDebugWarn } from '../folderManagerDebug';
 import type { NativeArchivedRows } from '../nativeArchivedRows';
 import { extractNativeConversationTitle } from '../nativeConversationTitles';
 import { findNativeConversationElement } from '../nativeSidebarDom';
-import { isReactSidebarRow } from '../reactSidebar';
 import type { ConversationReference } from '../types';
 
 export interface NativeRenameDeps {
@@ -25,9 +24,6 @@ export interface NativeRenameDeps {
     Partial<Pick<NativeConversationMenus, 'closeOpenMenu' | 'waitForMenuClose'>>;
   commands: FolderCommands;
 }
-
-const RENAME_PENDING_CLASS = 'gv-native-rename-pending';
-let pendingNativeRenames = 0;
 
 /** Resolves whether Gemini's rename opened. */
 export async function openNativeRename(
@@ -46,12 +42,6 @@ export async function openNativeRename(
   const restoreArchivedVisibility = archivedRows.reveal(conversationEl);
   const nativeTitle = extractNativeConversationTitle(conversationEl);
   let moreButton: HTMLElement | null = null;
-  // Only the React sidebar flashes its Base UI menu at the row; Angular keeps its menu as before.
-  const suppressMenuFlash = isReactSidebarRow(conversationEl);
-  if (suppressMenuFlash) {
-    pendingNativeRenames += 1;
-    document.documentElement.classList.add(RENAME_PENDING_CLASS);
-  }
 
   try {
     moreButton = await menus.findAndClickMoreButton(conversationEl);
@@ -72,11 +62,5 @@ export async function openNativeRename(
     if (moreButton) menus.resetNativeConversationMenuTrigger(moreButton);
     if (moreButton) await menus.waitForMenuClose?.(moreButton);
     restoreArchivedVisibility();
-    if (suppressMenuFlash) {
-      pendingNativeRenames = Math.max(0, pendingNativeRenames - 1);
-      if (pendingNativeRenames === 0) {
-        document.documentElement.classList.remove(RENAME_PENDING_CLASS);
-      }
-    }
   }
 }

@@ -11,7 +11,7 @@ import {
   isDeleteIconName,
   matchesDeleteKeyword,
 } from './nativeMenuShared';
-import { isReactMenuTrigger, ownedBaseUiMenu } from './nativeMenuTrigger';
+import { isReactMenuTrigger, markOwnedMenuRenaming, ownedBaseUiMenu } from './nativeMenuTrigger';
 import { isVisibleElement, isVoyagerOwned, snapshotDialogs } from './nativeOwnership';
 
 /**
@@ -140,7 +140,10 @@ const RENAME_SPEC: OwnedItemSpec = {
 /** Waits for Rename in the menu `trigger` opened and clicks it. */
 export async function waitForRenameButtonAndClick(trigger?: HTMLElement): Promise<boolean> {
   const outcome = await clickWhenFound(
-    () => findForTrigger(trigger, RENAME_SPEC, findLegacyRenameButton).found,
+    () => {
+      if (trigger) markOwnedMenuRenaming(trigger);
+      return findForTrigger(trigger, RENAME_SPEC, findLegacyRenameButton).found;
+    },
     () => true,
   );
   return outcome === 'clicked';
