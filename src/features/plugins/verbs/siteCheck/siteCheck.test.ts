@@ -128,6 +128,21 @@ describe('site check report privacy', () => {
     expect(picked.path.at(-1)?.matches).toContain('site · assistantTurn');
   });
 
+  it("keeps a message's classes out of a pick even when no turn selector finds the message", () => {
+    // A redesign breaks the turn selectors exactly when people are asked to pick elements.
+    document.body.innerHTML = `<main class="app-shell"><article class="turn-card"><div class="response-body">
+      <pre class="code-block"><code id="code" class="code-line">x</code></pre></div></article></main>`;
+    const picked = describePick(document.getElementById('code')!, [], pluginIds([]));
+    const inMessage = picked.path.filter((step) => !step.element.startsWith('main'));
+    expect(inMessage.map((step) => step.element.split('[')[0])).toEqual([
+      'article',
+      'div',
+      'pre',
+      'code',
+    ]);
+    expect(picked.skeleton.join('\n')).not.toMatch(/code-line|turn-card|response-body/);
+  });
+
   it('prefills the issue form with a short title and summary, never the report', () => {
     conversationFixture();
     const { report } = checkPage(

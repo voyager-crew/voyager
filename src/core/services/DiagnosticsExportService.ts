@@ -16,7 +16,7 @@ import type {
 } from '@/features/plugins/types';
 import { EFFECTIVE_PLUGIN_ENGINE_VERSION } from '@/features/plugins/verbs/contracts';
 
-export const VOYAGER_DIAGNOSTICS_FORMAT = 'gemini-voyager.plugin-diagnostics.v1' as const;
+export const VOYAGER_DIAGNOSTICS_FORMAT = 'gemini-voyager.plugin-diagnostics.v2' as const;
 export const VOYAGER_DIAGNOSTICS_FILENAME = 'voyager-diagnostics.json';
 
 export type DiagnosticPluginSource =
@@ -49,12 +49,19 @@ export interface DiagnosticPluginInput {
   basis?: typeof STORAGE_DERIVED_BASIS;
 }
 
+/** A free-text setting says only whether it holds anything, never what. */
+export type DiagnosticSettingValue = PluginSettingValue | '<redacted>' | '<set>' | '<unset>';
+
 export interface DiagnosticPlugin {
   enabled: boolean;
+  /** Voyager's own plugins by id; anyone else's as `<source>.#<n>`, so its name stays here. */
   id: string;
   source: DiagnosticPluginSource;
   version: string;
-  settings: Record<string, PluginSettingValue | '<redacted>'>;
+  /** Empty for a plugin not shipped with Voyager: its keys and values are the person's own. */
+  settings: Record<string, DiagnosticSettingValue>;
+  /** How many settings a plugin not shipped with Voyager declares, in place of them. */
+  settingCount?: number;
   basis?: typeof STORAGE_DERIVED_BASIS;
 }
 
@@ -89,7 +96,13 @@ export interface VoyagerDiagnosticsPayload {
   nativeHealth: DiagnosticNativeHealthEntry[];
   plugins: {
     availableCount: number;
+    /** Enabled plugins with their settings, by id. */
     items: DiagnosticPlugin[];
+    /** Disabled plugins, ids only: an off switch explains many "broken" reports. */
+    disabled: string[];
+    /** Enabled plugins past the item limit. */
+    omittedCount: number;
+    /** Plugins left out because their id or version was unsafe to show. */
     redactedCount: number;
   };
   privacy: {
@@ -147,11 +160,13 @@ function sanitizeSettingValue(
   value: unknown,
   type: SettingsSchema[string]['type'],
   options: SettingsSchema[string]['options'],
-): PluginSettingValue | '<redacted>' {
+): DiagnosticSettingValue {
   if (type === 'boolean') return typeof value === 'boolean' ? value : '<redacted>';
   if (type === 'number') {
     return typeof value === 'number' && Number.isFinite(value) ? value : '<redacted>';
   }
+  // Free text can be anything the person typed: an address, a name, a prompt.
+  if (type === 'string') return typeof value === 'string' && value !== '' ? '<set>' : '<unset>';
   if (typeof value !== 'string' || shouldRedactDiagnosticText(value)) return '<redacted>';
   if (type === 'color' && !/^#[0-9a-f]{3,8}$/i.test(value)) return '<redacted>';
   if (type === 'select' && !options?.some((option) => option.value === value)) {
@@ -184,11 +199,29 @@ function sanitizePluginSettings(plugin: DiagnosticPluginInput): {
   return { settings, redactedCount };
 }
 
+/** Plugins shipped with Voyager; any other source's ids, keys and options are the person's own. */
+const VOYAGER_SOURCES: ReadonlySet<DiagnosticPluginSource> = new Set([
+  'builtin',
+  'bundled-catalog',
+]);
+const MAX_PLUGIN_ITEMS = 100;
+
 function summarizePlugins(
   value: readonly DiagnosticPluginInput[] | undefined,
 ): Pick<VoyagerDiagnosticsPayload, 'plugins' | 'privacy'> {
   const plugins = value ?? [];
   let redactedPluginSettingCount = 0;
+  const foreignIds = new Map<string, string>();
+  const foreignCounts = new Map<DiagnosticPluginSource, number>();
+  const foreignLabel = (id: string, source: DiagnosticPluginSource): string => {
+    const known = foreignIds.get(id);
+    if (known) return known;
+    const n = (foreignCounts.get(source) ?? 0) + 1;
+    foreignCounts.set(source, n);
+    const label = `${source}.#${n}`;
+    foreignIds.set(id, label);
+    return label;
+  };
   const safePlugins = plugins.flatMap((plugin): DiagnosticPlugin[] => {
     if (
       typeof plugin.enabled !== 'boolean' ||
@@ -198,28 +231,51 @@ function summarizePlugins(
     ) {
       return [];
     }
+    const source = diagnosticPluginSourceFromId(plugin.source);
+    const basis: Pick<DiagnosticPlugin, 'basis'> =
+      plugin.basis === STORAGE_DERIVED_BASIS ? { basis: STORAGE_DERIVED_BASIS } : {};
+    if (!VOYAGER_SOURCES.has(source)) {
+      return [
+        {
+          id: foreignLabel(plugin.id, source),
+          version: plugin.version,
+          source,
+          enabled: plugin.enabled,
+          settings: {},
+          settingCount: Object.keys(plugin.settingsSchema ?? {}).length,
+          ...basis,
+        },
+      ];
+    }
     const { settings, redactedCount } = sanitizePluginSettings(plugin);
     redactedPluginSettingCount += redactedCount;
     return [
       {
         id: plugin.id,
         version: plugin.version,
-        source: diagnosticPluginSourceFromId(plugin.source),
+        source,
         enabled: plugin.enabled,
         settings,
-        ...(plugin.basis === STORAGE_DERIVED_BASIS ? { basis: STORAGE_DERIVED_BASIS } : {}),
+        ...basis,
       },
     ];
   });
-  const items = Array.from(new Map(safePlugins.map((plugin) => [plugin.id, plugin])).values())
-    .slice(0, 100)
+  const unique = Array.from(new Map(safePlugins.map((plugin) => [plugin.id, plugin])).values());
+  const enabled = unique
+    .filter((plugin) => plugin.enabled)
     .sort((a, b) => a.id.localeCompare(b.id));
+  const items = enabled.slice(0, MAX_PLUGIN_ITEMS);
 
   return {
     plugins: {
       availableCount: plugins.length,
       items,
-      redactedCount: plugins.length - items.length,
+      disabled: unique
+        .filter((plugin) => !plugin.enabled)
+        .map((plugin) => plugin.id)
+        .sort((a, b) => a.localeCompare(b)),
+      omittedCount: enabled.length - items.length,
+      redactedCount: plugins.length - safePlugins.length,
     },
     privacy: {
       redactedPluginSettingCount,

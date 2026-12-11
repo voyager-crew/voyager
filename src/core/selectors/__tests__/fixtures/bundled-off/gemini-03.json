@@ -49,7 +49,12 @@
     [".presented-response-container, .response-content"]
   ],
   ["content-packaged.json/export.responseElement", ["response-element"]],
-  ["content-packaged.json/export.userImages", ["user-query-file-preview img, .preview-image"]],
+  [
+    "content-packaged.json/export.userImages",
+    [
+      "user-query-file-preview img, .preview-image, section[data-test-id=\"user-query\"] button img[src*=\"lh3.google\"]"
+    ]
+  ],
   [
     "content-packaged.json/export.uploadedFiles",
     ["user-query-file-preview [data-test-id=\"uploaded-file\"]"]

@@ -60,8 +60,8 @@ export function snapshotModelMenu(
   const reactMenus = menus.filter((menu) => !menu.closest(containers));
   const found = findReactModelMenu(trigger, containers);
   const foundBy = !react ? 'n/a' : !found ? 'none' : controlled ? 'controls' : 'single';
-  const target =
-    found ?? menus[0] ?? doc.querySelector<HTMLElement>('[role="listbox"], [role="dialog"]');
+  // Only the model menu, or the one menu open: another dialog's structure is not this report's.
+  const target = found ?? (menus.length === 1 ? menus[0] : null);
   const rows: DiagnosticRow[] = [
     { key: 'trigger interface', value: react ? 'react' : 'angular' },
     { key: 'trigger has id', value: trigger.id !== '' },

@@ -33,7 +33,7 @@ vi.mock('@/features/plugins/catalog/sites', async (importOriginal) => {
 
 function fixturePayload(): VoyagerDiagnosticsPayload {
   return {
-    format: 'gemini-voyager.plugin-diagnostics.v1',
+    format: 'gemini-voyager.plugin-diagnostics.v2',
     generatedAt: '2026-07-29T12:00:00.000Z',
     extension: { version: '1.6.0', buildTarget: 'chrome' },
     environment: {
@@ -44,7 +44,7 @@ function fixturePayload(): VoyagerDiagnosticsPayload {
     },
     pluginEngine: { version: EFFECTIVE_PLUGIN_ENGINE_VERSION },
     nativeHealth: [],
-    plugins: { availableCount: 0, items: [], redactedCount: 0 },
+    plugins: { availableCount: 0, items: [], disabled: [], omittedCount: 0, redactedCount: 0 },
     privacy: { redactedPluginSettingCount: 0, omittedData: [] },
   };
 }
@@ -85,7 +85,7 @@ describe('DiagnosticsExportService', () => {
     });
 
     expect(payload).toEqual({
-      format: 'gemini-voyager.plugin-diagnostics.v1',
+      format: 'gemini-voyager.plugin-diagnostics.v2',
       generatedAt: '2026-07-29T12:00:00.000Z',
       extension: { version: '1.6.0', buildTarget: 'chrome' },
       environment: {
@@ -106,14 +106,9 @@ describe('DiagnosticsExportService', () => {
             enabled: true,
             settings: { compact: false, width: 92 },
           },
-          {
-            id: 'voyager.z-plugin',
-            version: '2.0.0',
-            source: 'marketplace',
-            enabled: false,
-            settings: {},
-          },
         ],
+        disabled: ['marketplace.#1'],
+        omittedCount: 0,
         redactedCount: 0,
       },
       privacy: {
@@ -177,8 +172,8 @@ describe('DiagnosticsExportService', () => {
     });
 
     expect(payload.plugins.items.map((plugin) => [plugin.id, plugin.basis])).toEqual([
-      ['local.me.other', undefined],
-      ['local.me.tweak', undefined],
+      ['local.#1', undefined],
+      ['local.#2', undefined],
       ['voyager.gemini-chat-font-size', 'storage-derived'],
     ]);
     expect(serializeVoyagerDiagnostics(payload)).toContain('"basis": "storage-derived"');
@@ -267,20 +262,64 @@ describe('DiagnosticsExportService', () => {
       availableCount: 2,
       items: [
         {
-          id: 'voyager.safe',
+          id: 'local.#1',
           version: '1.0.0',
           source: 'local',
           enabled: true,
-          settings: { theme: '<redacted>', token: '<redacted>' },
+          settings: {},
+          settingCount: 2,
         },
       ],
+      disabled: [],
+      omittedCount: 0,
       redactedCount: 1,
     });
-    expect(payload.privacy.redactedPluginSettingCount).toBe(2);
+    expect(payload.privacy.redactedPluginSettingCount).toBe(0);
     const serialized = serializeVoyagerDiagnostics(payload);
     expect(serialized).not.toContain(privateToken);
     expect(serialized).not.toContain('person@example.com');
     expect(serialized).not.toContain('private.example.com');
+    expect(serialized).not.toContain('voyager.safe');
+    expect(serialized).not.toContain('private-choice');
+  });
+
+  it('says only whether a free-text setting of a Voyager plugin holds anything', () => {
+    const payload = buildVoyagerDiagnostics({
+      plugins: [
+        {
+          id: 'voyager.notes',
+          version: '1.0.0',
+          source: 'builtin',
+          enabled: true,
+          settingsSchema: {
+            endpoint: { type: 'string', label: 'Endpoint', default: '' },
+            label: { type: 'string', label: 'Label', default: '' },
+          },
+          settings: { endpoint: 'wss://home.lan:8443/me' },
+        },
+      ],
+    });
+    expect(payload.plugins.items[0].settings).toEqual({ endpoint: '<set>', label: '<unset>' });
+    expect(serializeVoyagerDiagnostics(payload)).not.toContain('home.lan');
+  });
+
+  it('keeps every enabled plugin up to the limit in id order and counts the rest', () => {
+    const plugins = Array.from({ length: 120 }, (_, i) => ({
+      id: `voyager.p${String(119 - i).padStart(3, '0')}`,
+      version: '1.0.0',
+      source: 'builtin' as const,
+      enabled: true,
+    }));
+    plugins.push({ id: 'voyager.off', version: '1.0.0', source: 'builtin', enabled: false });
+    const { items, disabled, omittedCount, redactedCount } = buildVoyagerDiagnostics({
+      plugins,
+    }).plugins;
+    expect(items).toHaveLength(100);
+    expect(items[0].id).toBe('voyager.p000');
+    expect(items[99].id).toBe('voyager.p099');
+    expect(disabled).toEqual(['voyager.off']);
+    expect(omittedCount).toBe(20);
+    expect(redactedCount).toBe(0);
   });
 
   it('normalizes source identifiers without exposing arbitrary source data', () => {
@@ -301,7 +340,7 @@ describe('DiagnosticsExportService', () => {
 
     const markdown = formatVoyagerDiagnosticsMarkdown(payload);
     expect(markdown).toMatch(/^### Voyager diagnostics\n\n```json\n/);
-    expect(markdown).toContain('"format": "gemini-voyager.plugin-diagnostics.v1"');
+    expect(markdown).toContain('"format": "gemini-voyager.plugin-diagnostics.v2"');
     expect(markdown).toMatch(/\n```$/);
     expect(writeText).toHaveBeenCalledWith(markdown);
   });

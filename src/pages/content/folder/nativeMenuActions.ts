@@ -420,9 +420,14 @@ export async function clickMoreButton(
 
   if (!isCurrent()) return null;
   if (moreButton) {
-    moreButton.click();
+    // Gemini's gem-nav-list-item rows put the test id on a <gem-icon-button>
+    // host, while the menu trigger listens on the <button> inside it (#1157).
+    const trigger = moreButton.matches('button')
+      ? moreButton
+      : (moreButton.querySelector<HTMLElement>('button') ?? moreButton);
+    trigger.click();
     menuDebug('log', 'Clicked more button');
-    return moreButton;
+    return trigger;
   }
   console.warn(
     '[FolderManager] Could not locate actions-menu-button inside conversation host. ' +

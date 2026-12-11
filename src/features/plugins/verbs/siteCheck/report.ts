@@ -95,6 +95,11 @@ export function pluginIds(ids: readonly string[]): PluginIds {
 
 /** Semantic keys whose elements hold a message, which its author's markup can style. */
 const TURN_KEYS = new Set(['userTurn', 'assistantTurn']);
+/**
+ * Where a message's own markup lives even when the turn selectors no longer find it: a
+ * redesign breaks them exactly when people are asked to pick elements.
+ */
+const MESSAGE_SCOPES = 'article, pre, code, [contenteditable]:not([contenteditable="false"])';
 
 /**
  * The picked element's section: its ancestors' matches and its own sanitized
@@ -109,7 +114,8 @@ export function describePick(
   const turns = probes.flatMap((probe) =>
     probe.source === 'site' && TURN_KEYS.has(probe.name) && probe.selector ? [probe.selector] : [],
   );
-  const inContent = (node: Element) => isInsideOnly(node, turns);
+  const inContent = (node: Element) =>
+    isInsideOnly(node, turns) || node.closest(MESSAGE_SCOPES) !== null;
   const path = ancestorChain(element).map((node) => ({
     element: describeElement(node, { withoutClasses: inContent(node) }),
     matches: probes
@@ -217,7 +223,11 @@ export function siteCheckOutcome(report: SiteCheckReport): SiteCheckOutcome {
   return conversationChecksSkipped(report) ? 'unknown' : 'ok';
 }
 
-const cell = (value: string): string => value.replace(/\|/g, '\\|').replace(/`/g, "'");
+const cell = (value: string): string =>
+  value
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/\|/g, '\\|')
+    .replace(/`/g, "'");
 const code = (value: string): string => `\`${cell(value)}\``;
 
 /** One compact table per provider, then its structure dump; nothing when none registered. */
@@ -235,48 +245,95 @@ function formatDiagnostics(sections: readonly DiagnosticSection[] | undefined): 
   return lines;
 }
 
+type SelectorRow = SiteCheckReport['selectors'][number];
+
+const PROBLEM_VERDICTS: ReadonlySet<SelectorRow['verdict']> = new Set([
+  'missing',
+  'invalid',
+  'unresolved',
+]);
+
+/** A plugin as a table cell: the site is in the header, so `voyager.gemini-export` reads `export`. */
+function shortSource(source: string): string {
+  return source.replace(/^voyager\.[a-z0-9]+-/, '');
+}
+
+interface SelectorGroup {
+  readonly row: SelectorRow;
+  readonly sources: string[];
+  readonly names: string[];
+}
+
+/** One row per selector and result: several plugins reading the same selector say it once. */
+function groupSelectors(rows: readonly SelectorRow[]): SelectorGroup[] {
+  const groups = new Map<string, SelectorGroup>();
+  for (const row of rows) {
+    const key = [row.selector ?? '', row.within ?? '', row.count, row.expect, row.verdict].join(
+      '\u0000',
+    );
+    const group = groups.get(key) ?? { row, sources: [], names: [] };
+    const source = shortSource(row.source);
+    if (!group.sources.includes(source)) group.sources.push(source);
+    if (!group.names.includes(row.name)) group.names.push(row.name);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
+
+function selectorTable(groups: readonly SelectorGroup[]): string[] {
+  const lines = [
+    '| Used by | Name | Matches | Expected | Result | Selector |',
+    '| --- | --- | ---: | --- | --- | --- |',
+  ];
+  for (const { row, sources, names } of groups) {
+    const selector = row.selector === null ? '—' : code(row.selector);
+    const within = row.within ? ` in ${code(row.within)}` : '';
+    lines.push(
+      `| ${cell(sources.join(', '))} | ${cell(names.join(', '))} | ${row.count} | ${row.expect} | ${row.verdict} | ${selector}${within} |`,
+    );
+  }
+  return lines;
+}
+
+/** What the reporter's page said overall, before any table. */
+function verdictLine(report: SiteCheckReport, problems: readonly string[]): string {
+  if (problems.length)
+    return `**Likely broken (${problems.length}):** ${problems.map(code).join(', ')}`;
+  if (!conversationChecksSkipped(report))
+    return '**Every selector expected on this page matched.**';
+  return report.page.conversation
+    ? '**No message area showed on this conversation page**, so turn selectors were not judged: the chat had not loaded, or the page changed.'
+    : '**Every selector expected on this page matched.** Turn selectors were not judged: no chat was open.';
+}
+
+/**
+ * Triage first: the verdict, what is broken, what running features saw and the pick stay open;
+ * the full selector and plugin tables fold, since maintainers have the selectors already.
+ */
 export function formatSiteCheckMarkdown(report: SiteCheckReport): string {
   const { page, extension, environment } = report;
   const site = report.site ? `${report.site.label} (\`${report.site.id}\`)` : 'unknown site';
   const lines = [
     '### Voyager site check',
+    `<!-- ${report.format} -->`,
     '',
     '| | |',
     '| --- | --- |',
     `| Site | ${site} |`,
     `| Route | ${code(page.route)}${page.conversation ? ' (conversation)' : ''} |`,
-    `| Voyager | ${extension.version} · ${extension.buildTarget} build · plugin engine ${report.pluginEngine.version} |`,
-    `| Browser | ${environment.browser} ${environment.browserVersion ?? ''} · ${environment.os} |`,
-    `| Page | ${page.scheme} theme · lang ${page.lang ?? 'unknown'} |`,
+    `| Voyager | ${extension.version}, ${extension.buildTarget} build, plugin engine ${report.pluginEngine.version} |`,
+    `| Browser | ${environment.browser} ${environment.browserVersion ?? ''}, ${environment.os} |`,
+    `| Page | ${page.scheme} theme, lang ${page.lang ?? 'unknown'} |`,
     `| Generated | ${report.generatedAt} |`,
     '',
   ];
   const problems = reportProblems(report);
-  lines.push(
-    problems.length
-      ? `**Likely broken (${problems.length}):** ${problems.map(code).join(', ')}`
-      : '**Every selector expected on this page matched.**',
-    '',
-    '#### Selectors',
-    '',
-    '| Source | Name | Matches | Expected | Result | Selector |',
-    '| --- | --- | ---: | --- | --- | --- |',
-  );
-  for (const row of report.selectors) {
-    const selector = row.selector === null ? '—' : code(row.selector);
-    const within = row.within ? ` in ${code(row.within)}` : '';
-    lines.push(
-      `| ${cell(row.source)} | ${cell(row.name)} | ${row.count} | ${row.expect} | ${row.verdict} | ${selector}${within} |`,
-    );
-  }
-  lines.push('', '#### Plugins on this page', '');
-  if (report.plugins.length === 0) lines.push('None.');
-  else {
-    lines.push('| Plugin | Version | Status |', '| --- | --- | --- |');
-    for (const plugin of report.plugins) {
-      lines.push(`| ${cell(plugin.id)} | ${cell(plugin.version)} | ${plugin.status} |`);
-    }
-  }
+  lines.push(verdictLine(report, problems));
+  const groups = groupSelectors(report.selectors);
+  const broken = groups.filter((group) => PROBLEM_VERDICTS.has(group.row.verdict));
+  const rest = groups.filter((group) => !PROBLEM_VERDICTS.has(group.row.verdict));
+  if (broken.length) lines.push('', ...selectorTable(broken));
+
   lines.push(...formatDiagnostics(report.diagnostics));
   lines.push('', '#### Picked element', '');
   if (!report.picked) lines.push('None picked.');
@@ -291,6 +348,24 @@ export function formatSiteCheckMarkdown(report: SiteCheckReport): string {
     lines.push('```');
     if (report.picked.truncated) lines.push('', '_Structure truncated at the size limit._');
   }
+
+  lines.push(
+    '',
+    '<details>',
+    `<summary>Other selectors (${rest.length} distinct, ${report.selectors.length} checked in all)</summary>`,
+    '',
+  );
+  lines.push(...(rest.length ? selectorTable(rest) : ['None.']));
+  lines.push('', '</details>', '');
+  lines.push('<details>', `<summary>Plugins on this page (${report.plugins.length})</summary>`, '');
+  if (report.plugins.length === 0) lines.push('None.');
+  else {
+    lines.push('| Plugin | Version | Status |', '| --- | --- | --- |');
+    for (const plugin of report.plugins) {
+      lines.push(`| ${cell(plugin.id)} | ${cell(plugin.version)} | ${plugin.status} |`);
+    }
+  }
+  lines.push('', '</details>');
   return lines.join('\n');
 }
 
