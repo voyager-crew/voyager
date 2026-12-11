@@ -12,10 +12,12 @@ import { hasGeminiBoundaryConflict } from '@/core/gemini/domBoundary';
 import { resolveGeminiUserLatexLines } from '@/core/gemini/math/userLatex';
 import { acceptsGeminiTurnCollection } from '@/core/gemini/turnIntegrity';
 import { getGeminiTurnSelectors } from '@/core/gemini/turnSelectors';
+import { createContentExtractor } from '@/features/export/services/DOMContentExtractor';
 import { geminiAdapter } from '@/features/plugins/sites/adapters/gemini';
 import { resetPageUrl, setPageUrl } from '@/tests/pageUrl';
 
 import { resolveExportAdapter } from '../export/adapter/platformAdapters';
+import { createConversationCollector } from '../export/conversationCollector';
 import { createGeminiCollectorPolicy } from '../export/sites/geminiCollectorPolicy';
 import { GeminiTimelineTurnSource } from '../timeline/GeminiTimelineTurnSource';
 import { installGeminiSelectorPatch } from './geminiOnlineSelectorFixture';
@@ -84,6 +86,29 @@ describe('Gemini React frontend', () => {
       'first prompt',
       'second line',
     ]);
+  });
+
+  it('exports an image uploaded with a prompt, and no other image in the turn', () => {
+    setPageUrl('https://gemini.google.com/app/abc');
+    mountReactPage();
+    // From a Site check pick in #1113: the upload is a thumbnail button above the prompt bubble.
+    const prompt = document.querySelector<HTMLElement>('section[data-test-id="user-query"]')!;
+    prompt.insertAdjacentHTML(
+      'afterbegin',
+      `<div>
+        <button data-base-ui-tooltip-trigger data-ve-uid><div data-trigger-disabled><img src="https://lh3.google.com/gg/upload-1" alt=""></div></button>
+        <button data-base-ui-tooltip-trigger data-ve-uid><div data-trigger-disabled><img src="https://www.gstatic.com/icons/pdf.png" alt=""></div></button>
+      </div>`,
+    );
+    const adapter = resolveExportAdapter();
+    const [first] = createConversationCollector(adapter).collectChatPairs();
+    expect(first.userElement).toBe(prompt);
+
+    const content = createContentExtractor(adapter).extractUserContent(first.userElement!);
+    expect(content.hasImages).toBe(true);
+    expect(content.html).toContain('src="https://lh3.google.com/gg/upload-1"');
+    expect(content.html).not.toContain('gstatic.com');
+    expect(content.text).toContain('first prompt');
   });
 
   it('owns the Lexical editor as the main composer, not an editor inside a turn', () => {
