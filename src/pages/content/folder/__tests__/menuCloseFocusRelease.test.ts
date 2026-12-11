@@ -67,7 +67,16 @@ describe('menu close focus release', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it.each(['cdk-overlay-backdrop', 'gv-folder-dialog-overlay'])(
+  it("blurs while the closing menu's backdrop is still detaching", async () => {
+    const backdrop = document.createElement('div');
+    backdrop.className = 'cdk-overlay-backdrop cdk-overlay-transparent-backdrop';
+    document.body.appendChild(backdrop);
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await closeMenu();
+    expect(document.activeElement).not.toBe(trigger);
+  });
+
+  it.each(['cdk-overlay-backdrop cdk-overlay-backdrop-showing', 'gv-folder-dialog-overlay'])(
     'preserves trigger focus when a %s remains open',
     async (className) => {
       const overlay = document.createElement('div');

@@ -354,7 +354,7 @@ export class NativeConversationMenus {
       // move-to-folder dialog, any CDK dialog) — those manage their own focus.
       if (
         document.querySelector(
-          '.cdk-overlay-backdrop, .mat-mdc-dialog-container, .gv-folder-dialog-overlay',
+          '.cdk-overlay-backdrop-showing, .mat-mdc-dialog-container, .gv-folder-dialog-overlay',
         ) ||
         hasOpenNativeDialog()
       ) {
