@@ -99,8 +99,9 @@
   display: none !important;
 }
 
-/* Temporarily cloak a revealed archived row during programmatic native rename
- * so its trailing ⋮ trigger mounts and clicks without flashing or shifting rows. */
+/* React sidebar only (set by nativeArchivedRows): temporarily cloak a revealed
+ * archived row during programmatic native rename so its trailing ⋮ trigger
+ * mounts and clicks without flashing or shifting rows. */
 [data-test-id='conversation'].gv-conversation-archived-stealth {
   position: fixed !important;
   top: 0 !important;
@@ -114,10 +115,9 @@
   pointer-events: none !important;
 }
 
-/* Suppress visual flash of the transient native ⋮ menu while programmatic
- * folder rename clicks its Rename item and waits for Base UI to close it. */
-html.gv-native-rename-pending div[role='menu']:not([class*='gv-']),
-html.gv-native-rename-pending .cdk-overlay-container .mat-mdc-menu-panel {
+/* React sidebar only (set by nativeRename): suppress the visual flash of the
+ * transient Base UI ⋮ menu while folder rename clicks its Rename item. */
+html.gv-native-rename-pending div[role='menu']:not([class*='gv-']) {
   opacity: 0.001 !important;
   pointer-events: none !important;
 }

@@ -9,13 +9,13 @@ import {
   updateMenuItemTemplateLabel,
 } from '../shared/nativeMenuItemTemplate';
 import {
-  associatedMenuTrigger,
   onlineMenuActionIsCurrent,
   isOnlineMenuActionCurrent,
   retireOnlineMenuAction,
   retireOnlineMenuActions,
 } from './menuLifetime';
 import {
+  associatedMenuTrigger,
   findMenuContent,
   usesOnlineMenuPanel,
   isMenuPanel,
@@ -133,12 +133,10 @@ function closeMenuOverlay(menuPanel: HTMLElement): void {
         cancelable: true,
       }),
     );
+    // Still open: close it through the one expanded trigger that controls this panel, never
+    // through a page-wide outside press that could dismiss something else.
     if (menuPanel.isConnected && menuPanel.hasAttribute('data-open')) {
-      const PointerCtor = typeof PointerEvent === 'function' ? PointerEvent : MouseEvent;
-      document.body.dispatchEvent(
-        new PointerCtor('pointerdown', { bubbles: true, cancelable: true }),
-      );
-      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      associatedMenuTrigger(menuPanel)?.click();
     }
     return;
   }

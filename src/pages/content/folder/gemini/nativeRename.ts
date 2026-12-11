@@ -11,6 +11,7 @@ import { folderDebugWarn } from '../folderManagerDebug';
 import type { NativeArchivedRows } from '../nativeArchivedRows';
 import { extractNativeConversationTitle } from '../nativeConversationTitles';
 import { findNativeConversationElement } from '../nativeSidebarDom';
+import { isReactSidebarRow } from '../reactSidebar';
 import type { ConversationReference } from '../types';
 
 export interface NativeRenameDeps {
@@ -45,8 +46,12 @@ export async function openNativeRename(
   const restoreArchivedVisibility = archivedRows.reveal(conversationEl);
   const nativeTitle = extractNativeConversationTitle(conversationEl);
   let moreButton: HTMLElement | null = null;
-  pendingNativeRenames += 1;
-  document.documentElement.classList.add(RENAME_PENDING_CLASS);
+  // Only the React sidebar flashes its Base UI menu at the row; Angular keeps its menu as before.
+  const suppressMenuFlash = isReactSidebarRow(conversationEl);
+  if (suppressMenuFlash) {
+    pendingNativeRenames += 1;
+    document.documentElement.classList.add(RENAME_PENDING_CLASS);
+  }
 
   try {
     moreButton = await menus.findAndClickMoreButton(conversationEl);
@@ -55,22 +60,23 @@ export async function openNativeRename(
       return false;
     }
 
-    const renamed = await menus.waitForRenameButtonAndClick();
+    const renamed = await menus.waitForRenameButtonAndClick(moreButton);
     if (!renamed) {
       folderDebugWarn('Could not find native rename button:', conversationId);
-      menus.closeOpenMenu?.();
+      menus.closeOpenMenu?.(moreButton);
     } else {
       await commands.run({ kind: 'restoreNativeTitle', conversationId, nativeTitle });
     }
     return renamed;
   } finally {
     if (moreButton) menus.resetNativeConversationMenuTrigger(moreButton);
-    const closing = menus.waitForMenuClose?.();
-    if (closing) await closing;
+    if (moreButton) await menus.waitForMenuClose?.(moreButton);
     restoreArchivedVisibility();
-    pendingNativeRenames = Math.max(0, pendingNativeRenames - 1);
-    if (pendingNativeRenames === 0) {
-      document.documentElement.classList.remove(RENAME_PENDING_CLASS);
+    if (suppressMenuFlash) {
+      pendingNativeRenames = Math.max(0, pendingNativeRenames - 1);
+      if (pendingNativeRenames === 0) {
+        document.documentElement.classList.remove(RENAME_PENDING_CLASS);
+      }
     }
   }
 }

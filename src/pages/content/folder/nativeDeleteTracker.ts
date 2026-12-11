@@ -15,6 +15,7 @@ import {
   matchesDeleteKeyword,
   menuDebug as debug,
 } from './nativeMenuActions';
+import { isVoyagerOwned, snapshotDialogs } from './nativeOwnership';
 import { type NativeSidebarReadContext, isConversationInDOM } from './nativeSidebarDom';
 
 export interface NativeDeleteScope {
@@ -27,8 +28,6 @@ export interface NativeDeleteTrackerCallbacks {
   onConfirmedDelete: (id: string) => void;
 }
 
-const VOYAGER_CONVERSATION_MENU_ACTION_SELECTOR =
-  '.gv-export-conversation-menu-btn, .gv-export-response-menu-btn, .gv-move-to-folder-btn';
 // Abandoned dialogs must not carry an old conversation into an unrelated action.
 const NATIVE_DELETE_CANDIDATE_TIMEOUT_MS = 60_000;
 // A bounded ~6 seconds lets route and sidebar settle; timeout preserves folder data.
@@ -43,9 +42,10 @@ export function getNativeDeleteMenuContext(target: HTMLElement): ConversationMen
   const action = target.closest(
     '[data-test-id="delete-button"], button[role="menuitem"], [role="menuitem"], gem-menu-item',
   ) as HTMLElement | null;
-  if (!action || action.matches(VOYAGER_CONVERSATION_MENU_ACTION_SELECTOR)) return null;
+  if (!action) return null;
 
   const panel = action.closest(CONVERSATION_MENU_PANEL_SELECTOR) as HTMLElement | null;
+  if (isVoyagerOwned(action, panel ?? undefined)) return null;
   const context = panel ? getConversationMenuContext(panel) : null;
   if (!context) return null;
 
@@ -60,11 +60,22 @@ export function getNativeDeleteMenuContext(target: HTMLElement): ConversationMen
   return isDeleteAction ? context : null;
 }
 
-function getDialogButton(target: HTMLElement): HTMLElement | null {
+/**
+ * The button `target` hit in the delete dialog. Angular's Material dialog is
+ * accepted as before; any other dialog only if it is native and appeared after
+ * the Delete item was clicked (`before`), so Voyager's panels and dialogs that
+ * were already open never confirm or cancel the delete.
+ */
+function getDialogButton(
+  target: HTMLElement,
+  before: ReadonlySet<HTMLElement> | null,
+): HTMLElement | null {
   const button = target.closest('button, [role="button"]') as HTMLElement | null;
-  return button?.closest('[role="dialog"], [role="alertdialog"], .mat-mdc-dialog-container')
-    ? button
-    : null;
+  if (!button) return null;
+  if (button.closest('.mat-mdc-dialog-container')) return button;
+  const dialog = button.closest<HTMLElement>('[role="dialog"], [role="alertdialog"]');
+  if (!dialog || !before || before.has(dialog) || isVoyagerOwned(dialog)) return null;
+  return button;
 }
 
 function isNativeDeleteCompletionRoute(): boolean {
@@ -96,6 +107,8 @@ export class NativeDeleteTracker {
   private candidateScope: NativeDeleteScope | null = null;
   private candidateTimer: number | null = null;
   private candidateWasCurrent = false;
+  /** Dialogs open when the Delete item was clicked; the confirmation is a later one. */
+  private candidateDialogsBefore: Set<HTMLElement> | null = null;
 
   private currentNativeDeletionChecks = new Set<string>();
   private pendingNativeDeletionScopes = new Map<string, NativeDeleteScope>();
@@ -165,6 +178,7 @@ export class NativeDeleteTracker {
     this.candidateId = normalized;
     this.candidateScope = this.captureScope();
     this.candidateWasCurrent = normalizeConversationId(getCurrentConversationId()) === normalized;
+    this.candidateDialogsBefore = snapshotDialogs();
 
     this.candidateTimer = window.setTimeout(
       () => this.clearCandidate(),
@@ -180,11 +194,12 @@ export class NativeDeleteTracker {
     this.candidateId = null;
     this.candidateScope = null;
     this.candidateWasCurrent = false;
+    this.candidateDialogsBefore = null;
   }
 
   private isConfirmationTarget(target: HTMLElement): boolean {
     if (!this.candidateId) return false;
-    const button = getDialogButton(target);
+    const button = getDialogButton(target, this.candidateDialogsBefore);
     if (!button) return false;
 
     const testId = button.getAttribute('data-test-id')?.toLowerCase() || '';
@@ -197,7 +212,7 @@ export class NativeDeleteTracker {
 
   private isCancellationTarget(target: HTMLElement): boolean {
     if (!this.candidateId) return false;
-    const button = getDialogButton(target);
+    const button = getDialogButton(target, this.candidateDialogsBefore);
     if (!button) return false;
 
     const testId = button.getAttribute('data-test-id')?.toLowerCase() || '';

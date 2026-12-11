@@ -78,6 +78,37 @@ describe('menu close focus release', () => {
     },
   );
 
+  function dialog(className: string, visible: boolean): HTMLElement {
+    const el = document.createElement('div');
+    el.className = className;
+    el.setAttribute('role', 'dialog');
+    if (visible) Object.defineProperty(el, 'offsetParent', { get: () => document.body });
+    else el.style.display = 'none';
+    document.body.appendChild(el);
+    return el;
+  }
+
+  it('still blurs while a hidden Prompt-Manager-like role="dialog" stays mounted', async () => {
+    dialog('gv-pm-panel', false);
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await closeMenu();
+    expect(document.activeElement).not.toBe(trigger);
+  });
+
+  it('still blurs while a visible Voyager role="dialog" is open', async () => {
+    dialog('gv-pm-panel', true);
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await closeMenu();
+    expect(document.activeElement).not.toBe(trigger);
+  });
+
+  it('preserves trigger focus when a visible native role="dialog" is open', async () => {
+    dialog('native-confirm', true);
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await closeMenu();
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it('leaves focus alone when the active element is not a conversation trigger', async () => {
     const other = document.createElement('input');
     document.body.appendChild(other);

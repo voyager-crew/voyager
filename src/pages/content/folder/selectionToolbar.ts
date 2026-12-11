@@ -30,6 +30,12 @@ export type SelectionToolbarOptions = {
    */
   placement: 'floating' | 'inline';
   icon: SelectionToolbarIcon;
+  /**
+   * Floating only: whether a mounted host whose ancestors trap `position: fixed`
+   * shows the toolbar from a body-level host instead. Gemini passes true only on
+   * its React sidebar; without it the toolbar always stays in a mounted host.
+   */
+  portalWhenTrapped?: () => boolean;
 };
 
 export type SelectionToolbarState = {
@@ -178,11 +184,7 @@ function createSelectionToolbar({
     bottom: '24px',
     left: '50%',
     transform: 'translateX(-50%)',
-    // Sit above page chrome and Voyager's usage pill (2147483000) while staying
-    // below body-level confirmation popovers (--gv-z-top: 2147483647).
-    zIndex: '2147483640',
-    margin: '0',
-    animation: 'none',
+    zIndex: '9999', // Ensure it's above everything
     boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
     cursor: 'move', // Indicate it's draggable
     transition: 'opacity 0.2s ease, transform 0.1s ease', // Only animate non-position props for performance
@@ -257,32 +259,42 @@ export class SelectionToolbarHost {
   render(state: SelectionToolbarState): void {
     const mountedHost = this.options.host();
     const target = this.find(state.active);
-    if (target && target === mountedHost) {
-      this.removeFloating();
-    } else if (mountedHost && target !== mountedHost) {
-      mountedHost.classList.remove('gv-multi-select-mode');
+    if (this.portaled) {
+      if (target && target === mountedHost) this.removeFloating();
+      else mountedHost?.classList.remove('gv-multi-select-mode');
     }
     renderSelectionToolbar(target, state, this.options.icon);
   }
 
-  private canUseMountedHost(host: HTMLElement | null | undefined): host is HTMLElement {
+  /** Whether the floating host stands in for a mounted host that traps fixed positioning. */
+  private get portaled(): boolean {
+    return !!this.floatingHost?.isConnected && this.floatingHost.dataset.portaled === 'true';
+  }
+
+  private canUseMountedHost(host: HTMLElement | null | undefined): boolean {
     if (!host?.isConnected) return false;
-    if (this.options.placement === 'inline') return true;
+    if (this.options.placement === 'inline' || !this.options.portalWhenTrapped?.()) return true;
     return !hasTrappedFixedAncestor(host);
   }
 
   /** The host showing the toolbar; with `create`, a floating one is made when none is shown. */
   private find(create: boolean): HTMLElement | null {
     const host = this.options.host();
-    if (this.canUseMountedHost(host)) return host;
+    if (host && this.canUseMountedHost(host)) return host;
     if (this.options.placement === 'inline') return null;
     if (create && !this.floatingHost?.isConnected) {
       const floating = document.createElement('div');
       floating.className = 'gv-folder-container gv-multi-select-floating-host';
       floating.dataset.multiSelectFloatingHost = 'true';
-      floating.style.margin = '0';
-      floating.style.padding = '0';
-      floating.appendChild(this.createIndicator());
+      const indicator = this.createIndicator();
+      if (host?.isConnected) {
+        // Stands in for a trapped React sidebar host: sit above page chrome and
+        // Voyager's usage pill (2147483000), below body-level confirm popovers.
+        floating.dataset.portaled = 'true';
+        Object.assign(floating.style, { margin: '0', padding: '0' });
+        Object.assign(indicator.style, { zIndex: '2147483640', margin: '0', animation: 'none' });
+      }
+      floating.appendChild(indicator);
       document.body.appendChild(floating);
       this.floatingHost = floating;
     }
