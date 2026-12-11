@@ -95,6 +95,11 @@ export function pluginIds(ids: readonly string[]): PluginIds {
 
 /** Semantic keys whose elements hold a message, which its author's markup can style. */
 const TURN_KEYS = new Set(['userTurn', 'assistantTurn']);
+/**
+ * Where a message's own markup lives even when the turn selectors no longer find it: a
+ * redesign breaks them exactly when people are asked to pick elements.
+ */
+const MESSAGE_SCOPES = 'article, pre, code, [contenteditable]:not([contenteditable="false"])';
 
 /**
  * The picked element's section: its ancestors' matches and its own sanitized
@@ -109,7 +114,8 @@ export function describePick(
   const turns = probes.flatMap((probe) =>
     probe.source === 'site' && TURN_KEYS.has(probe.name) && probe.selector ? [probe.selector] : [],
   );
-  const inContent = (node: Element) => isInsideOnly(node, turns);
+  const inContent = (node: Element) =>
+    isInsideOnly(node, turns) || node.closest(MESSAGE_SCOPES) !== null;
   const path = ancestorChain(element).map((node) => ({
     element: describeElement(node, { withoutClasses: inContent(node) }),
     matches: probes
@@ -217,7 +223,11 @@ export function siteCheckOutcome(report: SiteCheckReport): SiteCheckOutcome {
   return conversationChecksSkipped(report) ? 'unknown' : 'ok';
 }
 
-const cell = (value: string): string => value.replace(/\|/g, '\\|').replace(/`/g, "'");
+const cell = (value: string): string =>
+  value
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/\|/g, '\\|')
+    .replace(/`/g, "'");
 const code = (value: string): string => `\`${cell(value)}\``;
 
 /** One compact table per provider, then its structure dump; nothing when none registered. */

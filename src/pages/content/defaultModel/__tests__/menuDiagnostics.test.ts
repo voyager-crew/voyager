@@ -130,6 +130,20 @@ describe('model menu diagnostics', () => {
     });
   });
 
+  it('never snapshots another dialog when the model menu is not found', async () => {
+    const trigger = mountReactComposer();
+    startModelMenuDiagnostics(lifetime.signal);
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div role="dialog"><div class="share-sheet"><span>Secret share</span></div></div>',
+    );
+    trigger.setAttribute('aria-expanded', 'true');
+    await vi.advanceTimersByTimeAsync(MENU_SNAPSHOT_DELAY_MS + 10);
+    expect(rows()).toMatchObject({ 'open menus': '0', 'snapshot target': 'none' });
+    const [section] = collectSiteCheckDiagnostics();
+    expect(section.structure ?? []).toEqual([]);
+  });
+
   it('describes an Angular menu without React-only verdicts', async () => {
     document.body.innerHTML = `<input-area-v2><button data-test-id="bard-mode-menu-button" aria-haspopup="menu" aria-expanded="false">Secret</button></input-area-v2>
       <div class="cdk-overlay-pane"><div class="mat-mdc-menu-panel gds-mode-switch-menu" role="menu">
