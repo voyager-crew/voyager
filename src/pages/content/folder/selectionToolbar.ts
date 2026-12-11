@@ -30,6 +30,12 @@ export type SelectionToolbarOptions = {
    */
   placement: 'floating' | 'inline';
   icon: SelectionToolbarIcon;
+  /**
+   * Floating only: whether a mounted host whose ancestors trap `position: fixed`
+   * shows the toolbar from a body-level host instead. Gemini passes true only on
+   * its React sidebar; without it the toolbar always stays in a mounted host.
+   */
+  portalWhenTrapped?: () => boolean;
 };
 
 export type SelectionToolbarState = {
@@ -108,6 +114,54 @@ function createToolbarContent(icon: Element): HTMLElement {
   return content;
 }
 
+/**
+ * Whether an ancestor of `host` can trap, clip, or stack-isolate a
+ * `position: fixed` viewport toolbar (e.g. Gemini's rebuilt React `<nav>`
+ * sidebar with transforms, containment, clipping, or its own stacking context).
+ */
+function hasTrappedFixedAncestor(host: HTMLElement): boolean {
+  for (
+    let el = host.parentElement;
+    el && el !== document.body && el !== document.documentElement;
+    el = el.parentElement
+  ) {
+    const style = window.getComputedStyle(el);
+    if (
+      (style.transform && style.transform !== 'none') ||
+      (style.perspective && style.perspective !== 'none') ||
+      (style.filter && style.filter !== 'none') ||
+      (style.backdropFilter && style.backdropFilter !== 'none') ||
+      (style.clipPath && style.clipPath !== 'none') ||
+      (style.isolation && style.isolation === 'isolate') ||
+      (style.opacity && style.opacity !== '1') ||
+      (style.mixBlendMode && style.mixBlendMode !== 'normal') ||
+      (style.zIndex && style.zIndex !== 'auto') ||
+      (style.contain && /\b(layout|paint|strict|content)\b/.test(style.contain)) ||
+      (style.willChange &&
+        /\b(transform|translate|scale|rotate|perspective|filter|backdrop-filter|contain)\b/.test(
+          style.willChange,
+        )) ||
+      (style.contentVisibility &&
+        (style.contentVisibility === 'auto' || style.contentVisibility === 'hidden'))
+    ) {
+      return true;
+    }
+    const webkitBackdrop = style.getPropertyValue('-webkit-backdrop-filter').trim();
+    if (webkitBackdrop && webkitBackdrop !== 'none') return true;
+    const maskImage = style.getPropertyValue('mask-image').trim();
+    if (maskImage && maskImage !== 'none') return true;
+    const webkitMaskImage = style.getPropertyValue('-webkit-mask-image').trim();
+    if (webkitMaskImage && webkitMaskImage !== 'none') return true;
+    const containerType = style.getPropertyValue('container-type').trim();
+    if (containerType && containerType !== 'normal') return true;
+    for (const prop of ['translate', 'scale', 'rotate'] as const) {
+      const value = style.getPropertyValue(prop).trim();
+      if (value && value !== 'none') return true;
+    }
+  }
+  return false;
+}
+
 function createSelectionToolbar({
   placement,
   icon,
@@ -172,10 +226,18 @@ export class SelectionToolbarHost {
     return indicator;
   }
 
-  /** Remove listeners attached to the old toolbars during a sidebar remount. */
+  /** Remove listeners attached to old mounted-host toolbars during a sidebar remount. */
   unmount(): void {
-    for (const cleanup of this.cleanups.values()) cleanup();
-    this.cleanups.clear();
+    for (const [indicator, cleanup] of this.cleanups) {
+      if (this.floatingHost?.contains(indicator)) continue;
+      cleanup();
+      this.cleanups.delete(indicator);
+    }
+  }
+
+  /** Drops the body-level floating host once the mounted host can display the toolbar directly. */
+  releaseFloatingIfHosted(): void {
+    if (this.canUseMountedHost(this.options.host())) this.removeFloating();
   }
 
   removeFloating(): void {
@@ -195,21 +257,46 @@ export class SelectionToolbarHost {
 
   /** Shows the mode, the selected count and the actions for `state`. */
   render(state: SelectionToolbarState): void {
-    renderSelectionToolbar(this.find(state.active), state, this.options.icon);
+    const mountedHost = this.options.host();
+    const target = this.find(state.active);
+    if (this.portaled) {
+      if (target && target === mountedHost) this.removeFloating();
+      else mountedHost?.classList.remove('gv-multi-select-mode');
+    }
+    renderSelectionToolbar(target, state, this.options.icon);
+  }
+
+  /** Whether the floating host stands in for a mounted host that traps fixed positioning. */
+  private get portaled(): boolean {
+    return !!this.floatingHost?.isConnected && this.floatingHost.dataset.portaled === 'true';
+  }
+
+  private canUseMountedHost(host: HTMLElement | null | undefined): boolean {
+    if (!host?.isConnected) return false;
+    if (this.options.placement === 'inline' || !this.options.portalWhenTrapped?.()) return true;
+    return !hasTrappedFixedAncestor(host);
   }
 
   /** The host showing the toolbar; with `create`, a floating one is made when none is shown. */
   private find(create: boolean): HTMLElement | null {
     const host = this.options.host();
-    if (host?.isConnected) return host;
+    if (host && this.canUseMountedHost(host)) return host;
     if (this.options.placement === 'inline') return null;
     if (create && !this.floatingHost?.isConnected) {
-      const host = document.createElement('div');
-      host.className = 'gv-folder-container gv-multi-select-floating-host';
-      host.dataset.multiSelectFloatingHost = 'true';
-      host.appendChild(this.createIndicator());
-      document.body.appendChild(host);
-      this.floatingHost = host;
+      const floating = document.createElement('div');
+      floating.className = 'gv-folder-container gv-multi-select-floating-host';
+      floating.dataset.multiSelectFloatingHost = 'true';
+      const indicator = this.createIndicator();
+      if (host?.isConnected) {
+        // Stands in for a trapped React sidebar host: sit above page chrome and
+        // Voyager's usage pill (2147483000), below body-level confirm popovers.
+        floating.dataset.portaled = 'true';
+        Object.assign(floating.style, { margin: '0', padding: '0' });
+        Object.assign(indicator.style, { zIndex: '2147483640', margin: '0', animation: 'none' });
+      }
+      floating.appendChild(indicator);
+      document.body.appendChild(floating);
+      this.floatingHost = floating;
     }
     return this.floatingHost?.isConnected ? this.floatingHost : null;
   }

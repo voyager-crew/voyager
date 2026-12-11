@@ -65,18 +65,47 @@ export const FOLDER_PROTOCOLS_LITERAL_EXCEPTIONS: readonly LocatorLiteralExcepti
       'Native destructive delete/confirm/selection flow. These controls and dialog association must remain package-only and cannot be remapped by ordinary page-location updates.',
   },
   {
-    file: 'src/pages/content/folder/nativeMenuActions.ts',
+    file: 'src/pages/content/folder/nativeDeleteConfirm.ts',
     kind: 'protocol',
     values: {
-      '.conversation-actions-container': 1,
-      '.cdk-overlay-container': 5,
-      '.mat-mdc-menu-panel': 2,
-      '.cdk-overlay-pane': 2,
-      '.mat-mdc-menu-content': 1,
+      '.cdk-overlay-container': 3,
       '.mat-mdc-dialog-container': 2,
     },
     reason:
-      'All native menu/action/overlay/dialog/button reads implement destructive rename/delete/confirm and original trigger association. The additional button words are diagnostics, not selectors. These action and deletion protocols are package-only.',
+      'The Angular delete dialog confirm reads implement the original destructive confirmation protocol. The React path binds to the dialog the Delete click opened. These deletion protocols are package-only.',
+  },
+  {
+    file: 'src/pages/content/folder/nativeMenuItems.ts',
+    kind: 'protocol',
+    values: {
+      '.cdk-overlay-container': 2,
+      '.mat-mdc-menu-panel': 2,
+      '.cdk-overlay-pane': 2,
+      '.mat-mdc-menu-content': 1,
+    },
+    reason:
+      'Angular overlay menu reads find Rename/Delete for the destructive rename/delete protocol; a Base UI popup is searched only when the row trigger owns it. These action protocols are package-only.',
+  },
+  {
+    file: 'src/pages/content/folder/nativeMenuTrigger.ts',
+    kind: 'protocol',
+    values: {
+      '.conversation-actions-container': 1,
+    },
+    reason:
+      'Sibling-actions ancestry binds a native row to its own ⋮ trigger for rename/delete; original trigger association protocol, package-only.',
+  },
+  {
+    file: 'src/pages/content/folder/reactSidebar.ts',
+    kind: 'protocol',
+    values: {
+      '[data-test-id="conversation"]': 1,
+      'a[data-conversation-id]': 2,
+      '.mat-mdc-list-item': 1,
+      '.conversation-actions-container': 1,
+    },
+    reason:
+      'Fixed row markers tell Gemini’s React sidebar from the Angular one so React-only rename/delete behaviour never runs on Angular rows. A remote repair must not be able to flip which sidebar a destructive flow believes it drives.',
   },
   {
     file: 'src/pages/content/folder/nativeSidebarDom.ts',

@@ -67,7 +67,16 @@ describe('menu close focus release', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it.each(['cdk-overlay-backdrop', 'gv-folder-dialog-overlay'])(
+  it("blurs while the closing menu's backdrop is still detaching", async () => {
+    const backdrop = document.createElement('div');
+    backdrop.className = 'cdk-overlay-backdrop cdk-overlay-transparent-backdrop';
+    document.body.appendChild(backdrop);
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await closeMenu();
+    expect(document.activeElement).not.toBe(trigger);
+  });
+
+  it.each(['cdk-overlay-backdrop cdk-overlay-backdrop-showing', 'gv-folder-dialog-overlay'])(
     'preserves trigger focus when a %s remains open',
     async (className) => {
       const overlay = document.createElement('div');
@@ -77,6 +86,50 @@ describe('menu close focus release', () => {
       expect(document.activeElement).toBe(trigger);
     },
   );
+
+  function dialog(className: string, visible: boolean): HTMLElement {
+    const el = document.createElement('div');
+    el.className = className;
+    el.setAttribute('role', 'dialog');
+    if (visible) Object.defineProperty(el, 'offsetParent', { get: () => document.body });
+    else el.style.display = 'none';
+    document.body.appendChild(el);
+    return el;
+  }
+
+  it('still blurs while a hidden Prompt-Manager-like role="dialog" stays mounted', async () => {
+    dialog('gv-pm-panel', false);
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await closeMenu();
+    expect(document.activeElement).not.toBe(trigger);
+  });
+
+  it('still blurs while a visible Voyager role="dialog" is open', async () => {
+    dialog('gv-pm-panel', true);
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await closeMenu();
+    expect(document.activeElement).not.toBe(trigger);
+  });
+
+  it('preserves trigger focus when a visible native role="dialog" is open', async () => {
+    dialog('native-confirm', true);
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await closeMenu();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('blurs the inner <button> of a <gem-icon-button> trigger host after a pointer close', async () => {
+    const host = document.createElement('gem-icon-button');
+    host.setAttribute('data-test-id', 'actions-menu-button');
+    const inner = document.createElement('button');
+    host.appendChild(inner);
+    document.body.appendChild(host);
+    inner.focus();
+    expect(document.activeElement).toBe(inner);
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await closeMenu();
+    expect(document.activeElement).not.toBe(inner);
+  });
 
   it('leaves focus alone when the active element is not a conversation trigger', async () => {
     const other = document.createElement('input');

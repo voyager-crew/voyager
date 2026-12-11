@@ -48,6 +48,10 @@ function clickDialogButton(testId = 'confirm-delete-button'): void {
   button.setAttribute('data-test-id', testId);
   button.textContent = testId === 'confirm-delete-button' ? 'Delete' : 'Cancel';
   dialog.appendChild(button);
+  // Shown like Gemini's dialog: jsdom lays nothing out, so give both an offsetParent.
+  for (const el of [dialog, button]) {
+    Object.defineProperty(el, 'offsetParent', { get: () => document.body });
+  }
   document.body.appendChild(dialog);
   button.click();
 }

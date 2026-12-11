@@ -286,7 +286,7 @@ export class GeminiBatchDeleteSelection {
     }
     this.bindRows();
     if (!this.active) return;
-    if (this.options.runtime.panel?.isConnected) this.toolbar.removeFloating();
+    this.toolbar.releaseFloatingIfHosted();
     this.toolbar.render({
       active: this.active,
       count: this.selected.size,
@@ -336,7 +336,7 @@ export class GeminiBatchDeleteSelection {
       return;
     if (
       target.closest(
-        '[data-test-id="overflow-container"], .gv-folder-menu, .gv-folder-dialog-overlay, .gv-color-picker-dialog, .cdk-overlay-container, .mat-mdc-dialog-container, [data-test-id="conversation"]',
+        '[data-test-id="overflow-container"], .gv-folder-menu, .gv-folder-dialog-overlay, .gv-color-picker-dialog, .cdk-overlay-container, .mat-mdc-dialog-container, [role="menu"], [role="dialog"], [role="alertdialog"], [data-test-id="conversation"]',
       )
     )
       return;

@@ -31,9 +31,13 @@ export function dismissOnOutsideClick(view: DialogView): void {
     document.addEventListener(
       'click',
       (event) => {
-        if (!view.element.contains(event.target as Node)) view.close();
+        const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+        const inside =
+          path.includes(view.element) ||
+          (event.target instanceof Node && view.element.contains(event.target));
+        if (!inside) view.close();
       },
-      { signal: view.signal },
+      { capture: true, signal: view.signal },
     );
   }, 0);
 }

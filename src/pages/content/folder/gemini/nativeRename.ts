@@ -20,7 +20,8 @@ export interface NativeRenameDeps {
   menus: Pick<
     NativeConversationMenus,
     'findAndClickMoreButton' | 'waitForRenameButtonAndClick' | 'resetNativeConversationMenuTrigger'
-  >;
+  > &
+    Partial<Pick<NativeConversationMenus, 'closeOpenMenu' | 'waitForMenuClose'>>;
   commands: FolderCommands;
 }
 
@@ -49,15 +50,17 @@ export async function openNativeRename(
       return false;
     }
 
-    const renamed = await menus.waitForRenameButtonAndClick();
+    const renamed = await menus.waitForRenameButtonAndClick(moreButton);
     if (!renamed) {
       folderDebugWarn('Could not find native rename button:', conversationId);
+      menus.closeOpenMenu?.(moreButton);
     } else {
       await commands.run({ kind: 'restoreNativeTitle', conversationId, nativeTitle });
     }
     return renamed;
   } finally {
     if (moreButton) menus.resetNativeConversationMenuTrigger(moreButton);
+    if (moreButton) await menus.waitForMenuClose?.(moreButton);
     restoreArchivedVisibility();
   }
 }

@@ -81,8 +81,12 @@ describe('online sidebar matches retain packaged record identity', () => {
     const confirm = document.createElement('button');
     confirm.dataset.testId = 'confirm-delete-button';
     dialog.append(confirm);
-    document.body.append(dialog);
+    for (const el of [dialog, confirm]) {
+      Object.defineProperty(el, 'offsetParent', { get: () => document.body });
+    }
+    // The Delete item arms the candidate; Gemini's confirm dialog opens after it.
     tracker.rememberCandidate(FIRST_ID);
+    document.body.append(dialog);
     tracker.handleDialogClick(confirm);
     await vi.advanceTimersByTimeAsync(600);
 

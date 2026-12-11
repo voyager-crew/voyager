@@ -9,13 +9,13 @@ import {
   updateMenuItemTemplateLabel,
 } from '../shared/nativeMenuItemTemplate';
 import {
-  associatedMenuTrigger,
   onlineMenuActionIsCurrent,
   isOnlineMenuActionCurrent,
   retireOnlineMenuAction,
   retireOnlineMenuActions,
 } from './menuLifetime';
 import {
+  associatedMenuTrigger,
   findMenuContent,
   usesOnlineMenuPanel,
   isMenuPanel,
@@ -126,8 +126,18 @@ function closeMenuOverlay(menuPanel: HTMLElement): void {
   // keyboard user does, with Escape from inside the menu, so it never reaches as a page-wide key.
   if (isSelfContainedRoleMenu(menuPanel)) {
     menuPanel.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        code: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      }),
     );
+    // Still open: close it through the one expanded trigger that controls this panel, never
+    // through a page-wide outside press that could dismiss something else.
+    if (menuPanel.isConnected && menuPanel.hasAttribute('data-open')) {
+      associatedMenuTrigger(menuPanel)?.click();
+    }
     return;
   }
 
