@@ -95,7 +95,11 @@ export function findDialogConfirmAction(
   keywords: string[],
 ): FoundButton | null {
   const buttons = Array.from(dialog.querySelectorAll<HTMLElement>('button')).filter(
-    (button) => !isVoyagerOwned(button, dialog) && isVisibleElement(button),
+    (button) =>
+      !isVoyagerOwned(button, dialog) &&
+      isVisibleElement(button) &&
+      // A disabled confirm swallows the click, so it must not count as a delete.
+      !button.matches(':disabled, [aria-disabled="true"]'),
   );
   const byTestId = buttons.filter((button) => {
     const testId = button.getAttribute('data-test-id')?.toLowerCase() ?? '';
