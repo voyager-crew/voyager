@@ -167,6 +167,19 @@ function createBackToBottomButton(): HTMLButtonElement {
   return button;
 }
 
+/** Gemini's rebuilt React scroll-to-bottom button above the composer. */
+function createReactBackToBottomButton(): { button: HTMLButtonElement; icon: HTMLSpanElement } {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.setAttribute('data-testid', 'back-to-bottom-fab');
+  button.setAttribute('data-ve-uid', 'test-uid');
+  const icon = document.createElement('span');
+  icon.setAttribute('aria-hidden', 'true');
+  button.appendChild(icon);
+  document.body.appendChild(button);
+  return { button, icon };
+}
+
 describe('prevent-auto-scroll page script', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -548,6 +561,36 @@ describe('prevent-auto-scroll page script', () => {
     button.addEventListener('click', () => el.scrollTo({ top: 2000, behavior: 'smooth' }));
 
     button.click();
+
+    expect(elementScrollToSpy).not.toHaveBeenCalled();
+    expect(getScrollTop()).toBe(0);
+  });
+
+  it("lets Gemini's React back-to-bottom button scroll when the user clicks its inner span", () => {
+    treatClicksAsUserEvents();
+    installScript();
+    submitFromComposer();
+    vi.advanceTimersByTime(1000);
+
+    const { el, getScrollTop } = createScrollableElement();
+    const { button, icon } = createReactBackToBottomButton();
+    button.addEventListener('click', () => el.scrollTo({ top: 2000, behavior: 'smooth' }));
+
+    icon.click();
+
+    expect(elementScrollToSpy).toHaveBeenCalledTimes(1);
+    expect(getScrollTop()).toBe(2000);
+  });
+
+  it("ignores a scripted click on Gemini's React back-to-bottom button", () => {
+    installScript();
+    vi.advanceTimersByTime(10000);
+
+    const { el, getScrollTop } = createScrollableElement();
+    const { button, icon } = createReactBackToBottomButton();
+    button.addEventListener('click', () => el.scrollTo({ top: 2000, behavior: 'smooth' }));
+
+    icon.click();
 
     expect(elementScrollToSpy).not.toHaveBeenCalled();
     expect(getScrollTop()).toBe(0);

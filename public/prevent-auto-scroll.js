@@ -32,7 +32,12 @@
   // Ignore route-driven re-allow briefly after submit so Enter-while-reading stays blocked.
   const SUBMIT_ROUTE_GRACE_MS = 5000;
   // Gemini's own "Scroll to bottom" button above the composer (#1136).
-  const SCROLL_TO_BOTTOM_BUTTON_SELECTOR = 'back-to-bottom-fab, .back-to-bottom-fab';
+  const SCROLL_TO_BOTTOM_BUTTON_SELECTOR = [
+    'back-to-bottom-fab',
+    '.back-to-bottom-fab',
+    '[data-testid="back-to-bottom-fab"]',
+    '[data-test-id="back-to-bottom-fab"]',
+  ].join(', ');
   // Gemini scrolls from the click handler; the margin covers a follow-up frame.
   const USER_SCROLL_TO_BOTTOM_ALLOW_MS = 1500;
   const SEND_BUTTON_TEXT_RE =
