@@ -30,13 +30,13 @@ import { NativeArchivedRows } from '@/pages/content/folder/nativeArchivedRows';
 import { createNativePaginationNudge } from '@/pages/content/folder/nativeListPagination';
 import { getNativeConversationElements } from '@/pages/content/folder/nativeSidebarDom';
 import { removePageSheets } from '@/pages/content/folder/pageSheet';
-import { ligatureIcon } from '@/pages/content/folder/selectionToolbar';
 import type {
   GeminiFolderSession,
   GeminiFolderView,
 } from '@/pages/content/folder/session/geminiFolderSession';
 import { onCachedLanguageChange } from '@/utils/i18n';
 
+import { sectionToolbarIcon } from '../sectionHeader';
 import { listenForGeminiFolderSettings, readFloatingModeSetting } from './settings';
 
 /** Sets the session before the view's fields, which are built on it. */
@@ -197,7 +197,7 @@ export class GeminiFoldersView extends GeminiFolderSessionView {
     toolbar: {
       host: () => this.sidebarRuntime.panel,
       placement: 'floating',
-      icon: ligatureIcon,
+      icon: sectionToolbarIcon,
     },
     nativeSelection: () => this.batchDelete?.selection() ?? null,
     onFinishNativeDrop: () => this.batchDelete?.exit(),
@@ -329,7 +329,11 @@ export class GeminiFoldersView extends GeminiFolderSessionView {
   private attachBatchDelete(): void {
     this.batchDelete ??= geminiBatchDeleteService.register({
       runtime: this.sidebarRuntime,
-      toolbar: { host: () => this.sidebarRuntime.panel, placement: 'floating', icon: ligatureIcon },
+      toolbar: {
+        host: () => this.sidebarRuntime.panel,
+        placement: 'floating',
+        icon: sectionToolbarIcon,
+      },
       activation: () => this.session.activation,
       menus: this.nativeConversationMenus,
       feedback: this.feedback,

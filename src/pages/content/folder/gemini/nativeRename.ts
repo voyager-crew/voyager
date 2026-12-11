@@ -20,9 +20,13 @@ export interface NativeRenameDeps {
   menus: Pick<
     NativeConversationMenus,
     'findAndClickMoreButton' | 'waitForRenameButtonAndClick' | 'resetNativeConversationMenuTrigger'
-  >;
+  > &
+    Partial<Pick<NativeConversationMenus, 'closeOpenMenu' | 'waitForMenuClose'>>;
   commands: FolderCommands;
 }
+
+const RENAME_PENDING_CLASS = 'gv-native-rename-pending';
+let pendingNativeRenames = 0;
 
 /** Resolves whether Gemini's rename opened. */
 export async function openNativeRename(
@@ -41,6 +45,8 @@ export async function openNativeRename(
   const restoreArchivedVisibility = archivedRows.reveal(conversationEl);
   const nativeTitle = extractNativeConversationTitle(conversationEl);
   let moreButton: HTMLElement | null = null;
+  pendingNativeRenames += 1;
+  document.documentElement.classList.add(RENAME_PENDING_CLASS);
 
   try {
     moreButton = await menus.findAndClickMoreButton(conversationEl);
@@ -52,12 +58,19 @@ export async function openNativeRename(
     const renamed = await menus.waitForRenameButtonAndClick();
     if (!renamed) {
       folderDebugWarn('Could not find native rename button:', conversationId);
+      menus.closeOpenMenu?.();
     } else {
       await commands.run({ kind: 'restoreNativeTitle', conversationId, nativeTitle });
     }
     return renamed;
   } finally {
     if (moreButton) menus.resetNativeConversationMenuTrigger(moreButton);
+    const closing = menus.waitForMenuClose?.();
+    if (closing) await closing;
     restoreArchivedVisibility();
+    pendingNativeRenames = Math.max(0, pendingNativeRenames - 1);
+    if (pendingNativeRenames === 0) {
+      document.documentElement.classList.remove(RENAME_PENDING_CLASS);
+    }
   }
 }

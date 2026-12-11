@@ -126,8 +126,20 @@ function closeMenuOverlay(menuPanel: HTMLElement): void {
   // keyboard user does, with Escape from inside the menu, so it never reaches as a page-wide key.
   if (isSelfContainedRoleMenu(menuPanel)) {
     menuPanel.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        code: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      }),
     );
+    if (menuPanel.isConnected && menuPanel.hasAttribute('data-open')) {
+      const PointerCtor = typeof PointerEvent === 'function' ? PointerEvent : MouseEvent;
+      document.body.dispatchEvent(
+        new PointerCtor('pointerdown', { bubbles: true, cancelable: true }),
+      );
+      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    }
     return;
   }
 

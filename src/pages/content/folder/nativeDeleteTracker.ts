@@ -8,7 +8,13 @@ import {
 } from '../export/conversationMenuInjection';
 import { normalizeConversationId } from './folderConversationIdentity';
 import { getCurrentConversationId } from './nativeConversationIds';
-import { isDeleteIconName, matchesDeleteKeyword, menuDebug as debug } from './nativeMenuActions';
+import {
+  extractMenuItemIconNames,
+  extractMenuItemVisibleText,
+  isDeleteIconName,
+  matchesDeleteKeyword,
+  menuDebug as debug,
+} from './nativeMenuActions';
 import { type NativeSidebarReadContext, isConversationInDOM } from './nativeSidebarDom';
 
 export interface NativeDeleteScope {
@@ -43,22 +49,22 @@ export function getNativeDeleteMenuContext(target: HTMLElement): ConversationMen
   const context = panel ? getConversationMenuContext(panel) : null;
   if (!context) return null;
 
-  const icon = action.querySelector('mat-icon, .material-icons');
-  const iconName =
-    icon?.getAttribute('fonticon') ||
-    icon?.getAttribute('data-mat-icon-name') ||
-    icon?.textContent?.trim().toLowerCase();
-  const text = action.textContent?.trim().toLowerCase() || '';
+  const iconNames = extractMenuItemIconNames(action);
+  const visibleText = extractMenuItemVisibleText(action).toLowerCase();
+  const rawText = action.textContent?.trim().toLowerCase() || '';
   const isDeleteAction =
     action.getAttribute('data-test-id') === 'delete-button' ||
-    isDeleteIconName(iconName) ||
-    matchesDeleteKeyword(text);
+    iconNames.some((name) => isDeleteIconName(name)) ||
+    (!!visibleText && matchesDeleteKeyword(visibleText)) ||
+    matchesDeleteKeyword(rawText);
   return isDeleteAction ? context : null;
 }
 
 function getDialogButton(target: HTMLElement): HTMLElement | null {
   const button = target.closest('button, [role="button"]') as HTMLElement | null;
-  return button?.closest('[role="dialog"], .mat-mdc-dialog-container') ? button : null;
+  return button?.closest('[role="dialog"], [role="alertdialog"], .mat-mdc-dialog-container')
+    ? button
+    : null;
 }
 
 function isNativeDeleteCompletionRoute(): boolean {
@@ -203,7 +209,7 @@ export class NativeDeleteTracker {
   }
 
   private isOverlayDismissalTarget(target: HTMLElement): boolean {
-    return !!this.candidateId && !!target.closest('.cdk-overlay-backdrop');
+    return !!this.candidateId && !!target.closest('.cdk-overlay-backdrop, [data-base-ui-backdrop]');
   }
 
   /** Schedules a delayed check after an explicit native Delete action. */

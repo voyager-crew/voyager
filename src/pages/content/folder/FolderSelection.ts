@@ -95,7 +95,7 @@ export class FolderSelection {
   /** Restore retained selection after the replacement panel and its rows are mounted. */
   mount(): void {
     if (this.options.getContext().isDestroyed) return;
-    if (this.options.runtime.panel?.isConnected) this.removeFloatingHost();
+    this.toolbar.releaseFloatingIfHosted();
     this.updateConversationSelectionUI();
   }
 

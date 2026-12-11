@@ -2,6 +2,7 @@ import { remoteGeminiActionsContainer } from '@/core/gemini/sidebar/actions';
 import { GEMINI_PACKAGED_SIDEBAR_SELECTORS } from '@/core/gemini/sidebar/packaged';
 
 import { extractConversationId } from './nativeConversationIds';
+import { hasOpenBaseUiMenu, waitForBaseUiMenusToClose } from './nativeMenuActions';
 import {
   isPackagedNativeConversationRow,
   packagedConversationRoot,
@@ -9,6 +10,7 @@ import {
 
 const ARCHIVED_CLASS = 'gv-conversation-archived';
 const ARCHIVED_ACTIONS_CLASS = 'gv-conversation-archived-actions';
+const ARCHIVED_STEALTH_CLASS = 'gv-conversation-archived-stealth';
 const LEGACY_ACTIONS_PROBE_TTL_MS = 1000;
 
 type NativeArchivedRowsOptions = {
@@ -62,13 +64,34 @@ export class NativeArchivedRows {
     if (!wasArchived && !wereActionsArchived) return () => {};
 
     conversationEl.classList.remove(ARCHIVED_CLASS);
+    conversationEl.classList.add(ARCHIVED_STEALTH_CLASS);
     actionsContainer?.classList.remove(ARCHIVED_ACTIONS_CLASS);
     return () => {
-      if (this.options.isHidingArchived()) this.setArchived(conversationEl, true);
+      if (this.options.isHidingArchived()) {
+        this.setArchived(conversationEl, true);
+      } else {
+        conversationEl.classList.remove(ARCHIVED_STEALTH_CLASS);
+      }
     };
   }
 
   private setArchived(conv: HTMLElement, isArchived: boolean): void {
+    if (isArchived && hasOpenBaseUiMenu()) {
+      void waitForBaseUiMenusToClose().then(() => {
+        conv.classList.remove(ARCHIVED_STEALTH_CLASS);
+        if (
+          !conv.isConnected ||
+          !this.options.isHidingArchived() ||
+          !this.options.isInFolders(extractConversationId(conv), {})
+        ) {
+          return;
+        }
+        conv.classList.toggle(ARCHIVED_CLASS, true);
+        this.actionsContainerOf(conv)?.classList.toggle(ARCHIVED_ACTIONS_CLASS, true);
+      });
+      return;
+    }
+    conv.classList.remove(ARCHIVED_STEALTH_CLASS);
     conv.classList.toggle(ARCHIVED_CLASS, isArchived);
     this.actionsContainerOf(conv)?.classList.toggle(ARCHIVED_ACTIONS_CLASS, isArchived);
   }

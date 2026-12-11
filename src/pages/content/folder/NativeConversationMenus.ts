@@ -32,6 +32,8 @@ import {
   confirmDeleteIfNeeded,
   menuDebug as debug,
   delay,
+  hasOpenBaseUiMenu,
+  waitForBaseUiMenusToClose,
   waitForDeleteButtonAndClick,
   waitForRenameButtonAndClick,
 } from './nativeMenuActions';
@@ -360,7 +362,7 @@ export class NativeConversationMenus {
       // move-to-folder dialog, any CDK dialog) — those manage their own focus.
       if (
         document.querySelector(
-          '.cdk-overlay-backdrop, .mat-mdc-dialog-container, .gv-folder-dialog-overlay',
+          '.cdk-overlay-backdrop, .mat-mdc-dialog-container, .gv-folder-dialog-overlay, [role="dialog"], [role="alertdialog"]',
         )
       ) {
         return;
@@ -497,5 +499,14 @@ export class NativeConversationMenus {
 
   waitForRenameButtonAndClick(): Promise<boolean> {
     return waitForRenameButtonAndClick();
+  }
+
+  closeOpenMenu(): void {
+    clickBackdropToCloseMenu();
+  }
+
+  waitForMenuClose(): Promise<void> | void {
+    if (!hasOpenBaseUiMenu()) return;
+    return waitForBaseUiMenusToClose();
   }
 }

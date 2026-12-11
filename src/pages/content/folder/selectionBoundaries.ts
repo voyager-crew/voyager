@@ -17,7 +17,7 @@ export function isOutsideFolderSelection(
   const insideSidebar =
     sidebar?.contains(target) || !!closestGeminiSidebarElement(target, 'sidebar.overflow');
   const overlay = target.closest(
-    `.cdk-overlay-container, .mat-mdc-dialog-container, ${VOYAGER_LAYER_SELECTOR}`,
+    `.cdk-overlay-container, .mat-mdc-dialog-container, [role="menu"], [role="dialog"], [role="alertdialog"], ${VOYAGER_LAYER_SELECTOR}`,
   );
   return !insideSidebar && !panel?.contains(target) && !insideFloating && !overlay;
 }
