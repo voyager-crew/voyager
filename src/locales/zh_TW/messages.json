@@ -1837,6 +1837,14 @@
     "message": "隱藏 Gemini 輸入框背後的藍色徑向漸層光暈",
     "description": "輸入框光暈開關說明"
   },
+  "hideAskGeminiBubble": {
+    "message": "隱藏原生「問問 Gemini」劃詞氣泡",
+    "description": "隱藏原生問問 Gemini 劃詞氣泡開關標籤"
+  },
+  "hideAskGeminiBubbleHint": {
+    "message": "劃選文字時隱藏 Gemini 自帶的「問問 Gemini」懸浮選單，不影響 Voyager 自己的螢光筆工具列。",
+    "description": "隱藏原生問問 Gemini 劃詞氣泡開關說明"
+  },
   "contextSync": {
     "message": "上下文同步",
     "description": "上下文同步標題"

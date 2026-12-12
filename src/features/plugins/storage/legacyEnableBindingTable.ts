@@ -240,6 +240,12 @@ export const LEGACY_ENABLE_BINDINGS: Readonly<Record<string, LegacyEnableBinding
     StorageKeys.INPUT_HALO_HIDDEN,
     onOnlyIfTrue,
   ),
+  // `true` hides Gemini's native text-selection menu. Missing stays off.
+  [OFFICIAL_PLUGIN_IDS.geminiHideAskGeminiBubble]: binding(
+    OFFICIAL_PLUGIN_IDS.geminiHideAskGeminiBubble,
+    StorageKeys.HIDE_ASK_GEMINI_BUBBLE,
+    onOnlyIfTrue,
+  ),
   [OFFICIAL_PLUGIN_IDS.geminiChatFontSize]: binding(
     OFFICIAL_PLUGIN_IDS.geminiChatFontSize,
     StorageKeys.CHAT_FONT_SIZE_ENABLED,

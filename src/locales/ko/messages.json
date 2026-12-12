@@ -1869,6 +1869,14 @@
     "message": "Gemini 채팅 입력창 뒤의 파란색 방사형 그라데이션 광채를 숨깁니다",
     "description": "Input halo hider feature hint"
   },
+  "hideAskGeminiBubble": {
+    "message": "기본 「Ask Gemini」 선택 팝업 숨기기",
+    "description": "Hide native Ask Gemini selection popup toggle label"
+  },
+  "hideAskGeminiBubbleHint": {
+    "message": "텍스트를 선택할 때 나타나는 Gemini의 떠 있는 메뉴를 숨깁니다. Voyager 하이라이트 도구 모음은 그대로입니다.",
+    "description": "Hide native Ask Gemini selection popup hint"
+  },
   "contextSync": {
     "message": "컨텍스트 동기화",
     "description": "Context Sync title"

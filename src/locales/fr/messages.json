@@ -1869,6 +1869,14 @@
     "message": "Masque le halo bleu en dégradé radial derrière le champ de saisie du chat Gemini",
     "description": "Input halo hider feature hint"
   },
+  "hideAskGeminiBubble": {
+    "message": "Masquer le menu natif « Ask Gemini »",
+    "description": "Hide native Ask Gemini selection popup toggle label"
+  },
+  "hideAskGeminiBubbleHint": {
+    "message": "Masque le menu flottant que Gemini affiche quand vous sélectionnez du texte. La barre de surlignage Voyager reste.",
+    "description": "Hide native Ask Gemini selection popup hint"
+  },
   "contextSync": {
     "message": "Synchro du contexte",
     "description": "Context Sync title"

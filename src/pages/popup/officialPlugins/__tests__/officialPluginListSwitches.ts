@@ -15,6 +15,11 @@ export const MOVED_SWITCHES = [
     key: StorageKeys.INPUT_HALO_HIDDEN,
     missing: false,
   },
+  {
+    id: OFFICIAL_PLUGIN_IDS.geminiHideAskGeminiBubble,
+    key: StorageKeys.HIDE_ASK_GEMINI_BUBBLE,
+    missing: false,
+  },
   // With no width stored; a stored custom width is the derived case below.
   { id: OFFICIAL_PLUGIN_IDS.geminiChatWidth, key: StorageKeys.CHAT_WIDTH_ENABLED, missing: false },
   {

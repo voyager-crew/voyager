@@ -1869,6 +1869,14 @@
     "message": "隐藏 Gemini 输入框背后的蓝色径向渐变光晕",
     "description": "输入框光晕开关说明"
   },
+  "hideAskGeminiBubble": {
+    "message": "隐藏原生「问问 Gemini」划词气泡",
+    "description": "隐藏原生问问 Gemini 划词气泡开关标签"
+  },
+  "hideAskGeminiBubbleHint": {
+    "message": "划选文字时隐藏 Gemini 自带的「问问 Gemini」悬浮菜单，不影响 Voyager 自己的高亮工具条。",
+    "description": "隐藏原生问问 Gemini 划词气泡开关说明"
+  },
   "contextSync": {
     "message": "上下文同步",
     "description": "上下文同步标题"

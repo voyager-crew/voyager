@@ -223,6 +223,22 @@
     }
   ],
   [
+    "plugins/hide-ask-gemini-bubble/plugin.json",
+    {
+      "id": "voyager.gemini-hide-ask-gemini-bubble",
+      "engine": ">=1.8.0",
+      "tier": "declarative",
+      "matches": ["https://gemini.google.com/*"],
+      "contributes": {
+        "styles": [
+          {
+            "file": "style.css"
+          }
+        ]
+      }
+    }
+  ],
+  [
     "plugins/hide-input-halo/plugin.json",
     {
       "id": "voyager.gemini-hide-input-halo",

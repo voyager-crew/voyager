@@ -130,6 +130,13 @@ export const OFFICIAL_PLUGIN_ENTRIES: readonly OfficialPluginEntry[] = [
     searchAliases: ['halo ripple 光晕 水波纹'],
   },
   {
+    id: OFFICIAL_PLUGIN_IDS.geminiHideAskGeminiBubble,
+    topic: 'pluginsLayout',
+    formerSectionTitle: 'generalOptions',
+    searchKeys: ['hideAskGeminiBubble', 'hideAskGeminiBubbleHint'],
+    searchAliases: ['问问 Gemini 划词 气泡 Ask Gemini selection popup highlight-to-ask'],
+  },
+  {
     // One shared choice on every site. A plugin site lists this row in its own plugin card.
     id: OFFICIAL_PLUGIN_IDS.visualEffects,
     topic: 'pluginsLayout',

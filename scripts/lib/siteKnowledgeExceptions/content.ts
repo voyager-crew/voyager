@@ -165,9 +165,10 @@ export const CONTENT_SITE_KNOWLEDGE_EXCEPTIONS: readonly SiteKnowledgeException[
     file: 'src/pages/content/geminiPageStartup.ts',
     kind: 'platform-branch',
     values: {
-      gemini: 5,
+      gemini: 6,
     },
-    reason: 'existing Gemini page-feature admission and folder spacing.',
+    reason:
+      'existing Gemini page-feature admission, including the native selection-menu hider, and folder spacing.',
   },
   {
     file: 'src/pages/content/highlight/manager.ts',
