@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { StorageKeys } from '@/core/types/common';
-import type { ForkNode, ForkNodesData } from '@/pages/content/fork/forkTypes';
+import type { ForkNode, ForkNodesData } from '@/core/types/fork';
 
 import { createForkMessagesOwner } from '../forkMessages';
 
@@ -38,6 +38,14 @@ function setup(initial: unknown = { nodes: {}, groups: {} }) {
 const add = (payload: ForkNode) => ({ type: 'gv.fork.add', payload });
 
 describe('fork messages owner', () => {
+  it('ignores incomplete mutation requests before accessing storage', () => {
+    const { owner, area } = setup();
+    expect(owner.handle({ type: 'gv.fork.remove', payload: { turnId: '1' } })).toBeNull();
+    expect(owner.handle({ type: 'gv.fork.add', payload: { conversationId: 'a' } })).toBeNull();
+    expect(area.get).not.toHaveBeenCalled();
+    expect(area.set).not.toHaveBeenCalled();
+  });
+
   it('serializes concurrent additions and preserves nodes plus group indexes without duplicate writes', async () => {
     const { owner, area, stored } = setup();
     const a = node('a', '1', 'group', 2);

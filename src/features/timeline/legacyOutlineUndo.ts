@@ -1,7 +1,7 @@
 import { isUndoneCloudSyncValue } from '@/core/services/CloudSyncUndoMarkers';
 import { logger } from '@/core/services/LoggerService';
+import type { TimelineHierarchyConversationData } from '@/core/types/timelineHierarchy';
 
-import type { TimelineHierarchyConversationData } from './hierarchyTypes';
 import { safeLocalStorageGet } from './timelineLocalStorage';
 
 /** Keep original legacy sources, but retire mirrors whose applied projection was undone. */

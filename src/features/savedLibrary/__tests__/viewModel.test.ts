@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import type { StarredMessage } from '@/core/stars/starTypes';
 import type { HighlightRecordV1 } from '@/core/types/highlight';
 import { hashString } from '@/core/utils/hash';
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
 import { makeRecord as makeHighlightRecord } from '@/pages/content/highlight/__tests__/fixtures';
 
 import { savedLibraryItemKey, toSavedLibraryItems } from '../model';

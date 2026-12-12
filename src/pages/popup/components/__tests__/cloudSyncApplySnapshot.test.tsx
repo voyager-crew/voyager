@@ -5,8 +5,8 @@ import {
   readCloudSyncSnapshot,
   undoCloudSyncSnapshot,
 } from '@/core/services/CloudSyncSnapshotService';
+import { getTimelineHierarchyStorageKey } from '@/core/services/timelineHierarchyStorage';
 import { StorageKeys } from '@/core/types/common';
-import { getTimelineHierarchyStorageKey } from '@/pages/content/timeline/hierarchyStorage';
 
 import { emptyFolders, folders, pageScope, setupTransferHarness } from './cloudSyncTransferHarness';
 

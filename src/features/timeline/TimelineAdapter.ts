@@ -38,6 +38,8 @@ export interface TimelineTurnSource {
   count(): number;
   refresh(): boolean;
   observe(callback: MutationCallback): MutationObserver;
+  /** Records the engine drains synchronously also invalidate any cached preview. */
+  invalidatePreviews?(records: readonly MutationRecord[]): void;
   stop(): void;
 }
 

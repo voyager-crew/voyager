@@ -150,3 +150,62 @@ it('scroll restoration stops when the proved root is reused during its settling 
   expect(writeTop).toHaveBeenCalledTimes(writesAtReuse);
   expect(root.scrollTop).toBe(250);
 });
+
+it('clones unchanged overlapping cards once and refreshes a same-length edit during the crawl', async () => {
+  const { root } = rootFixture(true);
+  const [user, assistant] = root.querySelectorAll<HTMLElement>('.ds-message');
+  const promptClone = vi.spyOn(user, 'cloneNode');
+  const replyClone = vi.spyOn(assistant, 'cloneNode');
+  const pending = readCatalogConversation(site, buildCatalogExportAdapter(site), {}, TIMING);
+  setTimeout(() => {
+    document.body.classList.add('irrelevant');
+    assistant.querySelector('p')!.firstChild!.nodeValue = 'Replaced answer';
+  }, 25);
+  await vi.runAllTimersAsync();
+  document.body.classList.remove('irrelevant');
+  const result = await pending;
+  expect(result.snapshots.map(({ text }) => text)).toEqual([
+    'Original question',
+    'Replaced answer',
+  ]);
+  expect(promptClone).toHaveBeenCalledTimes(1);
+  expect(replyClone).toHaveBeenCalledTimes(2);
+});
+
+it('never restores a reused native scroller after navigation', async () => {
+  const { root, writeTop } = rootFixture(true);
+  const initial = location.href;
+  try {
+    const pending = readCatalogConversation(site, buildCatalogExportAdapter(site), {}, TIMING);
+    await vi.advanceTimersByTimeAsync(5);
+    history.pushState({}, '', '/a/chat/s/other');
+    root.scrollTop = 123;
+    writeTop.mockClear();
+    await vi.runAllTimersAsync();
+    expect(await pending).toMatchObject({ reason: 'route' });
+    expect(writeTop).not.toHaveBeenCalled();
+    expect(root.scrollTop).toBe(123);
+  } finally {
+    history.replaceState({}, '', initial);
+  }
+});
+
+it('hands the scroller to the user during the settling wait', async () => {
+  const { root, writeTop } = rootFixture(true);
+  const original = writeTop.getMockImplementation()!;
+  let changed = false;
+  writeTop.mockImplementation((top) => {
+    original(top);
+    if (top === 80 && !changed) {
+      changed = true;
+      setTimeout(() => {
+        root.dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
+        root.scrollTop = 105;
+      }, 1);
+    }
+  });
+  const pending = readCatalogConversation(site, buildCatalogExportAdapter(site), {}, TIMING);
+  await vi.runAllTimersAsync();
+  await pending;
+  expect(root.scrollTop).toBe(105);
+});

@@ -1,4 +1,5 @@
-import { attachShadowSurface } from '../shadowHost';
+import { attachShadowSurface } from '@/core/ui/shadowHost';
+
 import { FLOATING_PANEL_CLASS } from './shared';
 
 export const POPOVER_LAYER_HOST_CLASS = 'gv-folder-tree-popover-layer';

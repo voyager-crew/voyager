@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useLanguage } from '@/contexts/LanguageContext';
+import type { StarredMessage } from '@/core/stars/starTypes';
 import {
   HIGHLIGHT_STORAGE_NAMESPACE,
   type HighlightAccountScope,
@@ -12,7 +13,6 @@ import { StarredMessagesService } from './StarredMessagesService';
 import { confirmSavedLibraryOpen } from './confirmSavedLibraryOpen';
 import { listLibraryHighlights, removeLibraryItem } from './libraryClient';
 import { type SavedLibraryItem, savedLibraryItemKey, toSavedLibraryItems } from './model';
-import type { StarredMessage } from './starTypes';
 import { ALL_FILTER, type SavedLibrarySelection, getSavedLibraryView } from './viewModel';
 
 type HighlightSource = typeof ALL_FILTER | (() => Promise<HighlightAccountScope | null>);

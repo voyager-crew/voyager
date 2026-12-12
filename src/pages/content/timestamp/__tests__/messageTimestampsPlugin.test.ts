@@ -13,6 +13,7 @@ import {
   installExtension,
   settle,
 } from '../../timeline/__tests__/geminiTimelineHarness';
+import { mountAccount } from './accountFixture';
 
 vi.mock('webextension-polyfill', async () =>
   (await import('../../timeline/__tests__/geminiTimelineHarness')).polyfillMock(),
@@ -23,6 +24,7 @@ const SWITCH = StorageKeys.GV_SHOW_MESSAGE_TIMESTAMPS;
 const FIRST = '1111111111111111';
 const SECOND = '2222222222222222';
 const STORED_TIME = new Date(2024, 0, 1, 0, 0, 1).getTime();
+let suffix: string;
 const CACHE = {
   version: 2,
   conversations: { 'gemini:conv:a': { [`s-${FIRST}`]: STORED_TIME } },
@@ -89,6 +91,7 @@ beforeEach(async () => {
   document.body.innerHTML = '';
   history.replaceState({}, '', '/app/a');
   ext = installExtension();
+  suffix = mountAccount();
   ext.seed('local', { [StorageKeys.GV_MESSAGE_TIMESTAMPS]: CACHE });
   cleanup = new CleanupManager();
   host = null;
@@ -219,8 +222,8 @@ describe('message timestamps through the real builtin source and PluginHost', ()
       'local',
       StorageKeys.GV_MESSAGE_TIMESTAMPS,
     );
-    expect(saved?.conversations['gemini:conv:a']).toEqual({
-      [`s-${FIRST}`]: STORED_TIME,
+    expect(saved?.conversations['gemini:conv:a']).toEqual(CACHE.conversations['gemini:conv:a']);
+    expect(saved?.conversations['gemini:conv:a' + suffix]).toEqual({
       [`s-${SECOND}`]: expect.any(Number),
       's-3333333333333333': expect.any(Number),
       's-4444444444444444': expect.any(Number),
@@ -265,7 +268,9 @@ describe('message timestamps through the real builtin source and PluginHost', ()
       'local',
       StorageKeys.GV_MESSAGE_TIMESTAMPS,
     );
-    expect(saved?.conversations['gemini:conv:a']?.[`s-${SECOND}`]).toEqual(expect.any(Number));
+    expect(saved?.conversations['gemini:conv:a' + suffix]?.[`s-${SECOND}`]).toEqual(
+      expect.any(Number),
+    );
     expect(labels()).toHaveLength(1);
   });
 
@@ -328,7 +333,7 @@ describe('message timestamps through the real builtin source and PluginHost', ()
     captureHistory('plugin-off');
     await settle(1500);
     expect(historyTimestampStore.resolveCanonicalTurnId('a', 'u-0')).toBe(`s-${SECOND}`);
-    expect(ext.read('local', StorageKeys.GV_TURN_IDENTITY_CACHE)).toBeDefined();
+    expect(ext.read('local', StorageKeys.GV_TURN_IDENTITY_CACHE + suffix)).toBeDefined();
     expect(ext.read('local', StorageKeys.GV_MESSAGE_TIMESTAMPS)).toEqual(CACHE);
     expect(labels()).toHaveLength(0);
     host!.stop();

@@ -1,12 +1,9 @@
 import { readChatInput } from '@/core/gemini/composer/inputs';
 import { hasVoyagerOwner } from '@/core/gemini/composer/ownedInput';
-import {
-  getBundledSiteSelectorView,
-  getSiteSelectorView,
-  resolveSiteSelectorOperationInView,
-  type SiteSelectorView,
-} from '@/core/selectors';
+import { getBundledSiteSelectorView } from '@/core/selectors/bundle';
 import { hasForeignPageOwner } from '@/core/selectors/pageProofBoundary';
+import { getSiteSelectorView, resolveSiteSelectorOperationInView } from '@/core/selectors/service';
+import type { SiteSelectorView } from '@/core/selectors/types';
 
 import { isEditable, type FindComposerOptions } from './find';
 import { packagedSiteInputSelectors, type InputSiteId } from './siteInputData';

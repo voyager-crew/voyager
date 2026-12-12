@@ -1,3 +1,4 @@
+import { catalogConversationId, catalogGenerating } from '@/features/conversation/catalog';
 import type { ChatTurn } from '@/features/export/types/export';
 import { showExportProgress } from '@/features/export/ui/exportToasts';
 import type { SiteAdapter } from '@/features/plugins/types';
@@ -139,7 +140,7 @@ export function createCatalogExportSite(provided: SiteAdapter): ExportSite {
         ) {
           throw new Error('export_conversation_changed');
         }
-        if (site.export?.generating && document.querySelector(site.export.generating)) {
+        if (catalogGenerating(site, document)) {
           throw new Error('export_read_interrupted');
         }
       };
@@ -180,11 +181,7 @@ export function createCatalogExportSite(provided: SiteAdapter): ExportSite {
     entryPoints: {
       kind: 'toolbar',
       turnSelector: siteTurnSelector(site),
-      isConversationPage: (_doc, url) =>
-        Boolean(
-          site.conversationIdPattern &&
-          new RegExp(site.conversationIdPattern).exec(new URL(url).pathname)?.[1],
-        ),
+      isConversationPage: (_doc, url) => catalogConversationId(site, url) !== null,
     },
     turns: {
       scrollsWhileBuilding: site.export?.read === 'virtual',

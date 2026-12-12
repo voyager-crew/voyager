@@ -76,6 +76,20 @@ describe('vimInput primitive', () => {
     expect(cleanup).toHaveBeenCalledOnce();
   });
 
+  it('aborts a pending Vim start and runs the late cleanup once', async () => {
+    const pending = Promise.withResolvers<() => void>();
+    mocks.startInputVimMode.mockReturnValue(pending.promise);
+    const cleanup = vi.fn();
+    const scope = new PluginScope();
+
+    vimInputPrimitive.activate(scope, {}, context(null).ctx);
+    const disposal = scope.dispose();
+    expect(scope.signal.aborted).toBe(true);
+    pending.resolve(cleanup);
+    await disposal;
+    expect(cleanup).toHaveBeenCalledOnce();
+  });
+
   it('prefers an explicit composer param and falls back to the generic lookup without one', () => {
     mocks.startInputVimMode.mockResolvedValue(() => {});
     const explicit = context(deepseek);

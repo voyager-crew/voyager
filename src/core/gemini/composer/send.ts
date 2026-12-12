@@ -3,6 +3,11 @@ import {
   getGeminiSelectorView,
   type GeminiSelectorView,
 } from '@/core/gemini/selectors';
+import {
+  isSemanticSendActionButton,
+  isUnavailableSendControl,
+  isUpdateActionButton,
+} from '@/core/services/composer/sendButton';
 import { hasPendingComposerUpload } from '@/core/services/composer/sendGuards';
 import {
   editableKindOf,
@@ -11,11 +16,6 @@ import {
   findSendContainer,
 } from '@/core/services/composer/sendKeys/sendKeyDom';
 import packaged from '@/features/plugins/catalog/sites/gemini/selector-data/composer-send-packaged.json';
-import {
-  isSemanticSendActionButton,
-  isUnavailableSendControl,
-  isUpdateActionButton,
-} from '@/pages/content/sendBehavior/sendButton';
 
 import { isNativeComposerElementVisible, isNativeComposerInput } from './native';
 

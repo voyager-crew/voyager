@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ForkNodesService } from '@/core/services/ForkNodesService';
 import { logger } from '@/core/services/LoggerService';
+import type { ForkNode } from '@/core/types/fork';
 import { confirmDriver } from '@/tests/confirmDriver';
 import { watchFullPageLoads } from '@/tests/pageUrl';
 
-import { ForkNodesService } from '../ForkNodesService';
 import { collectForkChatPairs } from '../chatPairs';
 import { createForkIndicators } from '../forkIndicators';
-import type { ForkNode } from '../forkTypes';
 
-vi.mock('../ForkNodesService', () => ({
+vi.mock('@/core/services/ForkNodesService', () => ({
   ForkNodesService: {
     getForConversation: vi.fn(),
     getGroup: vi.fn(),

@@ -1,9 +1,12 @@
 import { findGeminiNewChat } from '@/core/gemini/sidebar/actions';
 import { closestGeminiSidebarElement } from '@/core/gemini/sidebar/queries';
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
+import {
+  normalizeConversationId,
+  resolveConversationRouteId,
+} from '@/features/folder/model/folderConversationIdentity';
 
 import { handOffNewChatFolder } from '../folderProject/pendingFolder';
-import { watchRouteChanges } from '../utils/routeWatcher';
-import { normalizeConversationId, resolveConversationRouteId } from './folderConversationIdentity';
 import {
   buildConversationUrlFromId,
   getCurrentConversationId,

@@ -9,7 +9,7 @@ import {
 
 import { isSafariRuntime } from './GoogleDriveAuth';
 import type { GoogleDriveBackupFolder } from './GoogleDriveBackupFolder';
-import { DRIVE_API_BASE, DRIVE_UPLOAD_BASE } from './GoogleDriveFiles';
+import { DRIVE_API_BASE, DRIVE_UPLOAD_BASE } from './GoogleDriveEndpoints';
 
 export const DRIVE_HISTORY_SOURCE_PROPERTY = 'voyagerHistorySource';
 

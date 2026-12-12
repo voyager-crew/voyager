@@ -5,7 +5,7 @@ export type DotElement = HTMLButtonElement & {
   };
 };
 
-export type MarkerLevel = 1 | 2 | 3;
+export type { MarkerLevel } from '@/core/types/timelineHierarchy';
 
 export interface PreviewMarkerData {
   readonly id: string;

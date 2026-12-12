@@ -76,8 +76,11 @@ export function createMemoryStorage(): MemoryStorage {
       callback?.(result);
       return result;
     },
-    set: async (items: Record<string, unknown>) => apply(name, items, true),
-    remove: async (keys: string | string[]) => {
+    set: async (items: Record<string, unknown>, callback?: () => void) => {
+      apply(name, items, true);
+      callback?.();
+    },
+    remove: async (keys: string | string[], callback?: () => void) => {
       const changes: Record<string, Change> = {};
       for (const key of Array.isArray(keys) ? keys : [keys]) {
         changes[key] = { oldValue: clone(values[name].get(key)) };
@@ -85,6 +88,7 @@ export function createMemoryStorage(): MemoryStorage {
         writes.push({ area: name, key });
       }
       notify(name, changes);
+      callback?.();
     },
     clear: async () => values[name].clear(),
   });

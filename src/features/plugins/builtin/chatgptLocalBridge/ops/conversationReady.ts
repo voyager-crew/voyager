@@ -1,3 +1,6 @@
+import { chatgptActionSelector } from '@/core/chatgpt/actions';
+import { chatgptPageData } from '@/core/chatgpt/siteData';
+import { isRendered } from '@/core/utils/renderedElements';
 /**
  * `conversation.ready` (spec §3.4, leased): wait for the app shell, then report
  * login and mode, and bring the page into `ensureMode` (default `chat`).
@@ -26,11 +29,8 @@
  * pair's chat button only: the bridge never presses Work or leaves the project.
  */
 import type { ConversationReadyParams, ConversationReadyResult } from '@/features/bridge/protocol';
-import { chatgptActionSelector } from '@/features/plugins/builtin/chatgptActionTargets';
-import { chatgptPageData } from '@/features/plugins/builtin/chatgptPageData';
 import type { LocalizedLabels } from '@/features/plugins/sites/sections/modelPickerData';
 import type { SiteAdapter } from '@/features/plugins/types';
-import { isRendered } from '@/pages/content/export/adapter/chatgptThread';
 
 import { GRANT_MARGIN_MS, type OpContext } from '../opContext';
 import { findModeSwitch, readPressedMode } from './modeSwitch';

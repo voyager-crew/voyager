@@ -2,7 +2,7 @@ import { createContentExtractor } from '@/features/export/services/DOMContentExt
 
 import { buildGeminiAdapter } from '../export/adapter/platform/gemini';
 import { resolveExportAdapter } from '../export/adapter/platformAdapters';
-import { findAssistantForTurn, pickAssistantExportElement } from '../export/conversationDom';
+import { createAssistantLookup, pickAssistantExportElement } from '../export/conversationDom';
 import { resolveConversationTurnOperation } from '../export/conversationTurnOperation';
 import { makeTurnId } from './turnId';
 
@@ -20,12 +20,12 @@ function normalizeText(text: string | null): string {
 
 export function collectForkChatPairs(): ForkChatPair[] {
   const adapter = resolveExportAdapter();
-  const { users, assistants, userSelector, assistantSelector, view } =
-    resolveConversationTurnOperation(
-      adapter,
-      (turns) => turns,
-      ({ users }) => users.length > 0,
-    );
+  const turns = resolveConversationTurnOperation(
+    adapter,
+    (turns) => turns,
+    ({ users }) => users.length > 0,
+  );
+  const { users, view } = turns;
   if (users.length === 0) return [];
 
   // Rich extraction marks live code/images. Run it only after choosing the whole turn view.
@@ -33,6 +33,7 @@ export function collectForkChatPairs(): ForkChatPair[] {
     adapter.site.id === 'gemini' ? buildGeminiAdapter(adapter.site, view) : adapter,
   );
   const pairs: ForkChatPair[] = [];
+  const replyAt = createAssistantLookup(turns);
   for (let i = 0; i < users.length; i++) {
     const userEl = users[i];
     const turnId = makeTurnId(userEl, i);
@@ -40,13 +41,7 @@ export function collectForkChatPairs(): ForkChatPair[] {
 
     const userExtracted = extractor.extractUserContent(userEl).text;
     const userText = userExtracted || normalizeText(userEl.innerText || userEl.textContent || '');
-    const assistantHost = findAssistantForTurn(
-      userEl,
-      users[i + 1],
-      assistants,
-      userSelector,
-      assistantSelector,
-    );
+    const assistantHost = replyAt(i);
 
     let assistantText = '';
     if (assistantHost) {

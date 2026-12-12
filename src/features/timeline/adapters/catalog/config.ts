@@ -8,6 +8,7 @@ export interface CatalogTimelineConfig {
   readonly siteLabel: string;
   readonly turnSelector: string;
   readonly assistantTurnSelector?: string;
+  readonly thinkingBlockSelector?: string;
   /** One assistant reply each; a reply after another reply with no prompt between gets a marker. */
   readonly replySelector?: string;
   readonly conversationIdPattern?: string;

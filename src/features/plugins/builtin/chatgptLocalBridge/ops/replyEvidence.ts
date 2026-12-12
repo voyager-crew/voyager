@@ -1,4 +1,6 @@
-import { chatgptPageData } from '@/features/plugins/builtin/chatgptPageData';
+import { touchesRepairedChatgptReplyContent } from '@/core/chatgpt/replyContent';
+import { chatgptPageData } from '@/core/chatgpt/siteData';
+import { replyActions } from '@/core/chatgpt/thread';
 /**
  * A reply that will not finish, and what the page shows around it.
  *
@@ -11,7 +13,6 @@ import { chatgptPageData } from '@/features/plugins/builtin/chatgptPageData';
  */
 import type { SiteAdapter } from '@/features/plugins/types';
 
-import { touchesRepairedChatgptReplyContent } from '../../chatgptReplyContent';
 import {
   USER_UNIT_SELECTOR,
   hasStopControl,
@@ -36,12 +37,12 @@ const OWN_TEXT_SELECTOR = `${USER_UNIT_SELECTOR}, ${REPLY_BODY_SELECTOR}`;
 /** A short element that opens with the copy and holds none of the prompt's or the reply's text. */
 function isNotice(element: Element): boolean {
   if (element.closest(OWN_TEXT_SELECTOR) || element.querySelector(OWN_TEXT_SELECTOR)) return false;
-  if (touchesRepairedChatgptReplyContent(element)) return false;
   const text = flat(element.textContent);
   return (
     text.length > 0 &&
     text.length <= NOTICE_MAX_CHARS &&
-    INTERRUPTED_COPY.some((pattern) => pattern.test(text))
+    INTERRUPTED_COPY.some((pattern) => pattern.test(text)) &&
+    !touchesRepairedChatgptReplyContent(element)
   );
 }
 
@@ -79,12 +80,7 @@ export function replyEvidence(
     .filter(Boolean)
     .slice(0, LIST_MAX);
   const afterReply = reply
-    ? Array.from(item.querySelectorAll(chatgptPageData.replyActions))
-        .filter(
-          (button) =>
-            !reply.contains(button) &&
-            !!(reply.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING),
-        )
+    ? replyActions(reply)
         .map((button) => flat(button.getAttribute('aria-label') ?? button.textContent) || '(icon)')
         .slice(0, LIST_MAX)
     : [];

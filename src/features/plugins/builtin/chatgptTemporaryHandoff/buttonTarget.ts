@@ -1,10 +1,9 @@
+import { chatgptActionSelector } from '@/core/chatgpt/actions';
+import { chatgptSite } from '@/core/chatgpt/siteData';
 import { pageSemanticSelector } from '@/core/selectors';
-import { chatgptAdapter } from '@/features/plugins/sites/adapters/chatgpt';
-
-import { chatgptActionSelector } from '../chatgptActionTargets';
 
 export function headerSelector(): string {
-  return pageSemanticSelector(chatgptAdapter, 'headerActions')!;
+  return pageSemanticSelector(chatgptSite, 'headerActions') ?? chatgptSite.selectors.headerActions;
 }
 
 interface ButtonMountTarget {

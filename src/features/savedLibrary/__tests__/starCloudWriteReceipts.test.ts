@@ -5,13 +5,13 @@ import {
   finishCloudSyncSnapshot,
   readCloudSyncSnapshot,
 } from '@/core/services/CloudSyncSnapshotService';
+import type { StarredMessage } from '@/core/stars/starTypes';
 import { StorageKeys } from '@/core/types/common';
 import { hashValue } from '@/core/utils/canonicalHash';
 import { createStarredMessagesHandler } from '@/pages/background/starredMessages';
 
 import { StarredMessagesService } from '../StarredMessagesService';
 import { createStarStore } from '../starStore';
-import type { StarredMessage } from '../starTypes';
 
 const keys = [
   StorageKeys.SAVED_LIBRARY_STARS,

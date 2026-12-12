@@ -1,4 +1,6 @@
 /** Helpers shared by the ChatGPT export readers: cancellation, route checks and content merging. */
+import { readChatGptAccountKey } from '@/core/chatgpt/account';
+import { abortError } from '@/features/conversation/chatgpt/timing';
 import type { ExtractedContent } from '@/features/export/services/DOMContentExtractor';
 
 import type { ExportSelectionOptions } from './type';
@@ -9,37 +11,40 @@ export function normalizedConversationUrl(url: string = location.href): string {
   return `${parsed.origin}${parsed.pathname}${parsed.search}`;
 }
 
-function abortError(): DOMException {
-  return new DOMException('ChatGPT export cancelled', 'AbortError');
+interface ChatGptScope extends ExportSelectionOptions {
+  readonly expectedAccountKey?: string | null;
+}
+
+/** One page owner across DOM reads, endpoint fallbacks, Library lookups and selection. */
+export function captureScope<T extends ChatGptScope>(options: T) {
+  return {
+    ...options,
+    expectedUrl: options.expectedUrl ?? location.href,
+    expectedAccountKey:
+      options.expectedAccountKey === undefined
+        ? readChatGptAccountKey()
+        : options.expectedAccountKey,
+  };
+}
+
+export function scopeIsCurrent(options: ChatGptScope): boolean {
+  return (
+    (!options.expectedUrl ||
+      normalizedConversationUrl(options.expectedUrl) === normalizedConversationUrl()) &&
+    (options.expectedAccountKey === undefined ||
+      options.expectedAccountKey === readChatGptAccountKey())
+  );
 }
 
 /** Throws when the export was cancelled or the page moved to another conversation. */
-export function assertActive(options: ExportSelectionOptions): void {
+export function assertActive(options: ChatGptScope): void {
   if (options.signal?.aborted) throw abortError();
-  if (
-    options.expectedUrl &&
-    normalizedConversationUrl(options.expectedUrl) !== normalizedConversationUrl()
-  ) {
+  if (!scopeIsCurrent(options)) {
     throw new Error('chatgpt_export_conversation_changed');
   }
 }
 
-export function wait(ms: number, signal?: AbortSignal): Promise<void> {
-  if (signal?.aborted) return Promise.reject(abortError());
-  return new Promise((resolve, reject) => {
-    const timer = window.setTimeout(done, ms);
-    function done(): void {
-      signal?.removeEventListener('abort', cancel);
-      resolve();
-    }
-    function cancel(): void {
-      window.clearTimeout(timer);
-      signal?.removeEventListener('abort', cancel);
-      reject(abortError());
-    }
-    signal?.addEventListener('abort', cancel, { once: true });
-  });
-}
+export { wait } from '@/features/conversation/chatgpt/timing';
 
 export function mergeExtractedContent(
   primary: ExtractedContent,

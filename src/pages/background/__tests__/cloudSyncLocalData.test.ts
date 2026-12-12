@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { getTimelineHierarchyStorageKey } from '@/core/services/timelineHierarchyStorage';
 import { StorageKeys } from '@/core/types/common';
 import type { SyncAccountScope } from '@/core/types/sync';
-import { getTimelineHierarchyStorageKey } from '@/pages/content/timeline/hierarchyStorage';
 
 import { loadTimelineHierarchyForSync } from '../cloudSyncLocalData';
 

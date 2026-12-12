@@ -5,8 +5,8 @@ import {
   buildScopedStorageKey,
 } from '@/core/services/AccountIsolationService';
 import { StorageKeys } from '@/core/types/common';
+import type { ForkNode } from '@/core/types/fork';
 import { hashString } from '@/core/utils/hash';
-import type { ForkNode } from '@/pages/content/fork/forkTypes';
 
 import { folders, pageScope, setupTransferHarness, tabScope } from './cloudSyncTransferHarness';
 

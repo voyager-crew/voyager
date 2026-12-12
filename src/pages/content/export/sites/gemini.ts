@@ -1,8 +1,29 @@
+import { geminiAccountMutation } from '@/core/gemini/conversationIdentity';
+import { hashString53 } from '@/core/utils/hash';
+import { conversationAccount } from '@/features/conversation/scope';
+
 import type { ExportPlatformAdapter } from '../adapter/platformAdapters';
 import { createConversationCollector } from '../conversationCollector';
+import { waitForDomValue } from '../domWait';
 import type { ExportSite } from '../exportSite';
 import { geminiFingerprintSelectors, geminiReadyUserSelectors } from '../geminiTurnReadiness';
 import { createGeminiTurnSource } from './geminiTurnSource';
+
+// The same /u/N route may reopen under another account. Keep the email and
+// stable account hash out of the host's sessionStorage.
+function accountTag(): string | null {
+  const account = conversationAccount('gemini', document);
+  return account ? hashString53(location.href + '|' + account) : null;
+}
+
+export const geminiHistoryAccount = {
+  tag: accountTag,
+  waitForTag: (signal: AbortSignal) =>
+    waitForDomValue(accountTag, 15000, signal, {
+      attributes: ['data-email', 'aria-label'],
+      relevant: geminiAccountMutation,
+    }),
+};
 
 /** Gemini keeps every loaded turn mounted, so the export reads the page in place. */
 export function createGeminiExportSite(adapter: ExportPlatformAdapter): ExportSite {
@@ -19,6 +40,7 @@ export function createGeminiExportSite(adapter: ExportPlatformAdapter): ExportSi
     turns: createGeminiTurnSource(page),
     page,
     history: {
+      account: geminiHistoryAccount,
       userSelectors: geminiReadyUserSelectors,
       assistantSelectors: adapter.getAssistantSelectors,
       fingerprintSelectors: geminiFingerprintSelectors,

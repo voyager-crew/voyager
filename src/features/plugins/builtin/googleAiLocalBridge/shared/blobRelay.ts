@@ -1,29 +1,35 @@
-/**
- * Shared chunked blob relay & page-context media download helpers for Google AI bridges.
- * Reuses `chatgptLocalBridge`'s chunked `blobBytes` + `blobUpload` primitives.
- */
+/** Media download helpers for Google AI sites. */
 import { isExtensionContextInvalidatedError } from '@/core/utils/extensionContext';
+import { isRecord } from '@/core/utils/record';
 import {
   fetchImageViaExtensionRuntime,
   fetchLocalBlobUrlBytes,
   parseAllowedRuntimeImageUrl,
 } from '@/core/utils/runtimeImageFetch';
+import { readBlobError, sha256OfBytes } from '@/features/bridge/page/blobBytes';
+import type { RuntimeSend } from '@/features/bridge/page/blobRelay';
 import {
-  type BridgeError,
-  type FilesDownloadResult,
-  MAX_ATTACHMENT_BYTES,
-  bridgeError,
-} from '@/features/bridge/protocol';
+  type BlobWriter,
+  type UploadedFileMeta,
+  uploadBlob,
+} from '@/features/bridge/page/blobUpload';
+import { getDocNonce } from '@/features/bridge/page/docIdentity';
+import type { OpContext } from '@/features/bridge/page/opContext';
+import { type FilesDownloadResult, MAX_ATTACHMENT_BYTES } from '@/features/bridge/protocol';
 
-import { getDocNonce } from '../../chatgptLocalBridge/docIdentity';
-import {
+export {
   BLOB_CHUNK_BYTES,
   type BlobChunkReader,
   fetchBlobFile,
   readBlobReply,
   sha256OfBytes,
-} from '../../chatgptLocalBridge/ops/blobBytes';
-import {
+} from '@/features/bridge/page/blobBytes';
+export {
+  type RuntimeSend,
+  createBlobChunkReader,
+  createBlobWriter,
+} from '@/features/bridge/page/blobRelay';
+export {
   type BlobWriter,
   type UploadedFileMeta,
   encodeBase64,
@@ -31,23 +37,8 @@ import {
   readBlobCreateReply,
   readBlobWriteReply,
   uploadBlob,
-} from '../../chatgptLocalBridge/ops/blobUpload';
-import type { OpContext } from './opContext';
+} from '@/features/bridge/page/blobUpload';
 
-export {
-  BLOB_CHUNK_BYTES,
-  encodeBase64,
-  fetchBlobFile,
-  readBlobCommitReply,
-  readBlobCreateReply,
-  readBlobReply,
-  readBlobWriteReply,
-  sha256OfBytes,
-  uploadBlob,
-};
-export type { BlobChunkReader, BlobWriter, UploadedFileMeta };
-
-export type RuntimeSend = (message: Record<string, unknown>) => Promise<unknown>;
 export interface MediaFetchOptions {
   /** NotebookLM Studio audio: the nonce marking the open menu's Download item. */
   readonly studioCaptureNonce?: string;
@@ -61,10 +52,6 @@ export type MediaFetcher = (
 
 const FALLBACK_MIME = 'application/octet-stream';
 const MAX_MIME = 255;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function parseFilesDownloadResult(raw: unknown): FilesDownloadResult | null {
   if (!isRecord(raw)) return null;
@@ -108,69 +95,9 @@ export function createMediaFetcher(send: RuntimeSend, taskId: string): MediaFetc
     if (reply.ok === true) {
       return parseFilesDownloadResult(reply.file);
     }
-    if (reply.ok === false && isRecord(reply.error)) {
-      const { code, message, details } = reply.error;
-      if (typeof code === 'string' && typeof message === 'string') {
-        ctx.fail(code as BridgeError['code'], message, isRecord(details) ? details : undefined);
-      }
-    }
+    const error = readBlobError(reply);
+    if (error) ctx.fail(error.code, error.message, error.details);
     return null;
-  };
-}
-
-/** Create a chunk reader that pulls attachment chunks from the background worker. */
-export function createBlobChunkReader(send: RuntimeSend, taskId: string): BlobChunkReader {
-  return async (blobId, offset, length) => {
-    try {
-      const reply = await send({
-        type: 'gv.bridge.blob.read',
-        taskId,
-        docNonce: getDocNonce(),
-        blobId,
-        offset,
-        length,
-      });
-      return readBlobReply(reply);
-    } catch (error) {
-      const reloaded = isExtensionContextInvalidatedError(error);
-      return {
-        ok: false,
-        error: bridgeError(
-          reloaded ? 'extension-reloaded' : 'server-unreachable',
-          'The attachment could not be read from the extension.',
-        ),
-      };
-    }
-  };
-}
-
-/** Create a chunk writer that streams downloaded bytes to the background worker. */
-export function createBlobWriter(send: RuntimeSend, taskId: string): BlobWriter {
-  const relay = async <T>(
-    message: Record<string, unknown>,
-    read: (raw: unknown) => T,
-    failed: (error: BridgeError) => T,
-  ): Promise<T> => {
-    try {
-      return read(await send({ ...message, taskId, docNonce: getDocNonce() }));
-    } catch (error) {
-      const reloaded = isExtensionContextInvalidatedError(error);
-      return failed(
-        bridgeError(
-          reloaded ? 'extension-reloaded' : 'server-unreachable',
-          'The download could not be handed to the extension.',
-        ),
-      );
-    }
-  };
-  const refused = (error: BridgeError) => ({ ok: false as const, error });
-  return {
-    create: (meta) =>
-      relay({ type: 'gv.bridge.blob.create', ...meta }, readBlobCreateReply, refused),
-    write: (blobId, offset, base64) =>
-      relay({ type: 'gv.bridge.blob.write', blobId, offset, base64 }, readBlobWriteReply, refused),
-    commit: (blobId) =>
-      relay({ type: 'gv.bridge.blob.commit', blobId }, readBlobCommitReply, refused),
   };
 }
 

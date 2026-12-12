@@ -1,7 +1,8 @@
 import { hasVoyagerOwner } from '@/core/gemini/composer/ownedInput';
-import { getBundledSiteSelectorView, getSiteSelectorView } from '@/core/selectors';
+import { getBundledSiteSelectorView } from '@/core/selectors/bundle';
 import { getSiteSelectorContract } from '@/core/selectors/contracts';
 import { hasForeignPageOwner } from '@/core/selectors/pageProofBoundary';
+import { getSiteSelectorView } from '@/core/selectors/service';
 import type { SiteAdapter } from '@/features/plugins/types';
 
 import { provesChatgptComposerRoot } from './chatgptRootProof';

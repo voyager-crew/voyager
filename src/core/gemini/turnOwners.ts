@@ -15,5 +15,7 @@ export const GEMINI_REACT_REPLY_HOST = 'section[data-test-id="model-response"]';
 /** The host of each original user prompt. */
 export const GEMINI_USER_TURN_HOSTS = `user-query, ${GEMINI_REACT_USER_TURN_HOST}`;
 
+export const GEMINI_ASSISTANT_TURN_HOSTS = `model-response, ${GEMINI_REACT_REPLY_HOST}`;
+
 /** Turn hosts: a candidate crossing one of these belongs to another turn. */
-export const GEMINI_TURN_HOSTS = `model-response, ${GEMINI_REACT_REPLY_HOST}, ${GEMINI_USER_TURN_HOSTS}`;
+export const GEMINI_TURN_HOSTS = `${GEMINI_ASSISTANT_TURN_HOSTS}, ${GEMINI_USER_TURN_HOSTS}`;

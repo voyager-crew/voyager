@@ -1,55 +1,31 @@
-import { resolveGeminiConversationRoot } from '@/core/gemini/content/conversation';
-import { acceptsGeminiContentCollection } from '@/core/gemini/content/reads';
-import {
-  getGeminiSelectorView,
-  getBundledGeminiSelectorView,
-  GEMINI_TURN_PROFILE_KEYS,
-  type GeminiTurnView,
-} from '@/core/gemini/selectors';
-import { acceptsGeminiTurnCollection, readGeminiTurnMatches } from '@/core/gemini/turnIntegrity';
+import { resolveGeminiContentOperation } from '@/core/gemini/conversationTurns';
+import type { GeminiTurnView } from '@/core/gemini/selectors';
 import { filterTopLevel } from '@/core/utils/array';
 
 import type { ExportPlatformAdapter } from './adapter/platformAdapters';
-import {
-  filterOutDeepResearchImmersiveNodes,
-  geminiAssistantTurnSelectors,
-  geminiUserTurnSelectors,
-} from './conversationDom';
+import { filterOutDeepResearchImmersiveNodes } from './conversationDom';
 
 export interface ConversationTurnDom {
   readonly root: HTMLElement;
   readonly view?: GeminiTurnView;
+  readonly replies?: ReadonlyMap<HTMLElement, HTMLElement>;
   readonly userSelector: string;
   readonly assistantSelector: string;
   readonly users: HTMLElement[];
   readonly assistants: HTMLElement[];
 }
 
-function readConversationTurns(
-  adapter: ExportPlatformAdapter,
-  view?: GeminiTurnView,
-): ConversationTurnDom {
-  const userSelectors = view ? geminiUserTurnSelectors(view) : adapter.getUserSelectors();
-  const assistantSelectors = view
-    ? geminiAssistantTurnSelectors(view)
-    : adapter.getAssistantSelectors();
-  const root = view
-    ? resolveGeminiConversationRoot(userSelectors, document)
-    : adapter.resolveConversationRoot(userSelectors, document);
+function readConversationTurns(adapter: ExportPlatformAdapter): ConversationTurnDom {
+  const userSelectors = adapter.getUserSelectors();
+  const root = adapter.resolveConversationRoot(userSelectors, document);
   const userSelector = userSelectors.join(',');
-  const assistantSelector = assistantSelectors.join(',');
-  const repairedTurns = view && GEMINI_TURN_PROFILE_KEYS.some((key) => view.remoteKeys.has(key));
+  const assistantSelector = adapter.getAssistantSelectors().join(',');
   const read = (selector: string): HTMLElement[] =>
-    repairedTurns
-      ? readGeminiTurnMatches(root, [selector])
-      : filterTopLevel(
-          filterOutDeepResearchImmersiveNodes(
-            Array.from(root.querySelectorAll<HTMLElement>(selector)),
-          ),
-        );
+    filterTopLevel(
+      filterOutDeepResearchImmersiveNodes(Array.from(root.querySelectorAll<HTMLElement>(selector))),
+    );
   return {
     root,
-    view,
     userSelector,
     assistantSelector,
     users: read(userSelector),
@@ -64,23 +40,5 @@ export function resolveConversationTurnOperation<T>(
   isUsable: (result: T) => boolean,
 ): T {
   if (adapter.site.id !== 'gemini') return read(readConversationTurns(adapter));
-  const view = getGeminiSelectorView();
-  const bundle = getBundledGeminiSelectorView();
-  const relevant = [...GEMINI_TURN_PROFILE_KEYS, 'content.answer', 'content.userLines'] as const;
-  if (!relevant.some((key) => view.remoteKeys.has(key)))
-    return read(readConversationTurns(adapter, bundle));
-  const bundled = readConversationTurns(adapter, bundle);
-  try {
-    const candidate = readConversationTurns(adapter, view);
-    if (
-      acceptsGeminiTurnCollection(candidate, bundled) &&
-      acceptsGeminiContentCollection(candidate.users, candidate.assistants, view)
-    ) {
-      const result = read(candidate);
-      if (isUsable(result)) return result;
-    }
-  } catch {
-    // The whole operation reruns with its bundled roots, descendants and ordering.
-  }
-  return read(bundled);
+  return resolveGeminiContentOperation(document, read, isUsable);
 }

@@ -6,11 +6,11 @@ import {
   undoCloudSyncSnapshot,
 } from '@/core/services/CloudSyncSnapshotService';
 import { StorageKeys } from '@/core/types/common';
+import type { TimelineHierarchyData } from '@/core/types/timelineHierarchy';
 import { createGeminiTimelineStoragePolicy } from '@/pages/content/timeline/GeminiTimelineStorage';
 import { type MemoryStorage, createMemoryStorage } from '@/tests/memoryStorage';
 
 import { TimelineState } from '../TimelineState';
-import type { TimelineHierarchyData } from '../hierarchyTypes';
 
 const KEY = StorageKeys.TIMELINE_HIERARCHY;
 const TURN = 's-1111111111111111';

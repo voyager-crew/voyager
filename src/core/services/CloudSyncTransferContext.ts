@@ -17,21 +17,21 @@ import {
 } from '@/core/services/CloudSyncScope';
 import { AccountUnconfirmedError } from '@/core/services/GoogleDriveIdentity';
 import { logger } from '@/core/services/LoggerService';
+import {
+  getTimelineHierarchyStorageKey,
+  getTimelineHierarchyStorageKeysToRead,
+  resolveTimelineHierarchyDataForStorageScope,
+} from '@/core/services/timelineHierarchyStorage';
 import { StorageKeys } from '@/core/types/common';
 import type { FolderData } from '@/core/types/folder';
 import type { PromptItem, SyncAccountScope, SyncPlatform } from '@/core/types/sync';
+import type { TimelineHierarchyData } from '@/core/types/timelineHierarchy';
 import {
   FOLDER_PLATFORMS,
   getFolderPlatformForHost,
   supportsAccountIsolation,
 } from '@/features/folder/platforms';
 import { isPromptItemArray } from '@/features/prompt/library/promptLibraryOwner';
-import type { TimelineHierarchyData } from '@/features/timeline/hierarchyTypes';
-import {
-  getTimelineHierarchyStorageKey,
-  getTimelineHierarchyStorageKeysToRead,
-  resolveTimelineHierarchyDataForStorageScope,
-} from '@/pages/content/timeline/hierarchyStorage';
 
 export type SyncPageRequest = {
   readonly type: 'gv.account.getContext' | 'gv.sync.requestData' | 'gv.folders.reload';
@@ -87,10 +87,6 @@ function parseStoredFolderData(value: unknown): FolderData | null {
   } catch {
     return null;
   }
-}
-
-function isTimelineHierarchyData(value: unknown): value is TimelineHierarchyData {
-  return record(record(value)?.conversations) !== null;
 }
 
 function parseScope(value: unknown): SyncAccountScope | undefined {
@@ -306,12 +302,11 @@ export async function readLocalSyncData(
     if (context.included.shared && definition.syncsSharedData && isPromptItemArray(storedPrompts))
       prompts = storedPrompts;
     if (context.included.site && definition.syncsConversationExtras && purpose === 'restore') {
-      const resolvedHierarchy = resolveTimelineHierarchyDataForStorageScope(
+      timelineHierarchy = resolveTimelineHierarchyDataForStorageScope(
         storageResult,
         timelineHierarchyAccountScope?.accountKey,
         timelineHierarchyAccountScope?.routeUserId ?? null,
       );
-      if (isTimelineHierarchyData(resolvedHierarchy)) timelineHierarchy = resolvedHierarchy;
     }
   } catch (error) {
     logger.error('Cloud sync could not read local data', { error: String(error) });

@@ -114,7 +114,7 @@ describe('MessageTimestamps', () => {
     const turns = new TimelineTurns();
     const aliases = new Map<string, string[]>();
     let markers: TimelineMarker[] = [];
-    timestampService ??= new TimestampService();
+    timestampService ??= new TimestampService(storage);
     initialized ??= timestampService.initialize();
     await initialized;
     const owner = new MessageTimestamps(

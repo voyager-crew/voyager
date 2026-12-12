@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { StarredMessage, StarredMessagesData } from '@/core/stars/starTypes';
 import { StorageKeys } from '@/core/types/common';
 import { StarredMessagesService } from '@/features/savedLibrary/StarredMessagesService';
-import type { StarredMessage, StarredMessagesData } from '@/features/savedLibrary/starTypes';
 import {
   type TimelineDataSession,
   createTimelineDataSession,

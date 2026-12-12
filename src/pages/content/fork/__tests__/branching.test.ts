@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import type { ForkNode } from '@/core/types/fork';
+
 import { buildBranchDisplayNodes, resolveForkPlan } from '../branching';
-import type { ForkNode } from '../forkTypes';
 
 function createNode(overrides: Partial<ForkNode> = {}): ForkNode {
   return {

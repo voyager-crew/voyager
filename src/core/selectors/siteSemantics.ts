@@ -1,8 +1,8 @@
-import { isOwnedDiagramSource } from '../../features/plugins/verbs/diagramExportRegistry';
 import { hasVoyagerOwner } from '../gemini/composer/ownedInput';
 import { sameItems } from '../utils/array';
 import { getBundledSiteSelectorView } from './bundle';
 import { guardedChatgptSemanticSelector } from './chatgptSemantics';
+import { isOwnedDiagramSource } from './diagramSource';
 import { hasForeignPageOwner } from './pageProofBoundary';
 import { placementSelector } from './placement';
 import { BUNDLED_LOCATOR_SITES } from './sites';

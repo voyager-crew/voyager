@@ -14,20 +14,20 @@ import {
   recordCloudSyncWrites,
   type StorageWriteKey,
 } from '@/core/services/CloudSyncSnapshotService';
+import { ForkNodesService } from '@/core/services/ForkNodesService';
+import {
+  getTimelineHierarchyStorageKey,
+  getTimelineHierarchyStorageKeysToRead,
+  resolveTimelineHierarchyDataForStorageScope,
+} from '@/core/services/timelineHierarchyStorage';
 import type { SyncAccountScope } from '@/core/types/sync';
+import type { TimelineHierarchyData } from '@/core/types/timelineHierarchy';
 import { toSyncAccountScope } from '@/core/utils/syncAccountScope';
 import { cloneFolderData } from '@/features/folder/model/folderData';
 import { StarredMessagesService } from '@/features/savedLibrary/StarredMessagesService';
 import { getTranslationSyncUnsafe as t } from '@/utils/i18n';
 import { mergeTimelineHierarchy } from '@/utils/merge';
 
-import { ForkNodesService } from '../fork/ForkNodesService';
-import {
-  getTimelineHierarchyStorageKey,
-  getTimelineHierarchyStorageKeysToRead,
-  resolveTimelineHierarchyDataForStorageScope,
-} from '../timeline/hierarchyStorage';
-import type { TimelineHierarchyData } from '../timeline/hierarchyTypes';
 import {
   type CloudDownload,
   type CloudSyncScopes,

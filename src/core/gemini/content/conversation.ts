@@ -42,21 +42,21 @@ function remoteConversationRoot(doc: Document): HTMLElement | null {
 export function resolveGeminiConversationRoot(
   userSelectors: readonly string[],
   doc: Document = document,
+  accept: (root: HTMLElement) => boolean = () => true,
 ): HTMLElement {
   const repaired = remoteConversationRoot(doc);
-  if (repaired) return repaired;
+  if (repaired && accept(repaired)) return repaired;
   let first: HTMLElement | null = null;
+  const prompts = userSelectors.join(',');
   for (const selector of conversation['conversation.roots']) {
-    const candidate = doc.querySelector<HTMLElement>(selector);
-    if (!candidate) continue;
-    first ??= candidate;
-    if (
-      userSelectors.length &&
-      Array.from(candidate.querySelectorAll(userSelectors.join(','))).some(
-        (node) => !node.closest('deep-research-immersive-panel'),
-      )
-    )
-      return candidate;
+    for (const candidate of doc.querySelectorAll<HTMLElement>(selector)) {
+      if (!accept(candidate)) continue;
+      first ??= candidate;
+      if (!prompts) continue;
+      for (const prompt of candidate.querySelectorAll<HTMLElement>(prompts)) {
+        if (!prompt.closest('deep-research-immersive-panel') && accept(prompt)) return candidate;
+      }
+    }
   }
   return first ?? doc.body;
 }

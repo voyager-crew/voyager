@@ -5,9 +5,9 @@ import { findMatchingStarredMessages } from '../../timeline/starredLookup';
 import type { ExportSelectionOptions } from '../adapter/type';
 import type { ConversationCollector } from '../conversationCollector';
 import { throwIfExportCancelled } from '../exportCancellation';
-import type { ExportTurnReader, ExportTurnSource } from '../exportSite';
+import type { ExportTurnSource } from '../exportSite';
 
-/** Gemini keeps loaded turns mounted; the session reads their current accepted DOM in place. */
+/** Preloaded Gemini turns stay mounted. This reader has no session resources to release. */
 export function createGeminiTurnSource(page: ConversationCollector): ExportTurnSource {
   const assertCurrent = (options: ExportSelectionOptions, url: string) => {
     throwIfExportCancelled(options.signal);
@@ -16,7 +16,8 @@ export function createGeminiTurnSource(page: ConversationCollector): ExportTurnS
       throw new Error('export_conversation_changed');
     }
   };
-  const reader: ExportTurnReader = {
+  return {
+    scrollsWhileBuilding: false,
     messages: page.collectSelectionMessages,
     build: async (selectedIds, options) => {
       const url = options.expectedUrl ?? location.href;
@@ -28,14 +29,6 @@ export function createGeminiTurnSource(page: ConversationCollector): ExportTurnS
         selectedIds,
         new Set(messages.map((message) => message.turnId)),
       );
-    },
-  };
-  return {
-    ...reader,
-    scrollsWhileBuilding: false,
-    prepare: async (options) => {
-      assertCurrent(options, options.expectedUrl ?? location.href);
-      return { ...reader, release: page.releaseCanvasDocs };
     },
   };
 }

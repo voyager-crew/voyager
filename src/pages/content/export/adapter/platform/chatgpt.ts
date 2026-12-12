@@ -1,25 +1,26 @@
-import { USER_LATEX_ORIGINAL_ATTRIBUTE, hasUserLatexRendering } from '@/core/utils/userLatexSource';
+import {
+  chatgptUserText,
+  extractUserImage,
+  getUserAttachmentCandidates,
+} from '@/core/chatgpt/content';
+import { chatgptLoggedOutAssistantSelector } from '@/core/chatgpt/exportLocators';
+import { chatgptRouteId, loggedOutConversationId } from '@/core/chatgpt/identity';
+import { isChatGptLoggedOutConversation } from '@/core/chatgpt/loggedOut';
+import { chatgptExportData } from '@/core/chatgpt/siteData';
+import { resolveVisibleConversationRoot } from '@/core/chatgpt/thread';
 import type { ExtractedContent } from '@/features/export/services/DOMContentExtractor';
 import { escapeHtml, escapeHtmlAttribute } from '@/features/export/services/exportDomPolicy';
 import type { SiteAdapter } from '@/features/plugins/types';
 
 import { chatgptCodeLanguageLabel } from '../chatgptCodeLanguage';
-import { chatgptExportData } from '../chatgptExportData';
-import { chatgptLoggedOutAssistantSelector } from '../chatgptExportLocators';
-import {
-  DESKTOP_TURN_SELECTOR,
-  LOGGED_OUT_MESSAGE_SELECTOR,
-  isChatGptLoggedOutConversation,
-  resolveChatGptLoggedOutThread,
-} from '../chatgptLoggedOutDom';
-import { resolveVisibleConversationRoot } from '../chatgptThread';
+export { chatgptIsConversationPage } from '@/core/chatgpt/loggedOut';
 import { exportSiteSnapshot } from '../exportSiteSnapshot';
 import type { ExportPlatformAdapter } from './contract';
 
 /** The logged-out page's tab title is ChatGPT's marketing copy, never the conversation's name. */
 function isLoggedOutPage(): boolean {
   return (
-    LOGGED_OUT_ROUTE.test(window.location.pathname) || isChatGptLoggedOutConversation(document)
+    !!loggedOutConversationId(window.location.pathname) || isChatGptLoggedOutConversation(document)
   );
 }
 
@@ -31,38 +32,8 @@ function extractTitle(): string {
   const activeTitle = active?.textContent?.trim();
   if (activeTitle) return activeTitle;
 
-  const conversationId = extractId();
+  const conversationId = chatgptRouteId();
   return conversationId ? `Conversation ${conversationId.slice(0, 8)}` : 'Untitled Conversation';
-}
-
-function extractId(): string | null {
-  return window.location.pathname.match(CONVERSATION_ROUTE)?.[1] ?? null;
-}
-
-/**
- * Signed in: `/c/<id>` or `/g/<gpt>/c/<id>`, optionally under `/u/<index>/`.
- * The logged-out page, at any width: `/uc/<id>`.
- */
-const CONVERSATION_ROUTE = /^(?:\/u\/[^/]+)?(?:\/g\/[^/]+)?\/(?:c|uc)\/([^/?#]+)/;
-const LOGGED_OUT_ROUTE = /^(?:\/u\/[^/]+)?(?:\/g\/[^/]+)?\/uc\/[^/?#]+/;
-
-/**
- * ChatGPT serves Codex, settings and other non-chat pages from the same
- * origin. A conversation lives on a `/c/<id>` or `/uc/<id>` route, or, for a temporary chat
- * that never leaves `/?temporary-chat=true`, wherever a turn is rendered.
- */
-export function chatgptIsConversationPage(doc: Document, url: string): boolean {
-  let pathname: string;
-  try {
-    pathname = new URL(url).pathname;
-  } catch {
-    return false;
-  }
-  return (
-    CONVERSATION_ROUTE.test(pathname) ||
-    doc.querySelector(DESKTOP_TURN_SELECTOR) !== null ||
-    resolveChatGptLoggedOutThread(doc)?.querySelector(LOGGED_OUT_MESSAGE_SELECTOR) != null
-  );
 }
 
 /** The visible conversation's `main`: ChatGPT keeps earlier pages in hidden ones. */
@@ -70,84 +41,12 @@ function resolveRoot(_userSelectors: string[], doc: Document = document): HTMLEl
   return resolveVisibleConversationRoot(doc);
 }
 
-function extractUserImage(element: HTMLElement): NodeListOf<HTMLImageElement> {
-  return element.querySelectorAll('img');
-}
-
-function getUserAttachmentCandidates(element: HTMLElement): HTMLElement[] | undefined {
-  return Array.from(
-    element.querySelectorAll<HTMLElement>(chatgptExportData['export.userAttachments']),
-  ).filter((candidate) => {
-    const buttonName = candidate
-      .querySelector<HTMLElement>(chatgptExportData['export.attachmentAction'])
-      ?.getAttribute('aria-label')
-      ?.trim();
-    // A labelled tile must carry its button's name; the newer resource card labels only the button.
-    const name = candidate.getAttribute('aria-label')?.trim() ?? buttonName;
-    return !!name && name === buttonName;
-  });
-}
-
-const USER_TEXT_BLOCK_TAGS = new Set([
-  'ADDRESS',
-  'BLOCKQUOTE',
-  'DIV',
-  'H1',
-  'H2',
-  'H3',
-  'H4',
-  'H5',
-  'H6',
-  'LI',
-  'P',
-  'PRE',
-]);
-
-function readStructuredUserText(root: HTMLElement): string {
-  const parts: string[] = [];
-  const appendLineBreak = (): void => {
-    if (parts.length > 0 && !parts.at(-1)?.endsWith('\n')) parts.push('\n');
-  };
-  const visit = (node: Node): void => {
-    if (node.nodeType === Node.TEXT_NODE) {
-      parts.push((node.textContent || '').replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' '));
-      return;
-    }
-    if (!(node instanceof Element)) return;
-    // Rendered user LaTeX exports as the source the user typed, as on Gemini;
-    // an edited message React repainted exports its new text instead.
-    const latex = node.getAttribute(USER_LATEX_ORIGINAL_ATTRIBUTE);
-    if (latex !== null && hasUserLatexRendering(node)) {
-      parts.push(latex.replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' '));
-      return;
-    }
-    if (node.tagName === 'BR') {
-      parts.push('\n');
-      return;
-    }
-    const block = USER_TEXT_BLOCK_TAGS.has(node.tagName);
-    if (block) appendLineBreak();
-    node.childNodes.forEach(visit);
-    if (block) appendLineBreak();
-  };
-
-  root.childNodes.forEach(visit);
-  return parts
-    .join('')
-    .replace(/[\u200b\u00a0]/g, ' ')
-    .replace(/ *\n */g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
-
 export function chatgptExtractUserText(
   _textLines: NodeListOf<HTMLElement>,
   textParts: string[],
   element: HTMLElement,
 ): void {
-  const contentOnly = element.cloneNode(true) as HTMLElement;
-  getUserAttachmentCandidates(contentOnly)?.forEach((candidate) => candidate.remove());
-  const fallback = readStructuredUserText(contentOnly);
+  const fallback = chatgptUserText(element);
   if (fallback) textParts.push(fallback);
 }
 
@@ -160,8 +59,8 @@ function extractAssistantImage(
   _DEBUG?: boolean,
   processedImageSrcs?: Set<string>,
 ): boolean | undefined {
-  if (tagName !== 'img') return;
-  const image = child as HTMLImageElement;
+  if (tagName !== 'img' || !(child instanceof HTMLImageElement)) return;
+  const image = child;
   if (image.getAttribute('aria-hidden') === 'true') return true;
 
   const src = image.getAttribute('src') || image.src || '';
@@ -282,7 +181,7 @@ export function buildChatGptAdapter(provided: SiteAdapter): ExportPlatformAdapte
       chatgptLoggedOutAssistantSelector(),
     ],
     extractConversationTitle: extractTitle,
-    extractConversationIdFromUrl: extractId,
+    extractConversationIdFromUrl: chatgptRouteId,
     resolveConversationRoot: resolveRoot,
     extractUserImage,
     extractUserText: chatgptExtractUserText,

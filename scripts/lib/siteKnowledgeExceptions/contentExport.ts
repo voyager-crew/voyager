@@ -10,30 +10,6 @@ export const CONTENT_EXPORT_SITE_KNOWLEDGE_EXCEPTIONS: readonly SiteKnowledgeExc
     reason: 'ChatGPT export code-language selector proof.',
   },
   {
-    file: 'src/pages/content/export/adapter/chatgptExportData.ts',
-    kind: 'site-owned-module',
-    values: {
-      chatgpt: 1,
-    },
-    reason: 'ChatGPT export profile repair detection.',
-  },
-  {
-    file: 'src/pages/content/export/adapter/chatgptExportLocators.ts',
-    kind: 'site-owned-module',
-    values: {
-      chatgpt: 2,
-    },
-    reason: 'ChatGPT export locator ownership proof.',
-  },
-  {
-    file: 'src/pages/content/export/adapter/chatgptHistoryLocators.ts',
-    kind: 'site-owned-module',
-    values: {
-      chatgpt: 4,
-    },
-    reason: 'ChatGPT history-control locator proof.',
-  },
-  {
     file: 'src/pages/content/export/conversationTurnOperation.ts',
     kind: 'platform-branch',
     values: {

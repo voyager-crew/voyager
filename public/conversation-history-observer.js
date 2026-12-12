@@ -31,6 +31,12 @@
   if (window.__gvHistoryObserverInstalled) return;
   window.__gvHistoryObserverInstalled = true;
 
+  // A page surviving an extension update may still be running an older observer.
+  // Keep this in sync with core/gemini/historyObserverMarker.ts.
+  try {
+    document.documentElement.setAttribute('data-gv-history-observer', '3');
+  } catch (e) {}
+
   var SRC = 'gv-history-observer';
   var CMD = 'gv-history-observer-cmd';
   var MAX_BUFFER_COUNT = 4;
@@ -108,7 +114,7 @@
 
   function removeAt(index) {
     var removed = buffer.splice(index, 1)[0];
-    if (removed) bufferedBytes = Math.max(0, bufferedBytes - removed.bytes);
+    if (removed) bufferedBytes = Math.max(0, bufferedBytes - estimateStringBytes(removed.body));
   }
 
   function clearBuffer() {
@@ -135,7 +141,15 @@
     return readGeneration;
   }
 
-  function capture(url, body, generation) {
+  // A batch URL can omit /u/N. Keep the initiating page slot even if the
+  // response body, or a buffered replay, arrives after account navigation.
+  function beginHistoryRequest(url) {
+    var match = /^\/u\/(\d+)\//.exec(location.pathname);
+    post('request', { phase: 'start' });
+    return { url: String(url), slot: match ? match[1] : null, startedAt: performance.now() };
+  }
+
+  function capture(request, body, generation) {
     if (generation !== readGeneration || state === 'disabled') return;
     if (typeof body !== 'string' || !body) return;
 
@@ -152,14 +166,15 @@
 
     var item = {
       id: observerId + ':' + String(++sequence),
-      url: String(url),
+      url: request.url,
+      slot: request.slot,
+      startedAt: request.startedAt,
       body: body,
-      bytes: bytes,
     };
     buffer.push(item);
     bufferedBytes += bytes;
     rpcCaptured++;
-    post('capture', { id: item.id, url: item.url, body: item.body });
+    post('capture', item);
   }
 
   function configure(enabled) {
@@ -196,7 +211,7 @@
     if (d.type === 'flush') {
       for (var i = 0; i < buffer.length; i++) {
         var item = buffer[i];
-        post('capture', { id: item.id, url: item.url, body: item.body });
+        post('capture', item);
       }
     }
   }
@@ -217,7 +232,7 @@
         );
       }
       if (isHistoryRequest(url)) {
-        post('request', { phase: 'start' });
+        var request = beginHistoryRequest(url);
         var ended = false;
         var end = function () {
           if (ended) return;
@@ -240,7 +255,7 @@
               .text()
               .then(function (t) {
                 end();
-                capture(url, t, generation);
+                capture(request, t, generation);
               }, end);
           } catch (e) {
             end();
@@ -278,7 +293,7 @@
           );
         }
         if (isHistoryRequest(reqUrl)) {
-          post('request', { phase: 'start' });
+          var request = beginHistoryRequest(reqUrl);
           xhr.addEventListener(
             'loadend',
             function () {
@@ -293,7 +308,7 @@
                 if (xhr.responseType && xhr.responseType !== 'text') return;
                 var generation = claimResponseRead();
                 if (generation === null) return;
-                capture(reqUrl, xhr.responseText, generation);
+                capture(request, xhr.responseText, generation);
               } catch (e) {}
             },
             { once: true },

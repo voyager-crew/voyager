@@ -1,9 +1,9 @@
+import type { StarsExportPayloadV2 } from '@/core/stars/starSyncPayload';
+import type { CatalogTimelineBuckets } from '@/core/sync/catalogHierarchySync';
 /** Catalog operations share the service's queue and prepare every site's files before writes. */
 import type { SyncState } from '@/core/types/sync';
 import { readDriveValue } from '@/core/utils/driveReadResult';
 import type { StarStore } from '@/features/savedLibrary/starStore';
-import type { StarsExportPayloadV2 } from '@/features/savedLibrary/starSyncPayload';
-import type { CatalogTimelineBuckets } from '@/features/timeline/catalogHierarchySync';
 
 import { DRIVE_NOT_AUTHENTICATED } from './CloudSyncFailure';
 import type { GoogleDriveCatalogTimeline } from './GoogleDriveCatalogTimeline';

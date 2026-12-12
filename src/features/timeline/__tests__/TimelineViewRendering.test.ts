@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { StarredMessagesData } from '@/core/stars/starTypes';
 import { StorageKeys } from '@/core/types/common';
 import { StarredMessagesService } from '@/features/savedLibrary/StarredMessagesService';
-import type { StarredMessagesData } from '@/features/savedLibrary/starTypes';
 import { TimelineState } from '@/features/timeline/TimelineState';
 import { createGeminiTimelineStoragePolicy } from '@/pages/content/timeline/GeminiTimelineStorage';
 
@@ -161,10 +161,10 @@ describe('TimelineView rendering', () => {
     expect(first[0]).toBeGreaterThan(first[1]);
     expect(first[1]).toBeGreaterThan(first[2]);
     viewport.scrollTop = 105;
-    view.updateVirtualRangeAndRender();
+    view.updateVirtualRangeAndRender('scroll');
     expect(scales()[0]).toBeCloseTo(scales()[1], 3);
     viewport.scrollTop = 155;
-    view.updateVirtualRangeAndRender();
+    view.updateVirtualRangeAndRender('scroll');
     expect(scales()[1]).toBeGreaterThan(scales()[0]);
     expect(scales()[1]).toBeGreaterThan(scales()[2]);
   });
@@ -186,7 +186,7 @@ describe('TimelineView rendering', () => {
     );
     expect(dots().length).toBeLessThan(100);
     view.ui.track!.scrollTop = 800;
-    view.updateVirtualRangeAndRender();
+    view.updateVirtualRangeAndRender('scroll');
     expect(document.querySelector('[data-target-turn-id="turn-0"]')).toBeNull();
     state.replaceMarkers([]);
     view.render();

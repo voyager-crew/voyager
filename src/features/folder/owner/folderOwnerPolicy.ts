@@ -8,6 +8,7 @@ import {
 import type { ConversationPlacement } from '@/features/folder/model/placeConversations';
 import {
   FOLDER_PLATFORMS,
+  type CatalogFolderSite,
   FROZEN_FOLDER_PLATFORM_IDS,
   type FolderPlatform,
   type FrozenFolderPlatform,
@@ -44,9 +45,7 @@ export interface FolderSitePolicy<S extends FolderPlatform = FolderPlatform> {
 }
 
 /** Claude, DeepSeek and each derived site file as ChatGPT does: exact ids, any number of folders per chat. */
-export function pluginSitePolicy<
-  S extends Exclude<FolderPlatform, 'gemini' | 'aistudio' | 'chatgpt'>,
->(site: S): FolderSitePolicy<S> {
+export function pluginSitePolicy<S extends CatalogFolderSite>(site: S): FolderSitePolicy<S> {
   return {
     site,
     hosts: FOLDER_PLATFORMS[site].hosts,
@@ -62,7 +61,7 @@ export function pluginSitePolicy<
 /** A site the background owner may write, with its rules. */
 export type OwnerSitePolicy = FolderSitePolicy<FolderSite>;
 
-export const FOLDER_SITE_POLICIES: Readonly<Record<FolderSite, OwnerSitePolicy>> = {
+export const FOLDER_SITE_POLICIES: { readonly [Site in FolderSite]: FolderSitePolicy<Site> } = {
   gemini: {
     site: 'gemini',
     hosts: FOLDER_PLATFORMS.gemini.hosts,
@@ -84,16 +83,7 @@ export const FOLDER_SITE_POLICIES: Readonly<Record<FolderSite, OwnerSitePolicy>>
     singleBucket: true,
     addPlacement: () => 'keep',
   },
-  chatgpt: {
-    site: 'chatgpt',
-    hosts: FOLDER_PLATFORMS.chatgpt.hosts,
-    rootBucketId: ROOT_CONVERSATIONS_ID,
-    keysOf: EXACT_CONVERSATION_IDENTITY.keysOf,
-    idKey: EXACT_CONVERSATION_IDENTITY.idKey,
-    resetAddedAtOnMove: false,
-    singleBucket: false,
-    addPlacement: (via) => (via === 'outside-drop' ? 'append' : 'top'),
-  },
+  chatgpt: pluginSitePolicy('chatgpt'),
   claude: pluginSitePolicy('claude'),
   deepseek: pluginSitePolicy('deepseek'),
 };

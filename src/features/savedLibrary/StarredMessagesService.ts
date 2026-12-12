@@ -1,13 +1,12 @@
+import { decodeStarredSnapshot, normalizeStarredMessages } from '@/core/stars/starData';
+import type { StarSyncSources } from '@/core/stars/starSyncPayload';
+import type { StarredMessage, StarredMessagesData } from '@/core/stars/starTypes';
 /**
  * Service for managing starred messages across all conversations
  * Uses message passing to background script to prevent race conditions
  */
 import { StorageKeys } from '@/core/types/common';
 import type { SyncAccountScope } from '@/core/types/sync';
-
-import { decodeStarredSnapshot, normalizeStarredMessages } from './starData';
-import type { StarSyncSources } from './starSyncPayload';
-import type { StarredMessage, StarredMessagesData } from './starTypes';
 
 export class StarredMessagesService {
   /**

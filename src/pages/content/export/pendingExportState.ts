@@ -5,8 +5,9 @@ import type {
   ExportFormat,
   ExportSpeakerLabels,
 } from '../../../features/export/types/export';
+import { PENDING_EXPORT_SESSION_KEY } from './exportCancellation';
 
-export const PENDING_EXPORT_SESSION_KEY = 'gv_export_pending';
+export { PENDING_EXPORT_SESSION_KEY };
 
 export interface PendingExportState {
   format: ExportFormat;
@@ -16,6 +17,8 @@ export interface PendingExportState {
   markdownTextOnly?: boolean;
   speakerLabels?: ExportSpeakerLabels;
   initialSelectedMessageId?: string;
+  /** Optional, conversation-specific proof from the page that initiated the click. */
+  accountTag?: string;
   attempt: number;
   /** Page reloads during this run; counted apart from pages so a reload loop still ends early. */
   reloads?: number;
@@ -101,6 +104,8 @@ export function parsePendingExportState(raw: string): PendingExportState | null 
       !isExportFormat(parsed.format) ||
       typeof parsed.attempt !== 'number' ||
       typeof parsed.url !== 'string' ||
+      (parsed.accountTag !== undefined &&
+        (typeof parsed.accountTag !== 'string' || !/^[0-9a-z]{1,11}$/.test(parsed.accountTag))) ||
       parsed.status !== 'clicking' ||
       typeof parsed.timestamp !== 'number'
     ) {
@@ -118,6 +123,7 @@ export function parsePendingExportState(raw: string): PendingExportState | null 
         typeof parsed.initialSelectedMessageId === 'string'
           ? parsed.initialSelectedMessageId
           : undefined,
+      accountTag: parsed.accountTag,
       attempt: parsed.attempt,
       reloads: typeof parsed.reloads === 'number' ? parsed.reloads : undefined,
       url: parsed.url,

@@ -7,6 +7,14 @@
     "message": "Voyager 站点检查",
     "description": "Heading of the panel listing which Voyager selectors match on the current page"
   },
+  "siteCheckNoticeReload": {
+    "message": "请刷新这个 Gemini 标签页（Ctrl+Shift+R，Mac 上按 Cmd+Shift+R），然后重新运行站点检查。",
+    "description": "Prominent notice at the top of the site check panel when the page script Voyager uses on Gemini is missing or outdated in this tab, usually after an extension update; keep the key names Ctrl, Shift, Cmd and R"
+  },
+  "siteCheckNoticeOpenChat": {
+    "message": "请打开你的任意一个对话，然后再运行站点检查。",
+    "description": "Prominent notice at the top of the site check panel when Gemini is not showing a chat"
+  },
   "siteCheckPrivacy": {
     "message": "在你复制、下载或打开 Issue 之前，任何内容都不会离开此页面。报告不含消息文本、标题、账号信息或完整链接。",
     "description": "Privacy note at the top of the site check panel"
@@ -126,5 +134,37 @@
   "siteCheckCopyFailed": {
     "message": "无法复制报告。请使用“下载 .json”并附上文件。",
     "description": "Toast when the clipboard is unavailable"
+  },
+  "siteCheckNoTimes": {
+    "message": "当前没有显示消息时间。较早的消息可能没有时间记录。",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckTimeWrite": {
+    "message": "Voyager 未能保存此对话的消息时间。",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckSidebarFallback": {
+    "message": "无法在侧栏显示文件夹，已改用浮动面板。",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckModelPick": {
+    "message": "Voyager 未能应用默认模型或思考等级。",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckFeatureFailure": {
+    "message": "有项功能找不到所需的页面元素。",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckExportFailure": {
+    "message": "Voyager 上一次未能成功导出此对话。",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckBridgeFailure": {
+    "message": "本地 Bridge 无法确认上一次页面操作的结果。",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckPluginTargets": {
+    "message": "部分已启用的插件在此页面上找不到目标元素。",
+    "description": "Site check notice for a running feature"
   }
 }

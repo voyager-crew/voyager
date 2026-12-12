@@ -1,3 +1,4 @@
+import { generatedImageOwner } from '@/core/gemini/content/generatedImageOwner';
 /**
  * `files.download` (passive) for Gemini Web (`gemini.google.com`):
  * resolves a `FileCandidate` (`media` or `button` with URL), fetches its bytes
@@ -5,7 +6,6 @@
  * `BlobWriter` relay.
  */
 import type { FilesDownloadParams, FilesDownloadResult } from '@/features/bridge/protocol';
-import { generatedImageOwner } from '@/pages/content/watermarkRemover/generatedImageOwner';
 
 import { downloadUrlToBlob } from '../../shared/blobRelay';
 import { isRendered, pageCandidateHref, queryAll } from '../../shared/domUtils';

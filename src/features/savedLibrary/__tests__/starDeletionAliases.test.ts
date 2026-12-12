@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
+import type { StarredMessage } from '@/core/stars/starTypes';
 import { StorageKeys } from '@/core/types/common';
 import {
   buildConversationIdFromUrl,
@@ -8,7 +9,6 @@ import {
 import { findMatchingStarredMessages } from '@/pages/content/timeline/starredLookup';
 
 import { createStarStore } from '../starStore';
-import type { StarredMessage } from '../starTypes';
 
 const url = 'https://gemini.google.com/u/2/app/abc';
 const canonical = buildConversationIdFromUrl(url);

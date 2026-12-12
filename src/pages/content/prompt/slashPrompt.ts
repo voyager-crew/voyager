@@ -2,6 +2,10 @@
 import browser from 'webextension-polyfill';
 
 import { promptStorageService } from '@/core/services/StorageService';
+import {
+  findClosestSendActionButton,
+  isSendKeyboardEvent,
+} from '@/core/services/composer/sendButton';
 import { isImeKeyEvent } from '@/core/services/composer/sendKeys/sendKeyIntent';
 import { StorageKeys } from '@/core/types/common';
 import { type PromptItem } from '@/core/types/sync';
@@ -11,7 +15,6 @@ import { isPromptTemplate } from '@/features/prompt/model/promptTemplate';
 import { getTranslationSync } from '@/utils/i18n';
 
 import { followGeminiSendKey } from '../sendBehavior/followSendKey';
-import { findClosestSendActionButton, isSendKeyboardEvent } from '../sendBehavior/sendButton';
 import { type TemplateFillHandle } from './PromptTemplateFill';
 import { createPromptSendReplay } from './promptPageScope';
 import { openScopedTemplateFill } from './scopedTemplateFill';

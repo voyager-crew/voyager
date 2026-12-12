@@ -150,7 +150,7 @@ export const CONTENT_PROOFS_LITERAL_EXCEPTIONS: readonly LocatorLiteralException
       'Usage-root independent owner proof rejects transcript/sidebar/dialog/menu/editor/Voyager islands before accepting remote usage metrics.',
   },
   {
-    file: 'src/pages/content/watermarkRemover/generatedImageOwner.ts',
+    file: 'src/core/gemini/content/generatedImageOwner.ts',
     kind: 'proof',
     values: {
       'user-query': 1,

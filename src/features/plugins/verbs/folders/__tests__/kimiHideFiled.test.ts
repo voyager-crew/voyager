@@ -129,6 +129,7 @@ async function openPage(): Promise<void> {
     isTopFrame: true,
   });
   await host.start();
+  await vi.dynamicImportSettled();
 }
 
 describe('Kimi folders: hide filed chats', () => {

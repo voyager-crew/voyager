@@ -4,11 +4,17 @@ import { ExportFormat } from '@/features/export/types/export';
 import { confirmDriver } from '@/tests/confirmDriver';
 
 import { installGeminiSelectorPatch } from '../../__tests__/geminiOnlineSelectorFixture';
-import type { ConversationCollector, ExportMessage } from '../conversationCollector';
-import type { ExportDictionaries } from '../exportLocale';
 import { createExportRunner } from '../exportRun';
 import { hasExportSearchImages } from '../exportSearchImages';
 import type { ExportSite } from '../exportSite';
+import {
+  clickBarAction,
+  dict,
+  fakeCollector,
+  fakeSite,
+  waitForSelection,
+  until,
+} from './exportRunFixture';
 
 const written = vi.hoisted(() => vi.fn());
 vi.mock('../generatedUiScreenshots', () => ({
@@ -22,16 +28,6 @@ vi.mock('../pendingExportState', async (importOriginal) => ({
 }));
 
 let retire: (() => void) | undefined;
-const dict = {
-  en: {
-    pm_export: 'Export now',
-    export_md_include_source_confirm: 'Keep search image links?',
-    export_md_include_source_include: 'Include links',
-    export_md_include_source_exclude: 'Leave out',
-    pm_cancel: 'Cancel',
-  },
-} as unknown as ExportDictionaries;
-
 function response(classes = 'repaired-card'): HTMLElement {
   const root = document.createElement('model-response');
   root.innerHTML = `<message-content><image-result _nghost-ng-c123="" dir="ltr" jslog="123">
@@ -43,45 +39,13 @@ function response(classes = 'repaired-card'): HTMLElement {
 }
 
 function site(root: HTMLElement): ExportSite {
-  const messages: ExportMessage[] = [
+  const page = fakeCollector([
     { messageId: '1:a', role: 'assistant', hostElement: root, text: 'Answer', starred: false },
+  ]);
+  page.turnsForMessageIds = () => [
+    { turnId: '1', user: 'Question', assistant: 'Answer', starred: false, assistantElement: root },
   ];
-  const page: ConversationCollector = {
-    collectChatPairs: () => [],
-    collectSelectionMessages: () => messages,
-    turnsForMessageIds: () => [
-      {
-        turnId: '1',
-        user: 'Question',
-        assistant: 'Answer',
-        starred: false,
-        assistantElement: root,
-      },
-    ],
-    assistantMessageIdFor: () => null,
-    topUserElement: () => null,
-    conversationRoot: () => document.body,
-    snapshotOpenCanvasDocs: vi.fn(),
-    releaseCanvasDocs: vi.fn(),
-  };
-  return {
-    id: 'gemini',
-    label: 'Gemini',
-    entryPoints: { kind: 'toolbar' },
-    title: () => 'Images',
-    page,
-    turns: {
-      scrollsWhileBuilding: false,
-      messages: page.collectSelectionMessages,
-      build: async (ids) => page.turnsForMessageIds(ids),
-    },
-  };
-}
-
-async function until(condition: () => boolean): Promise<void> {
-  for (let elapsed = 0; elapsed < 5000 && !condition(); elapsed += 50)
-    await vi.advanceTimersByTimeAsync(50);
-  expect(condition()).toBe(true);
+  return { ...fakeSite(page), id: 'gemini', label: 'Gemini', title: () => 'Images' };
 }
 
 beforeEach(() => {
@@ -100,11 +64,11 @@ it('a repaired search image keeps the source choice and exports the chosen omiss
   const root = response();
   expect(hasExportSearchImages({ assistantElement: root }, 'gemini')).toBe(false);
   retire = await installGeminiSelectorPatch({ 'imageExport.searchHosts': ['.repaired-card'] });
-  const runner = createExportRunner({ site: site(root) });
+  const runner = createExportRunner(site(root));
   const running = runner.run({ format: ExportFormat.MARKDOWN }, { dict, lang: 'en' });
-  await until(() => document.querySelector('[data-gv-export-select-bar="true"]') !== null);
-  document.querySelector<HTMLButtonElement>('[data-gv-export-action="selectAll"]')!.click();
-  document.querySelector<HTMLButtonElement>('[data-gv-export-action="export"]')!.click();
+  await waitForSelection();
+  clickBarAction('selectAll');
+  clickBarAction('export');
   await until(() => confirmDriver.isOpen());
   expect(confirmDriver.message()).toBe('Keep search image links?');
   confirmDriver.answer('Leave out');

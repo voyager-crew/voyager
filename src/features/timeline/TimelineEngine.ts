@@ -1,3 +1,4 @@
+import { observeTimeline } from '@/features/conversation/health';
 import { initI18n } from '@/utils/i18n';
 
 import type { TimelineAdapter, TimelineTimestampOwner } from './TimelineAdapter';
@@ -40,6 +41,7 @@ export class TimelineEngine {
   private tooltip: TimelineTooltip | null = null;
   private interactions: TimelineMarkerInteractions | null = null;
   private readonly lifetime = new AbortController();
+  private noteTimeline?: ReturnType<typeof observeTimeline>;
   private recalcTimer: number | null = null;
   private pluginSettings: Record<string, unknown> | null = null;
   /** The site's timeline sync values, as last read or changed. */
@@ -80,7 +82,7 @@ export class TimelineEngine {
       onHomingWait: (waiting) => this.view.setHomingWait(waiting),
       onScroll: () => {
         this.view.syncTimelineTrackToMain();
-        this.view.updateVirtualRangeAndRender();
+        this.view.updateVirtualRangeAndRender('scroll');
         this.view.updateSliderPosition();
       },
       animateRunner: (from, to, duration) => this.view.startRunner(from, to, duration),
@@ -226,6 +228,7 @@ export class TimelineEngine {
     if (this.destroyed) return;
     const ok = await this.findCriticalElements();
     if (!ok || this.destroyed) return;
+    this.noteTimeline = observeTimeline(this.adapter.route.siteId, this.lifetime.signal);
     this.mountUI();
     this.setupObservers();
     const shortcuts = this.navigation.initKeyboardShortcuts();
@@ -281,7 +284,9 @@ export class TimelineEngine {
   private updateIntersectionObserverTargetsFromMarkers(): void {
     if (!this.intersectionObserver) return;
     this.intersectionObserver.disconnect();
-    this.state.markers.forEach((m) => this.intersectionObserver!.observe(m.element));
+    for (const { element } of this.state.markers) {
+      if (element.isConnected) this.intersectionObserver.observe(element);
+    }
   }
 
   private async findCriticalElements(): Promise<boolean> {
@@ -309,6 +314,11 @@ export class TimelineEngine {
       }
     }
     const snapshot = this.adapter.turns.read(this.state.markers);
+    this.noteTimeline?.(
+      snapshot.mountedCount,
+      snapshot.markers.length,
+      this.adapter.turns.navigation === 'virtualized',
+    );
     if (snapshot.mountedCount === 0 && this.adapter.turns.navigation !== 'virtualized') {
       this.timestamps?.update([], []);
       if (!this.zeroTurnsTimer && this.zeroTurnsRetryCount < 45) {
@@ -343,8 +353,10 @@ export class TimelineEngine {
       }
       return;
     }
-    const elements = nextMarkers.map((marker) => marker.element);
-    this.view.measureMarkers(elements);
+    // Incomplete windows have no contiguous geometry to measure.
+    this.view.measureMarkers(
+      nextMarkers.some((m) => !m.element.isConnected) ? [] : nextMarkers.map((m) => m.element),
+    );
     this.state.replaceMarkers(nextMarkers);
     this.timestamps?.update(previousMarkers, nextMarkers);
     this.view.updateTimelineGeometry();
@@ -470,6 +482,7 @@ export class TimelineEngine {
     if (!this.mutationObserver) return;
     const records = this.mutationObserver.takeRecords();
     if (records.length === 0) return;
+    this.adapter.turns.invalidatePreviews?.(records);
     if (hasForeignHighlightRecords(records)) this.debouncedRecalc();
   }
 }

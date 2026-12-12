@@ -4,9 +4,9 @@
  * drop their own title for the native one, so Gemini's rename becomes the title.
  */
 import type { FolderCommands } from '@/features/folder/commands/folderCommands';
+import { resolveConversationRouteId } from '@/features/folder/model/folderConversationIdentity';
 
 import type { NativeConversationMenus } from '../NativeConversationMenus';
-import { resolveConversationRouteId } from '../folderConversationIdentity';
 import { folderDebugWarn } from '../folderManagerDebug';
 import type { NativeArchivedRows } from '../nativeArchivedRows';
 import { extractNativeConversationTitle } from '../nativeConversationTitles';

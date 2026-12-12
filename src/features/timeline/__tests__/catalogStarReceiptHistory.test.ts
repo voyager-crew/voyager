@@ -6,10 +6,10 @@ import {
   undoCloudSyncSnapshot,
 } from '@/core/services/CloudSyncSnapshotService';
 import { isUndoneCloudSyncValue } from '@/core/services/CloudSyncUndoMarkers';
+import type { StarredMessage } from '@/core/stars/starTypes';
 import { StorageKeys } from '@/core/types/common';
 import { StarredMessagesService } from '@/features/savedLibrary/StarredMessagesService';
 import { createStarStore } from '@/features/savedLibrary/starStore';
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
 import { createStarredMessagesHandler } from '@/pages/background/starredMessages';
 
 import { restorePulledCatalogTimeline } from '../catalogTimelineCloud';

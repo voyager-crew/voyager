@@ -5,11 +5,11 @@
  */
 import type { AccountContext, AccountScope } from '@/core/services/AccountIsolationService';
 import type { ConversationSortMode } from '@/features/folder/model/folderData';
+import { GEMINI_FOLDER_CONFIG } from '@/features/folder/sites/platformFolderConfig';
 
 import type { FolderDataSession } from './FolderDataSession';
 import { FolderRepository, type FolderStoreChange } from './FolderRepository';
 import { createConversationMembershipLookup } from './conversationMembership';
-import { GEMINI_FOLDER_CONFIG } from './platformFolderConfig';
 import {
   type FolderWriteReceipt,
   type IFolderStorageAdapter,

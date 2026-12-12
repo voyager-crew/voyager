@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getTextOffset, setCaretPosition } from '../utils';
+import { getTextOffset, setCaretPosition } from '@/core/services/composer/caret';
+
 import { startSendScope } from './sendScopeHarness';
 
 // Mock browser detection for Safari Enter Fix tests

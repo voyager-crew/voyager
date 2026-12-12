@@ -74,6 +74,12 @@ ${BUTTON}
 .gv-sc-body { overflow: auto; padding: 0 14px 12px; }
 .gv-sc-note { margin: 0 0 8px; color: var(--gv-ui-text-muted); }
 .gv-sc-summary { margin: 0 0 8px; font-weight: 600; }
+.gv-sc-notice {
+  margin: 0 0 10px; padding: 9px 12px; border-inline-start: 3px solid var(--gv-ui-info); border-radius: 6px;
+  background: var(--gv-ui-surface-hover); color: var(--gv-ui-text); font-weight: 500; line-height: 1.5;
+}
+.gv-sc-notice[data-notice='timestamp-write'] { border-inline-start-color: var(--gv-ui-danger); }
+.gv-sc-notice[data-notice='reload-tab'] { border-inline-start-color: var(--gv-ui-warning); }
 .gv-sc-summary[data-state='broken'] { color: var(--gv-ui-danger); }
 .gv-sc-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
 .gv-sc-body h3 { margin: 12px 0 6px; font-size: 12px; font-weight: 600; }

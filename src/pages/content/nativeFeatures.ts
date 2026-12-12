@@ -82,7 +82,7 @@ export const NATIVE_FEATURES = {
   nativeHealth: {
     id: 'native-health',
     position: CleanupPositions.CleanupNativeHealth,
-    start: async () => (await import('./nativeHealth/index')).startNativeHealth(),
+    start: async () => (await import('./nativeHealth/start')).startNativeHealth(),
   },
   /** The only page owner of the history timestamp store; timeline, folders and highlights read it. */
   historyTimestampPageService: {

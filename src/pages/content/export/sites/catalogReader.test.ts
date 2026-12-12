@@ -245,7 +245,8 @@ describe('catalog conversation snapshots on a virtual list', () => {
     expect(result.completeness).toBe('partial');
     expect(result.reason).toBe('route');
     expect(result.snapshots.length).toBeLessThan(10);
-    expect(input.scroller.scrollTop).toBe(200);
+    // The scroller now belongs to /chat/another. The original 200 is stale.
+    expect(input.scroller.scrollTop).toBe(400);
   });
 
   it('cancels a pending read and still restores scroll', async () => {

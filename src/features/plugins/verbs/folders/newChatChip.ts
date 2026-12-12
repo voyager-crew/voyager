@@ -8,6 +8,7 @@
  * that clips, and re-bound once the page settles after the host re-renders.
  */
 import { createFolderIcon, createXIcon } from '@/core/icons/folderIcons';
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 import { findComposer } from '@/core/services/composer';
 import {
   type AnchorPosition,
@@ -15,9 +16,8 @@ import {
   positionAnchor,
   unclippedAnchor,
 } from '@/core/services/composer/composerAnchor';
+import { attachShadowSurface } from '@/core/ui/shadowHost';
 import type { Machine } from '@/features/plugins/runtime/stateMachine';
-import { attachShadowSurface } from '@/pages/content/folder/shadowHost';
-import { watchRouteChanges } from '@/pages/content/utils/routeWatcher';
 import { getTranslationSyncUnsafe as t, onCachedLanguageChange } from '@/utils/i18n';
 
 import type { FolderPickerHandle } from './folderPicker';

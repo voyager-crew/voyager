@@ -1,5 +1,5 @@
 import { GEMINI_FORMULA_PACKAGED } from '@/core/gemini/math/formula';
-import { nativeStartPointSiteForHost } from '@/features/plugins/sites/hostPolicy';
+import { nativeStartPointSiteForHost } from '@/core/runtime/packagedHosts';
 
 /** Prefix each selected line, including blank lines, for a Markdown quote. */
 export function formatQuotedText(text: string): string {

@@ -9,20 +9,24 @@
 import { afterEach, beforeEach, vi } from 'vitest';
 
 import { StorageKeys } from '@/core/types/common';
-import { CHATGPT_FOLDER_CONFIG } from '@/pages/content/folder/pluginSiteFolderConfigs';
-
-import { FolderRepository } from '../FolderRepository';
+import { FOLDER_SITE_TABLE } from '@/features/folder/sites/folderSiteTable';
 import {
   AISTUDIO_FOLDER_CONFIG,
   GEMINI_FOLDER_CONFIG,
   type PlatformFolderConfig,
-} from '../platformFolderConfig';
+} from '@/features/folder/sites/platformFolderConfig';
+
+import { FolderRepository } from '../FolderRepository';
 import { AIStudioFolderStorageAdapter } from '../storage/AIStudioFolderStorageAdapter';
 import { LocalStorageFolderAdapter } from '../storage/FolderStorageAdapter';
 import type { FolderData } from '../types';
 
 type Listener = (changes: Record<string, { newValue?: unknown }>, area: string) => void;
-export const configs = [GEMINI_FOLDER_CONFIG, AISTUDIO_FOLDER_CONFIG, CHATGPT_FOLDER_CONFIG];
+export const configs = [
+  GEMINI_FOLDER_CONFIG,
+  AISTUDIO_FOLDER_CONFIG,
+  FOLDER_SITE_TABLE.chatgpt.config,
+];
 export const initial: FolderData = {
   folders: [
     {

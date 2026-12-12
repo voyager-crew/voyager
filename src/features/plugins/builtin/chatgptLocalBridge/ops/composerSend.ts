@@ -1,3 +1,4 @@
+import { readConversationId } from '@/core/chatgpt/identity';
 /**
  * `composer.send` (spec §3.4, leased): write the prompt into an empty composer,
  * press the composer's own send control once, then confirm the send.
@@ -22,7 +23,6 @@ import {
   type ComposerSendResult,
   bridgeError,
 } from '@/features/bridge/protocol';
-import { readConversationId } from '@/features/plugins/builtin/chatgptResponseNotification/page';
 import type { SiteAdapter } from '@/features/plugins/types';
 
 import { type OpContext, OpFailure, OpTermination } from '../opContext';
@@ -38,7 +38,8 @@ import {
   normalizeForCompare,
   readTurnKey,
   settledConversationId,
-  userTextOf,
+  chatGptTurnRead,
+  promptOf,
 } from './pageReaders';
 
 export const RECENT_INPUT_MS = 8_000;
@@ -206,15 +207,26 @@ export async function runComposerSend(
         conversationId = observed;
         // Both halves are read from the page as it is now, never from an earlier look:
         // a prompt seen in one chat must not confirm a send under another chat's id.
-        const prompts = conversationItems().filter((item) => userTextOf(item) !== null);
-        const newest = prompts.at(-1);
-        const key = newest ? readTurnKey(newest) : '';
+        const read = chatGptTurnRead(document);
+        let prompts = 0;
+        let newest: HTMLElement | null = null;
+        let key = '';
+        for (const item of conversationItems(document, read.rendered)) {
+          const prompt = promptOf(item, read);
+          if (!prompt) continue;
+          ++prompts;
+          newest = prompt;
+          key = readTurnKey(item);
+        }
         const ours =
-          !!newest && !!key && !baseline.has(key) && !!userTextOf(newest)?.startsWith(prefix);
+          !!newest &&
+          !!key &&
+          !baseline.has(key) &&
+          normalizeForCompare(newest.textContent ?? '').startsWith(prefix);
         if (ours && userTurnKey === null) userTurnKey = key;
         const holds = ours && key === userTurnKey;
         // A new chat holds our prompt alone; another chat with these words does not pass.
-        const fresh = startId !== null || prompts.length === 1;
+        const fresh = startId !== null || prompts === 1;
         return holds && fresh && conversationId ? { userTurnKey: key, conversationId } : null;
       },
       { timeoutMs: confirmMs },

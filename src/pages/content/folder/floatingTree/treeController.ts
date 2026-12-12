@@ -1,4 +1,5 @@
 import { StorageKeys } from '@/core/types/common';
+import { eventPassedThrough } from '@/core/ui/shadowHost';
 import type { ConversationSortMode } from '@/features/folder/model/folderData';
 import {
   type SubfolderPlacement,
@@ -6,7 +7,6 @@ import {
 } from '@/features/folder/model/subfolderPlacement';
 
 import { watchSyncSetting } from '../folderDisplay';
-import { eventPassedThrough } from '../shadowHost';
 import type { Folder, FolderData } from '../types';
 import { renderContextMenu } from './ContextMenu';
 import { renderFolderTree } from './FolderTree';

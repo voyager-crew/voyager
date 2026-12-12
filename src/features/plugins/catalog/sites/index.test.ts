@@ -12,6 +12,7 @@ import {
   BUNDLED_SITE_ADAPTERS,
   listBundledPluginEntries,
   listBundledSiteEntries,
+  listPromptManagerSiteDirs,
   requireBundledSiteAdapter,
 } from './index';
 
@@ -32,6 +33,13 @@ function readManifest(path: string): PluginManifest {
 }
 
 describe('bundled catalog discovery', () => {
+  it('lists exactly the sites that ship a prompt manager', () => {
+    const sites = pluginPaths
+      .filter((path) => path.endsWith('/plugins/prompt-manager/plugin.json'))
+      .map((path) => path.split('/')[1]);
+    expect(listPromptManagerSiteDirs()).toEqual(sites);
+  });
+
   it('finds one valid site.json per site directory, with ids equal to their directories', () => {
     expect(siteDirs).toEqual(expect.arrayContaining(['aistudio', 'chatgpt', 'claude', 'gemini']));
     const entries = listBundledSiteEntries();

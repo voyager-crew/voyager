@@ -1,3 +1,4 @@
+import type { StarredMessagesData } from '@/core/stars/starTypes';
 /**
  * Sync-related type definitions for Google Drive sync feature
  * Provides type safety for sync state management and data transfer
@@ -9,7 +10,6 @@ import type {
   SyncTimeField,
 } from '@/features/folder/platforms';
 import type { PluginStateMap } from '@/features/plugins/storage/pluginState';
-import type { StarredMessagesData } from '@/features/savedLibrary/starTypes';
 
 import type { DriveHistoryRestoreFile, DriveHistoryRestoreTarget } from './driveHistory';
 import type { FolderData } from './folder';
@@ -133,7 +133,7 @@ export interface PluginStateExportPayload {
 export type {
   StarredMessage as StarredMessageSync,
   StarredMessagesData as StarredMessagesDataSync,
-} from '@/features/savedLibrary/starTypes';
+} from '@/core/stars/starTypes';
 
 /**
  * Starred messages export payload format
@@ -151,11 +151,11 @@ export interface StarredExportPayload {
 export type {
   ForkNode as ForkNodeSync,
   ForkNodesData as ForkNodesDataSync,
-} from '@/pages/content/fork/forkTypes';
+} from '@/core/types/fork';
 export type {
   TimelineHierarchyConversationData as TimelineHierarchyConversationDataSync,
   TimelineHierarchyData as TimelineHierarchyDataSync,
-} from '@/features/timeline/hierarchyTypes';
+} from '@/core/types/timelineHierarchy';
 
 /**
  * Fork nodes export payload format
@@ -164,7 +164,7 @@ export interface ForkExportPayload {
   format: 'gemini-voyager.forks.v1';
   exportedAt: string;
   version?: string;
-  data: import('@/pages/content/fork/forkTypes').ForkNodesData;
+  data: import('@/core/types/fork').ForkNodesData;
 }
 
 /**
@@ -174,7 +174,7 @@ export interface TimelineHierarchyExportPayload {
   format: 'gemini-voyager.timeline-hierarchy.v1';
   exportedAt: string;
   version?: string;
-  data: import('@/features/timeline/hierarchyTypes').TimelineHierarchyData;
+  data: import('@/core/types/timelineHierarchy').TimelineHierarchyData;
 }
 
 /**
@@ -206,7 +206,7 @@ export interface SyncData {
   /** Starred messages in export format */
   starred?: StarredExportPayload;
   starredAccountHash?: string;
-  stars?: import('@/features/savedLibrary/starSyncPayload').StarsExportPayloadV2;
+  stars?: import('@/core/stars/starSyncPayload').StarsExportPayloadV2;
   /** Fork metadata in export format */
   forks?: ForkExportPayload;
   /** Timeline hierarchy data in export format */

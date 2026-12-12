@@ -2,9 +2,9 @@
 // @vitest-environment-options { "url": "https://gemini.google.com/u/1/app/abc?hl=en" }
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import type { StarredMessage, StarredMessagesData } from '@/core/stars/starTypes';
 import { geminiAdapter } from '@/features/plugins/sites/adapters/gemini';
 import { StarredMessagesService } from '@/features/savedLibrary/StarredMessagesService';
-import type { StarredMessage, StarredMessagesData } from '@/features/savedLibrary/starTypes';
 
 import { historyTimestampStore } from '../../timestamp/historyTimestamps';
 import { buildGeminiAdapter } from '../adapter/platform/gemini';

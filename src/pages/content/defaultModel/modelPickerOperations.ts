@@ -84,6 +84,8 @@ export function readThinkingChoice(view: GeminiSelectorView, trigger: HTMLElemen
         selected: items.map((item) => dom.isThinkingItemSelected(item)),
         row,
         content: row ? dom.thinkingContent(row) : null,
+        // The React menu's opener (#1113): its submenu is picked by pickReactThinking.
+        react: row !== null && row === dom.findReactThinkingRow(),
         view: dom.view,
       };
     },

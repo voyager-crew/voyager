@@ -7,6 +7,14 @@
     "message": "Voyager site check",
     "description": "Heading of the panel listing which Voyager selectors match on the current page"
   },
+  "siteCheckNoticeReload": {
+    "message": "Reload this Gemini tab (Ctrl+Shift+R, or Cmd+Shift+R on Mac), then run the site check again.",
+    "description": "Prominent notice at the top of the site check panel when the page script Voyager uses on Gemini is missing or outdated in this tab, usually after an extension update; keep the key names Ctrl, Shift, Cmd and R"
+  },
+  "siteCheckNoticeOpenChat": {
+    "message": "Open one of your chats, then run the site check.",
+    "description": "Prominent notice at the top of the site check panel when Gemini is not showing a chat"
+  },
   "siteCheckPrivacy": {
     "message": "Nothing leaves this page until you copy, download or open an issue. The report has no message text, titles, account details or full links.",
     "description": "Privacy note at the top of the site check panel"
@@ -126,5 +134,37 @@
   "siteCheckCopyFailed": {
     "message": "Could not copy the report. Use Download .json and attach the file instead.",
     "description": "Toast when the clipboard is unavailable"
+  },
+  "siteCheckNoTimes": {
+    "message": "No message times are visible. Older messages may have no recorded time.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckTimeWrite": {
+    "message": "Voyager could not save message times for this chat.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckSidebarFallback": {
+    "message": "Folders opened in a floating panel because the sidebar was unavailable.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckModelPick": {
+    "message": "Voyager could not apply the default model or thinking level.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckFeatureFailure": {
+    "message": "A running feature could not find part of the page it needs.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckExportFailure": {
+    "message": "Voyager could not complete the last export of this chat.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckBridgeFailure": {
+    "message": "Local Bridge could not verify the last operation on this page.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckPluginTargets": {
+    "message": "Some running plugins could not find their targets on this page.",
+    "description": "Site check notice for a running feature"
   }
 }

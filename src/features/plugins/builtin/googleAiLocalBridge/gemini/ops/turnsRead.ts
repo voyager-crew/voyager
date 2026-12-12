@@ -4,10 +4,12 @@
  * reads `model-thoughts` into `TurnsReadResult.thoughts`, handles open Deep
  * Research / Canvas panels, and discovers downloadable media/button candidates.
  */
-import { resolveGeminiAnswerElement } from '@/core/gemini/content/reads';
+import { generatedImageOwner } from '@/core/gemini/content/generatedImageOwner';
+import { readGeminiAssistantText, readGeminiThoughts } from '@/core/gemini/content/message';
+import { createGeminiConversationReader } from '@/core/gemini/conversationReader';
 import { isDeepResearchReportOpen } from '@/core/gemini/deepResearch/reportSurface';
 import { getGeminiSelectorView } from '@/core/gemini/selectors';
-import { GEMINI_EXCHANGE_OWNER } from '@/core/gemini/turnOwners';
+import { messageText } from '@/core/utils/messageContent';
 import {
   type FileCandidate,
   MAX_FILE_CANDIDATES,
@@ -18,61 +20,32 @@ import {
 import { createContentExtractor } from '@/features/export/services/DOMContentExtractor';
 import { geminiAdapter } from '@/features/plugins/sites/adapters/gemini';
 import { buildGeminiAdapter } from '@/pages/content/export/adapter/platform/gemini';
-import { generatedImageOwner } from '@/pages/content/watermarkRemover/generatedImageOwner';
 
 import { isRendered, normalizeForCompare, queryAll, sha256Hex } from '../../shared/domUtils';
 import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
 import {
   GEMINI_TEMP_CONVERSATION_ID,
-  findAssistantTurnByKey,
+  findGeminiAssistant,
   findDeepResearchPanel,
   geminiConversationMatches,
-  hasGeminiStopControl,
   queryGeminiMediaImages,
-  readAssistantTurnKey,
-  readGeminiAssistantTurns,
   readGeminiConversationId,
-  stripGeminiThoughtsAndActions,
 } from '../pageReaders';
 
 const TURN_HYDRATE_TIMEOUT_MS = 8_000;
 const MEDIA_HYDRATE_TIMEOUT_MS = 15_000;
 const MEDIA_READY_PLACEHOLDER = /your video is ready|视频已准备就绪|\b0:00\s*\/\s*0:00\b/i;
-const THOUGHTS_SELECTOR = 'model-thoughts, [data-test-id*="thought"]';
 const THOUGHTS_HEADER_NOISE =
   /^(?:显示思路|隐藏思路|show thinking|hide thinking|thinking process)\s*[:：]?\s*/i;
 const DOWNLOAD_BTN_SELECTOR =
   'button[aria-label*="下载"], button[aria-label*="Download" i], a[download]';
 
-function findThoughtHosts(scope: HTMLElement): HTMLElement[] {
-  const found = new Set(queryAll<HTMLElement>(scope, THOUGHTS_SELECTOR).filter(isRendered));
-  for (const el of queryAll<HTMLElement>(scope, '*')) {
-    if (el.classList.contains('thoughts-container') && isRendered(el)) found.add(el);
-  }
-  return [...found];
-}
-
-function findThoughtContentElement(host: HTMLElement): HTMLElement {
-  for (const el of queryAll<HTMLElement>(host, '*')) {
-    if (el.classList.contains('thoughts-content')) return el;
-  }
-  const answerSelector = getGeminiSelectorView().profiles['content.answer'].join(', ');
-  return (
-    host.querySelector<HTMLElement>(`[data-test-id="thoughts-content"], ${answerSelector}`) ?? host
-  );
-}
-
-function extractThoughts(turn: HTMLElement): string | undefined {
-  const scope = turn.closest<HTMLElement>(GEMINI_EXCHANGE_OWNER) ?? turn;
-  const hosts = findThoughtHosts(scope);
+function extractThoughts(hosts: readonly HTMLElement[]): string | undefined {
   if (hosts.length === 0) return undefined;
   const chunks: string[] = [];
-  for (const host of hosts) {
-    const body = findThoughtContentElement(host);
-    const clone = body.cloneNode(true) as HTMLElement;
-    for (const btn of clone.querySelectorAll('button')) btn.remove();
-    const raw = (clone.textContent ?? '')
+  for (const body of hosts) {
+    const raw = messageText(body, 'button')
       .replace(/\s+\n/g, '\n')
       .trim()
       .replace(THOUGHTS_HEADER_NOISE, '')
@@ -81,16 +54,6 @@ function extractThoughts(turn: HTMLElement): string | undefined {
   }
   const joined = chunks.join('\n\n').slice(0, MAX_THOUGHTS_LENGTH).trim();
   return joined || undefined;
-}
-
-function isAvatarOrIcon(img: HTMLImageElement): boolean {
-  const actionBars = getGeminiSelectorView().profiles['responseActions.bars'].join(', ');
-  if (img.closest(`mat-icon, .avatar, bard-avatar, ${actionBars}`)) return true;
-  const src = img.getAttribute('src') ?? '';
-  if (/avatar|profile|favicon/i.test(src)) return true;
-  const w = img.naturalWidth || img.width;
-  const h = img.naturalHeight || img.height;
-  return w > 0 && h > 0 && w <= 48 && h <= 48;
 }
 
 function discoverFileCandidates(turn: HTMLElement, panel: HTMLElement | null): FileCandidate[] {
@@ -105,7 +68,6 @@ function discoverFileCandidates(turn: HTMLElement, panel: HTMLElement | null): F
 
   for (const root of roots) {
     for (const img of queryGeminiMediaImages(root)) {
-      if (isAvatarOrIcon(img)) continue;
       const fullSize =
         img
           .closest('[data-full-size-image-uri]')
@@ -202,14 +164,14 @@ export async function runGeminiTurnsRead(
     });
   }
 
-  const findRequestedTurn = (): { element: HTMLElement; turnKey: string } | null => {
-    if ('latest' in params) {
-      const assistants = readGeminiAssistantTurns();
-      const last = assistants.at(-1);
-      if (!last) return null;
-      return { element: last, turnKey: readAssistantTurnKey(last, assistants.length - 1) };
-    }
-    return findAssistantTurnByKey(params.assistantTurnKey);
+  const reader = createGeminiConversationReader();
+  const findRequestedTurn = () => {
+    const snapshot = reader.read();
+    const turn = findGeminiAssistant(
+      snapshot.messages,
+      'latest' in params ? null : params.assistantTurnKey,
+    );
+    return turn && { ...turn, generating: snapshot.generating };
   };
 
   let matched = findRequestedTurn();
@@ -231,7 +193,7 @@ export async function runGeminiTurnsRead(
   }
   const { element: turn, turnKey } = matched;
 
-  if (hasGeminiStopControl()) {
+  if (matched.generating) {
     ctx.fail('unverified', 'The Gemini reply is still being written.', {
       reason: 'still-generating',
       turnKey,
@@ -240,12 +202,7 @@ export async function runGeminiTurnsRead(
 
   const extractor = createContentExtractor(buildGeminiAdapter(adapter ?? geminiAdapter));
   const primary = extractor.extractAssistantContent(turn);
-  let markdown = primary.text.trim();
-  if (!markdown) {
-    const clone = turn.cloneNode(true) as HTMLElement;
-    stripGeminiThoughtsAndActions(clone);
-    markdown = resolveGeminiAnswerElement(clone).textContent?.trim() ?? '';
-  }
+  let markdown = primary.text.trim() || readGeminiAssistantText(turn);
 
   const panel = findActiveSidePanel();
   if (panel) {
@@ -256,7 +213,7 @@ export async function runGeminiTurnsRead(
     }
   }
 
-  const thoughts = extractThoughts(turn);
+  const thoughts = extractThoughts(readGeminiThoughts(turn));
   let files = discoverFileCandidates(turn, panel);
   const generatedImageContainers = [
     ...getGeminiSelectorView().profiles['generatedImage.container'],

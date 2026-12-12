@@ -1,7 +1,7 @@
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 import type { Toaster } from '@/core/ui/toast/types';
 import { type Machine, startMachine } from '@/features/plugins/runtime/stateMachine';
 
-import { watchRouteChanges } from '../utils/routeWatcher';
 import {
   type AutoApplyEvent,
   type AutoApplyPorts,

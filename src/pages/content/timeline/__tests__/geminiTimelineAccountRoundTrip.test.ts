@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StorageKeys } from '@/core/types/common';
-import type { TimelineHierarchyData } from '@/features/timeline/hierarchyTypes';
+import type { TimelineHierarchyData } from '@/core/types/timelineHierarchy';
 
 import {
   ACCOUNTS,

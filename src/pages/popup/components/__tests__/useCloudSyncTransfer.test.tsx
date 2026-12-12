@@ -4,9 +4,9 @@ import {
   accountIsolationService,
   buildScopedStorageKey,
 } from '@/core/services/AccountIsolationService';
+import { getTimelineHierarchyStorageKey } from '@/core/services/timelineHierarchyStorage';
 import { StorageKeys } from '@/core/types/common';
 import type { FolderData } from '@/core/types/folder';
-import { getTimelineHierarchyStorageKey } from '@/pages/content/timeline/hierarchyStorage';
 
 import {
   emptyFolders,

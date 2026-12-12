@@ -20,6 +20,7 @@ import {
   installExtension,
   settle,
 } from '../../timeline/__tests__/geminiTimelineHarness';
+import { mountAccount } from './accountFixture';
 
 vi.mock('webextension-polyfill', async () =>
   (await import('../../timeline/__tests__/geminiTimelineHarness')).polyfillMock(),
@@ -75,9 +76,9 @@ function mountConversation(...exchanges: string[]): HTMLElement {
   return document.querySelector<HTMLElement>('[data-chat-scrollport] [role="presentation"]')!;
 }
 
-function saved(): Record<string, number> | undefined {
+function saved(suffix = ''): Record<string, number> | undefined {
   return ext.read<StoredTimes>('local', StorageKeys.GV_MESSAGE_TIMESTAMPS)?.conversations[
-    'gemini:conv:a'
+    'gemini:conv:a' + suffix
   ];
 }
 
@@ -134,16 +135,44 @@ afterEach(async () => {
 });
 
 describe('message timestamps on the Gemini React frontend', () => {
-  it('records and shows the send time of a new prompt, above its section', async () => {
+  it('persists only this visit’s new times on first proof and never promotes an older fallback', async () => {
+    const { buildTimestampConversationId } = await import('../messageTimestampIdentity');
+    ext.seed('local', {
+      [StorageKeys.GV_MESSAGE_TIMESTAMPS]: {
+        version: 2,
+        conversations: { 'gemini:conv:a': { 'rt-turn-a': SERVER_TIME } },
+      },
+    });
     const list = mountConversation(exchange('Earlier prompt', 'turn-a'));
     await startTimestamps();
     await settle(801);
-    expect(saved()).toBeUndefined();
+    list.insertAdjacentHTML('beforeend', exchange('New prompt', 'turn-b'));
+    await settle(201);
+    const time = Date.now() - 1;
+    expect(saved()?.['rt-turn-b']).toBeUndefined();
+    document.body.insertAdjacentHTML(
+      'afterbegin',
+      '<button data-email="active@example.org"></button>',
+    );
+    await settle(201);
+    const stored = ext.read<StoredTimes>('local', StorageKeys.GV_MESSAGE_TIMESTAMPS);
+    expect(stored?.conversations[buildTimestampConversationId(location.href)]).toEqual({
+      'rt-turn-b': time,
+    });
+    expect(saved()).toEqual({ 'rt-turn-a': SERVER_TIME });
+  });
+
+  it('records and shows the send time of a new prompt, above its section', async () => {
+    const list = mountConversation(exchange('Earlier prompt', 'turn-a'));
+    const suffix = mountAccount();
+    await startTimestamps();
+    await settle(801);
+    expect(saved(suffix)).toBeUndefined();
 
     list.insertAdjacentHTML('beforeend', exchange('New prompt', 'turn-b'));
     await settle(201);
 
-    expect(saved()?.['rt-turn-b']).toBe(Date.now() - 1);
+    expect(saved(suffix)?.['rt-turn-b']).toBe(Date.now() - 1);
     const section = promptSection('New prompt');
     const label = section.previousElementSibling;
     expect(label?.classList.contains('gv-timestamp')).toBe(true);
@@ -152,6 +181,42 @@ describe('message timestamps on the Gemini React frontend', () => {
     // The earlier prompt was already there: no time is made up for it.
     expect(promptSection('Earlier prompt').previousElementSibling).toBeNull();
   });
+
+  it.each(['/app/a', '/u/2/app/a'])(
+    'keeps old times hidden across a remount after account loss on %s',
+    async (route) => {
+      history.replaceState({}, '', route);
+      const { buildTimestampConversationId } = await import('../messageTimestampIdentity');
+      const cid = buildTimestampConversationId(location.href);
+      mountConversation(exchange('New prompt', 'turn-b'));
+      const suffix = mountAccount();
+      const verified = buildTimestampConversationId(location.href, suffix);
+      ext.seed('local', {
+        [StorageKeys.GV_MESSAGE_TIMESTAMPS]: {
+          version: 2,
+          conversations: {
+            [cid]: { 'rt-turn-b': SERVER_TIME },
+            [verified]: { 'rt-turn-b': SERVER_TIME + 1000 },
+          },
+        },
+      });
+      await settle(201);
+      await startTimestamps();
+      await settle(801);
+      const label = () => promptSection('New prompt').previousElementSibling?.textContent;
+      expect(label()).toBe('2024-01-01 00:00:02');
+      document.querySelector('[data-email]')!.remove();
+      await settle(801);
+      expect(label()).toBeUndefined();
+      stopTimestamps();
+      await startTimestamps();
+      await settle(801);
+      expect(label()).toBeUndefined();
+      mountAccount();
+      await settle(801);
+      expect(label()).toBe('2024-01-01 00:00:02');
+    },
+  );
 
   it('keeps a recorded time across a reload', async () => {
     ext.seed('local', {
@@ -209,17 +274,18 @@ describe('message timestamps on the Gemini React frontend', () => {
 
   it('records a new prompt once its reply id arrives on a still page', async () => {
     const list = mountConversation(exchange('Earlier prompt', 'turn-a'));
+    const suffix = mountAccount();
     await startTimestamps();
     await settle(801);
     list.insertAdjacentHTML('beforeend', exchange('Pending prompt', null));
     await settle(201);
-    expect(saved()).toBeUndefined();
+    expect(saved(suffix)).toBeUndefined();
 
     const reply = promptSection('Pending prompt').nextElementSibling!.firstElementChild!;
     reply.setAttribute('data-model-response-turn-id', 'turn-b');
     await settle(201);
 
-    expect(saved()?.['rt-turn-b']).toBe(Date.now() - 1);
+    expect(saved(suffix)?.['rt-turn-b']).toBe(Date.now() - 1);
     expect(promptSection('Pending prompt').previousElementSibling?.textContent).toContain(
       '2026-09-05',
     );
@@ -252,9 +318,10 @@ describe('message timestamps on the Gemini React frontend', () => {
 
   it('records and shows a new prompt sent into a chat whose article holds every exchange', async () => {
     mountConversation(chatArticle(turn('Earlier prompt', 'r_aaaaaaaaaaaaaaaa', undefined, true)));
+    const suffix = mountAccount();
     await startTimestamps();
     await settle(801);
-    expect(saved()).toBeUndefined();
+    expect(saved(suffix)).toBeUndefined();
 
     exchangeList()
       .querySelector('[data-testid="latest-turn-exchange"]')!
@@ -265,7 +332,7 @@ describe('message timestamps on the Gemini React frontend', () => {
     );
     await settle(201);
 
-    expect(saved()?.['s-bbbbbbbbbbbbbbbb']).toBe(Date.now() - 1);
+    expect(saved(suffix)?.['s-bbbbbbbbbbbbbbbb']).toBe(Date.now() - 1);
     expect(promptSection('New prompt').previousElementSibling?.textContent).toContain('2026-09-05');
     expect(promptSection('Earlier prompt').previousElementSibling).toBeNull();
   });

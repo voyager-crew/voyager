@@ -1,27 +1,11 @@
+import { geminiAccountMutation } from '@/core/gemini/conversationIdentity';
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 import packaged from '@/features/plugins/catalog/sites/gemini/selector-data/menu-packaged.json';
 
 import { promptPageScope } from '../prompt/promptPageScope';
-import { watchRouteChanges } from '../utils/routeWatcher';
-
-// These are packaged account evidence, never remote locators or conversation text.
-const ACCOUNT_EVIDENCE = '[data-email], [aria-label*="@"]';
 
 function containsMatch(node: Node, selector: string): boolean {
   return node instanceof Element && (node.matches(selector) || !!node.querySelector(selector));
-}
-
-function affectsAccount(record: MutationRecord): boolean {
-  if (record.type === 'childList') {
-    return [...record.addedNodes, ...record.removedNodes].some((node) =>
-      containsMatch(node, ACCOUNT_EVIDENCE),
-    );
-  }
-  const target = record.target;
-  if (!(target instanceof Element)) return false;
-  if (record.attributeName === 'data-email') return true;
-  if (record.attributeName === 'aria-label')
-    return target.matches(ACCOUNT_EVIDENCE) || record.oldValue?.includes('@') === true;
-  return containsMatch(target, ACCOUNT_EVIDENCE);
 }
 
 /** Menu waits need account/route changes, not every streaming or animation attribute. */
@@ -32,7 +16,7 @@ export function watchMenuPageScope(onChange: () => void): () => void {
   };
   const stopRoute = watchRouteChanges(check);
   const observer = new MutationObserver((records) => {
-    if (records.some(affectsAccount)) check();
+    if (records.some(geminiAccountMutation)) check();
   });
   observer.observe(document.documentElement, {
     childList: true,

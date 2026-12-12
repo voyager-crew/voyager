@@ -24,7 +24,7 @@ import type {
 } from '@/features/bridge/protocol';
 
 import type { OpContext } from '../opContext';
-import { conversationItems, readTurnKey, settledConversationId, userTextOf } from './pageReaders';
+import { conversationItems, readTurnKey, settledConversationId, promptOf } from './pageReaders';
 
 const CARD_SELECTOR = '[class~="@container/approval-card"]';
 const ONCE_HINTS = new Set(['⏎', '↵', 'enter', 'return']);
@@ -40,7 +40,7 @@ export function findApprovalCard(afterUserTurnKey: string): HTMLElement | null {
   if (index < 0) return null;
   for (const item of items.slice(index)) {
     // A later prompt's item holds that prompt's reply, never this one's.
-    if (item !== items[index] && userTextOf(item) !== null) break;
+    if (item !== items[index] && promptOf(item)) break;
     const card = item.querySelector<HTMLElement>(CARD_SELECTOR);
     if (card) return card;
   }

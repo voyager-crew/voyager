@@ -1,16 +1,24 @@
+import {
+  own,
+  readAiStudioPromptId,
+  isAiStudioRunButtonBusy,
+} from '@/features/conversation/aistudio/page';
+
 /**
  * Read-only route, shell and composer helpers for AI Studio
  * (`aistudio.google.com`). Every locator is scoped to AI Studio's own `ms-*`
  * elements: Voyager injects textareas and buttons of its own into this page.
  */
-import {
-  isEnabledButton,
-  isRendered,
-  isVoyagerUiElement,
-  normalizeForCompare,
-  queryAll,
-} from '../shared/domUtils';
-import { cleanTextWithoutIcons } from '../shared/siteHelpers';
+import { isEnabledButton, isRendered, normalizeForCompare } from '../shared/domUtils';
+export { readAiStudioPromptId, isAiStudioRunButtonBusy };
+export {
+  isAiStudioMusicPage,
+  findAiStudioComposerField,
+  aiStudioComposerRootOf,
+  isAiStudioComposerElement,
+  findAiStudioRunButton,
+  isAiStudioRunning,
+} from '@/features/conversation/aistudio/page';
 
 /**
  * Placeholder ids for runs the page has no id for at send time: a new chat
@@ -20,14 +28,7 @@ import { cleanTextWithoutIcons } from '../shared/siteHelpers';
 export const AISTUDIO_NEW_CHAT_ID = 'aistudio-new-chat';
 export const AISTUDIO_MUSIC_ID = 'aistudio-music';
 
-const PROMPT_ID_RE = /^\/prompts\/([A-Za-z0-9_-]{8,128})\/?$/;
 const NEW_PAGE_RE = /^\/(?:prompts\/new_chat|new_[a-z_]+)\/?$/;
-
-/** The saved prompt's id in `/prompts/<id>`; null on a new chat or music page. */
-export function readAiStudioPromptId(pathname: string = location.pathname): string | null {
-  const id = PROMPT_ID_RE.exec(pathname)?.[1] ?? null;
-  return id === 'new_chat' ? null : id;
-}
 
 /** `/prompts/new_chat`, `/new_music` and the other unsaved playground pages. */
 export function isAiStudioNewPage(pathname: string = location.pathname): boolean {
@@ -59,40 +60,6 @@ export function aiStudioSameRoute(allowed: ReadonlySet<string>, pathname: string
   return isAiStudioNewPage(pathname) || readAiStudioPromptId(pathname) !== null;
 }
 
-function own<T extends Element>(root: ParentNode, selector: string): T[] {
-  return queryAll<T>(root, selector).filter((el) => !isVoyagerUiElement(el));
-}
-
-export function isAiStudioMusicPage(): boolean {
-  return document.querySelector('ms-music-prompt') !== null;
-}
-
-const CHAT_FIELD = 'ms-prompt-box textarea[formcontrolname="promptText"]';
-const MUSIC_FIELD =
-  'ms-music-component[data-testid="main-prompt-container"] ms-music-text-input textarea';
-
-export function findAiStudioComposerField(): HTMLTextAreaElement | null {
-  for (const selector of [MUSIC_FIELD, CHAT_FIELD]) {
-    const field = own<HTMLTextAreaElement>(document, selector).find(isRendered);
-    if (field) return field;
-  }
-  return null;
-}
-
-export function aiStudioComposerRootOf(field: HTMLElement): HTMLElement {
-  return (
-    field.closest<HTMLElement>('ms-prompt-box, ms-music-component') ?? field.parentElement ?? field
-  );
-}
-
-export function isAiStudioComposerElement(target: Element): boolean {
-  return (
-    !isVoyagerUiElement(target) &&
-    target.closest('ms-prompt-box, ms-music-component[data-testid="main-prompt-container"]') !==
-      null
-  );
-}
-
 /** The music page's empty state: its title button mounts the composer when clicked. */
 export function findAiStudioMusicRevealButton(): HTMLElement | null {
   return (
@@ -104,25 +71,6 @@ export function findAiStudioMusicRevealButton(): HTMLElement | null {
 
 export function readAiStudioDraft(field: HTMLTextAreaElement): string {
   return normalizeForCompare(field.value);
-}
-
-export function findAiStudioRunButton(root: ParentNode = document): HTMLElement | null {
-  return own<HTMLElement>(root, 'ms-run-button button').find(isRendered) ?? null;
-}
-
-/** The run button shows a spinner and "Stop" / "Stop composing" while a run goes. */
-export function isAiStudioRunButtonBusy(button: Element): boolean {
-  const icons = queryAll<Element>(button, '.material-symbols-outlined, [class*="symbol"]');
-  if (icons.some((icon) => normalizeForCompare(icon.textContent ?? '') === 'progress_activity')) {
-    return true;
-  }
-  return /^stop\b/i.test(cleanTextWithoutIcons(button));
-}
-
-export function isAiStudioRunning(): boolean {
-  return own<HTMLElement>(document, 'ms-run-button button').some(
-    (button) => isRendered(button) && isAiStudioRunButtonBusy(button),
-  );
 }
 
 export function isAiStudioRunEnabled(button: HTMLElement | null): button is HTMLElement {

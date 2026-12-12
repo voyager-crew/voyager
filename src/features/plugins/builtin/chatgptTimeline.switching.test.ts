@@ -2,7 +2,7 @@ import './__tests__/chatgptTimelineHarness';
 /** Starring on the ChatGPT timeline while conversations, new chats and pages switch. */
 import { describe, expect, it, vi } from 'vitest';
 
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
+import type { StarredMessage } from '@/core/stars/starTypes';
 
 import {
   ROUTE_SETTLE_MS,

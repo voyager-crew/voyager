@@ -1,7 +1,3 @@
-/**
- * Metadata registry for all Local Bridge sites (`chatgpt`, `gemini`, `flow`,
- * `flowmusic`, `notebooklm`, `aistudio`) sharing `127.0.0.1:47321`.
- */
 import {
   BRIDGE_SITES,
   type BridgeSite,
@@ -9,6 +5,11 @@ import {
   type SwitchableMode,
   isBridgeSite,
 } from '@/features/bridge/protocol';
+/**
+ * Metadata registry for all Local Bridge sites (`chatgpt`, `gemini`, `flow`,
+ * `flowmusic`, `notebooklm`, `aistudio`) sharing `127.0.0.1:47321`.
+ */
+import { implementedOps } from '@/features/bridge/siteOperations';
 import { CHATGPT_LOCAL_BRIDGE_PLUGIN_ID } from '@/features/plugins/builtin/chatgptLocalBridge/manifest';
 import {
   AISTUDIO_LOCAL_BRIDGE_PLUGIN_ID,
@@ -57,22 +58,7 @@ export const BRIDGE_SITE_TABLE: Readonly<Record<BridgeSite, BridgeSiteMeta>> = {
     hostnames: ['gemini.google.com'],
     policyMode: 'bundled-with-remote-override',
     defaultEnsureMode: 'chat',
-    bundledAllow: [
-      'conversation.open',
-      'conversation.close',
-      'conversation.ready',
-      'model.inspect',
-      'model.select',
-      'tools.select',
-      'composer.attach',
-      'composer.send',
-      'turns.waitReply',
-      'turns.read',
-      'files.download',
-      'project.list',
-      'project.open',
-      'catalog.refresh',
-    ],
+    bundledAllow: implementedOps('gemini'),
   },
   flow: {
     site: 'flow',
@@ -83,23 +69,7 @@ export const BRIDGE_SITE_TABLE: Readonly<Record<BridgeSite, BridgeSiteMeta>> = {
     hostnames: ['flow.google.com'],
     policyMode: 'bundled-with-remote-override',
     defaultEnsureMode: 'chat',
-    bundledAllow: [
-      'conversation.open',
-      'conversation.close',
-      'conversation.ready',
-      'model.inspect',
-      'model.select',
-      'tools.select',
-      'composer.attach',
-      'composer.send',
-      'turns.waitReply',
-      'turns.read',
-      'files.download',
-      'project.list',
-      'project.create',
-      'project.open',
-      'catalog.refresh',
-    ],
+    bundledAllow: implementedOps('flow'),
   },
   flowmusic: {
     site: 'flowmusic',
@@ -110,20 +80,7 @@ export const BRIDGE_SITE_TABLE: Readonly<Record<BridgeSite, BridgeSiteMeta>> = {
     hostnames: ['www.flowmusic.app', 'flowmusic.app'],
     policyMode: 'bundled-with-remote-override',
     defaultEnsureMode: 'chat',
-    bundledAllow: [
-      'conversation.open',
-      'conversation.close',
-      'conversation.ready',
-      'model.inspect',
-      'model.select',
-      'tools.select',
-      'composer.attach',
-      'composer.send',
-      'turns.waitReply',
-      'turns.read',
-      'files.download',
-      'catalog.refresh',
-    ],
+    bundledAllow: implementedOps('flowmusic'),
   },
   notebooklm: {
     site: 'notebooklm',
@@ -135,22 +92,7 @@ export const BRIDGE_SITE_TABLE: Readonly<Record<BridgeSite, BridgeSiteMeta>> = {
     policyMode: 'bundled-with-remote-override',
     defaultEnsureMode: 'chat',
     supportsStudioAudioMenuCapture: true,
-    bundledAllow: [
-      'conversation.open',
-      'conversation.close',
-      'conversation.ready',
-      'tools.select',
-      'composer.attach',
-      'composer.send',
-      'turns.waitReply',
-      'turns.read',
-      'files.download',
-      'project.list',
-      'project.create',
-      'project.open',
-      'project.upload',
-      'catalog.refresh',
-    ],
+    bundledAllow: implementedOps('notebooklm'),
   },
   aistudio: {
     site: 'aistudio',
@@ -161,20 +103,7 @@ export const BRIDGE_SITE_TABLE: Readonly<Record<BridgeSite, BridgeSiteMeta>> = {
     hostnames: ['aistudio.google.com'],
     policyMode: 'bundled-with-remote-override',
     defaultEnsureMode: 'chat',
-    bundledAllow: [
-      'conversation.open',
-      'conversation.close',
-      'conversation.ready',
-      'model.inspect',
-      'model.select',
-      'tools.select',
-      'composer.attach',
-      'composer.send',
-      'turns.waitReply',
-      'turns.read',
-      'files.download',
-      'catalog.refresh',
-    ],
+    bundledAllow: implementedOps('aistudio'),
   },
 };
 

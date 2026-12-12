@@ -1,7 +1,11 @@
 /**
  * Gemini Web (`gemini.google.com`) Local Bridge site config & handler registry.
  */
-import type { SiteBridgeConfig, SiteOpHandlers } from '../shared/runtime';
+import {
+  createNativeBridgeActivator,
+  type SiteBridgeConfig,
+  type SiteHandlersFor,
+} from '../shared/runtime';
 import { runGeminiComposerAttach } from './ops/composerAttach';
 import { runGeminiComposerSend } from './ops/composerSend';
 import { runGeminiConversationReady } from './ops/conversationReady';
@@ -13,7 +17,7 @@ import { runGeminiTurnsRead } from './ops/turnsRead';
 import { runGeminiTurnsWaitReply } from './ops/turnsWaitReply';
 import { isGeminiComposerElement, readGeminiConversationId } from './pageReaders';
 
-export const geminiOpHandlers: SiteOpHandlers = {
+export const geminiOpHandlers: SiteHandlersFor<'gemini'> = {
   'conversation.ready': runGeminiConversationReady,
   'model.inspect': runGeminiModelInspect,
   'model.select': runGeminiModelSelect,
@@ -37,3 +41,8 @@ export const GEMINI_BRIDGE_CONFIG: SiteBridgeConfig = {
     return [...allowedRoutes].some((route) => readGeminiConversationId(route) === currentId);
   },
 };
+
+export const activateGeminiLocalBridge = createNativeBridgeActivator(
+  'gemini-local-bridge',
+  GEMINI_BRIDGE_CONFIG,
+);

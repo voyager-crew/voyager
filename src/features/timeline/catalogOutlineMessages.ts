@@ -3,7 +3,8 @@
  * edit or merge in cloud buckets. Pages still read outlines from storage themselves and refresh on
  * its change events. A worker restart drops a queued write: a missed edit, never a wrong one.
  */
-import { catalogHierarchySiteOf } from './catalogHierarchySync';
+import { catalogHierarchySiteOf } from '@/core/sync/catalogHierarchySync';
+
 import { type OutlineEdit, parseOutlineEdit } from './outlineEdits';
 
 export const CATALOG_OUTLINE_WRITE_MESSAGE = 'gv.timeline.catalogOutline.write';

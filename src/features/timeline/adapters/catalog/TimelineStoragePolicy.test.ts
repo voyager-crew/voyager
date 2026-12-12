@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { StarredMessage } from '@/core/stars/starTypes';
 import { StarredMessagesService } from '@/features/savedLibrary/StarredMessagesService';
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
 import { type MemoryStorage, createMemoryStorage, settle } from '@/tests/memoryStorage';
 
 import { TimelineState } from '../../TimelineState';

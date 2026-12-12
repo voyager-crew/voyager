@@ -253,7 +253,7 @@ describe('DeepSeek conversation export regression', () => {
     vi.useFakeTimers();
     const { site: adapter, scroller } = deepseekFixture();
     const site = createCatalogExportSite({ ...adapter, export: { version: 1, read: 'mounted' } });
-    const runner = createExportRunner({ site });
+    const runner = createExportRunner(site);
     const running = runner.run({ format: ExportFormat.MARKDOWN }, { dict, lang: 'en' });
     try {
       await vi.advanceTimersByTimeAsync(500);

@@ -7,7 +7,7 @@ import {
   exportChatGptFolders,
   importChatGptFolders,
 } from '@/features/folder/sites/chatgptTransfer';
-import { CHATGPT_FOLDER_CONFIG } from '@/pages/content/folder/pluginSiteFolderConfigs';
+import { FOLDER_SITE_TABLE } from '@/features/folder/sites/folderSiteTable';
 import type { FolderData } from '@/pages/content/folder/types';
 import { type MemoryStorage, createMemoryStorage, settle } from '@/tests/memoryStorage';
 
@@ -81,7 +81,7 @@ async function ready(): Promise<SiteFoldersStore> {
 
 describe("ChatGPT's folder store", () => {
   it('writes only the ChatGPT bucket, whatever Gemini and the legacy switch hold', async () => {
-    const migrate = vi.spyOn(CHATGPT_FOLDER_CONFIG, 'migrateLegacyData');
+    const migrate = vi.spyOn(FOLDER_SITE_TABLE.chatgpt.config, 'migrateLegacyData');
     const pageWrites = vi.spyOn(localStorage, 'setItem');
     const s = await ready();
     const c = commandsOf(s);

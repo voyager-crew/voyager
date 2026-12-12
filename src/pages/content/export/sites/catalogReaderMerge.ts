@@ -15,6 +15,7 @@ export interface CatalogSnapshot {
 export type CatalogMountedSnapshot = CatalogSnapshot;
 
 export interface CatalogSnapshotAccumulator {
+  readonly size: number;
   readonly snapshots: () => CatalogSnapshot[];
   readonly uncertain: () => boolean;
   readonly collect: (mounted: CatalogMountedSnapshot[]) => number;
@@ -34,6 +35,7 @@ export function createCatalogSnapshotAccumulator(): CatalogSnapshotAccumulator {
   const hostKeys = new WeakMap<HTMLElement, { id: string; fingerprint: string }>();
   let duplicateSequence = 0;
   let uncertain = false;
+  let orderedSinceCollect = false;
 
   const ordered = (): CatalogSnapshot[] => {
     const indegrees = new Map(Array.from(known.keys(), (id) => [id, 0]));
@@ -61,16 +63,21 @@ export function createCatalogSnapshotAccumulator(): CatalogSnapshotAccumulator {
       uncertain = true;
       for (const [id, node] of known) if (!emitted.has(id)) result.push(node.snapshot);
     }
+    orderedSinceCollect = true;
     return result;
   };
 
   return {
+    get size() {
+      return known.size;
+    },
     snapshots: ordered,
     uncertain: () => {
-      ordered();
+      if (!uncertain && !orderedSinceCollect) ordered();
       return uncertain;
     },
     collect(mounted) {
+      orderedSinceCollect = false;
       const before = known.size;
       let anchored = false;
       const occurrences = new Map<string, number>();

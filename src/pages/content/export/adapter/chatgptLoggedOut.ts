@@ -1,29 +1,18 @@
+import {
+  resolveChatGptLoggedOutThread,
+  loggedOutMessages,
+  loggedOutGenerating,
+} from '@/core/chatgpt/loggedOut';
+import { isChatGptThreadGenerating, resolveVisibleConversationRoot } from '@/core/chatgpt/thread';
 import { createContentExtractor } from '@/features/export/services/DOMContentExtractor';
 import type { ChatTurn } from '@/features/export/types/export';
 import { chatGptTurnHash, loadChatGptStarHashes } from '@/features/savedLibrary/exportStars';
 
 import type { ExportMessage } from '../conversationCollector';
 import type { ExportTurnReader } from '../exportSite';
-import { chatgptTurnSelector } from './chatgptExportData';
-import {
-  chatgptLoggedOutAssistantSelector,
-  chatgptStreamingSelector,
-} from './chatgptExportLocators';
-import { LOGGED_OUT_MESSAGE_SELECTOR, resolveChatGptLoggedOutThread } from './chatgptLoggedOutDom';
-import { assertActive } from './chatgptShared';
-import {
-  isChatGptThreadGenerating,
-  isRendered,
-  resolveVisibleConversationRoot,
-} from './chatgptThread';
+import { captureScope, assertActive } from './chatgptShared';
 import type { ExportPlatformAdapter } from './platform/contract';
 import type { ExportSelectionOptions } from './type';
-
-/**
- * A reply still streaming: its message carries `data-message-streaming` with an
- * empty value (measured live). Its Stop button sits outside `main`, where the
- * desktop check looks, so that check alone never fires on this page.
- */
 
 /**
  * Reads ChatGPT's logged-out conversation page (see `chatgptLoggedOutDom.ts`),
@@ -39,23 +28,9 @@ export function createChatGptLoggedOutReader(
   function messages(): ExportMessage[] {
     const thread = resolveChatGptLoggedOutThread();
     if (!thread) return [];
-    const seen = new Set<string>();
-    return Array.from(thread.querySelectorAll<HTMLElement>(LOGGED_OUT_MESSAGE_SELECTOR)).flatMap(
-      (hostElement) => {
-        if (!isRendered(hostElement)) return [];
-        if (hostElement.parentElement?.closest(LOGGED_OUT_MESSAGE_SELECTOR)) return [];
-        const role = hostElement.getAttribute('data-message-role');
-        if (role !== 'user' && role !== 'assistant') return [];
-        const selector =
-          role === 'user'
-            ? chatgptTurnSelector('userTurn')
-            : chatgptLoggedOutAssistantSelector(thread);
-        const exportElement = hostElement.matches(selector)
-          ? hostElement
-          : hostElement.querySelector<HTMLElement>(selector);
+    return loggedOutMessages(thread).flatMap(
+      ({ host: hostElement, role, body: exportElement, key: nativeId }) => {
         if (!exportElement) return [];
-        const nativeId =
-          hostElement.id.trim() || hostElement.getAttribute('data-message-id')?.trim();
         let messageId = nativeId
           ? `logged-out-id:${role}:${nativeId}`
           : fallbackIds.get(hostElement);
@@ -63,9 +38,6 @@ export function createChatGptLoggedOutReader(
           messageId = `logged-out-node:${++nextId}`;
           fallbackIds.set(hostElement, messageId);
         }
-        // Reconciliation can briefly retain two wrappers for the same native message.
-        if (seen.has(messageId)) return [];
-        seen.add(messageId);
         return [{ messageId, role, hostElement, exportElement, text: '', starred: false }];
       },
     );
@@ -90,13 +62,14 @@ export function createChatGptLoggedOutReader(
       );
     },
     async build(selectedIds, options: ExportSelectionOptions) {
-      const captured = { ...options, expectedUrl: options.expectedUrl ?? location.href };
+      const captured = captureScope(options);
       assertActive(captured);
       selection(selectedIds);
       const hashes = await loadChatGptStarHashes(captured.expectedUrl);
       assertActive(captured);
+      const thread = resolveChatGptLoggedOutThread();
       if (
-        resolveChatGptLoggedOutThread()?.querySelector(chatgptStreamingSelector(true)) ||
+        (thread && loggedOutGenerating(thread)) ||
         isChatGptThreadGenerating(resolveVisibleConversationRoot())
       ) {
         throw new Error('chatgpt_export_response_still_generating');

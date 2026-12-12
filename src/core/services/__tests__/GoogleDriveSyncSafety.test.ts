@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { StorageKeys } from '@/core/types/common';
-import type { PromptExportPayload, PromptItem } from '@/core/types/sync';
-import { createStarStore } from '@/features/savedLibrary/starStore';
-import type { StarsExportPayloadV2 } from '@/features/savedLibrary/starSyncPayload';
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
+import type { StarsExportPayloadV2 } from '@/core/stars/starSyncPayload';
+import type { StarredMessage } from '@/core/stars/starTypes';
 import {
   CATALOG_TIMELINE_HIERARCHY_FORMAT,
   type CatalogTimelineHierarchyExportPayload,
-} from '@/features/timeline/catalogHierarchySync';
+} from '@/core/sync/catalogHierarchySync';
+import { StorageKeys } from '@/core/types/common';
+import type { PromptExportPayload, PromptItem } from '@/core/types/sync';
+import { createStarStore } from '@/features/savedLibrary/starStore';
 
 import { GoogleDriveSyncService } from '../GoogleDriveSyncService';
 import { createDriveTestClient } from './fixtures/driveTestClient';

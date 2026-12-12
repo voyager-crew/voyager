@@ -1,3 +1,5 @@
+import { resolveChatgptReplyContent } from '@/core/chatgpt/replyContent';
+import { hasReplyActions } from '@/core/chatgpt/thread';
 /**
  * `turns.read` (spec §3.4, passive): one finished reply as Markdown, through
  * the export's own extractor and ChatGPT dialect. No clipboard hook, no
@@ -22,8 +24,6 @@ import {
   type TurnsReadResult,
 } from '@/features/bridge/protocol';
 import { createContentExtractor } from '@/features/export/services/DOMContentExtractor';
-import { resolveChatgptReplyContent } from '@/features/plugins/builtin/chatgptReplyContent';
-import { hasReplyActions } from '@/features/plugins/builtin/chatgptResponseNotification/page';
 import type { SiteAdapter } from '@/features/plugins/types';
 import { extractAssistantMessage } from '@/pages/content/export/adapter/chatgptThread';
 import { buildChatGptAdapter } from '@/pages/content/export/adapter/platform/chatgpt';
@@ -36,6 +36,7 @@ import {
   conversationItems,
   findReply,
   findReplyByKey,
+  generatedImagesOf,
   hasStopControl,
   hasThinkingSignal,
   isImageOnlyReply,
@@ -239,16 +240,18 @@ export async function runTurnsRead(
   requireConversation(ctx, params.conversationId);
 
   const extractor = createContentExtractor(buildChatGptAdapter(siteOf(adapter)));
+  const images = generatedImagesOf(found.item);
   const content = extractAssistantMessage(
     found.item,
     resolveChatgptReplyContent(found.reply),
     extractor,
+    images,
   );
   const markdown = content.text.trim().replace(HEADING_LINE, '').trim();
   const messageId = replyIdOf(found.reply);
   const files = [
     ...turnFiles(pageData, params.conversationId, messageId ?? found.turnKey),
-    ...generatedImageCandidates(found.item),
+    ...generatedImageCandidates(images),
   ].slice(0, MAX_FILE_CANDIDATES);
   if (!markdown && files.length === 0) {
     ctx.fail('unverified', 'The reply rendered with no extractable content.', {

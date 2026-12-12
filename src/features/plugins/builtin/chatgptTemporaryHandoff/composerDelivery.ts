@@ -1,20 +1,13 @@
+import { chatgptComposerRootOf, currentComposer } from '@/core/chatgpt/composer';
+import { chatgptPageData } from '@/core/chatgpt/siteData';
 import { hasComposerAttachments, readComposerText } from '@/core/services/composer/draft';
-import { chatgptPageData } from '@/features/plugins/builtin/chatgptPageData';
 import type { PluginScope } from '@/features/plugins/runtime/pluginScope';
 import { insertTextIntoChatInput } from '@/pages/content/chatInput';
 
-import { chatgptComposerRootOf, resolveChatgptComposer } from '../chatgptComposerTargets';
-import { pickComposer } from './composerPick';
 import type { HandoffDelivery } from './handoffPlan';
 import { wait } from './handoffWait';
 
 export { hasComposerAttachments, readComposerText } from '@/core/services/composer/draft';
-import {
-  CHATGPT_COMPOSER_SELECTORS,
-  CHATGPT_GENERIC_COMPOSER_SELECTOR,
-  CHATGPT_SEND_CONTROL_SELECTOR,
-} from './selectors';
-
 let internalComposerWrites = 0;
 
 export function isInternalComposerWrite(): boolean {
@@ -243,11 +236,13 @@ export async function deliverOnce(
     );
   }
 
+  if (isCancelled()) return null;
   const deliveryText = delivery.mode === 'inline' ? delivery.text : delivery.directive;
   const draftPreserved =
+    !draft ||
     !expectedDraft ||
-    hasOrderedComposerSegments(deliveryInput, deliveryText, draft!) ||
-    insertComposerText(deliveryInput, draft!, 'end');
+    hasOrderedComposerSegments(deliveryInput, deliveryText, draft) ||
+    insertComposerText(deliveryInput, draft, 'end');
   return delivered && draftPreserved && !isCancelled() ? deliveryInput : null;
 }
 
@@ -268,24 +263,7 @@ export function isDeliveryComplete(
   return hasOrderedComposerSegments(input, deliveryText, draft);
 }
 
-// Selector priority keeps an unrelated editor from outranking the real composer.
-function readBundledComposer(): HTMLElement | null {
-  for (const selector of CHATGPT_COMPOSER_SELECTORS) {
-    const candidate = pickComposer(Array.from(document.querySelectorAll<HTMLElement>(selector)));
-    if (candidate) return candidate;
-  }
-
-  return pickComposer(
-    Array.from(document.querySelectorAll<HTMLElement>(CHATGPT_GENERIC_COMPOSER_SELECTOR)).filter(
-      (candidate) => chatgptComposerRootOf(candidate)?.querySelector(CHATGPT_SEND_CONTROL_SELECTOR),
-    ),
-  );
-}
-
-export function currentComposer(): HTMLElement | null {
-  return resolveChatgptComposer(readBundledComposer);
-}
-
+export { currentComposer } from '@/core/chatgpt/composer';
 function currentComposerRoot(): HTMLElement | null {
   const input = currentComposer();
   return input ? chatgptComposerRootOf(input) : null;

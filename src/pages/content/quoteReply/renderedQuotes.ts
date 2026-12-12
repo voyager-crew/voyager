@@ -1,7 +1,8 @@
-// Keep sent quote markers for export, timeline and teardown; repaint after user-LaTeX rendering.
-// Composer classes alone preserve caret, IME and native submitted Markdown.
 import { resolveGeminiUserLatexLines } from '@/core/gemini/math/userLatex';
 import { getBundledGeminiSelectorView, getGeminiSelectorView } from '@/core/gemini/selectors';
+// Keep sent quote markers for export, timeline and teardown; repaint after user-LaTeX rendering.
+// Composer classes alone preserve caret, IME and native submitted Markdown.
+import { nativeDomDecorations } from '@/core/services/NativeDomDecorationService';
 
 import { CHAT_INPUT_SELECTOR, findChatInput } from '../chatInput/index';
 
@@ -81,6 +82,7 @@ function addHiddenQuoteMarker(line: HTMLElement): void {
 
 function clearQuoteLine(line: HTMLElement): void {
   owned.lines.delete(line);
+  for (const name of QUOTE_LINE_CLASSES) nativeDomDecorations.release(line, name, owned);
   line.classList.remove(...QUOTE_LINE_CLASSES);
 }
 
@@ -96,7 +98,10 @@ function decorateContainer(container: HTMLElement, lines: ReadonlySet<HTMLElemen
     if (run.length > 0) hasQuotedLine = true;
     const visible = run.filter((line) => !isEmptyQuoteLine(line));
     run.forEach((line) => {
-      owned.lines.add(line);
+      if (!owned.lines.has(line)) {
+        for (const name of QUOTE_LINE_CLASSES) nativeDomDecorations.acquire(line, name, owned);
+        owned.lines.add(line);
+      }
       line.classList.add(QUOTE_LINE_CLASS);
       line.classList.toggle(QUOTE_EMPTY_LINE_CLASS, !visible.includes(line));
       line.classList.toggle(QUOTE_START_CLASS, line === visible[0]);
@@ -116,9 +121,11 @@ function decorateContainer(container: HTMLElement, lines: ReadonlySet<HTMLElemen
   });
   flush();
   if (hasQuotedLine) {
+    nativeDomDecorations.acquire(container, QUOTE_CONTAINER_CLASS, owned);
     owned.containers.add(container);
     container.classList.add(QUOTE_CONTAINER_CLASS);
   } else if (owned.containers.has(container)) {
+    nativeDomDecorations.release(container, QUOTE_CONTAINER_CLASS, owned);
     owned.containers.delete(container);
     container.classList.remove(QUOTE_CONTAINER_CLASS);
   }
@@ -202,6 +209,7 @@ function restoreOwnedNodes(select: (node: HTMLElement) => boolean): void {
   Array.from(owned.containers)
     .filter(select)
     .forEach((container) => {
+      nativeDomDecorations.release(container, QUOTE_CONTAINER_CLASS, owned);
       owned.containers.delete(container);
       container.classList.remove(QUOTE_CONTAINER_CLASS);
     });

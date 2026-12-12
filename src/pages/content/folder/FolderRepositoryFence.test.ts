@@ -15,7 +15,11 @@ import {
   LegacyFolderFence,
   LegacyFolderWriteRefusedError,
 } from '@/features/folder/owner/legacyFolderFence';
-import { CHATGPT_FOLDER_CONFIG } from '@/pages/content/folder/pluginSiteFolderConfigs';
+import { FOLDER_SITE_TABLE } from '@/features/folder/sites/folderSiteTable';
+import {
+  AISTUDIO_FOLDER_CONFIG,
+  GEMINI_FOLDER_CONFIG,
+} from '@/features/folder/sites/platformFolderConfig';
 import { toastDriver } from '@/tests/toastDriver';
 
 import {
@@ -33,7 +37,6 @@ import {
   settle,
   stored,
 } from './__tests__/folderRepositoryFenceHarness';
-import { AISTUDIO_FOLDER_CONFIG, GEMINI_FOLDER_CONFIG } from './platformFolderConfig';
 import { AIStudioFolderStorageAdapter } from './storage/AIStudioFolderStorageAdapter';
 import { LocalStorageFolderAdapter } from './storage/FolderStorageAdapter';
 import type { FolderData } from './types';
@@ -101,7 +104,7 @@ describe('legacy folder authority fence', () => {
   );
 
   it.each([
-    [CHATGPT_FOLDER_CONFIG, 'chatgpt'],
+    [FOLDER_SITE_TABLE.chatgpt.config, 'chatgpt'],
     [GEMINI_FOLDER_CONFIG, 'gemini'],
     [
       {

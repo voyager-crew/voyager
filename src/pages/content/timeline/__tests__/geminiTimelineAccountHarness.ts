@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 
 import { noDriveHistory } from '@/core/services/__tests__/fixtures/noDriveHistory';
 import type { HighlightAccountScope, HighlightRecordV1 } from '@/core/types/highlight';
-import type { TimelineHierarchyData } from '@/features/timeline/hierarchyTypes';
+import type { TimelineHierarchyData } from '@/core/types/timelineHierarchy';
 import type { HighlightManager } from '@/pages/content/highlight/manager';
 
 import {

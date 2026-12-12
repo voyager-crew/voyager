@@ -1,3 +1,4 @@
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 /**
  * The tab-scoped context the panel shows: page URL, site, account slot,
  * scheme, direction and Create mode's review count. The background forwards it to the panel page, which
@@ -10,7 +11,6 @@ import { SiteRegistry } from '@/features/plugins/sites/registry';
 import { getCachedLanguage, onCachedLanguageChange } from '@/utils/i18n';
 
 import { getScheme, subscribeScheme } from '../platformTheme/scheme';
-import { watchRouteChanges } from '../utils/routeWatcher';
 import { voyagerPanelOpener } from './opener';
 
 export function readPanelContext(): PanelContext {

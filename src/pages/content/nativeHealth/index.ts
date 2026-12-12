@@ -204,7 +204,3 @@ export class NativeHealthReporter {
 
 /** The page's reporter. Owners report to it; `nativeFeatures.ts` starts and stops it. */
 export const nativeHealthReporter = new NativeHealthReporter();
-
-export function startNativeHealth(): StopNativeFeature {
-  return nativeHealthReporter.start();
-}

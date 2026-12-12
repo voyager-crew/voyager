@@ -1,7 +1,11 @@
 /**
  * Google Flow (`flow.google.com`) Local Bridge site config & handler registry.
  */
-import type { SiteBridgeConfig, SiteOpHandlers } from '../shared/runtime';
+import {
+  createNativeBridgeActivator,
+  type SiteBridgeConfig,
+  type SiteHandlersFor,
+} from '../shared/runtime';
 import { runFlowComposerAttach } from './ops/composerAttach';
 import { runFlowComposerSend } from './ops/composerSend';
 import { runFlowConversationReady } from './ops/conversationReady';
@@ -13,7 +17,7 @@ import { runFlowTurnsRead } from './ops/turnsRead';
 import { runFlowTurnsWaitReply } from './ops/turnsWaitReply';
 import { isFlowComposerElement, readFlowProjectId } from './pageReaders';
 
-export const flowOpHandlers: SiteOpHandlers = {
+export const flowOpHandlers: SiteHandlersFor<'flow'> = {
   'conversation.ready': runFlowConversationReady,
   'model.inspect': runFlowModelInspect,
   'model.select': runFlowModelSelect,
@@ -41,3 +45,8 @@ export const FLOW_BRIDGE_CONFIG: SiteBridgeConfig = {
     return [...allowedRoutes].some((route) => readFlowProjectId(route) === currentId);
   },
 };
+
+export const activateFlowLocalBridge = createNativeBridgeActivator(
+  'flow-local-bridge',
+  FLOW_BRIDGE_CONFIG,
+);

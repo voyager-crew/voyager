@@ -110,6 +110,7 @@ describe('timestamp diagnostics', () => {
       enabled: true,
       collector: {
         observing: true,
+        writeFailed: false,
         markerIds: ['s-0123456789abcdef', 's-fedcba9876543210', 'u-2', 'u-3'],
         startupEnded: true,
         shown: 0,
@@ -131,6 +132,7 @@ describe('timestamp diagnostics', () => {
 
     const [section] = collectSiteCheckDiagnostics();
     expect(section.name).toBe(TIMESTAMP_DIAGNOSTICS_NAME);
+    expect(section.warning).toBe('times-unavailable');
     expect(rows()).toEqual({
       interface: 'react',
       'route accepted': 'yes',
@@ -150,6 +152,8 @@ describe('timestamp diagnostics', () => {
       'batchexecute responses': '5',
       rpcids: 'hNvQHb 1, MaZiqc 4',
       'hNvQHb captures': '1',
+      observer: 'absent',
+      'stats asked/answered': '3/1',
       'history turns (this chat)': '1',
       'history id list (this chat)': 'no',
       'markers matching history': '1',
@@ -181,6 +185,7 @@ describe('timestamp diagnostics', () => {
       enabled: true,
       collector: {
         observing: true,
+        writeFailed: false,
         markerIds: ['s-0123456789abcdef'],
         startupEnded: true,
         shown: 1,

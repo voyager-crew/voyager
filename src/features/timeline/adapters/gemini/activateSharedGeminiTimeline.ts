@@ -1,3 +1,4 @@
+import { whenHistoryTimestampsReady } from '@/core/gemini/historyReadiness';
 import type { Dispose, PluginScope } from '@/features/plugins/runtime/pluginScope';
 import { startMachine } from '@/features/plugins/runtime/stateMachine';
 import type { PluginSettings } from '@/features/plugins/types';
@@ -10,7 +11,6 @@ import {
   type GeminiTimelineRail,
   startGeminiTimelineRail,
 } from '@/pages/content/timeline/startGeminiTimelineRail';
-import { whenHistoryTimestampsReady } from '@/pages/content/timestamp/historyTimestampPageService';
 import { whenMessageTimestampsReady } from '@/pages/content/timestamp/messageTimestampPageService';
 
 import { TimelineEngine } from '../../TimelineEngine';

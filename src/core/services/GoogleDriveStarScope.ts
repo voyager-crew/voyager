@@ -1,12 +1,12 @@
-import type { SyncAccountScope } from '@/core/types/sync';
-import { EXTENSION_VERSION } from '@/core/utils/version';
-import { createStarSiteClassifier } from '@/features/savedLibrary/starSitePolicy';
-import { mergeStarState, type StarState } from '@/features/savedLibrary/starSyncData';
+import { mergeStarState, type StarState } from '@/core/stars/starSyncData';
 import {
   buildStarsV2,
   decodeStarSyncSources,
   type StarSyncSources,
-} from '@/features/savedLibrary/starSyncPayload';
+} from '@/core/stars/starSyncPayload';
+import type { SyncAccountScope } from '@/core/types/sync';
+import { EXTENSION_VERSION } from '@/core/utils/version';
+import { createStarSiteClassifier } from '@/features/savedLibrary/starSitePolicy';
 
 import { STARRED_FILE_NAME, STARS_FILE_NAME } from './GoogleDriveSyncFileNames';
 import type { GoogleDriveDownload } from './GoogleDriveSyncPayloads';

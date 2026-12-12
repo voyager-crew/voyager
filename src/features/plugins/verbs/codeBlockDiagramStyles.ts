@@ -3,9 +3,11 @@
  * rules that hide a block and theme the panel host, and the panel's shadow
  * stylesheet (toolbar and drawn diagram).
  */
+import { DIAGRAM_HIDDEN_ATTR as HIDDEN_ATTR } from '@/core/selectors/diagramSource';
+
 import { iconButtonCss } from './iconButton';
 
-export const HIDDEN_ATTR = 'data-gv-diagram-hidden';
+export { HIDDEN_ATTR };
 export const PANEL_CLASS = 'gv-diagram-panel';
 
 /**

@@ -144,5 +144,10 @@ export function snapshotFolderMount(source: FolderDiagnosticsSource, doc: Docume
 
 /** Register the provider while the folders run; returns its removal. */
 export function startFolderMountDiagnostics(source: FolderDiagnosticsSource): () => void {
-  return registerSiteCheckDiagnostics(FOLDER_DIAGNOSTICS_NAME, () => snapshotFolderMount(source));
+  return registerSiteCheckDiagnostics(FOLDER_DIAGNOSTICS_NAME, () => {
+    const snapshot = snapshotFolderMount(source);
+    return source.status() === 'floating' && !source.floatingChosen()
+      ? { ...snapshot, warning: 'sidebar-fallback' }
+      : snapshot;
+  });
 }

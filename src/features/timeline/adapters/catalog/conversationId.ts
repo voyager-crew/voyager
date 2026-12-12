@@ -3,7 +3,7 @@
  * the URL at the moment of each star read or write; markers never carry one.
  */
 import { hashString } from '@/core/utils/hash';
-import { MAX_REGEX_INPUT_LENGTH } from '@/features/plugins/sites/safeRegex';
+import { parseSiteConversation } from '@/features/plugins/sites/siteConversation';
 import type { SiteAdapter } from '@/features/plugins/types';
 
 interface ConversationIdConfig {
@@ -36,13 +36,8 @@ export function buildConversationId(
 ): string {
   try {
     const url = new URL(input, location.origin);
-    if (config.conversationIdPattern) {
-      // The pattern policy (sites/safeRegex.ts) forbids the constructs that
-      // backtrack catastrophically; a bounded subject caps the rest.
-      const subject = url.pathname.slice(0, MAX_REGEX_INPUT_LENGTH);
-      const match = new RegExp(config.conversationIdPattern).exec(subject);
-      if (match?.[1]) return `${config.siteId}:conv:${match[1]}`;
-    }
+    const conversation = parseSiteConversation(config, url.href);
+    if (conversation) return conversation.key;
     return `${config.siteId}:${hashString(`${url.origin}${url.pathname}`)}`;
   } catch {
     return `${config.siteId}:${hashString(String(input || ''))}`;

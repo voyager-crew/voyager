@@ -1,3 +1,4 @@
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 import { detectAccountContextFromDocument } from '@/core/services/AccountIsolationService';
 import { StorageKeys } from '@/core/types/common';
 import { isExtensionContextInvalidatedError } from '@/core/utils/extensionContext';
@@ -5,7 +6,6 @@ import { shouldNotifyForBackgroundCompletion } from '@/features/plugins/response
 import { createResponseNotificationCore } from '@/features/plugins/responseNotification/core';
 
 import type { StopNativeFeature } from '../featureLifecycle';
-import { watchRouteChanges } from '../utils/routeWatcher';
 import { FirstSendIdentity } from './firstSendIdentity';
 import { injectPageObserver } from './pageObserverInjection';
 import {

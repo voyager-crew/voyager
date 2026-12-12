@@ -7,10 +7,10 @@ import { createHash } from 'node:crypto';
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CATALOG_TIMELINE_PUSH_MESSAGE } from '@/core/sync/catalogHierarchySync';
 import type { FolderData } from '@/core/types/folder';
 import { EXTENSION_VERSION } from '@/core/utils/version';
 import { DATA_SITE } from '@/features/plugins/verbs/folders/__tests__/dataSiteCatalog';
-import { CATALOG_TIMELINE_PUSH_MESSAGE } from '@/features/timeline/catalogHierarchySync';
 
 vi.mock('@/features/plugins/catalog/sites', async (importOriginal) =>
   (await import('@/features/plugins/verbs/folders/__tests__/dataSiteCatalog')).catalogWithDataSite(

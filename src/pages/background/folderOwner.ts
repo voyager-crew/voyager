@@ -4,6 +4,7 @@
  * `not_owner` before any storage access, and startup writes only the authority fence.
  */
 import { logger } from '@/core/services/LoggerService';
+import { backgroundWriteQueue } from '@/core/storage/writeQueue';
 import { FOLDER_WRITE_AUTHORITY, type FolderAuthority } from '@/features/folder/owner/authority';
 import { writeAuthorityFence } from '@/features/folder/owner/authorityFence';
 import {
@@ -29,7 +30,6 @@ import type { FolderOwnerStorageArea } from '@/features/folder/owner/folderOwner
 import { createAllowanceLedger } from '@/features/folder/owner/ownerAllowances';
 import { drainOwnedKeys, hasOwnerSite } from '@/features/folder/owner/ownerStartup';
 import { storageBudget } from '@/features/storage/storageBudget';
-import { backgroundWriteQueue } from '@/features/storage/writeQueue';
 
 type Authority = Readonly<Record<FolderSite, FolderAuthority>>;
 const BUNDLE_RETRY_ALARM = 'gv-folder-owner-bundle-retry';

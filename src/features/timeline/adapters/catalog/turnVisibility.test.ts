@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { renderedCheck, togglesVisibility } from './turnVisibility';
+import { renderedCheck, togglesVisibility } from '@/core/utils/renderedElements';
 
 beforeEach(() => {
   document.body.innerHTML = `

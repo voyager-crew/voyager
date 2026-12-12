@@ -131,6 +131,7 @@ describe('folders on a site described only by data', () => {
       isTopFrame: true,
     });
     await host.start();
+    await vi.dynamicImportSettled();
     await nextPass();
 
     const sections = document.querySelectorAll<HTMLElement>(SECTION);

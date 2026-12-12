@@ -3,8 +3,8 @@ import type { CSSProperties } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 
 import { isImeKeyEvent } from '@/core/services/composer/sendKeys/sendKeyIntent';
+import { eventPassedThrough } from '@/core/ui/shadowHost';
 
-import { eventPassedThrough } from '../shadowHost';
 import { KEEPS_INLINE_FORM_ATTR, MAX_FOLDER_NAME_LENGTH, MENU_SELECTOR, cls, t } from './shared';
 import { CHECK, type IconNode, LineIcon, X } from './treeIcons';
 

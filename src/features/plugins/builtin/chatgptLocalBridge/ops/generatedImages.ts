@@ -46,10 +46,12 @@ function imageStem(src: string, index: number): string {
 }
 
 /** The turn's generated images in page order, once per source, with their file stems. */
-function uniqueImages(item: HTMLElement): { image: HTMLImageElement; stem: string }[] {
+function uniqueImages(
+  generated: readonly HTMLImageElement[],
+): { image: HTMLImageElement; stem: string }[] {
   const seen = new Set<string>();
   const images: { image: HTMLImageElement; stem: string }[] = [];
-  for (const image of generatedImagesOf(item)) {
+  for (const image of generated) {
     if (seen.has(image.src)) continue;
     seen.add(image.src);
     images.push({ image, stem: imageStem(image.src, images.length) });
@@ -57,8 +59,8 @@ function uniqueImages(item: HTMLElement): { image: HTMLImageElement; stem: strin
   return images;
 }
 
-export function generatedImageCandidates(item: HTMLElement): FileCandidate[] {
-  return uniqueImages(item).map(({ image, stem }) => ({
+export function generatedImageCandidates(generated: readonly HTMLImageElement[]): FileCandidate[] {
+  return uniqueImages(generated).map(({ image, stem }) => ({
     kind: 'estuary',
     label: `${stem}.png`,
     href: image.src,
@@ -116,7 +118,9 @@ export async function runImageDownload(
   }
   const found = findReplyByKey(assistantTurnKey);
   if (!found) ctx.fail('selector-missing', 'The reply is not on the page.');
-  const shown = uniqueImages(found.item).find(({ image }) => image.src === candidate.href);
+  const shown = uniqueImages(generatedImagesOf(found.item)).find(
+    ({ image }) => image.src === candidate.href,
+  );
   if (!shown) {
     ctx.fail('not-found', 'The reply no longer shows this image.', { reason: 'image-missing' });
   }

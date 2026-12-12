@@ -1,3 +1,5 @@
+import { chatgptPageData, chatgptSite } from '@/core/chatgpt/siteData';
+import { hasReplyActions } from '@/core/chatgpt/thread';
 /**
  * `turns.waitReply` (spec §3.4, passive): watch the reply to one prompt until
  * it is proven finished, for as long as a Pro answer takes.
@@ -45,9 +47,6 @@ import {
   WAIT_REPLY_DEFAULT_TIMEOUT_MS,
   type WaitReplyProgress,
 } from '@/features/bridge/protocol';
-import { chatgptPageData } from '@/features/plugins/builtin/chatgptPageData';
-import { hasReplyActions } from '@/features/plugins/builtin/chatgptResponseNotification/page';
-import chatgptSite from '@/features/plugins/catalog/sites/chatgpt/site.json';
 import type { SiteAdapter } from '@/features/plugins/types';
 
 import type { OpContext } from '../opContext';
@@ -68,7 +67,8 @@ import {
   settledConversationId,
   turnStateAllowsFinish,
   turnStateOf,
-  userTextOf,
+  chatGptTurnRead,
+  promptOf,
 } from './pageReaders';
 import { interruptionNotice, replyEvidence } from './replyEvidence';
 
@@ -124,16 +124,16 @@ function scopeOf(watch: Watch, adapter: SiteAdapter | null): WakeScope[] | undef
 function findTarget(
   afterUserTurnKey: string,
 ): { item: HTMLElement; reply: HTMLElement | null } | null {
-  const items = conversationItems();
+  const read = chatGptTurnRead(document);
+  const items = conversationItems(document, read.rendered);
   const index = items.findIndex((item) => readTurnKey(item) === afterUserTurnKey);
   if (index < 0) return null;
   // ChatGPT keeps the reply in the prompt's own item; earlier DOMs gave it the next one.
-  for (const item of items.slice(index)) {
+  for (const item of items.slice(index, index + 2)) {
     // A later prompt's item holds that prompt's reply, never this one's.
-    if (item !== items[index] && userTextOf(item) !== null) break;
-    const reply = findReply(item);
+    if (item !== items[index] && promptOf(item, read)) break;
+    const reply = findReply(item, read);
     if (reply) return { item, reply };
-    if (item !== items[index]) break;
   }
   return { item: items[index], reply: null };
 }

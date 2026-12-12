@@ -1,3 +1,4 @@
+import { isRendered } from '@/core/utils/renderedElements';
 /**
  * `project.list` (passive), `project.create` and `project.open` (leased): the
  * sidebar's projects, its new-project dialog, and moving the tab to a project
@@ -20,7 +21,6 @@ import type {
 } from '@/features/bridge/protocol';
 import type { ProjectsSection } from '@/features/plugins/sites/sections/projectsData';
 import type { SiteAdapter } from '@/features/plugins/types';
-import { isRendered } from '@/pages/content/export/adapter/chatgptThread';
 
 import type { OpContext } from '../opContext';
 import type { PageData } from '../pageData/store';

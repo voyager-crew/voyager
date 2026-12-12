@@ -1,3 +1,5 @@
+import { PACKAGED_HOSTS } from '@/core/runtime/packagedHosts';
+import { ACCOUNT_ISOLATION_KEYS } from '@/core/types/account';
 import { StorageKeys } from '@/core/types/common';
 import type { FolderExportPlatform } from '@/core/types/sync';
 import { readChatGptFolderExport } from '@/features/folder/sites/chatgptTransfer';
@@ -65,9 +67,9 @@ export interface FolderPlatformDefinition {
 
 const FROZEN_FOLDER_PLATFORMS = {
   gemini: {
-    hosts: ['gemini.google.com', 'business.gemini.google'],
+    hosts: PACKAGED_HOSTS.gemini,
     folderStorageKey: StorageKeys.FOLDER_DATA,
-    accountIsolationStorageKey: StorageKeys.GV_ACCOUNT_ISOLATION_ENABLED_GEMINI,
+    accountIsolationStorageKey: ACCOUNT_ISOLATION_KEYS.gemini,
     syncsSharedData: true,
     folderExport: null,
     driveFoldersFileName: 'gemini-voyager-folders.json',
@@ -79,9 +81,9 @@ const FROZEN_FOLDER_PLATFORMS = {
     lastSyncTimeStorageKey: 'gvLastSyncTime',
   },
   aistudio: {
-    hosts: ['aistudio.google.com', 'aistudio.google.cn'],
+    hosts: PACKAGED_HOSTS.aistudio,
     folderStorageKey: StorageKeys.FOLDER_DATA_AISTUDIO,
-    accountIsolationStorageKey: StorageKeys.GV_ACCOUNT_ISOLATION_ENABLED_AISTUDIO,
+    accountIsolationStorageKey: ACCOUNT_ISOLATION_KEYS.aistudio,
     syncsSharedData: true,
     folderExport: null,
     driveFoldersFileName: 'gemini-voyager-aistudio-folders.json',
@@ -167,6 +169,8 @@ export type AccountScopedFolderPlatform = {
     P in FrozenFolderPlatform
   ]: (typeof FROZEN_FOLDER_PLATFORMS)[P]['accountIsolationStorageKey'] extends null ? never : P;
 }[FrozenFolderPlatform];
+
+export type CatalogFolderSite = Exclude<FolderPlatform, AccountScopedFolderPlatform>;
 
 export function supportsAccountIsolation(
   platform: FolderPlatform,

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StorageKeys } from '@/core/types/common';
+import type { ForkNode } from '@/core/types/fork';
 import { hashString } from '@/core/utils/hash';
 import { createStarStore, type StarStore } from '@/features/savedLibrary/starStore';
 import { createForkMessagesOwner } from '@/pages/background/forkMessages';
 import { createStarredMessagesHandler } from '@/pages/background/starredMessages';
-import type { ForkNode } from '@/pages/content/fork/forkTypes';
 
 import { FolderDataSession } from '../FolderDataSession';
 import { FolderTransferController } from '../FolderTransferController';

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TimelineTurns } from '../TimelineTurns';
 
@@ -17,29 +17,55 @@ describe('TimelineTurns turn-text cache (issue #753 follow-up)', () => {
     document.body.innerHTML = '';
     vi.restoreAllMocks();
     turns = new TimelineTurns();
+    turns.observePreviews(document.body);
+  });
+
+  afterEach(() => turns.observePreviews(null));
+
+  it('reads without keeping a single turn as an observer root outside the transcript lifetime', () => {
+    turns.observePreviews(null);
+    const watch = vi.spyOn(MutationObserver.prototype, 'observe');
+    const first = makeTurn('Before');
+    expect(turns.getTurnTextCached(first)).toBe('Before');
+    first.textContent = 'After';
+    expect(turns.getTurnTextCached(first)).toBe('After');
+    expect(turns.getTurnTextCached(makeTurn('Next'))).toBe('Next');
+    expect(watch).not.toHaveBeenCalled();
   });
 
   it('computes the summary once for unchanged content', () => {
     const turn = makeTurn('<p class="query-text-line">Hello cache</p>');
-    const extractSpy = vi.spyOn(turn, 'cloneNode');
+    const clone = vi.spyOn(turn, 'cloneNode');
+    const walk = vi.spyOn(document, 'createTreeWalker');
 
     expect(turns.getTurnTextCached(turn)).toBe('Hello cache');
     expect(turns.getTurnTextCached(turn)).toBe('Hello cache');
     expect(turns.getTurnTextCached(turn)).toBe('Hello cache');
 
-    expect(extractSpy).toHaveBeenCalledTimes(1);
+    expect(clone).not.toHaveBeenCalled();
+    expect(
+      walk.mock.calls.filter(
+        ([root, mask]) => root === turn && mask && mask & NodeFilter.SHOW_TEXT,
+      ),
+    ).toHaveLength(1);
   });
 
   it('recomputes when the turn content changes in place', () => {
     const turn = makeTurn('<p class="query-text-line">Before edit</p>');
-    const extractSpy = vi.spyOn(turn, 'cloneNode');
+    const clone = vi.spyOn(turn, 'cloneNode');
+    const walk = vi.spyOn(document, 'createTreeWalker');
 
     expect(turns.getTurnTextCached(turn)).toBe('Before edit');
 
     turn.querySelector('p')!.textContent = 'After edit';
 
     expect(turns.getTurnTextCached(turn)).toBe('After edit');
-    expect(extractSpy).toHaveBeenCalledTimes(2);
+    expect(clone).not.toHaveBeenCalled();
+    expect(
+      walk.mock.calls.filter(
+        ([root, mask]) => root === turn && mask && mask & NodeFilter.SHOW_TEXT,
+      ),
+    ).toHaveLength(2);
   });
 
   it('recomputes when extension UI is injected into the turn after first extraction', () => {

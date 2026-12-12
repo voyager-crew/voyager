@@ -1,7 +1,15 @@
+import {
+  CATALOG_TIMELINE_HIERARCHY_FORMAT,
+  type CatalogTimelineBuckets,
+  type CatalogTimelineHierarchyExportPayload,
+  catalogTimelineFileName,
+  decodeCatalogTimelinePayload,
+  mergeCatalogTimelineBuckets,
+} from '@/core/sync/catalogHierarchySync';
 import { UnrecognizedDriveFileError } from '@/core/utils/driveReadResult';
 /**
  * One additive Drive file per catalog site for its timeline outlines; see
- * `features/timeline/catalogHierarchySync.ts` for the payload. Uploads merge into the file
+ * `core/sync/catalogHierarchySync.ts` for the payload. Uploads merge into the file
  * already in the cloud, so a device never drops outlines another device (or account) uploaded.
  *
  * Uploads on this device run one at a time, each reading the file after the previous one wrote.
@@ -10,14 +18,6 @@ import { UnrecognizedDriveFileError } from '@/core/utils/driveReadResult';
  * that same last-writer-wins window. The next upload from either device merges the outline back.
  */
 import { EXTENSION_VERSION } from '@/core/utils/version';
-import {
-  CATALOG_TIMELINE_HIERARCHY_FORMAT,
-  type CatalogTimelineBuckets,
-  type CatalogTimelineHierarchyExportPayload,
-  catalogTimelineFileName,
-  decodeCatalogTimelinePayload,
-  mergeCatalogTimelineBuckets,
-} from '@/features/timeline/catalogHierarchySync';
 
 import type { DriveFilesPort } from './GoogleDriveFiles';
 import { GoogleDriveUploadFiles } from './GoogleDriveUploadFiles';

@@ -11,7 +11,6 @@ import { rejected } from '@/features/folder/owner/folderOps';
 import type { FolderSitePolicy } from '@/features/folder/owner/folderOwnerPolicy';
 import type { SiteImportOutcome } from '@/features/folder/sites/siteTransfer';
 import { SiteFolderStore, type SiteFolderNotify } from '@/pages/content/folder/SiteFolderStore';
-import type { PlatformFolderConfig } from '@/pages/content/folder/platformFolderConfig';
 import {
   type SiteFolderCommandsOptions,
   createSiteFolderCommands,
@@ -19,6 +18,7 @@ import {
 import type { IFolderStorageAdapter } from '@/pages/content/folder/storage/FolderStorageAdapter';
 
 import { type FiledConversations, filedIdsOf, filingsOf } from './filings';
+import type { PlatformFolderConfig } from './platformFolderConfig';
 
 export class PluginSiteFolderStore extends SiteFolderStore implements FiledConversations {
   constructor(

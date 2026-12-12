@@ -21,31 +21,14 @@ export class TimelineHierarchyGeometry {
   }
   getHiddenMarkerIndices(): Set<number> {
     const hidden = new Set<number>();
+    if (!this.markerLevelEnabled) return hidden;
 
-    for (let i = 0; i < this.markers.length; i++) {
-      // Skip markers that are already hidden by a parent collapse
-      if (hidden.has(i)) continue;
-
-      const marker = this.markers[i];
+    let collapsed: MarkerLevel | null = null;
+    for (const [index, marker] of this.markers.entries()) {
       const level = this.getMarkerLevel(marker.id);
-
-      // If this marker is collapsed, hide all subsequent lower-level markers
-      if (this.isMarkerCollapsed(marker.id)) {
-        for (let j = i + 1; j < this.markers.length; j++) {
-          const nextMarker = this.markers[j];
-          const nextLevel = this.getMarkerLevel(nextMarker.id);
-
-          // Stop when we reach a marker of same or higher level (lower number)
-          if (nextLevel <= level) {
-            break;
-          }
-
-          // Hide this marker (only direct descendants of this collapsed parent)
-          hidden.add(j);
-        }
-      }
+      if (collapsed !== null && level > collapsed) hidden.add(index);
+      else collapsed = this.isMarkerCollapsed(marker.id) ? level : null;
     }
-
     return hidden;
   }
   private calculateEffectiveBaseN(markerIndex: number): number {
@@ -82,51 +65,38 @@ export class TimelineHierarchyGeometry {
 
     return baseN + childContribution;
   }
-  calculateCollapsedPositions(
-    hiddenIndices: Set<number>,
-    pad: number,
-    usableC: number,
-  ): { desiredY: number[]; effectiveBaseNs: number[] } {
-    const N = this.markers.length;
-    const desiredY: number[] = new Array(N).fill(-1);
-    const effectiveBaseNs: number[] = new Array(N).fill(0);
-
-    // First pass: calculate effective baseN for all visible markers
-    const visibleMarkers: { index: number; effectiveN: number }[] = [];
-
-    for (let i = 0; i < N; i++) {
-      if (hiddenIndices.has(i)) continue;
-
-      const effectiveN = this.calculateEffectiveBaseN(i);
-      effectiveBaseNs[i] = effectiveN;
-      visibleMarkers.push({ index: i, effectiveN });
+  /** Keep marker-indexed coordinates for navigation and annotations. Only
+   * visible entries participate in spacing or in the rail's binary search. */
+  calculateCollapsedPositions(hidden: ReadonlySet<number>, pad: number, span: number, gap = 0) {
+    const count = this.markers.length;
+    const desiredY = new Array<number>(count).fill(-1);
+    const effectiveBaseNs = new Array<number>(count).fill(0);
+    const visible: number[] = [];
+    let min = Infinity;
+    let max = -Infinity;
+    for (let index = 0; index < count; index++) {
+      if (hidden.has(index)) continue;
+      const base = this.calculateEffectiveBaseN(index);
+      effectiveBaseNs[index] = base;
+      min = Math.min(min, base);
+      max = Math.max(max, base);
+      visible.push(index);
     }
 
-    // Sort visible markers by their effective baseN (maintains relative order based on length)
-    visibleMarkers.sort((a, b) => a.effectiveN - b.effectiveN);
-
-    // Calculate total effective range
-    if (visibleMarkers.length === 0) {
-      return { desiredY, effectiveBaseNs };
+    // Reserve enough room for the remaining dots. This also enforces an
+    // ordered result when a host temporarily gives two turns the same top.
+    let floor = pad;
+    for (const [rank, index] of visible.entries()) {
+      const n =
+        max > min
+          ? (effectiveBaseNs[index] - min) / (max - min)
+          : rank / Math.max(1, visible.length - 1);
+      const ceiling = pad + span - (visible.length - rank - 1) * gap;
+      const top = Math.max(floor, Math.min(ceiling, pad + n * span));
+      desiredY[index] = top;
+      floor = top + gap;
     }
-
-    const minEffectiveN = visibleMarkers[0].effectiveN;
-    const maxEffectiveN = visibleMarkers[visibleMarkers.length - 1].effectiveN;
-    const effectiveRange = maxEffectiveN - minEffectiveN;
-
-    // Distribute positions proportionally
-    for (const vm of visibleMarkers) {
-      let normalizedN: number;
-      if (effectiveRange > 0) {
-        normalizedN = (vm.effectiveN - minEffectiveN) / effectiveRange;
-      } else {
-        normalizedN = visibleMarkers.indexOf(vm) / Math.max(1, visibleMarkers.length - 1);
-      }
-
-      desiredY[vm.index] = pad + normalizedN * usableC;
-    }
-
-    return { desiredY, effectiveBaseNs };
+    return { desiredY, effectiveBaseNs, visible };
   }
   /**
    * Check if a marker can be collapsed (has lower-level children)

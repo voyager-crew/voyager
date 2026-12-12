@@ -1,8 +1,8 @@
 import '@/features/timeline/adapters/catalog/testSetup';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { StarredMessage } from '@/core/stars/starTypes';
 import { loadChatGptStarHashes } from '@/features/savedLibrary/exportStars';
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
 import { extractTurnHash } from '@/features/timeline/adapters/catalog/turnHash';
 import { buildTurnId } from '@/features/timeline/adapters/catalog/turnMerge';
 

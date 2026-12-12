@@ -1,5 +1,5 @@
+import type { StarredMessage, StarredMessagesData } from '@/core/stars/starTypes';
 import { StarredMessagesService } from '@/features/savedLibrary/StarredMessagesService';
-import type { StarredMessage, StarredMessagesData } from '@/features/savedLibrary/starTypes';
 import { findMatchingStarredMessages } from '@/pages/content/timeline/starredLookup';
 
 import type { TimelineDataSession } from './TimelineDataSession';

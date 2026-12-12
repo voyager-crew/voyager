@@ -1,3 +1,6 @@
+import { starIdentity, type StarState } from '@/core/stars/starSyncData';
+import type { StarredMessage } from '@/core/stars/starTypes';
+import { isCatalogSiteId } from '@/core/sync/catalogHierarchySync';
 /**
  * Which cloud file a star belongs in. Gemini stars live in the Gemini star files, one per
  * Gemini account when account isolation is on. A catalog site's stars (ChatGPT, Claude, …) live
@@ -10,10 +13,6 @@
  */
 import type { SyncAccountScope } from '@/core/types/sync';
 import { SiteRegistry, resolvePluginPlatformId } from '@/features/plugins/sites/registry';
-import { isCatalogSiteId } from '@/features/timeline/catalogHierarchySync';
-
-import type { StarState } from './starSyncData';
-import type { StarredMessage } from './starTypes';
 
 const NAMESPACED_ID = /^([a-z0-9][a-z0-9-]{0,63}):conv:/;
 const NATIVE_NAMESPACES = new Set(['gemini', 'aistudio']);
@@ -36,9 +35,6 @@ export function createStarSiteClassifier(): (conversationId: string, url: string
     return site && isCatalogSiteId(site) ? site : null;
   };
 }
-
-const identity = (conversationId: string, turnId: string) =>
-  JSON.stringify([conversationId, turnId]);
 
 function selectStars(
   state: StarState,
@@ -89,14 +85,14 @@ export function selectGeminiFileStars(
   const siteOf = createStarSiteClassifier();
   const present = new Set([
     ...Object.entries(remote.data.messages).flatMap(([id, bucket]) =>
-      bucket.map((item) => identity(id, item.turnId)),
+      bucket.map((item) => starIdentity(id, item.turnId)),
     ),
-    ...remote.tombstones.map((item) => identity(item.conversationId, item.turnId)),
+    ...remote.tombstones.map((item) => starIdentity(item.conversationId, item.turnId)),
   ]);
   return selectStars(
     state,
     (record) =>
       siteOf(record.conversationId, record.conversationUrl) === null ||
-      present.has(identity(record.conversationId, record.turnId)),
+      present.has(starIdentity(record.conversationId, record.turnId)),
   );
 }

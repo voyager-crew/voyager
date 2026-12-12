@@ -1,4 +1,4 @@
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
+import type { StarredMessage } from '@/core/stars/starTypes';
 
 function padDatePart(value: number): string {
   return String(value).padStart(2, '0');

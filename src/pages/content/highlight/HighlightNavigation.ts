@@ -1,6 +1,6 @@
 import type { HighlightRecordV1 } from '@/core/types/highlight';
 
-import { findHighlightTurn, isVisibleHighlightMark } from './dom';
+import { createHighlightVisibilityRead, findHighlightTurn } from './dom';
 
 const HIGHLIGHT_HASH_PREFIX = '#gv-highlight-';
 export type HighlightNavigationResult = 'highlight' | 'turn' | 'missing';
@@ -24,7 +24,7 @@ export class HighlightNavigation {
     behavior: ScrollBehavior = 'smooth',
     allowTurnFallback = true,
   ): HighlightNavigationResult {
-    const mark = this.marks.get(id)?.find(isVisibleHighlightMark);
+    const mark = this.marks.get(id)?.find(createHighlightVisibilityRead());
     if (mark) {
       mark.scrollIntoView({ behavior, block: 'center', inline: 'nearest' });
       mark.focus({ preventScroll: true });

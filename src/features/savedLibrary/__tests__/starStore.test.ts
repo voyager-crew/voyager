@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { StarredMessage, StarredMessagesData } from '@/core/stars/starTypes';
 import { StorageKeys } from '@/core/types/common';
 
 import { createStarStore } from '../starStore';
-import type { StarredMessage, StarredMessagesData } from '../starTypes';
 
 const neutral = StorageKeys.SAVED_LIBRARY_STARS;
 const legacy = StorageKeys.TIMELINE_STARRED_MESSAGES;

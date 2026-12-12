@@ -1,10 +1,10 @@
+import type { StarState } from '@/core/stars/starSyncData';
+import { decodeStarSyncSources } from '@/core/stars/starSyncPayload';
 import type { SyncAccountScope } from '@/core/types/sync';
 import {
   selectCatalogSiteStars,
   selectGeminiFileStars,
 } from '@/features/savedLibrary/starSitePolicy';
-import type { StarState } from '@/features/savedLibrary/starSyncData';
-import { decodeStarSyncSources } from '@/features/savedLibrary/starSyncPayload';
 
 import {
   retainExcludedStars,

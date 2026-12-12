@@ -1,24 +1,18 @@
-/**
- * The Local Bridge's page side (spec §3.3): a module-level runtime that lives
- * as long as this document, across plugin remounts. The plugin mount only
- * attaches the current site adapter; every op comes from the background in an
- * `op.start`, so a remount (a catalog update re-mounts every plugin) never
- * starts or retries anything.
- *
- * - At most one op runs. A second `op.start` is refused as `busy`; the same
- *   task id again is acknowledged without a second run.
- * - Detach terminates an interactive op at once. A passive one keeps the
- *   adapter it started with and ends as `bridge-disabled` only when no attach
- *   follows within {@link DETACH_GRACE_MS} (the plugin was turned off).
- * - A challenge seen while an op runs terminates it and tells the person.
- */
+import { chatgptComposerRootOf } from '@/core/chatgpt/composer';
+import { chatgptPageData } from '@/core/chatgpt/siteData';
 import { logger } from '@/core/services/LoggerService';
 import { createToaster } from '@/core/ui/toast/toaster';
 import type { Toaster } from '@/core/ui/toast/types';
 import { isExtensionContextInvalidatedError } from '@/core/utils/extensionContext';
 import { isUserEvent } from '@/core/utils/userEvent';
 import {
-  type BridgeError,
+  type RuntimeSend,
+  createBlobChunkReader,
+  createBlobWriter,
+} from '@/features/bridge/page/blobRelay';
+import { getDocNonce, isOwnDocNonce } from '@/features/bridge/page/docIdentity';
+import type { Defer } from '@/features/bridge/page/wake';
+import {
   type BridgeTask,
   type ValidatedBridgeTask,
   bridgeError,
@@ -36,13 +30,26 @@ import {
   LEASED_OPS,
   isBridgeMessageType,
 } from '@/features/bridge/runtimeMessages';
-import { chatgptPageData } from '@/features/plugins/builtin/chatgptPageData';
+/**
+ * The Local Bridge's page side (spec §3.3): a module-level runtime that lives
+ * as long as this document, across plugin remounts. The plugin mount only
+ * attaches the current site adapter; every op comes from the background in an
+ * `op.start`, so a remount (a catalog update re-mounts every plugin) never
+ * starts or retries anything.
+ *
+ * - At most one op runs. A second `op.start` is refused as `busy`; the same
+ *   task id again is acknowledged without a second run.
+ * - Detach terminates an interactive op at once. A passive one keeps the
+ *   adapter it started with and ends as `bridge-disabled` only when no attach
+ *   follows within {@link DETACH_GRACE_MS} (the plugin was turned off).
+ * - A challenge seen while an op runs terminates it and tells the person.
+ */
+import { isSitePageTask } from '@/features/bridge/siteOperations';
+import { observeBridge } from '@/features/conversation/health';
 import type { SiteAdapter } from '@/features/plugins/types';
 import { getCurrentLanguage } from '@/utils/i18n';
 
-import { chatgptComposerRootOf } from '../chatgptComposerTargets';
 import { CHALLENGE_TOAST_COPY, type ChallengeKind, createChallengeGuard } from './challengeGuard';
-import { getDocNonce, isOwnDocNonce } from './docIdentity';
 import {
   GRANT_MARGIN_MS,
   type OpContext,
@@ -53,13 +60,6 @@ import {
   defaultOpEnvironment,
 } from './opContext';
 import { runTurnsApprove } from './ops/approvalCard';
-import { type BlobChunkReader, readBlobReply } from './ops/blobBytes';
-import {
-  type BlobWriter,
-  readBlobCommitReply,
-  readBlobCreateReply,
-  readBlobWriteReply,
-} from './ops/blobUpload';
 import { runComposerAttach } from './ops/composerAttach';
 import { type ComposerActivity, runComposerSend } from './ops/composerSend';
 import { runConversationReady } from './ops/conversationReady';
@@ -70,7 +70,6 @@ import { runTurnsRead } from './ops/turnsRead';
 import { runTurnsWaitReply } from './ops/turnsWaitReply';
 import { createPageDownloader } from './pageData/download';
 import { createPageDataStore } from './pageData/store';
-import type { Defer } from './wake';
 
 export const DETACH_GRACE_MS = 3_000;
 const OUTCOME_CACHE_SIZE = 16;
@@ -80,7 +79,7 @@ const TOAST_MS = 20_000;
 const USER_INPUT_EVENTS = ['keydown', 'beforeinput', 'paste', 'drop', 'pointerdown'] as const;
 const COMPOSER_FIELD_SELECTOR = chatgptPageData.composerEditable;
 
-export type RuntimeSend = (message: Record<string, unknown>) => Promise<unknown>;
+export type { RuntimeSend };
 
 interface RunningOp {
   readonly taskId: string;
@@ -197,65 +196,8 @@ export function createBridgeRuntime(options: BridgeRuntimeOptions = {}): BridgeR
     }
   };
 
-  /** Attachment bytes come from the background, which checks this document holds the task. */
-  const chunkReader =
-    (taskId: string): BlobChunkReader =>
-    async (blobId, offset, length) => {
-      try {
-        const reply = await send({
-          type: 'gv.bridge.blob.read',
-          taskId,
-          docNonce: getDocNonce(),
-          blobId,
-          offset,
-          length,
-        });
-        return readBlobReply(reply);
-      } catch (error) {
-        const reloaded = isExtensionContextInvalidatedError(error);
-        return {
-          ok: false,
-          error: bridgeError(
-            reloaded ? 'extension-reloaded' : 'server-unreachable',
-            'The attachment could not be read from the extension.',
-          ),
-        };
-      }
-    };
-
-  /** A downloaded file goes to the background, which checks this document holds the task. */
-  const blobWriter = (taskId: string): BlobWriter => {
-    const relay = async <T>(
-      message: Record<string, unknown>,
-      read: (raw: unknown) => T,
-      failed: (error: BridgeError) => T,
-    ): Promise<T> => {
-      try {
-        return read(await send({ ...message, taskId, docNonce: getDocNonce() }));
-      } catch (error) {
-        const reloaded = isExtensionContextInvalidatedError(error);
-        return failed(
-          bridgeError(
-            reloaded ? 'extension-reloaded' : 'server-unreachable',
-            'The download could not be handed to the extension.',
-          ),
-        );
-      }
-    };
-    const refused = (error: BridgeError) => ({ ok: false as const, error });
-    return {
-      create: (meta) =>
-        relay({ type: 'gv.bridge.blob.create', ...meta }, readBlobCreateReply, refused),
-      write: (blobId, offset, base64) =>
-        relay(
-          { type: 'gv.bridge.blob.write', blobId, offset, base64 },
-          readBlobWriteReply,
-          refused,
-        ),
-      commit: (blobId) =>
-        relay({ type: 'gv.bridge.blob.commit', blobId }, readBlobCommitReply, refused),
-    };
-  };
+  const chunkReader = (taskId: string) => createBlobChunkReader(send, taskId);
+  const blobWriter = (taskId: string) => createBlobWriter(send, taskId);
 
   const showChallengeToast = (kind: ChallengeKind): void => {
     void getCurrentLanguage()
@@ -276,6 +218,8 @@ export function createBridgeRuntime(options: BridgeRuntimeOptions = {}): BridgeR
     task: ValidatedBridgeTask,
     snapshot: SiteAdapter | null,
   ): Promise<unknown> => {
+    if (!isSitePageTask('chatgpt', task))
+      return ctx.fail('unsupported-op', `This page does not run ${task.op}.`);
     switch (task.op) {
       case 'conversation.ready':
         return runConversationReady(ctx, task.params, snapshot);
@@ -293,12 +237,18 @@ export function createBridgeRuntime(options: BridgeRuntimeOptions = {}): BridgeR
         return runTurnsRead(ctx, task.params, snapshot, pageData);
       case 'files.download':
         return runFilesDownload(ctx, task.params, pageData, pageDownload, blobWriter(task.taskId));
-      default:
+      case 'project.list':
+      case 'project.create':
+      case 'project.open':
+      case 'project.files':
+      case 'project.upload':
+      case 'project.remove':
         return (
           runProjectOp(ctx, task, snapshot, chunkReader(task.taskId), pageData) ??
           ctx.fail('unsupported-op', `This page does not run ${task.op}.`)
         );
     }
+    return task satisfies never;
   };
 
   const finish = (taskId: string, outcome: BridgeOpOutcome): void => {
@@ -329,6 +279,7 @@ export function createBridgeRuntime(options: BridgeRuntimeOptions = {}): BridgeR
     const stopWatching = challenge.watch((kind) =>
       ctx.terminate(kind, 'ChatGPT is asking the person to act on this page.'),
     );
+    const noteBridge = observeBridge(adapter?.id, task.op);
     let outcome: BridgeOpOutcome;
     try {
       if (!supportsOpVersion(task.op, task.opVersion)) {
@@ -357,6 +308,7 @@ export function createBridgeRuntime(options: BridgeRuntimeOptions = {}): BridgeR
     }
     const stoppedBy = ctx.terminated?.code;
     if (stoppedBy === 'challenge' || stoppedBy === 'account-blocked') showChallengeToast(stoppedBy);
+    noteBridge(outcome);
     finish(task.taskId, outcome);
   };
 

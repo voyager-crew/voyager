@@ -7,8 +7,8 @@ import {
 } from '@/core/services/CloudSyncSnapshotService';
 import { isUndoneCloudSyncValue } from '@/core/services/CloudSyncUndoMarkers';
 import { parseCloudSyncSnapshot } from '@/core/services/cloudSyncSnapshotTypes';
+import { getTimelineHierarchyStorageKey } from '@/core/services/timelineHierarchyStorage';
 import { StorageKeys } from '@/core/types/common';
-import { getTimelineHierarchyStorageKey } from '@/pages/content/timeline/hierarchyStorage';
 
 import { emptyFolders, folders, pageScope, setupTransferHarness } from './cloudSyncTransferHarness';
 

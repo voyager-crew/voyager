@@ -4,9 +4,16 @@ export const PLUGIN_RUNTIME_LITERAL_EXCEPTIONS: readonly LocatorLiteralException
   {
     file: 'src/features/plugins/builtin/googleAiLocalBridge/aistudio/pageReaders.ts',
     kind: 'protocol',
-    values: { 'ms-prompt-box': 3, '.subtitle': 1 },
+    values: { '.subtitle': 1 },
     reason:
-      'The AI Studio bridge finds its own composer and model card inside ms-prompt-box / ms-model-selector. These native AI Studio tags coincide with Gemini profile keys but must not consume Gemini-specific remote locators.',
+      'The AI Studio bridge reads the native model card without Gemini-specific remote locators.',
+  },
+  {
+    file: 'src/features/conversation/aistudio/page.ts',
+    kind: 'protocol',
+    values: { 'ms-prompt-box': 3 },
+    reason:
+      'The AI Studio reader finds its own composer inside ms-prompt-box. These native AI Studio tags coincide with Gemini profile keys but must not consume Gemini-specific remote locators.',
   },
   {
     file: 'src/features/plugins/builtin/googleAiLocalBridge/aistudio/settingsControls.ts',
@@ -33,7 +40,7 @@ export const PLUGIN_RUNTIME_LITERAL_EXCEPTIONS: readonly LocatorLiteralException
       "Flow's frame picker (Upload media, the asset list, Add to prompt) opens in its own Angular overlay pane. The native structural selector coincides with Gemini profiles but must not consume Gemini-specific remote locators.",
   },
   {
-    file: 'src/features/plugins/builtin/chatgptActionTargets.ts',
+    file: 'src/core/chatgpt/actions.ts',
     kind: 'proof',
     values: {
       '[data-message-author-role]': 1,
@@ -42,7 +49,7 @@ export const PLUGIN_RUNTIME_LITERAL_EXCEPTIONS: readonly LocatorLiteralException
       'ChatGPT action candidates must be original controls outside turns/dialogs and same-origin native nav/home links; fixed landmarks corroborate rather than choose the remote action. Additional button/role-button checks corroborate native actionable type before label/state proof.',
   },
   {
-    file: 'src/features/plugins/builtin/chatgptComposerTargets.ts',
+    file: 'src/core/chatgpt/composer.ts',
     kind: 'proof',
     values: {
       '[data-message-author-role]': 1,
@@ -61,7 +68,7 @@ export const PLUGIN_RUNTIME_LITERAL_EXCEPTIONS: readonly LocatorLiteralException
       'Local Bridge independent challenge/health evidence deliberately recognizes the native ChatGPT shell when site data is broken; design §6 independent native health applies. Additional #prompt-textarea is part of the independent native healthy-shell witness.',
   },
   {
-    file: 'src/features/plugins/builtin/chatgptReplyContent.ts',
+    file: 'src/core/chatgpt/replyContent.ts',
     kind: 'proof',
     values: {
       '[data-chatgpt-selection-message-id]': 1,

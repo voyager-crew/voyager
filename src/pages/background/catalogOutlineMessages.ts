@@ -1,3 +1,4 @@
+import { catalogHierarchySiteOf } from '@/core/sync/catalogHierarchySync';
 /**
  * The single writer of catalog outlines (`gvCatalogTimelineHierarchy:<site>…`). Page edits from
  * every tab and cloud restores from the popup or a page all run one at a time in each site's
@@ -7,7 +8,6 @@
 import { BUNDLED_SITE_ADAPTERS } from '@/features/plugins/catalog/sites';
 import { usesCatalogDataStores } from '@/features/plugins/sites/hostPolicy';
 import { matchesAnyPattern } from '@/features/plugins/sites/matchPattern';
-import { catalogHierarchySiteOf } from '@/features/timeline/catalogHierarchySync';
 import {
   CATALOG_OUTLINE_WRITE_MESSAGE,
   type CatalogOutlineWriteResponse,

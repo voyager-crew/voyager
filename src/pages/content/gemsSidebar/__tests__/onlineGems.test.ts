@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StorageKeys } from '@/core/types/common';
 
 import { installGeminiSelectorPatch } from '../../__tests__/geminiOnlineSelectorFixture';
-import { scrapeGemsFromDocument, selectVisibleGems, upsertMru } from '../catalog';
+import { selectVisibleGems, upsertMru } from '../catalog';
 import { findGemsSidebarLocation } from '../location';
 import { createGemsPinControls } from '../pinToggle';
 import { readGemsList } from '../selectorQueries';
@@ -49,7 +49,7 @@ describe('online Gems catalog reads', () => {
 
   it('reads the same Gem nodes, IDs, descriptions and pinned MRU order through bundled and remote profiles', async () => {
     mountCatalog();
-    const bundled = scrapeGemsFromDocument();
+    const bundled = readGemsList().items;
     const rows = readGemsList().rows;
     stop = await installGeminiSelectorPatch({
       'gems.list': ['.online-list'],
@@ -58,10 +58,10 @@ describe('online Gems catalog reads', () => {
       'gems.description': ['.online-description'],
       'gems.icon': ['.online-icon'],
     });
-    expect(scrapeGemsFromDocument()).toEqual(bundled);
+    expect(readGemsList().items).toEqual(bundled);
     expect(readGemsList().rows.map((read) => read.row)).toEqual(rows.map((read) => read.row));
     const mru = upsertMru([], bundled[0], 100);
-    expect(selectVisibleGems(['coder'], mru, scrapeGemsFromDocument(), 2)).toEqual([
+    expect(selectVisibleGems(['coder'], mru, readGemsList().items, 2)).toEqual([
       bundled[1],
       { ...bundled[0], lastUsedAt: 100 },
     ]);
@@ -79,7 +79,7 @@ describe('online Gems catalog reads', () => {
 
   it('repairs missing list and metadata names using the complete native rows and metadata containers', async () => {
     const list = mountCatalog();
-    const expected = scrapeGemsFromDocument();
+    const expected = readGemsList().items;
     list.removeAttribute('data-test-id');
     document
       .querySelectorAll('.title-container')
@@ -94,12 +94,12 @@ describe('online Gems catalog reads', () => {
       'gems.description': ['.online-description'],
       'gems.icon': ['.online-icon'],
     });
-    expect(scrapeGemsFromDocument()).toEqual(expected);
+    expect(readGemsList().items).toEqual(expected);
   });
 
   it('repairs renamed row hosts while retaining every native Gem link', async () => {
     mountCatalog();
-    const expected = scrapeGemsFromDocument();
+    const expected = readGemsList().items;
     for (const row of document.querySelectorAll('bot-list-row')) {
       const renamed = document.createElement('article');
       renamed.className = 'online-row';
@@ -107,14 +107,14 @@ describe('online Gems catalog reads', () => {
       row.replaceWith(renamed);
     }
     stop = await installGeminiSelectorPatch({ 'gems.row': ['.online-row'] });
-    expect(scrapeGemsFromDocument()).toEqual(expected);
+    expect(readGemsList().items).toEqual(expected);
   });
 
   it('keeps both Gems and their pin buttons when an online row list omits one Gem', async () => {
     mountCatalog();
-    const expected = scrapeGemsFromDocument();
+    const expected = readGemsList().items;
     stop = await installGeminiSelectorPatch({ 'gems.row': ['.online-row:first-child'] });
-    expect(scrapeGemsFromDocument()).toEqual(expected);
+    expect(readGemsList().items).toEqual(expected);
     pins = createGemsPinControls(new AbortController().signal);
     await pins.inject();
     expect(
@@ -140,7 +140,7 @@ describe('online Gems catalog reads', () => {
   it('rejects same-named metadata from a different element before adopting another repaired field', async () => {
     mountCatalog();
     document.querySelectorAll('.bot-desc').forEach((node) => node.classList.remove('bot-desc'));
-    const expected = scrapeGemsFromDocument();
+    const expected = readGemsList().items;
     for (const anchor of document.querySelectorAll('a')) {
       const decoy = document.createElement('span');
       decoy.className = 'same-name';
@@ -151,7 +151,7 @@ describe('online Gems catalog reads', () => {
       'gems.title': ['.same-name'],
       'gems.description': ['.online-description'],
     });
-    expect(scrapeGemsFromDocument()).toEqual(expected);
+    expect(readGemsList().items).toEqual(expected);
   });
 
   it('rejects a repaired title that reads only part of its native title container', async () => {
@@ -161,10 +161,10 @@ describe('online Gems catalog reads', () => {
       .forEach((node) => node.classList.remove('title-container'));
     document.querySelectorAll('.bot-title').forEach((node) => node.append(' native suffix'));
     stop = await installGeminiSelectorPatch({ 'gems.title': ['.online-title'] });
-    expect(scrapeGemsFromDocument()).toEqual([]);
+    expect(readGemsList().items).toEqual([]);
     stop();
     stop = await installGeminiSelectorPatch({ 'gems.title': ['.bot-title'] });
-    expect(scrapeGemsFromDocument().map((gem) => gem.name)).toEqual([
+    expect(readGemsList().items.map((gem) => gem.name)).toEqual([
       'writer native suffix',
       'coder native suffix',
     ]);
@@ -176,12 +176,12 @@ describe('online Gems catalog reads', () => {
     pins = createGemsPinControls(new AbortController().signal);
     await pins.inject();
     expect(document.querySelectorAll('.gv-gem-pin-toggle')).toHaveLength(2);
-    expect(scrapeGemsFromDocument().map((gem) => gem.id)).toEqual(['coder']);
+    expect(readGemsList().items.map((gem) => gem.id)).toEqual(['coder']);
   });
 
   it('rejects a partial repaired row list until it includes every native Gem link', async () => {
     mountCatalog();
-    const expected = scrapeGemsFromDocument();
+    const expected = readGemsList().items;
     for (const row of document.querySelectorAll('bot-list-row')) {
       const renamed = document.createElement('article');
       renamed.className = 'renamed-row';
@@ -189,10 +189,10 @@ describe('online Gems catalog reads', () => {
       row.replaceWith(renamed);
     }
     stop = await installGeminiSelectorPatch({ 'gems.row': ['.renamed-row:first-child'] });
-    expect(scrapeGemsFromDocument()).toEqual([]);
+    expect(readGemsList().items).toEqual([]);
     stop();
     stop = await installGeminiSelectorPatch({ 'gems.row': ['.renamed-row'] });
-    expect(scrapeGemsFromDocument()).toEqual(expected);
+    expect(readGemsList().items).toEqual(expected);
   });
 
   it.each([
@@ -204,43 +204,43 @@ describe('online Gems catalog reads', () => {
     'keeps native metadata when %s points to different or missing content',
     async (key, selector) => {
       mountCatalog();
-      const expected = scrapeGemsFromDocument();
+      const expected = readGemsList().items;
       stop = await installGeminiSelectorPatch({ [key]: [selector] });
-      expect(scrapeGemsFromDocument()).toEqual(expected);
+      expect(readGemsList().items).toEqual(expected);
     },
   );
 
   it('uses the whole bundled catalog when a matching remote list is a different list', async () => {
     const list = mountCatalog();
-    const expected = scrapeGemsFromDocument();
+    const expected = readGemsList().items;
     const wrong = list.cloneNode(true) as HTMLElement;
     wrong.removeAttribute('data-test-id');
     wrong.className = 'wrong-list';
     wrong.querySelector('.title-container')!.textContent = 'wrong name';
     list.before(wrong);
     stop = await installGeminiSelectorPatch({ 'gems.list': ['.wrong-list'] });
-    expect(scrapeGemsFromDocument()).toEqual(expected);
+    expect(readGemsList().items).toEqual(expected);
     expect(readGemsList().list).toBe(list);
   });
 
   it('rejects a repaired list that contains only part of the native catalog', async () => {
     const list = mountCatalog();
-    const expected = scrapeGemsFromDocument();
+    const expected = readGemsList().items;
     list.removeAttribute('data-test-id');
     const subset = document.createElement('section');
     subset.className = 'subset';
     subset.append(list.firstElementChild!);
     list.prepend(subset);
     stop = await installGeminiSelectorPatch({ 'gems.list': ['.subset'] });
-    expect(scrapeGemsFromDocument()).toEqual([]);
+    expect(readGemsList().items).toEqual([]);
     stop();
     stop = await installGeminiSelectorPatch({ 'gems.list': ['.online-list'] });
-    expect(scrapeGemsFromDocument()).toEqual(expected);
+    expect(readGemsList().items).toEqual(expected);
   });
 
   it('does not replace the catalog with the editor preview when the native list locator is missing', async () => {
     const list = mountCatalog();
-    const expected = scrapeGemsFromDocument();
+    const expected = readGemsList().items;
     list.removeAttribute('data-test-id');
     const preview = document.createElement('bot-editor');
     const wrong = list.cloneNode(true) as HTMLElement;
@@ -251,7 +251,7 @@ describe('online Gems catalog reads', () => {
     expect(readGemsList().list).toBeNull();
     stop();
     stop = await installGeminiSelectorPatch({ 'gems.list': ['.online-list'] });
-    expect(scrapeGemsFromDocument()).toEqual(expected);
+    expect(readGemsList().items).toEqual(expected);
   });
 
   it('a late pinned read from another account does not populate the new account and a fresh read still works', async () => {

@@ -1,10 +1,10 @@
 import { type MockInstance, afterEach, beforeEach, vi } from 'vitest';
 
+import type { StarredMessage } from '@/core/stars/starTypes';
 import { hashString } from '@/core/utils/hash';
 import { createContentExtractor } from '@/features/export/services/DOMContentExtractor';
 import { chatgptAdapter } from '@/features/plugins/sites/adapters/chatgpt';
 import { StarredMessagesService } from '@/features/savedLibrary/StarredMessagesService';
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
 import { turnSummary } from '@/features/timeline/adapters/catalog/turnHash';
 import { resetPageUrl, setPageUrl } from '@/tests/pageUrl';
 

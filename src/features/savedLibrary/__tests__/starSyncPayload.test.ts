@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { buildStarsV2, decodeStarsV2 } from '@/core/stars/starSyncPayload';
+import type { StarredMessage, StarTombstone } from '@/core/stars/starTypes';
 import { StorageKeys } from '@/core/types/common';
 import type { SyncAccountScope } from '@/core/types/sync';
 import { hashString } from '@/core/utils/hash';
 
 import { createStarStore } from '../starStore';
-import { buildStarsV2, decodeStarsV2 } from '../starSyncPayload';
-import type { StarredMessage, StarTombstone } from '../starTypes';
 
 const NOW = 1_800_000_000_000;
 const scope: SyncAccountScope = { accountKey: 'account-one', accountId: 1, routeUserId: '2' };

@@ -11,7 +11,7 @@ import {
 } from '@/features/timeline/timelineAnnotations';
 
 import { readServerTurnId } from '../fork/turnId';
-import { isVisibleHighlightMark } from './dom';
+import { createHighlightVisibilityRead } from './dom';
 import { translate } from './messages';
 
 const SOURCE = 'highlight';
@@ -55,6 +55,7 @@ export class HighlightTimelineAnnotations {
   render(): void {
     const annotations: TimelineAnnotation[] = [];
     if (this.enabled && !this.destroyed) {
+      const isVisibleHighlightMark = createHighlightVisibilityRead();
       for (const [id, record] of this.records) {
         const mark = this.marks.get(id)?.find(isVisibleHighlightMark);
         const turn = mark?.closest<HTMLElement>(TURN_CONTAINER_SELECTOR);

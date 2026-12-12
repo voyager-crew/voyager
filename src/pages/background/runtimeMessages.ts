@@ -9,6 +9,7 @@ import {
 import { CHATGPT_HANDOFF_GET_TAB_ID_MESSAGE } from '@/features/plugins/builtin/chatgptTemporaryHandoff/storage';
 
 import { createCatalogOutlineMessageHandler } from './catalogOutlineMessages';
+import { createGeminiTimestampHandler } from './geminiTimestampMessages';
 import { handleHighlightRuntimeMessage } from './highlightMessages';
 import { createMermaidAuthorization } from './mermaidAuthorization';
 import { handlePageRuntimeMessage } from './pageRuntimeMessages';
@@ -43,6 +44,7 @@ export function registerBackgroundRuntimeMessages(owners: {
     acknowledgeAnnouncement(id: string): Promise<void>;
   };
 }): void {
+  const handleGeminiTimestamps = createGeminiTimestampHandler();
   const handleSendTimeMessage = createSendTimeMessageHandler();
   const handleCatalogOutlineMessage = createCatalogOutlineMessageHandler();
   const panel = createPanelBackground();
@@ -106,7 +108,8 @@ export function registerBackgroundRuntimeMessages(owners: {
           sendResponse(await captureResponse);
           return;
         }
-        const sendTimeResponse = handleSendTimeMessage(message, sender);
+        const sendTimeResponse =
+          handleGeminiTimestamps(message, sender) ?? handleSendTimeMessage(message, sender);
         if (sendTimeResponse) {
           sendResponse(await sendTimeResponse);
           return;

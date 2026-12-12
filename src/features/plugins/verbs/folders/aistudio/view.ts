@@ -8,6 +8,7 @@
  */
 import browser, { type Storage } from 'webextension-polyfill';
 
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 import { createToaster } from '@/core/ui/toast/toaster';
 import type { ToastTone } from '@/core/ui/toast/types';
 import type { FoldersSection } from '@/features/plugins/sites/sections/foldersData';
@@ -31,7 +32,6 @@ import {
   type AIStudioFolderView,
 } from '@/pages/content/folder/session/aistudioFolderSession';
 import { readCloudTooltip } from '@/pages/content/folder/syncTooltip';
-import { watchRouteChanges } from '@/pages/content/utils/routeWatcher';
 
 import { createAccountNoticeDelay, setAccountUnknownNotice } from '../accountNotice';
 import type { PanelSection } from '../panelSection';
@@ -120,6 +120,10 @@ export class AIStudioFoldersView implements AIStudioFolderView {
       applyHideArchived: () => this.applyHideArchived(),
       notify: this.notifyTone,
     });
+  }
+
+  get onScreen(): boolean {
+    return this.container?.isConnected ?? false;
   }
 
   /** The panel's container while it is in the nav. */

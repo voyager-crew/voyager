@@ -11,6 +11,7 @@
  * conversations mounted under hidden ancestors, as the export reader knows.
  */
 import { pageSemanticSelector } from '@/core/selectors/semanticSnapshot';
+import { isRendered } from '@/core/utils/renderedElements';
 import { isCreationChatText } from '@/features/plugins/local/creation/creationMarker';
 import { markLatestCandidates } from '@/features/plugins/local/creation/latestCandidates';
 import { classifyReplyBlock } from '@/features/plugins/local/creation/replyBlock';
@@ -24,7 +25,6 @@ import { resolveSemanticElements } from '@/features/plugins/runtime/semanticElem
 import type { SiteAdapter } from '@/features/plugins/types';
 import { onCachedLanguageChange } from '@/utils/i18n';
 
-import { isRendered } from '../export/adapter/chatgptThread';
 import { type ReplyControl, type ReplyControlAction, createReplyControl } from './replyControl';
 
 export const RESCAN_DELAY_MS = 300;

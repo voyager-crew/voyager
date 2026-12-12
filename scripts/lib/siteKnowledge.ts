@@ -7,10 +7,7 @@ import type {
   SiteKnowledgeResult,
 } from './siteKnowledgeTypes';
 
-const TEST_HELPERS = new Set([
-  'src/features/plugins/verbs/catalogConsumerFixture.ts',
-  'src/features/timeline/adapters/catalog/sendTimestampsHarness.ts',
-]);
+const TEST_HELPERS = new Set(['src/features/plugins/verbs/catalogConsumerFixture.ts']);
 
 export function isSiteKnowledgeSourceFile(file: string): boolean {
   return (

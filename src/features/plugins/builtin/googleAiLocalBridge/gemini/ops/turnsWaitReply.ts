@@ -5,9 +5,11 @@
  * `autoConfirmResearch` to click the Deep Research plan confirmation button
  * (`/开始研究|start research/i`), and reports progress every 15 s.
  */
-import { resolveGeminiAnswerElement } from '@/core/gemini/content/reads';
+import { findGeminiComposerField, geminiComposerRootOf } from '@/core/gemini/composer/controls';
+import { hasGeminiReplyActivity, readGeminiAssistantText } from '@/core/gemini/content/message';
 import { isDeepResearchReportOpen } from '@/core/gemini/deepResearch/reportSurface';
 import { getGeminiSelectorView } from '@/core/gemini/selectors';
+import type { WakeScope } from '@/features/bridge/page/wake';
 import {
   type TurnsWaitReplyParams,
   type TurnsWaitReplyResult,
@@ -17,13 +19,7 @@ import {
   type WaitReplyProgress,
 } from '@/features/bridge/protocol';
 
-import {
-  isEnabledButton,
-  isRendered,
-  isVisuallyVisible,
-  normalizeForCompare,
-  queryAll,
-} from '../../shared/domUtils';
+import { isEnabledButton, isRendered, normalizeForCompare, queryAll } from '../../shared/domUtils';
 import type { SiteOpContext } from '../../shared/runtime';
 import {
   findAssistantTurnAfterUserKey,
@@ -33,7 +29,6 @@ import {
   queryGeminiMediaImages,
   readAssistantTurnKey,
   readGeminiConversationId,
-  stripGeminiThoughtsAndActions,
 } from '../pageReaders';
 
 export const PROGRESS_EVERY_MS = 15_000;
@@ -41,18 +36,6 @@ const CYCLE_MS = 500;
 const RESEARCH_CONFIRM_PATTERN = /开始研究|start\s*research/i;
 const ERROR_COPY_PATTERN =
   /something went wrong|unable to generate|an error occurred|出错了|出了点问题|无法生成/i;
-const LOADING_SELECTOR =
-  'mat-progress-spinner, mat-progress-bar, .loading-indicator, [aria-busy="true"], bard-avatar.thinking';
-
-function hasThinkingOrLoading(turn: HTMLElement): boolean {
-  if (queryAll<HTMLElement>(turn, LOADING_SELECTOR).some(isVisuallyVisible)) return true;
-  const thoughts = queryAll<HTMLElement>(turn, 'model-thoughts, [data-test-id*="thought"]').find(
-    isRendered,
-  );
-  if (thoughts && thoughts.getAttribute('data-thinking') === 'true') return true;
-  return false;
-}
-
 function hasActionRow(turn: HTMLElement): boolean {
   const actionSelector = [
     ...getGeminiSelectorView().profiles['responseActions.bars'],
@@ -66,10 +49,7 @@ function hasActionRow(turn: HTMLElement): boolean {
 }
 
 function extractBodyText(turn: HTMLElement): string {
-  const clone = turn.cloneNode(true) as HTMLElement;
-  stripGeminiThoughtsAndActions(clone);
-  const primary = resolveGeminiAnswerElement(clone);
-  const body = normalizeForCompare(primary.textContent ?? '');
+  const body = normalizeForCompare(readGeminiAssistantText(turn));
   if (body) return body;
   if (isDeepResearchReportOpen()) {
     const panel = findDeepResearchPanel();
@@ -106,6 +86,17 @@ function findTurnError(turn: HTMLElement): string | null {
   return null;
 }
 
+// Rechecks still cover portal moves, route changes and a replaced list.
+function waitScope(host: HTMLElement | null): WakeScope[] | undefined {
+  if (!host) return undefined;
+  const field = findGeminiComposerField();
+  const scope: WakeScope[] = [{ element: host }];
+  if (field) scope.push({ element: geminiComposerRootOf(field) });
+  if (host.parentElement)
+    scope.push({ element: host.parentElement, subtree: false, attributeFilter: [] });
+  return scope;
+}
+
 export async function runGeminiTurnsWaitReply(
   { ctx }: SiteOpContext,
   params: TurnsWaitReplyParams,
@@ -132,7 +123,10 @@ export async function runGeminiTurnsWaitReply(
   let phase: WaitReplyProgress['phase'] = 'thinking';
   let textLength = 0;
 
-  const look = (): { readonly result: TurnsWaitReplyResult } | null => {
+  // Reuse the first lookup for the initial synchronous probe.
+  let initial = findAssistantTurnAfterUserKey(params.afterUserTurnKey);
+  let watched = initial?.assistant ?? initial?.user ?? null;
+  const look = (): { readonly result: TurnsWaitReplyResult } | 'rescope' | null => {
     const now = ctx.now();
     if (!onRoute()) {
       ctx.fail('cancelled', 'The tab left the conversation.', {
@@ -141,8 +135,14 @@ export async function runGeminiTurnsWaitReply(
       });
     }
 
-    const target = findAssistantTurnAfterUserKey(params.afterUserTurnKey);
+    const target = initial ?? findAssistantTurnAfterUserKey(params.afterUserTurnKey);
+    initial = null;
     const reply = target?.assistant ?? null;
+    const host = reply ?? target?.user ?? null;
+    if (host !== watched) {
+      watched = host;
+      return 'rescope';
+    }
 
     if (reply && params.autoConfirmResearch && !researchConfirmed) {
       const confirmBtn = findResearchConfirmButton(reply);
@@ -166,7 +166,7 @@ export async function runGeminiTurnsWaitReply(
 
     const stop = hasGeminiStopControl();
     sawStop ||= stop;
-    const loading = reply ? hasThinkingOrLoading(reply) : false;
+    const loading = reply ? hasGeminiReplyActivity(reply) : false;
     const bodyText = reply ? extractBodyText(reply) : '';
     const media = reply ? mediaSourcesInTurn(reply) : [];
     const hasBody = bodyText.length > 0 || media.length > 0;
@@ -242,8 +242,9 @@ export async function runGeminiTurnsWaitReply(
         timeoutMs: Math.max(0, dueAt - now),
         minGapMs: CYCLE_MS,
         recheckMs: CYCLE_MS,
+        scope: waitScope(watched),
       });
-      if (found) return found.result;
+      if (found && found !== 'rescope') return found.result;
     }
   } finally {
     document.removeEventListener('resume', onResume);

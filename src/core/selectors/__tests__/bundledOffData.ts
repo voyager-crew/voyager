@@ -18,7 +18,7 @@ const SHARED_BUNDLED_FILES = [
   'features/timeline/generic-text.json',
   'pages/content/export/generic-layout.json',
   'pages/content/export/adapter/platform/generic-profile.json',
-  'pages/content/sendBehavior/send-protocol.json',
+  'core/services/composer/send-protocol.json',
   'pages/content/prompt/prompt-input-protocol.json',
   'features/export/services/shared-content.json',
 ] as const;

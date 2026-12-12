@@ -1,17 +1,13 @@
+import { retargetImportedStarState } from '@/core/stars/starAccountRoute';
+import { mergeStarredMessages } from '@/core/stars/starData';
+import { mergeStarState } from '@/core/stars/starSyncData';
+import { buildStarsV2, decodeStarsV2, decodeStarSyncSources } from '@/core/stars/starSyncPayload';
 import { isHighlightExportPayloadV1, type HighlightExportPayloadV1 } from '@/core/types/highlight';
 import type { ForkExportPayload, SyncAccountScope } from '@/core/types/sync';
+import { normalizeTimelineHierarchyData } from '@/core/types/timelineHierarchy';
 import { UnrecognizedDriveFileError } from '@/core/utils/driveReadResult';
 import { hashString } from '@/core/utils/hash';
 import { FolderImportExportService } from '@/features/folder/services/FolderImportExportService';
-import { retargetImportedStarState } from '@/features/savedLibrary/starAccountRoute';
-import { mergeStarredMessages } from '@/features/savedLibrary/starData';
-import { mergeStarState } from '@/features/savedLibrary/starSyncData';
-import {
-  buildStarsV2,
-  decodeStarsV2,
-  decodeStarSyncSources,
-} from '@/features/savedLibrary/starSyncPayload';
-import { normalizeTimelineHierarchyData } from '@/features/timeline/hierarchyTypes';
 import {
   mergeFolderData,
   mergeForkNodes,

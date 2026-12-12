@@ -1,8 +1,8 @@
+import type { StarredMessage, StarredMessagesData } from '@/core/stars/starTypes';
 import {
   extractConversationIdFromUrl,
   isSameConversationRoute,
 } from '@/core/utils/conversationIdentity';
-import type { StarredMessage, StarredMessagesData } from '@/features/savedLibrary/starTypes';
 
 function upsertMessage(messageMap: Map<string, StarredMessage>, message: StarredMessage): void {
   const existing = messageMap.get(message.turnId);

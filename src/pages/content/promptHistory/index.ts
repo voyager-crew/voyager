@@ -1,3 +1,4 @@
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 /**
  * Prompt History (#923)
  *
@@ -10,6 +11,12 @@ import {
   detectAccountContextFromDocument,
 } from '@/core/services/AccountIsolationService';
 import { LoggerService } from '@/core/services/LoggerService';
+import {
+  findClosestSendActionButton,
+  findInputForSendActionButton,
+  isSendKeyboardEvent,
+  isUpdateActionButton,
+} from '@/core/services/composer/sendButton';
 import { StorageKeys } from '@/core/types/common';
 import { askConfirm } from '@/core/ui/confirm';
 import { isVoyagerLayerEvent } from '@/core/ui/layer';
@@ -20,13 +27,6 @@ import { getTranslationSync } from '@/utils/i18n';
 import { stripInstructionBlockPreservingWhitespace } from '../folderProject/instructionBlock';
 import { startPromptScopedRead } from '../prompt/promptPageScope';
 import { followGeminiSendKey } from '../sendBehavior/followSendKey';
-import {
-  findClosestSendActionButton,
-  findInputForSendActionButton,
-  isSendKeyboardEvent,
-  isUpdateActionButton,
-} from '../sendBehavior/sendButton';
-import { watchRouteChanges } from '../utils/routeWatcher';
 import { isCurrentCapture, watchCaptureNavigation } from './captureNavigation';
 import { createEl, createHistoryIcon, renderHistoryItems } from './historyList';
 import {

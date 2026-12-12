@@ -128,27 +128,27 @@ export const NATIVE_HANDLER_BINDINGS: Readonly<Record<string, NativeHandler>> = 
     })),
   ),
   'voyager.gemini-local-bridge': lazyNativeHandler(() =>
-    import('@/features/plugins/builtin/googleAiLocalBridge').then((m) => ({
+    import('@/features/plugins/builtin/googleAiLocalBridge/gemini').then((m) => ({
       activate: m.activateGeminiLocalBridge,
     })),
   ),
   'voyager.flow-local-bridge': lazyNativeHandler(() =>
-    import('@/features/plugins/builtin/googleAiLocalBridge').then((m) => ({
+    import('@/features/plugins/builtin/googleAiLocalBridge/flow').then((m) => ({
       activate: m.activateFlowLocalBridge,
     })),
   ),
   'voyager.flowmusic-local-bridge': lazyNativeHandler(() =>
-    import('@/features/plugins/builtin/googleAiLocalBridge').then((m) => ({
+    import('@/features/plugins/builtin/googleAiLocalBridge/flowmusic').then((m) => ({
       activate: m.activateFlowMusicLocalBridge,
     })),
   ),
   'voyager.aistudio-local-bridge': lazyNativeHandler(() =>
-    import('@/features/plugins/builtin/googleAiLocalBridge').then((m) => ({
+    import('@/features/plugins/builtin/googleAiLocalBridge/aistudio').then((m) => ({
       activate: m.activateAiStudioLocalBridge,
     })),
   ),
   'voyager.notebooklm-local-bridge': lazyNativeHandler(() =>
-    import('@/features/plugins/builtin/googleAiLocalBridge').then((m) => ({
+    import('@/features/plugins/builtin/googleAiLocalBridge/notebooklm').then((m) => ({
       activate: m.activateNotebookLmLocalBridge,
     })),
   ),

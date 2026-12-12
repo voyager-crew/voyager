@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { buildStarsV2 } from '@/core/stars/starSyncPayload';
+import type { StarredMessage } from '@/core/stars/starTypes';
 import { StorageKeys } from '@/core/types/common';
 import type { SyncAccountScope } from '@/core/types/sync';
 import { hashString } from '@/core/utils/hash';
 import { createStarStore } from '@/features/savedLibrary/starStore';
-import { buildStarsV2 } from '@/features/savedLibrary/starSyncPayload';
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
 
 import { GoogleDriveBackupFolder } from '../GoogleDriveBackupFolder';
 import { GoogleDriveFiles } from '../GoogleDriveFiles';

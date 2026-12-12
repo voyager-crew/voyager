@@ -53,7 +53,7 @@ export class TimelineView {
 
   private firstUserTurnOffset = 0;
 
-  private contentSpanPx = 1;
+  private contentSpanPx = 0;
 
   private resizeIdleTimer: number | null = null;
 
@@ -97,6 +97,11 @@ export class TimelineView {
   }
   measureMarkers(elements: HTMLElement[]): void {
     this.dotLayer.measureMarkerTops(elements);
+    if (!elements.length) {
+      this.firstUserTurnOffset = 0;
+      this.contentSpanPx = 0;
+      return;
+    }
     const tops = this.dotLayer.markerTops;
     const measuredSpan =
       tops.length === elements.length && tops.length >= 2 ? tops[tops.length - 1] - tops[0] : 0;
@@ -116,7 +121,9 @@ export class TimelineView {
     this.dotLayer.layout();
     this.slider?.updateGeometry();
   }
-  updateVirtualRangeAndRender(): void {
+  updateVirtualRangeAndRender(reason: 'refresh' | 'scroll' = 'refresh'): void {
+    // The rail's content scrolls as a unit. Only the dot window and ruler wave move.
+    if (reason === 'scroll') return this.dotLayer.render(reason);
     this.applyEmptyState();
     this.dotLayer.render();
     this.annotationLayer.render();
@@ -226,7 +233,7 @@ export class TimelineView {
         padding: this.dotLayer.padding,
         rtl: this.options.position === 'left' || this.rtl,
       }),
-      onScroll: () => this.updateVirtualRangeAndRender(),
+      onScroll: () => this.updateVirtualRangeAndRender('scroll'),
     });
     this.placement.mount(bar);
     this.setupEventListeners();
@@ -334,10 +341,12 @@ export class TimelineView {
     if (this.timelineStyle !== 'dots') return;
     if (this.slider?.dragging) return;
     if (!this.ui.track || !this.scrollContainer || !this.dotLayer.contentHeight) return;
-    const scrollTop = this.scrollContainer.scrollTop;
-    const ref = scrollTop + this.scrollContainer.clientHeight * 0.45;
-    const span = Math.max(1, this.contentSpanPx || 1);
-    const r = Math.max(0, Math.min(1, (ref - (this.firstUserTurnOffset || 0)) / span));
+    // Detached turns have no offsets. The virtualizer still exposes scroll progress.
+    const { scrollTop, clientHeight } = this.scrollContainer;
+    const progress = this.contentSpanPx
+      ? (scrollTop + clientHeight * 0.45 - this.firstUserTurnOffset) / this.contentSpanPx
+      : scrollTop / Math.max(1, this.scrollContainer.scrollHeight - clientHeight);
+    const r = Math.max(0, Math.min(1, progress));
     const maxScroll = Math.max(0, this.dotLayer.contentHeight - (this.ui.track.clientHeight || 0));
     const target = Math.round(r * maxScroll);
     if (Math.abs((this.ui.track.scrollTop || 0) - target) > 1) this.ui.track.scrollTop = target;

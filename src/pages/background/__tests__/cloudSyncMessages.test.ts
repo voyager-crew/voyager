@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildScopedStorageKey } from '@/core/services/AccountIsolationService';
 import { StorageKeys } from '@/core/types/common';
 import type { FolderData } from '@/core/types/folder';
+import type { ForkNode } from '@/core/types/fork';
 import type { PromptItem, SyncAccountScope } from '@/core/types/sync';
 import { PromptImportExportService } from '@/features/backup/services/PromptImportExportService';
 import { FOLDER_PLATFORMS } from '@/features/folder/platforms';
-import type { ForkNode } from '@/pages/content/fork/forkTypes';
 
 import { createCloudSyncMessageHandler } from '../cloudSyncMessages';
 import { createForkMessagesOwner } from '../forkMessages';

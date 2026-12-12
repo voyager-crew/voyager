@@ -1,13 +1,13 @@
-import type { SyncAccountScope } from '@/core/types/sync';
-import { isSafariICloudConflictError } from '@/core/utils/safariICloudSync';
-import { EXTENSION_VERSION } from '@/core/utils/version';
-import type { StarStore } from '@/features/savedLibrary/starStore';
-import { mergeStarState, type StarState } from '@/features/savedLibrary/starSyncData';
+import { mergeStarState, type StarState } from '@/core/stars/starSyncData';
 import {
   buildStarsV2,
   decodeStarSyncSources,
   type StarSyncSources,
-} from '@/features/savedLibrary/starSyncPayload';
+} from '@/core/stars/starSyncPayload';
+import type { SyncAccountScope } from '@/core/types/sync';
+import { isSafariICloudConflictError } from '@/core/utils/safariICloudSync';
+import { EXTENSION_VERSION } from '@/core/utils/version';
+import type { StarStore } from '@/features/savedLibrary/starStore';
 
 import { legacyStarredExport } from './legacyStarredExport';
 

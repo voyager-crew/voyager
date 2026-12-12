@@ -1,6 +1,5 @@
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 import { startMachine } from '@/features/plugins/runtime/stateMachine';
-
-import { watchRouteChanges } from '../utils/routeWatcher';
 
 type WorkState = { status: 'running' } | { status: 'complete' };
 type WorkEvent = { type: 'complete' };

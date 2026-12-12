@@ -74,24 +74,6 @@ export const CONTENT_FOLDERS_SITE_KNOWLEDGE_EXCEPTIONS: readonly SiteKnowledgeEx
     reason: 'Gemini platform for folder cloud-transfer operations.',
   },
   {
-    file: 'src/pages/content/folder/platformFolderConfig.ts',
-    kind: 'owner-read',
-    values: {
-      gemini: 4,
-      aistudio: 3,
-    },
-    reason: 'Native folder platform ids and storage fields read from the frozen definitions.',
-  },
-  {
-    file: 'src/pages/content/folder/pluginSiteFolderConfigs.ts',
-    kind: 'owner-read',
-    values: {
-      claude: 1,
-      deepseek: 1,
-    },
-    reason: 'existing Claude and DeepSeek folder backup namespaces.',
-  },
-  {
     file: 'src/pages/content/folder/session/aistudioCommands.ts',
     kind: 'owner-read',
     values: {

@@ -7,6 +7,14 @@
     "message": "فحص الموقع من Voyager",
     "description": "Heading of the panel listing which Voyager selectors match on the current page"
   },
+  "siteCheckNoticeReload": {
+    "message": "أعد تحميل علامة تبويب Gemini هذه (Ctrl+Shift+R، أو Cmd+Shift+R على Mac)، ثم شغّل فحص الموقع مرة أخرى.",
+    "description": "Prominent notice at the top of the site check panel when the page script Voyager uses on Gemini is missing or outdated in this tab, usually after an extension update; keep the key names Ctrl, Shift, Cmd and R"
+  },
+  "siteCheckNoticeOpenChat": {
+    "message": "افتح إحدى محادثاتك، ثم شغّل فحص الموقع.",
+    "description": "Prominent notice at the top of the site check panel when Gemini is not showing a chat"
+  },
   "siteCheckPrivacy": {
     "message": "لا يغادر أي شيء هذه الصفحة حتى تنسخ التقرير أو تنزّله أو تفتح بلاغًا. لا يتضمن التقرير نص الرسائل أو العناوين أو بيانات الحساب أو الروابط الكاملة.",
     "description": "Privacy note at the top of the site check panel"
@@ -126,5 +134,37 @@
   "siteCheckCopyFailed": {
     "message": "تعذّر نسخ التقرير. استخدم «نزّل ملف ‎.json» وأرفق الملف.",
     "description": "Toast when the clipboard is unavailable"
+  },
+  "siteCheckNoTimes": {
+    "message": "لا يظهر وقت الرسائل. قد لا يتوفر وقت مسجل للرسائل القديمة.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckTimeWrite": {
+    "message": "تعذّر على Voyager حفظ أوقات الرسائل في هذه المحادثة.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckSidebarFallback": {
+    "message": "فُتحت المجلدات في لوحة عائمة لأن الشريط الجانبي غير متاح.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckModelPick": {
+    "message": "تعذّر على Voyager تطبيق النموذج أو مستوى التفكير الافتراضي.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckFeatureFailure": {
+    "message": "تعذّر على إحدى الميزات النشطة العثور على عنصر تحتاج إليه في الصفحة.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckExportFailure": {
+    "message": "تعذّر على Voyager إكمال آخر عملية تصدير لهذه المحادثة.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckBridgeFailure": {
+    "message": "تعذّر على الجسر المحلي التحقق من نتيجة آخر عملية على هذه الصفحة.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckPluginTargets": {
+    "message": "لم تتمكن بعض الإضافات النشطة من العثور على العناصر المطلوبة في هذه الصفحة.",
+    "description": "Site check notice for a running feature"
   }
 }

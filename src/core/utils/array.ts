@@ -10,29 +10,14 @@ export function sameItems<T>(left: readonly T[], right: readonly T[]): boolean {
 /**
  * Filter array to only top-level elements (remove nested duplicates)
  */
-export function filterTopLevel<T extends Element>(elements: T[]): T[] {
-  const result: T[] = [];
-
-  for (let i = 0; i < elements.length; i++) {
-    const element = elements[i];
-    let isDescendant = false;
-
-    for (let j = 0; j < elements.length; j++) {
-      if (i === j) continue;
-
-      const other = elements[j];
-      if (other.contains(element)) {
-        isDescendant = true;
-        break;
-      }
+export function filterTopLevel<T extends Element>(elements: readonly T[]): T[] {
+  const candidates = new Set<Element>(elements);
+  return elements.filter((element) => {
+    for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+      if (candidates.has(parent)) return false;
     }
-
-    if (!isDescendant) {
-      result.push(element);
-    }
-  }
-
-  return result;
+    return true;
+  });
 }
 
 /**

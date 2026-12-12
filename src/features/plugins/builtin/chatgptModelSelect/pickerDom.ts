@@ -1,11 +1,12 @@
+import { chatgptPageData, chatgptSite } from '@/core/chatgpt/siteData';
+import { readOwnedMenu } from '@/core/conversation/menu';
 import { hasVoyagerOwner } from '@/core/gemini/composer/ownedInput';
 import { getSiteSelectorView } from '@/core/selectors';
 import {
   hasSiteComposerForeignOwner,
   ownedSiteInputs,
 } from '@/core/services/composer/siteInputReads';
-import { chatgptPageData } from '@/features/plugins/builtin/chatgptPageData';
-import chatgptSite from '@/features/plugins/catalog/sites/chatgpt/site.json';
+import { isRendered } from '@/core/utils/renderedElements';
 /**
  * Read-only views of ChatGPT's chat-mode model picker, measured on chatgpt.com
  * (zh-CN) on 2026-10-18. Structure comes from ARIA and ChatGPT's own data
@@ -26,7 +27,6 @@ import chatgptSite from '@/features/plugins/catalog/sites/chatgpt/site.json';
  *   steps, in every UI language: those stand in for the slider then.
  */
 import type { ModelPickerSection } from '@/features/plugins/sites/sections/modelPickerData';
-import { isRendered } from '@/pages/content/export/adapter/chatgptThread';
 
 export interface PickerRadio {
   readonly label: string;
@@ -133,8 +133,7 @@ export function findTrigger(
 /** The trigger's own open menu, never another `role=menu` on the page. */
 export function findOpenMenu(trigger: HTMLElement): HTMLElement | null {
   if (trigger.getAttribute('aria-expanded') !== 'true') return null;
-  const id = trigger.getAttribute('aria-controls');
-  const menu = id ? document.getElementById(id) : null;
+  const menu = readOwnedMenu(trigger);
   return menu?.getAttribute('role') === 'menu' ? menu : null;
 }
 

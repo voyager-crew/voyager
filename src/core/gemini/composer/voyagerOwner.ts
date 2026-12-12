@@ -14,24 +14,37 @@ const NATIVE_DECORATIONS = new Set([
   'gv-pm-slash-contenteditable-hide-value',
 ]);
 
+export const VOYAGER_OWNER_CANDIDATES =
+  '[data-gv-component], [data-gv-layer], [data-gv-plugin], [class*="gv-"]';
+
 export function hasVoyagerOwner(input: Element, host?: Element): boolean {
   const doc = input.ownerDocument;
-  // Page markers and wrappers outside a proved host must not turn its native content into Voyager UI.
+  // Most native turns have no candidate at all. Let the selector engine skip those ancestors.
   for (
-    let node: Element | null = input;
-    node && node !== host && node !== doc.body && node !== doc.documentElement;
-    node = node.parentElement
+    let node = input.closest(VOYAGER_OWNER_CANDIDATES);
+    node;
+    node = node.parentElement?.closest(VOYAGER_OWNER_CANDIDATES) ?? null
   ) {
     if (
-      node.matches('[data-gv-component], [data-gv-layer], [data-gv-plugin]') ||
-      Array.from(node.classList).some(
-        (name) =>
-          name.startsWith('gv-') &&
-          !NATIVE_DECORATIONS.has(name) &&
-          !nativeDomDecorations.has(node!, name),
-      )
+      node === doc.body ||
+      node === doc.documentElement ||
+      (host?.contains(input) && node.contains(host))
+    )
+      break;
+    if (
+      node.hasAttribute('data-gv-component') ||
+      node.hasAttribute('data-gv-layer') ||
+      node.hasAttribute('data-gv-plugin')
     )
       return true;
+    for (const name of node.classList) {
+      if (
+        name.startsWith('gv-') &&
+        !NATIVE_DECORATIONS.has(name) &&
+        !nativeDomDecorations.has(node, name)
+      )
+        return true;
+    }
   }
   return false;
 }

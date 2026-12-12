@@ -1,9 +1,8 @@
 import { findGeminiSendButton } from '@/core/gemini/composer/send';
 import { getBundledGeminiTurnSelectors } from '@/core/gemini/turnSelectors';
+import { isSendKeyboardEvent } from '@/core/services/composer/sendButton';
 import { getSendKeyCoordinator } from '@/core/services/composer/sendKeys/sendKeyCoordinator';
 import type { DraftPolicy } from '@/features/plugins/verbs/draftSave/draftPolicy';
-
-import { isSendKeyboardEvent } from '../sendBehavior/sendButton';
 
 interface Options {
   readonly doc: Document;

@@ -1,4 +1,5 @@
 import { CLOUD_SYNC_PATH, CLOUD_UPLOAD_PATH } from '@/core/icons/cloudSyncPaths';
+import { attachShadowSurface } from '@/core/ui/shadowHost';
 import type { ConversationSortMode } from '@/features/folder/model/folderData';
 import type { FolderSitePolicy } from '@/features/folder/owner/folderOwnerPolicy';
 import { setAccountUnknownNotice } from '@/features/plugins/verbs/folders/accountNotice';
@@ -8,7 +9,6 @@ import { FLOATING_PANEL_CSS as panelCss } from './floatingPanelCss';
 import { type FolderDropTarget, folderDropTargetAt } from './floatingTree/dropTargets';
 import { FLOATING_PANEL_CLASS, type TreeActions, t } from './floatingTree/shared';
 import { mountFolderTree } from './floatingTree/treeController';
-import { attachShadowSurface } from './shadowHost';
 import type { FolderData } from './types';
 
 export { FLOATING_PANEL_CLASS };

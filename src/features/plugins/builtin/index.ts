@@ -1,3 +1,9 @@
+// VitePress also bundles this manifest list without the extension's path aliases.
+import {
+  CHATGPT_CONVERSATION_ID_ATTRIBUTE,
+  CHATGPT_ACCOUNT_ID_ATTRIBUTES,
+} from '../../../core/chatgpt/account';
+import chatgptActions from '../catalog/sites/chatgpt/selector-data/actions-packaged.json';
 import chatgptExportData from '../catalog/sites/chatgpt/selector-data/export-packaged.json';
 import claudeSite from '../catalog/sites/claude/site.json';
 import { type PluginManifest, hasNativeOps } from '../types';
@@ -5,7 +11,6 @@ import { contract as conversationExportContract } from '../verbs/conversationExp
 import { AISTUDIO_BATCH_DELETE_MANIFEST } from './aistudioBatchDeleteManifest';
 import { AISTUDIO_SIDEBAR_WIDTH_MANIFEST } from './aistudioSidebarWidthManifest';
 import { CHATGPT_LOCAL_BRIDGE_MANIFEST } from './chatgptLocalBridge/manifest';
-import { chatgptPageData } from './chatgptPageData';
 import { CHATGPT_PRO_USAGE_MANIFEST, isChatGptProUsageSupported } from './chatgptProUsage/manifest';
 import { CHATGPT_RESPONSE_NOTIFICATION_MANIFEST } from './chatgptResponseNotification/manifest';
 import { CHATGPT_TIMELINE_TABLE_STYLE } from './chatgptTimelineTableStyle';
@@ -41,7 +46,7 @@ import { timelineManifest } from './timelineManifest';
 import { VISUAL_EFFECTS_MANIFEST } from './visualEffectsManifest';
 
 /** ChatGPT stamps the owning conversation id on each rendered reply. */
-export const CHATGPT_CONVERSATION_ID_ATTRIBUTE = 'data-chatgpt-selection-conversation-id';
+export { CHATGPT_CONVERSATION_ID_ATTRIBUTE };
 
 /**
  * Built-in (bundled-in-the-extension) plugins — first-party data, NOT from the
@@ -206,9 +211,9 @@ export const BUILTIN_PLUGINS: readonly PluginManifest[] = [
     // under one prompt; each run after the first gets a marker of its own.
     params: {
       turnItem: chatgptExportData['export.turnItem'],
-      reply: chatgptPageData.replyMessage,
+      reply: chatgptActions.replyMessage,
       conversationIdAttribute: CHATGPT_CONVERSATION_ID_ATTRIBUTE,
-      accountIdAttributes: ['data-theme-user-id', 'data-theme-account-id'],
+      accountIdAttributes: CHATGPT_ACCOUNT_ID_ATTRIBUTES,
     },
   }),
   {

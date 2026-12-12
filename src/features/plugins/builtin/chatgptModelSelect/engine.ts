@@ -1,3 +1,4 @@
+import { isRendered } from '@/core/utils/renderedElements';
 /**
  * The `model.select` engine (spec §3.4, measured on chatgpt.com 2026-10-18):
  * open the picker, read what is selected, step the effort slider to the
@@ -36,7 +37,6 @@ import {
   type OpContext,
 } from '@/features/plugins/builtin/chatgptLocalBridge/opContext';
 import type { ModelPickerSection } from '@/features/plugins/sites/sections/modelPickerData';
-import { isRendered } from '@/pages/content/export/adapter/chatgptThread';
 
 import {
   type PickerReading,

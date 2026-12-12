@@ -1,7 +1,9 @@
 /** What `FolderRepository` reports to its owner, and its debug logging. */
 import type { AccountContext } from '@/core/services/AccountIsolationService';
-
-import { GEMINI_FOLDER_CONFIG, type PlatformFolderConfig } from './platformFolderConfig';
+import {
+  GEMINI_FOLDER_CONFIG,
+  type PlatformFolderConfig,
+} from '@/features/folder/sites/platformFolderConfig';
 
 const IS_DEBUG = false;
 

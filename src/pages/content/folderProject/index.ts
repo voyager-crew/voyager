@@ -1,3 +1,4 @@
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 /**
  * Folder-as-Project feature
  *
@@ -16,7 +17,6 @@ import { findChatInput } from '../chatInput/index';
 import type { GeminiFolderSession } from '../folder/session/geminiFolderSession';
 import { followGeminiSendKey } from '../sendBehavior/followSendKey';
 import { setInputText } from '../utils/inputHelper';
-import { watchRouteChanges } from '../utils/routeWatcher';
 import {
   CONVERSATION_HREF_PATTERN,
   extractConvId,

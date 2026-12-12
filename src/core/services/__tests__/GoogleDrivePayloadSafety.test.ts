@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CATALOG_TIMELINE_HIERARCHY_FORMAT } from '@/core/sync/catalogHierarchySync';
 import { StorageKeys } from '@/core/types/common';
 import type { SyncAccountScope } from '@/core/types/sync';
 import { hashString } from '@/core/utils/hash';
 import { createStarStore } from '@/features/savedLibrary/starStore';
-import { CATALOG_TIMELINE_HIERARCHY_FORMAT } from '@/features/timeline/catalogHierarchySync';
 
 import { GoogleDriveSyncService } from '../GoogleDriveSyncService';
 import { FakeSyncDrive, createSyncStorage } from './fixtures/fakeSyncDrive';

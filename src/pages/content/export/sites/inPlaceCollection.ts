@@ -3,7 +3,7 @@ import type { CanvasDoc } from '@/features/export/types/export';
 
 import type { CanvasContentReader } from '../canvasContent';
 import type { ChatTurn } from '../conversationCollector';
-import { findAssistantForTurn } from '../conversationDom';
+import { createAssistantLookup } from '../conversationDom';
 import type { ConversationTurnDom } from '../conversationTurnOperation';
 import { resolveUniqueExportTurnIds } from '../selectionIds';
 import type { ConversationCollectorPolicy } from './collectorPolicy';
@@ -41,26 +41,18 @@ export function normalizeCollectedText(text: string | null): string {
 
 /** Document order, turn ids and pairing do not depend on the content dialect. */
 export function readPairedConversation(
-  {
-    users,
-    assistants,
-    userSelector,
-    assistantSelector,
-  }: Pick<ConversationTurnDom, 'users' | 'assistants' | 'userSelector' | 'assistantSelector'>,
+  turns: Pick<
+    ConversationTurnDom,
+    'users' | 'assistants' | 'userSelector' | 'assistantSelector' | 'replies'
+  >,
   decode: (user: HTMLElement, assistant: HTMLElement | null, turnId: string) => ChatTurn | null,
 ): ChatTurn[] {
+  const { users } = turns;
   const ids = resolveUniqueExportTurnIds(users);
   const pairs: ChatTurn[] = [];
+  const replyAt = createAssistantLookup(turns);
   for (let i = 0; i < users.length; i++) {
-    const user = users[i];
-    const assistant = findAssistantForTurn(
-      user,
-      users[i + 1],
-      assistants,
-      userSelector,
-      assistantSelector,
-    );
-    const pair = decode(user, assistant, ids[i]);
+    const pair = decode(users[i], replyAt(i), ids[i]);
     if (pair) pairs.push(pair);
   }
   return pairs;

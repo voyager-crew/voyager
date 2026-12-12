@@ -7,6 +7,14 @@
     "message": "Voyager 網站檢查",
     "description": "Heading of the panel listing which Voyager selectors match on the current page"
   },
+  "siteCheckNoticeReload": {
+    "message": "請重新載入這個 Gemini 分頁（Ctrl+Shift+R，Mac 上按 Cmd+Shift+R），然後重新執行網站檢查。",
+    "description": "Prominent notice at the top of the site check panel when the page script Voyager uses on Gemini is missing or outdated in this tab, usually after an extension update; keep the key names Ctrl, Shift, Cmd and R"
+  },
+  "siteCheckNoticeOpenChat": {
+    "message": "請開啟你的任一則對話，然後再執行網站檢查。",
+    "description": "Prominent notice at the top of the site check panel when Gemini is not showing a chat"
+  },
   "siteCheckPrivacy": {
     "message": "在你複製、下載或開啟 Issue 之前，任何內容都不會離開此頁面。報告不含訊息文字、標題、帳號資訊或完整連結。",
     "description": "Privacy note at the top of the site check panel"
@@ -126,5 +134,37 @@
   "siteCheckCopyFailed": {
     "message": "無法複製報告。請使用「下載 .json」並附上檔案。",
     "description": "Toast when the clipboard is unavailable"
+  },
+  "siteCheckNoTimes": {
+    "message": "目前沒有顯示訊息時間。較早的訊息可能沒有時間記錄。",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckTimeWrite": {
+    "message": "Voyager 無法儲存此對話的訊息時間。",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckSidebarFallback": {
+    "message": "側欄無法顯示資料夾，已改用浮動面板。",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckModelPick": {
+    "message": "Voyager 無法套用預設模型或思考等級。",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckFeatureFailure": {
+    "message": "有項功能找不到所需的頁面元素。",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckExportFailure": {
+    "message": "Voyager 上次未能成功匯出此對話。",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckBridgeFailure": {
+    "message": "本機 Bridge 無法確認上次頁面操作的結果。",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckPluginTargets": {
+    "message": "部分已啟用的外掛在此頁面上找不到目標元素。",
+    "description": "Site check notice for a running feature"
   }
 }

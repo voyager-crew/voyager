@@ -5,11 +5,8 @@
  * through the online catalog.
  */
 import { hashString } from '@/core/utils/hash';
+import { type ChatGptApiTurn, ChatGptHistoryReader } from '@/features/conversation/chatgpt/history';
 import type { SiteAdapter } from '@/features/plugins/types';
-import {
-  type ChatGptApiTurn,
-  ChatGptHistoryReader,
-} from '@/pages/content/export/adapter/chatgptHistoryApi';
 
 import { chatGptPromptPreview } from './chatGptPromptPreview';
 import type { CatalogTimelineHistory, HistoryTurn } from './historyLoader';

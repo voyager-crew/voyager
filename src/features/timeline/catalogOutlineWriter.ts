@@ -4,13 +4,13 @@
  * afresh and no page edit or cloud restore can overwrite another. Gemini outlines never come here.
  */
 import { recordCloudSyncWrites } from '@/core/services/CloudSyncSnapshotService';
-
 import {
   type OutlineDeletions,
   mergeCatalogBucket,
   outlineDeletionsAfterWrite,
   readCatalogBucket,
-} from './catalogHierarchySync';
+} from '@/core/sync/catalogHierarchySync';
+
 import { readCatalogOutlineRestore } from './catalogOutlineMessages';
 import { type OutlineEdit, applyOutlineEdit } from './outlineEdits';
 

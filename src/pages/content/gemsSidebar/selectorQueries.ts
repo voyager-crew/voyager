@@ -25,7 +25,7 @@ export interface GemRowRead {
 
 export type GemsListSource = 'bundled' | 'remote';
 
-export interface GemsListRead {
+interface GemsListRead {
   readonly list: Element | null;
   readonly rows: readonly GemRowRead[];
   readonly source: GemsListSource;
@@ -139,7 +139,7 @@ function readList(doc: Document, view: GeminiSelectorView, remote: boolean): Gem
 }
 
 /** One accepted view supplies the observer root, pins and all metadata in a scrape. */
-export function readGemsList(doc: Document = document): GemsListRead {
+function acceptedList(doc: Document): GemsListRead {
   const view = getGeminiSelectorView();
   const remote = GEMINI_GEMS_CATALOG_PROFILE_KEYS.some((key) => view.remoteKeys.has(key));
   if (!remote) return readList(doc, getBundledGeminiSelectorView(), false)!;
@@ -150,6 +150,23 @@ export function readGemsList(doc: Document = document): GemsListRead {
       (read) => read !== null && read.list !== null,
     ).value ?? { list: null, rows: [], source: 'bundled' }
   );
+}
+
+export function readGemsList(doc: Document = document) {
+  const read = acceptedList(doc);
+  return { ...read, items: read.rows.flatMap(({ metadata }) => (metadata ? [metadata] : [])) };
+}
+
+type GemPage = { kind: 'other' } | { kind: 'pending' } | { kind: 'ready'; metadata: GemMetadata };
+
+/** Only a matching gem whose hero has not mounted needs a retry. */
+export function readGemPage(pathname: string, doc: Document = document): GemPage {
+  const parsed = parseGemHref(pathname);
+  if (!parsed) return { kind: 'other' };
+  const name = text(doc.querySelector(packaged.currentName));
+  if (!name) return { kind: 'pending' };
+  const iconLetter = text(doc.querySelector(packaged.currentIcon));
+  return { kind: 'ready', metadata: { id: parsed.id, href: parsed.path, name, iconLetter } };
 }
 
 /** A repaired nav entry must still be the native Gems navigation link. */

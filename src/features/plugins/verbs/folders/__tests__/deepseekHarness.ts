@@ -7,6 +7,8 @@
  *
  * Each test file mocks `webextension-polyfill` to read `globalThis.chrome.storage`.
  */
+import { vi } from 'vitest';
+
 import { StorageKeys } from '@/core/types/common';
 import type { FolderData } from '@/core/types/folder';
 import { ROOT_CONVERSATIONS_ID } from '@/features/folder/constants';
@@ -65,6 +67,7 @@ export function mountSidebar(): { sidebar: HTMLElement; list: HTMLElement } {
 
 export async function nextPass(): Promise<void> {
   await settle(5);
+  await vi.dynamicImportSettled();
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   await settle(20);
   await new Promise<void>((resolve) => setTimeout(resolve, 0));

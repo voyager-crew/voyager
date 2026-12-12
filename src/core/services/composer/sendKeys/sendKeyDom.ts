@@ -1,15 +1,15 @@
+import { getTextOffset, setCaretPosition } from '@/core/services/composer/caret';
+import {
+  sendButtonSelectors,
+  isSendActionButton,
+  isUnavailableSendControl,
+} from '@/core/services/composer/sendButton';
 /**
  * DOM side of the Gemini / AI Studio send keys: find the send button that
  * belongs to an input and insert a newline the host editor accepts. Moved
  * verbatim from the legacy send behavior module; not pure.
  */
 import { hasPendingComposerUpload } from '@/core/services/composer/sendGuards';
-import {
-  sendButtonSelectors,
-  isSendActionButton,
-  isUnavailableSendControl,
-} from '@/pages/content/sendBehavior/sendButton';
-import { getTextOffset, setCaretPosition } from '@/pages/content/sendBehavior/utils';
 
 export type EditableKind = 'contenteditable' | 'textarea';
 

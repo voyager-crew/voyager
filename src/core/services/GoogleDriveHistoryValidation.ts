@@ -1,12 +1,13 @@
+import { mergeStarState } from '@/core/stars/starSyncData';
+import { decodeStarSyncSources } from '@/core/stars/starSyncPayload';
+import { decodeCatalogTimelinePayload } from '@/core/sync/catalogHierarchySync';
 import { isHighlightExportPayloadV1 } from '@/core/types/highlight';
 import type { SyncPlatform } from '@/core/types/sync';
+import { normalizeTimelineHierarchyData } from '@/core/types/timelineHierarchy';
+import { isRecord } from '@/core/utils/record';
 import { FOLDER_PLATFORMS } from '@/features/folder/platforms';
 import { FolderImportExportService } from '@/features/folder/services/FolderImportExportService';
 import { sanitizePluginState } from '@/features/plugins/storage/pluginState';
-import { mergeStarState } from '@/features/savedLibrary/starSyncData';
-import { decodeStarSyncSources } from '@/features/savedLibrary/starSyncPayload';
-import { decodeCatalogTimelinePayload } from '@/features/timeline/catalogHierarchySync';
-import { normalizeTimelineHierarchyData } from '@/features/timeline/hierarchyTypes';
 
 import { decodePromptDrivePayload } from './drivePromptPayload';
 import { anchorIdentity, isClearedByMarker } from './highlightAnnotationData';
@@ -19,10 +20,6 @@ export type SharedHistoryKind =
   | 'timelineHierarchy'
   | 'settings'
   | 'starred';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** Overflowing JSON numbers would become null when sync serializes the restored content again. */
 export function hasFiniteHistoryNumbers(value: unknown): boolean {

@@ -1,3 +1,5 @@
+import { readGeminiBodyText } from '@/core/gemini/content/message';
+import { GEMINI_THOUGHTS } from '@/core/gemini/content/packaged';
 import { resolveGeminiAnswerElement } from '@/core/gemini/content/reads';
 import {
   GEMINI_TURN_PROFILE_KEYS,
@@ -49,14 +51,14 @@ function extractAssistantText(
     const bundled = () =>
       queryOutsideThoughts<HTMLElement>(el, profiles['export.collectorAnswer']) ?? el;
     const content = view ? resolveGeminiAnswerElement(el, bundled, view) : bundled();
-    if (content !== el) {
-      const text = normalizeCollectedText(content.textContent || content.innerText || '');
+    if (content !== el && !content.closest(GEMINI_THOUGHTS)) {
+      const text = normalizeCollectedText(
+        view ? readGeminiBodyText(content) : content.textContent || content.innerText,
+      );
       if (text) return text;
     }
   } catch {}
 
-  // The detached fallback keeps reasoning toggles and their labels out of the summary.
-  const clone = el.cloneNode(true) as HTMLElement;
   const matchesReasonToggle = (text: string): boolean => {
     const value = normalizeCollectedText(text).toLowerCase();
     if (!value) return false;
@@ -65,7 +67,8 @@ function extractAssistantText(
       /^(显示\s*(思路|推理)|隐藏\s*(思路|推理))$/u.test(value)
     );
   };
-  const shouldDrop = (node: HTMLElement): boolean => {
+  const shouldDrop = (node: Element): boolean => {
+    if (!node.matches('button, [role="button"], [aria-label], span, div, a')) return false;
     const role = (node.getAttribute('role') || '').toLowerCase();
     const aria = (node.getAttribute('aria-label') || '').toLowerCase();
     const text = node.textContent || '';
@@ -75,14 +78,7 @@ function extractAssistantText(
     if (/thinking|reasoning/i.test(aria) || /思路|推理/u.test(aria)) return true;
     return false;
   };
-  try {
-    clone
-      .querySelectorAll<HTMLElement>('button, [role="button"], [aria-label], span, div, a')
-      .forEach((node) => {
-        if (shouldDrop(node)) node.remove();
-      });
-  } catch {}
-  return normalizeCollectedText(clone.innerText || clone.textContent || '');
+  return normalizeCollectedText(readGeminiBodyText(el, shouldDrop));
 }
 
 /** Gemini content rules, also reused explicitly by the unchanged unknown-host compatibility reader. */

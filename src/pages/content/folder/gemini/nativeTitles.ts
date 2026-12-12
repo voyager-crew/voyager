@@ -4,8 +4,15 @@
  * from a folder row drops the folder's own title for the native one. Records a
  * user renamed in the folders keep their title in a pass.
  */
-import { applyNativeTitle, indexConversationsByRouteId } from '../conversationTitleSync';
-import { isSameConversation, normalizeConversationId } from '../folderConversationIdentity';
+import {
+  applyNativeTitle,
+  indexConversationsByRouteId,
+} from '@/features/folder/model/conversationTitleSync';
+import {
+  isSameConversation,
+  normalizeConversationId,
+} from '@/features/folder/model/folderConversationIdentity';
+
 import {
   extractConversationIdFromElement,
   extractNativeConversationId,

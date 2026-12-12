@@ -1,3 +1,4 @@
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 /**
  * Multi-select on /library rows: a long press starts it, clicks then toggle
  * rows, and a floating bar counts the selection and offers batch delete.
@@ -10,7 +11,6 @@ import { type Stay, startMachine } from '@/features/plugins/runtime/stateMachine
 
 import { LONG_PRESS_MS, MAX_BATCH_DELETE_COUNT } from '../batchDelete/constants';
 import { type AccountHints, isDifferentAccount } from '../selectionToolbar/pageIdentity';
-import { watchRouteChanges } from '../utils/routeWatcher';
 import { LibraryBatchDeleter } from './aistudioLibraryBatchDelete';
 import { getLibraryPromptRows, isLibraryPath, libraryPromptData } from './aistudioLibraryTable';
 

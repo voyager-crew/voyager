@@ -7,8 +7,8 @@ import {
   undoCloudSyncSnapshot,
 } from '@/core/services/CloudSyncSnapshotService';
 import { StorageKeys } from '@/core/types/common';
+import type { ForkNode } from '@/core/types/fork';
 import { hashValue } from '@/core/utils/canonicalHash';
-import type { ForkNode } from '@/pages/content/fork/forkTypes';
 
 import { createForkMessagesOwner } from '../forkMessages';
 

@@ -4,9 +4,9 @@ import { type Root, createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LanguageProvider } from '@/contexts/LanguageContext';
+import type { StarredMessage } from '@/core/stars/starTypes';
 import { StorageKeys } from '@/core/types/common';
 import type { HighlightRecordV1 } from '@/core/types/highlight';
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
 import { loadTranslations } from '@/utils/translations';
 
 import { Library } from '../Library';

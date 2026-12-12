@@ -1,7 +1,7 @@
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 import { shouldNotifyForBackgroundCompletion } from '@/features/plugins/responseNotification/completionDelivery';
 import { createResponseNotificationCore } from '@/features/plugins/responseNotification/core';
 import type { SiteAdapter } from '@/features/plugins/types';
-import { watchRouteChanges } from '@/pages/content/utils/routeWatcher';
 
 import {
   createChatGptPage,

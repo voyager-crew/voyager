@@ -9,7 +9,7 @@
  * deadline, an invalidation or retirement reaches a dead stay, so it can
  * neither install its view nor count as `read`.
  */
-import type { StateEffects } from '@/features/plugins/runtime/stateMachine';
+import type { StateEffects } from '@/core/runtime/stateMachine';
 
 import type { SiteSelectorView } from './types';
 

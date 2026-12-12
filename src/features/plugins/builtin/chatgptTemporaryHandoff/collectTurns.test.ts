@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { StarredMessage } from '@/core/stars/starTypes';
 import { hashString } from '@/core/utils/hash';
 import { normalizeText } from '@/features/export/services/exportDomPolicy';
 import { StarredMessagesService } from '@/features/savedLibrary/StarredMessagesService';
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
 import { turnSummary } from '@/features/timeline/adapters/catalog/turnHash';
 import {
   makeTurns,

@@ -102,27 +102,81 @@ describe('Gemini export interruption and fallback through PluginHost', () => {
     await expectOriginalExport();
   });
 
-  it('turns off during history loading without leaving entries or restarting its stored run', async () => {
+  it('retires the pending click when disabled before the export entrypoint loads', async () => {
+    const [{ PluginScope }, { requireBundledSiteAdapter }, { conversationExportPrimitive }] =
+      await Promise.all([
+        import('../../runtime/pluginScope'),
+        import('../../catalog/sites'),
+        import('./index'),
+      ]);
+    const scope = new PluginScope();
+    sessionStorage.setItem(
+      PENDING_RUN,
+      JSON.stringify({
+        url: location.href,
+        timestamp: Date.now(),
+        status: 'clicking',
+        format: 'json',
+        attempt: 1,
+      }),
+    );
+    void conversationExportPrimitive.activate(
+      scope,
+      {},
+      {
+        doc: document,
+        adapter: requireBundledSiteAdapter('gemini'),
+        pluginId: 'voyager.gemini-export',
+        settings: {},
+        setTargetCounter: () => {},
+      },
+    );
+    const cleanup = scope.dispose();
+    expect(sessionStorage.getItem(PENDING_RUN)).toBeNull();
+    await cleanup;
+  });
+
+  it('hands each pending click to the next page until the plugin is disabled', async () => {
+    page = await openGeminiPage();
+    await beginExport(ExportFormat.JSON);
+    const attempt = () => JSON.parse(sessionStorage.getItem(PENDING_RUN) ?? '{}').attempt;
+    for (const expected of [1, 2]) {
+      await until(() => attempt() === expected);
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+      expect(document.querySelector('.gv-persistent-export-btn')).not.toBeNull();
+      window.dispatchEvent(new PageTransitionEvent('pagehide'));
+      expect(document.querySelector('.gv-persistent-export-btn')).toBeNull();
+      expect(attempt()).toBe(expected);
+      await page.close();
+      document.body.replaceChildren();
+      page = await openGeminiPage();
+    }
+    await until(() => attempt() === 3);
+    await page.memory.api.sync.set({ [StorageKeys.GEMINI_EXPORT_ENABLED]: false });
+    await until(() => !document.querySelector(ENTRY_CONTROLS));
+    expect(sessionStorage.getItem(PENDING_RUN)).toBeNull();
+  });
+
+  it('clears the pending click when disabled during history loading and stays idle on re-enable', async () => {
     page = await openGeminiPage();
     const menu = page.fixture.openConversationMenu();
     await until(() => !!menu.querySelector('.gv-export-conversation-menu-btn'));
     await beginExport(ExportFormat.JSON);
     await until(() => sessionStorage.getItem(PENDING_RUN) !== null);
-    const pending = sessionStorage.getItem(PENDING_RUN);
     expect(document.querySelector('.gv-export-select-bar')).toBeNull();
 
     await page.memory.api.sync.set({ [StorageKeys.GEMINI_EXPORT_ENABLED]: false });
     await until(() => !document.querySelector(ENTRY_CONTROLS));
     await expectNoPendingExport();
     expect(document.querySelector('.gv-export-dialog')).toBeNull();
-    expect(sessionStorage.getItem(PENDING_RUN)).toBe(pending);
+    expect(sessionStorage.getItem(PENDING_RUN)).toBeNull();
 
     await page.memory.api.sync.set({ [StorageKeys.GEMINI_EXPORT_ENABLED]: true });
     await until(() => !!document.querySelector('.gv-persistent-export-btn'));
     await vi.advanceTimersByTimeAsync(1500);
     expect(document.querySelector('.gv-export-select-bar')).toBeNull();
     expect(page.files).toEqual([]);
-    expect(sessionStorage.getItem(PENDING_RUN)).toBe(pending);
+    expect(sessionStorage.getItem(PENDING_RUN)).toBeNull();
     await expectOriginalExport();
   });
 

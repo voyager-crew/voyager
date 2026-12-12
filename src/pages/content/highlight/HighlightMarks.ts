@@ -11,6 +11,7 @@ import {
   collectHighlightTurns,
   resolveMountedHighlightTurnId,
   resolveStoredHighlightTurnId,
+  type HighlightTurnDom,
 } from './dom';
 import { translateWith } from './messages';
 
@@ -140,12 +141,7 @@ export class HighlightMarks {
   }
 
   render(records: ReadonlyMap<string, HighlightRecordV1>): void {
-    const turns = new Map(
-      collectHighlightTurns().flatMap((turn) => {
-        const resolved = resolveMountedHighlightTurnId(turn.turnId);
-        return resolved ? [[resolved, turn] as const] : [];
-      }),
-    );
+    let turns: Map<string, HighlightTurnDom> | undefined;
     for (const [id, record] of records) {
       const tracked = this.marks.get(id) ?? [];
       // Unwrap marks the host detached before forgetting them: the turn may come back later,
@@ -164,6 +160,15 @@ export class HighlightMarks {
       this.marks.delete(id);
       const normalizedTurnId = resolveStoredHighlightTurnId(record.turnId);
       if (!normalizedTurnId) continue;
+      // Streaming elsewhere need not rediscover turns when all marks survived.
+      // Rebuild from the current, verified transcript on the first missing mark.
+      if (!turns) {
+        turns = new Map();
+        for (const candidate of collectHighlightTurns()) {
+          const resolved = resolveMountedHighlightTurnId(candidate.turnId);
+          if (resolved) turns.set(resolved, candidate);
+        }
+      }
       const turn = turns.get(normalizedTurnId);
       if (!turn) continue;
       const range = resolveHighlightAnchorInRoots(turn.assistantRoots, record.anchor);

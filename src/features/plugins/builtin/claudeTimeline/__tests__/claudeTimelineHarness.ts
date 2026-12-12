@@ -2,7 +2,7 @@ import '@/features/timeline/adapters/catalog/testSetup';
 /** Shared mocks, page fixtures and per-test setup for the Claude timeline suites. */
 import { afterEach, beforeEach, vi } from 'vitest';
 
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
+import type { StarredMessage } from '@/core/stars/starTypes';
 
 import { requireBundledSiteAdapter } from '../../../catalog/sites';
 import { PluginScope } from '../../../runtime/pluginScope';

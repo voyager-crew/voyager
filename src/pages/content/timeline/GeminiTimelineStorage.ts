@@ -5,14 +5,14 @@ import {
 } from '@/core/services/AccountIsolationService';
 import { StorageKeys } from '@/core/types/common';
 import {
+  getLegacyTimelineCollapsedStorageKey,
+  getLegacyTimelineLevelsStorageKey,
+} from '@/core/types/timelineHierarchy';
+import {
   buildConversationIdFromUrl,
   extractConversationIdFromUrl,
 } from '@/core/utils/conversationIdentity';
 import type { TimelineStoragePolicy } from '@/features/timeline/TimelineStoragePolicy';
-import {
-  getLegacyTimelineCollapsedStorageKey,
-  getLegacyTimelineLevelsStorageKey,
-} from '@/features/timeline/hierarchyTypes';
 import { timelineSettingsPrefix } from '@/features/timeline/timelineSettings';
 import type { TimelineMarker } from '@/features/timeline/types';
 

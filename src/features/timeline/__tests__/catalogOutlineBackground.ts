@@ -1,10 +1,10 @@
+import { catalogHierarchySiteOf } from '@/core/sync/catalogHierarchySync';
 /**
  * Routes catalog outline writes to a real background writer, sent as this extension's content
  * script on the site that owns the bucket, or as `sender` when given (the popup). Install the result
  * as `chrome.runtime.sendMessage`; any other message goes to `fallback`.
  */
 import { BUNDLED_SITE_ADAPTERS } from '@/features/plugins/catalog/sites';
-import { catalogHierarchySiteOf } from '@/features/timeline/catalogHierarchySync';
 import { createCatalogOutlineMessageHandler } from '@/pages/background/catalogOutlineMessages';
 
 type Respond = (response: unknown) => void;

@@ -13,9 +13,10 @@
  * The selectors are code constants on purpose: this check must keep working
  * when the site data is broken.
  */
+import type { ChallengeKind } from '@/features/bridge/page/opContext';
 import type { AppLanguage } from '@/utils/language';
 
-export type ChallengeKind = 'challenge' | 'account-blocked';
+export type { ChallengeKind };
 
 const APP_SHELL_SELECTOR = [
   'form[data-chatgpt-composer]',

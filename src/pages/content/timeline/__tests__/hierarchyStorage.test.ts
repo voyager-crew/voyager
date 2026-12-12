@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { StorageKeys } from '@/core/types/common';
-import { hashString } from '@/core/utils/hash';
-
 import {
   filterTimelineHierarchyByRouteScope,
   getTimelineHierarchyStorageKey,
   resolveTimelineHierarchyDataForStorageScope,
-} from '../hierarchyStorage';
+} from '@/core/services/timelineHierarchyStorage';
+import { StorageKeys } from '@/core/types/common';
+import { hashString } from '@/core/utils/hash';
 
 describe('timeline hierarchy storage helpers', () => {
   it('builds an account-scoped storage key', () => {

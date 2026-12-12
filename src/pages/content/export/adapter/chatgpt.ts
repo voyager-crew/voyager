@@ -1,7 +1,11 @@
+import {
+  promptBubble,
+  USER_MESSAGE_SELECTOR,
+  ASSISTANT_MESSAGE_SELECTOR,
+} from '@/core/chatgpt/legacy';
 import type { ChatTurn } from '@/features/export/types/export';
 import { chatGptTurnHash, loadChatGptStarHashes } from '@/features/savedLibrary/exportStars';
 
-import { chatgptExportData } from './chatgptExportData';
 import {
   captureScrollState,
   restoreScrollState,
@@ -10,8 +14,7 @@ import {
   chatgptCollectTurnContainers,
   materializeChatGptTurnContainer,
 } from './chatgptLegacyDom';
-import { assertActive, mergeExtractedContent } from './chatgptShared';
-import { USER_BUBBLE_SELECTOR } from './chatgptThread';
+import { captureScope, assertActive, mergeExtractedContent } from './chatgptShared';
 import type { ChatGptReadOptions, ChatGptTurnContainer } from './type';
 
 export {
@@ -20,15 +23,6 @@ export {
   materializeChatGptTurnContainer,
   resolveChatGptSelectionRoles,
 } from './chatgptLegacyDom';
-const USER_MESSAGE_SELECTOR = chatgptExportData['export.legacyUser'];
-const ASSISTANT_MESSAGE_SELECTOR = chatgptExportData['export.legacyAssistant'];
-
-function promptBubble(container: Element): Element | null {
-  const user = container.querySelector(USER_MESSAGE_SELECTOR);
-  // The timeline prefers the inner bubble; surrounding action text is not its identity.
-  return user?.querySelector(USER_BUBBLE_SELECTOR) ?? user;
-}
-
 function promptHash(container: Element): string | undefined {
   const bubble = promptBubble(container);
   return bubble ? chatGptTurnHash(bubble) : undefined;
@@ -94,7 +88,7 @@ export async function buildChatGptTurnsForSelection(
   options: ChatGptReadOptions,
 ): Promise<ChatTurn[]> {
   const { extractor } = options;
-  const captured = { ...options, expectedUrl: options.expectedUrl ?? location.href };
+  const captured = captureScope(options);
   // querySelectorAll returns ChatGPT's retained virtual-list order. Filtering
   // this registry, rather than sorting visual coordinates, prevents image cards
   // and independently positioned DOM wrappers from changing export order.

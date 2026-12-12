@@ -1,10 +1,8 @@
+import { whenHistoryTimestampsReady } from '@/core/gemini/historyReadiness';
 import { extractConversationIdFromUrl } from '@/core/utils/conversationIdentity';
 import type { TimelineMarker } from '@/features/timeline/types';
 
-import {
-  subscribeHistoryTimestamps,
-  whenHistoryTimestampsReady,
-} from '../timestamp/historyTimestampPageService';
+import { historyTimestampStore, subscribeHistoryTimestamps } from '../timestamp/historyTimestamps';
 import {
   formatMessageTimestamp,
   whenMessageTimestampsReady,
@@ -30,11 +28,21 @@ export class TimelineTimestamps {
     const signal = this.lifetime.signal;
     const ready = await whenHistoryTimestampsReady(signal);
     if (!ready || signal.aborted) return;
+    const changed = () => {
+      if (!signal.aborted && this.url.split('#')[0] === location.href.split('#')[0])
+        this.context.onIdentityChange();
+    };
+    const stopAccount = historyTimestampStore.onAccountChange(() => {
+      const ready = historyTimestampStore.ready;
+      void ready.then(() => {
+        if (ready === historyTimestampStore.ready) changed();
+      });
+    });
+    signal.addEventListener('abort', stopAccount, { once: true });
     this.unsubscribe = subscribeHistoryTimestamps((cids) => {
-      if (signal.aborted || this.url.split('#')[0] !== location.href.split('#')[0]) return;
       if (!this.nativeConversationId || !cids.includes(`c_${this.nativeConversationId}`)) return;
       // Alias-dependent stars must refresh even while message time display is switched off.
-      this.context.onIdentityChange();
+      changed();
     });
     await whenMessageTimestampsReady(signal);
   }

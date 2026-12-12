@@ -2,13 +2,13 @@ import type { LocatorLiteralException } from './types';
 
 export const EXPORT_FORMATS_LITERAL_EXCEPTIONS: readonly LocatorLiteralException[] = [
   {
-    file: 'src/features/export/services/exportDomPolicy.ts',
+    file: 'src/core/utils/messageContent.ts',
     kind: 'protocol',
     values: {
       'generated-image': 1,
     },
     reason:
-      'Immutable native clone/export sanitizer: source-bearing native image frames survive hide-from-message-actions while control/thought/action/script nodes are excluded. Design §6 explicitly cites exportDomPolicy.ts serialization; this does not choose the remote image winner.',
+      'Immutable native clone/export sanitizer: source-bearing native image frames survive hide-from-message-actions while control/thought/action/script nodes are excluded. Shared with design §6 exportDomPolicy.ts serialization; this does not choose the remote image winner.',
   },
   {
     file: 'src/features/export/services/katexExportStyles.ts',

@@ -6,6 +6,7 @@ import {
   exportHostForPage,
   resolveExportHost,
 } from '../adapter/platformAdapters';
+import { cancelPendingExport } from '../exportCancellation';
 import type { ExportSite } from '../exportSite';
 import { createCatalogExportSite } from './catalogSite';
 import { createChatGptExportSite } from './chatgpt';
@@ -38,4 +39,16 @@ export function exportSiteFor(site: SiteAdapter, url = location.href): ExportSit
   const host = exportHostForPage(site, url);
   if (!host || (host.id === 'catalog' && !site.conversationIdPattern)) return null;
   return EXPORT_SITE_FACTORIES[host.id](host.adapter);
+}
+
+/** Cover the gap before the lazy runner takes ownership of a saved click. */
+export async function mountExportSite(site: ExportSite, doc: Document, signal: AbortSignal) {
+  if (site.history) signal.addEventListener('abort', cancelPendingExport, { once: true });
+  try {
+    const { exportEntrypointFor } = await import('./resolveExportEntrypoint');
+    if (signal.aborted) return () => {};
+    return exportEntrypointFor(site, doc)({ signal });
+  } finally {
+    signal.removeEventListener('abort', cancelPendingExport);
+  }
 }

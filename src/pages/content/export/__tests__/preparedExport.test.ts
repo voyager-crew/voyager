@@ -1,14 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ExportFormat } from '@/features/export/types/export';
 import { chatgptAdapter } from '@/features/plugins/sites/adapters/chatgpt';
 
 import { makeTurns, mountThreadFixture } from '../adapter/__tests__/chatgptThreadFixture';
 import type { ChatGptCrawlTiming } from '../adapter/chatgptCrawl';
 import { createChatGptTurnSource } from '../adapter/chatgptTurnSource';
 import { buildChatGptAdapter } from '../adapter/platform/chatgpt';
-import type { ExportSelectionOptions } from '../adapter/type';
-import type { ExportTurnSession } from '../exportSite';
-import { runPreparedExport } from '../preparedExport';
+import { throwIfExportCancelled } from '../exportCancellation';
+import type { ExportSite } from '../exportSite';
+import { createPendingExportState } from '../pendingExportState';
+import { type PreparedSelection, runPreparedExport } from '../preparedExport';
+import { fakeCollector, fakeSite } from './exportRunFixture';
 import { trackMutationObservers } from './observerTracking';
 
 let preparer: ReturnType<typeof createChatGptTurnSource>;
@@ -23,20 +26,26 @@ const FAST: Partial<ChatGptCrawlTiming> = {
   historyStallMs: 150,
 };
 
-/**
- * The ChatGPT export's preparation, crawling at test speed.
- * `onProgress` lets a test act mid-crawl.
- */
-function chatGptSource(onProgress?: (turns: number) => void): {
-  prepare: (options: ExportSelectionOptions) => Promise<ExportTurnSession | null>;
-} {
+function prepare(
+  site: ExportSite,
+  select: (selection: PreparedSelection) => Promise<void>,
+  signal = new AbortController().signal,
+) {
+  return runPreparedExport(
+    createPendingExportState(ExportFormat.JSON, location.href, Date.now()),
+    { site, signal, t: (key) => key, assertCurrent: () => throwIfExportCancelled(signal) },
+    select,
+  );
+}
+
+function chatGptSite(onProgress?: (turns: number) => void): ExportSite {
+  const site = fakeSite(fakeCollector([]));
   return {
-    prepare: (options) =>
-      preparer.prepare({
-        ...options,
-        timing: FAST,
-        onProgress,
-      }),
+    ...site,
+    turns: {
+      ...site.turns,
+      prepare: (options) => preparer.prepare({ ...options, timing: FAST, onProgress }),
+    },
   };
 }
 
@@ -55,46 +64,24 @@ afterEach(() => {
 describe('runPreparedExport', () => {
   it('watches the ChatGPT thread during selection and stops once the session ends', async () => {
     mountThreadFixture({ turns: makeTurns(4) });
-    let observedDuringSelection = 0;
-    let listed = 0;
-    let read = null as ExportTurnSession | null;
-
-    await runPreparedExport(
-      chatGptSource(),
-      { expectedUrl: location.href },
-      {
-        scrollToTop: async () => {},
-        // The session ends by export, Cancel, Escape or teardown alike: it resolves.
-        exportSelection: async (session) => {
-          read = session;
-          observedDuringSelection = observing.size;
-          listed = session?.messages().length ?? 0;
-        },
-      },
-    );
-
-    expect(observedDuringSelection).toBeGreaterThan(0);
-    expect(listed).toBe(8);
+    const selections: PreparedSelection[] = [];
+    await prepare(chatGptSite(), async (selection) => {
+      expect(observing.size).toBeGreaterThan(0);
+      expect(selection.reader.messages()).toHaveLength(8);
+      expect(selection.selectAllInitially).toBe(true);
+      selections.push(selection);
+    });
     expect(observing.size).toBe(0);
-    expect(read?.messages()).toEqual([]);
+    expect(selections[0].reader.messages()).toEqual([]);
   });
 
   it('stops watching the ChatGPT thread when the session fails', async () => {
     mountThreadFixture({ turns: makeTurns(4) });
-
     await expect(
-      runPreparedExport(
-        chatGptSource(),
-        { expectedUrl: location.href },
-        {
-          scrollToTop: async () => {},
-          exportSelection: async () => {
-            throw new Error('export failed');
-          },
-        },
-      ),
+      prepare(chatGptSite(), async () => {
+        throw new Error('export failed');
+      }),
     ).rejects.toThrow('export failed');
-
     expect(observing.size).toBe(0);
   });
 
@@ -102,18 +89,14 @@ describe('runPreparedExport', () => {
     const turns = makeTurns(6);
     mountThreadFixture({ turns });
     const controller = new AbortController();
-    const adapter = chatGptSource((count) => {
+    const adapter = chatGptSite((count) => {
       if (count === 2) controller.abort();
     });
     const exportSelection = vi.fn(async () => {});
 
-    await expect(
-      runPreparedExport(
-        adapter,
-        { signal: controller.signal, expectedUrl: location.href },
-        { scrollToTop: async () => {}, exportSelection },
-      ),
-    ).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(prepare(adapter, exportSelection, controller.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
 
     expect(exportSelection).not.toHaveBeenCalled();
     expect(observing.size).toBe(0);
@@ -127,31 +110,19 @@ describe('runPreparedExport', () => {
     let firstEnded: Promise<unknown> = Promise.resolve();
     const seen = { listed: 0, observing: 0 };
     const startSecond = () =>
-      runPreparedExport(
-        chatGptSource(),
-        { expectedUrl: location.href },
-        {
-          scrollToTop: async () => {},
-          exportSelection: async (session) => {
-            // The cancelled export's cleanup has run by now.
-            await firstEnded;
-            seen.listed = session?.messages().length ?? 0;
-            seen.observing = observing.size;
-          },
-        },
-      );
+      prepare(chatGptSite(), async ({ reader }) => {
+        await firstEnded;
+        seen.listed = reader.messages().length;
+        seen.observing = observing.size;
+      });
     // Export B starts once A has read everything: A is cancelled and restores the scroll.
-    const adapter = chatGptSource((count) => {
+    const adapter = chatGptSite((count) => {
       if (count !== turns.length || second) return;
       first.abort();
       second = startSecond();
     });
 
-    firstEnded = runPreparedExport(
-      adapter,
-      { signal: first.signal, expectedUrl: location.href },
-      { scrollToTop: async () => {}, exportSelection: async () => {} },
-    ).catch((error: unknown) => error);
+    firstEnded = prepare(adapter, async () => {}, first.signal).catch((error: unknown) => error);
 
     await expect(firstEnded).resolves.toMatchObject({ name: 'AbortError' });
     await second;
@@ -177,33 +148,28 @@ describe('runPreparedExport', () => {
     const controller = new AbortController();
     const exportSelection = vi.fn(async () => {});
 
-    await expect(
-      runPreparedExport(
-        { prepare: async () => null },
-        { signal: controller.signal, expectedUrl: location.href },
-        { scrollToTop: async () => controller.abort(), exportSelection },
-      ),
-    ).rejects.toMatchObject({ name: 'AbortError' });
+    const page = fakeCollector([]);
+    const top = document.createElement('div');
+    top.scrollIntoView = () => controller.abort();
+    page.topUserElement = () => top;
 
+    await expect(prepare(fakeSite(page), exportSelection, controller.signal)).rejects.toMatchObject(
+      { name: 'AbortError' },
+    );
     expect(exportSelection).not.toHaveBeenCalled();
+    expect(observing.size).toBe(0);
   });
 
   it('scrolls to the top when the adapter does not prepare the conversation itself', async () => {
-    const steps: string[] = [];
-
-    await runPreparedExport(
-      { prepare: async () => null },
-      { expectedUrl: location.href },
-      {
-        scrollToTop: async () => {
-          steps.push('scroll');
-        },
-        exportSelection: async () => {
-          steps.push('select');
-        },
-      },
-    );
-
-    expect(steps).toEqual(['scroll', 'select']);
+    const page = fakeCollector([]);
+    const top = document.createElement('div');
+    top.scrollIntoView = vi.fn();
+    page.topUserElement = () => top;
+    const site = fakeSite(page);
+    await prepare(site, async (selection) => {
+      expect(top.scrollIntoView).toHaveBeenCalledOnce();
+      expect(selection).toEqual({ reader: site.turns, selectAllInitially: false });
+    });
+    expect(observing.size).toBe(0);
   });
 });

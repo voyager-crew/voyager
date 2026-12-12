@@ -1,3 +1,4 @@
+import { packagedSiteForUrl } from '@/core/runtime/packagedHosts';
 /**
  * Canonical, versioned highlight/annotation data contracts.
  *
@@ -6,7 +7,6 @@
  * response snapshot.
  */
 import { StorageKeys } from '@/core/types/common';
-import { packagedSiteForUrl } from '@/features/plugins/sites/hostPolicy';
 
 export const HIGHLIGHT_SCHEMA_VERSION = 1 as const;
 export const HIGHLIGHT_EXPORT_FORMAT = 'gemini-voyager.annotations.v1' as const;

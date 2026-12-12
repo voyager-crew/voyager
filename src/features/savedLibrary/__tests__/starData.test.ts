@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { decodeStarredSnapshot, mergeStarredMessages, normalizeStarredMessages } from '../starData';
-import type { StarredMessage } from '../starTypes';
+import {
+  decodeStarredSnapshot,
+  mergeStarredMessages,
+  normalizeStarredMessages,
+} from '@/core/stars/starData';
+import type { StarredMessage } from '@/core/stars/starTypes';
 
 const star = (turnId: string, starredAt = 1): StarredMessage => ({
   turnId,

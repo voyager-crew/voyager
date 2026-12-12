@@ -1,3 +1,4 @@
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 /**
  * Folders on the shared folder core for a plugin site: a folder section in the
  * site's sidebar (introduced once by a guide), the shared floating panel, and,
@@ -11,7 +12,6 @@ import { type Dispose, PluginScope } from '@/features/plugins/runtime/pluginScop
 import { sendSiteOf, trackUserSends } from '@/features/plugins/sends/trackUserSends';
 import type { PluginSettings, SiteAdapter } from '@/features/plugins/types';
 import type { SiteFolderNotify } from '@/pages/content/folder/SiteFolderStore';
-import { watchRouteChanges } from '@/pages/content/utils/routeWatcher';
 import { getTranslationSyncUnsafe as t, initI18n } from '@/utils/i18n';
 
 import { SiteFolderGuide } from './folderGuide';
@@ -23,9 +23,10 @@ import { loadPanelPrefs } from './panelPrefs';
 import { type DroppedConversation, bindSidebarRowDrag } from './rowDrag';
 import { loadSectionPrefs } from './sectionPrefs';
 import { SidebarWatcher } from './sidebarWatcher';
+import { siteFoldersFromData } from './siteData';
 import { openSiteFolderSession } from './siteSession';
 import { SidebarTitleSync } from './titleSync';
-import type { SidebarConversation, SiteFoldersAdapter } from './types';
+import type { FolderRuntime, SidebarConversation, SiteFoldersAdapter } from './types';
 
 /** A sidebar row as the folder entry it files. */
 function referenceOf(
@@ -77,14 +78,13 @@ function trackActivity(
   });
 }
 
-/** A running site folders runtime, as its plugin handler sees it. */
-export interface SiteFoldersRuntime {
-  /** Settles once start-up finished, or stopped early because the folders went off. */
-  readonly started: Promise<void>;
-  /** Applies new plugin settings in place: hiding filed chats turns on or off, the folders stay loaded. */
-  updateSettings(settings: PluginSettings): void;
-  /** 1 while the folders are on screen (the sidebar section or the floating button), else 0. */
-  onScreen(): number;
+export function startFolders(
+  scope: PluginScope,
+  settings: PluginSettings,
+  adapter: SiteAdapter,
+): FolderRuntime | null {
+  const site = siteFoldersFromData(adapter);
+  return site ? startSiteFolders(scope, site, settings, adapter) : null;
 }
 
 /**
@@ -98,7 +98,7 @@ export function startSiteFolders(
   site: SiteFoldersAdapter,
   settings: PluginSettings = {},
   adapter: SiteAdapter | null = null,
-): SiteFoldersRuntime {
+): FolderRuntime & { readonly started: Promise<void> } {
   let hideFiled = settings[HIDE_FILED_SETTING] === true;
   let setHideFiled: ((on: boolean) => void) | null = null;
   let view: SiteFoldersView | null = null;
@@ -254,14 +254,4 @@ export function startSiteFolders(
     return started.then(() => () => {});
   }, `${site.key}:start`);
   return { started, ...runtime };
-}
-
-/** Starts a site's folders and settles once they started; see `startSiteFolders`. */
-export function activateSiteFolders(
-  scope: PluginScope,
-  site: SiteFoldersAdapter,
-  settings: PluginSettings = {},
-  adapter: SiteAdapter | null = null,
-): Promise<void> {
-  return startSiteFolders(scope, site, settings, adapter).started;
 }

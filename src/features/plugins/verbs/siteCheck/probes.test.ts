@@ -162,3 +162,10 @@ describe.each(sites)('site check probes on $name', ({ adapter, page }) => {
     expect(find(results, 'voyager.test', 'domOps[1] hide')?.verdict).toBe('invalid');
   });
 });
+
+it('finds the native AI Studio sidebar before Voyager folders mount', () => {
+  document.body.innerHTML = '<aside class="nav-content v3-left-nav">Recent</aside>';
+  const probes = collectProbes(requireBundledSiteAdapter('aistudio'), null, 'self');
+  const report = runProbes(probes, { doc: document, conversation: true });
+  expect(find(report, 'site', 'sidebar')).toMatchObject({ count: 1, verdict: 'ok' });
+});

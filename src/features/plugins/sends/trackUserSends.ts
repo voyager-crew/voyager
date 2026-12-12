@@ -14,13 +14,13 @@
  */
 import { getPageSelectorSiteId, getSiteSelectorView } from '@/core/selectors';
 import { hasComposerAttachments, readComposerText } from '@/core/services/composer/draft';
+import { isSendActionButton } from '@/core/services/composer/sendButton';
 import { textWithLatexSource } from '@/core/utils/userLatexSource';
 import { isTemporaryChat } from '@/features/plugins/builtin/chatgptTemporaryHandoff/handoff';
 import type { PluginScope } from '@/features/plugins/runtime/pluginScope';
 import { matchesAnyPattern } from '@/features/plugins/sites/matchPattern';
 import { parseSiteConversation } from '@/features/plugins/sites/siteConversation';
 import type { SiteAdapter } from '@/features/plugins/types';
-import { isSendActionButton } from '@/pages/content/sendBehavior/sendButton';
 
 import { startPendingSend } from './pendingSend';
 import { sendInputsOf } from './sendInputs';

@@ -1,14 +1,14 @@
 import browser from 'webextension-polyfill';
 
+import { ForkNodesService } from '@/core/services/ForkNodesService';
 import { StorageKeys } from '@/core/types/common';
+import type { ForkNode } from '@/core/types/fork';
 import { isExtensionContextInvalidatedError } from '@/core/utils/extensionContext';
 import { generateUniqueId } from '@/core/utils/hash';
 
-import { ForkNodesService } from './ForkNodesService';
 import { resolveForkPlan } from './branching';
 import { collectForkChatPairs } from './chatPairs';
 import { composeForkInputWithContext } from './forkContext';
-import type { ForkNode } from './forkTypes';
 import { type ForkExtractedTurn, buildForkMarkdown } from './markdown';
 import { getLegacyTurnIndex } from './turnId';
 

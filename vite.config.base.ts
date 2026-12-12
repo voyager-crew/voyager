@@ -6,6 +6,7 @@ import { BuildOptions, defineConfig } from 'vite';
 import tsconfigPaths from 'vite-tsconfig-paths';
 
 import {
+  compactCatalogJson,
   contentStyleAsset,
   crxI18n,
   localeMessages,
@@ -89,6 +90,7 @@ export default defineConfig({
     // React Refresh from wrapping it.
     react({ exclude: /src\/pages\/content\/folder\/floatingTree\/.*\.tsx$/ }),
     stripDevIcons(isDev),
+    compactCatalogJson(),
     localeMessages(),
     crxI18n({ localize, src: './src/locales', stripDescriptions: !isDev }),
     contentStyleAsset(__dirname),

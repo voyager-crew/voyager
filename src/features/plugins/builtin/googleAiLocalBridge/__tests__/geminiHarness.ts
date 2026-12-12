@@ -1,3 +1,5 @@
+import { getDocNonce } from '@/features/bridge/page/docIdentity';
+import { timerDefer } from '@/features/bridge/page/wake';
 import type { OpName } from '@/features/bridge/protocol';
 import type {
   BridgeGrant,
@@ -6,8 +8,6 @@ import type {
 } from '@/features/bridge/runtimeMessages';
 import { geminiAdapter } from '@/features/plugins/sites/adapters/gemini';
 
-import { getDocNonce } from '../../chatgptLocalBridge/docIdentity';
-import { timerDefer } from '../../chatgptLocalBridge/wake';
 import { GEMINI_BRIDGE_CONFIG } from '../gemini';
 import { type BridgeRuntime, createGoogleAiBridgeRuntime } from '../shared/runtime';
 

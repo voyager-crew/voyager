@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { installGeminiSelectorPatch } from '../../__tests__/geminiOnlineSelectorFixture';
-import { scrapeGemsFromDocument } from '../catalog';
 import { gemsSectionMayBeDisturbed } from '../section';
+import { readGemsList } from '../selectorQueries';
 
 let stopPatch: (() => void) | undefined;
 afterEach(() => {
@@ -21,9 +21,7 @@ describe('Gems independent navigation and catalog reads', () => {
       'gems.list': ['.repaired-list'],
       'gems.navEntry': ['['],
     });
-    expect(scrapeGemsFromDocument()).toEqual([
-      { id: 'writer', href: '/gem/writer', name: 'Writer' },
-    ]);
+    expect(readGemsList().items).toEqual([{ id: 'writer', href: '/gem/writer', name: 'Writer' }]);
   });
 
   it('does not double sidebar subtree probes for streaming rows with online fixes off', () => {

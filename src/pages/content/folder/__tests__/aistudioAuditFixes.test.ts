@@ -3,13 +3,13 @@ import browser from 'webextension-polyfill';
 
 import { StorageKeys } from '@/core/types/common';
 import type { PromptItem } from '@/core/types/sync';
+import { AISTUDIO_FOLDER_CONFIG } from '@/features/folder/sites/platformFolderConfig';
 import { AIStudioTransfer } from '@/features/plugins/verbs/folders/aistudio/cloud';
 import { createMemoryStorage } from '@/tests/memoryStorage';
 
 import { FolderDataSession } from '../FolderDataSession';
 import { FolderRepository } from '../FolderRepository';
 import { applyHideArchivedRows } from '../aistudioLibraryTable';
-import { AISTUDIO_FOLDER_CONFIG } from '../platformFolderConfig';
 import { AIStudioFolderStorageAdapter } from '../storage/AIStudioFolderStorageAdapter';
 import { createSyncMessageListener } from '../syncMessageListener';
 import type { FolderData } from '../types';

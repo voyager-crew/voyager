@@ -4,11 +4,11 @@ import { type Root, createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { LanguageProvider } from '@/contexts/LanguageContext';
+import type { StarredMessage } from '@/core/stars/starTypes';
 import { StorageKeys } from '@/core/types/common';
 import { HIGHLIGHT_STORAGE_NAMESPACE, type HighlightRecordV1 } from '@/core/types/highlight';
 import { makeRecord } from '@/pages/content/highlight/__tests__/fixtures';
 
-import type { StarredMessage } from '../starTypes';
 import { useSavedLibrary } from '../useSavedLibrary';
 
 vi.mock('webextension-polyfill', () => ({ default: chrome }));

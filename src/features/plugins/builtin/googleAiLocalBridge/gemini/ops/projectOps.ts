@@ -3,6 +3,7 @@
  * Reads `project-sidenav-list a[href*="/notebook/"]` (and `/notebooks/view`
  * links), and opens a notebook in-app waiting for `project-chat-window` / `.ql-editor`.
  */
+import { createGeminiConversationReader } from '@/core/gemini/conversationReader';
 import {
   NOTEBOOK_ID_PATTERN,
   type ProjectListResult,
@@ -39,7 +40,8 @@ function extractNotebookId(href: string | null): string | null {
 
 function readNotebookLinks(): { projectId: string; name: string; link: HTMLAnchorElement }[] {
   const byId = new Map<string, { projectId: string; name: string; link: HTMLAnchorElement }>();
-  for (const anchor of queryAll<HTMLAnchorElement>(document, NOTEBOOK_LINK_SELECTOR)) {
+  const sidebar = createGeminiConversationReader().sidebar() ?? document;
+  for (const anchor of queryAll<HTMLAnchorElement>(sidebar, NOTEBOOK_LINK_SELECTOR)) {
     const projectId = extractNotebookId(anchor.getAttribute('href'));
     if (!projectId || byId.has(projectId)) continue;
     const rawName = normalizeForCompare(

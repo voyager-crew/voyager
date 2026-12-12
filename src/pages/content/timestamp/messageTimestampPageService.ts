@@ -1,5 +1,6 @@
 import browser from 'webextension-polyfill';
 
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 import { storageService } from '@/core/services/StorageService';
 import { StorageKeys } from '@/core/types/common';
 import { extractConversationIdFromUrl } from '@/core/utils/conversationIdentity';
@@ -8,10 +9,10 @@ import type { ExtGlobal, SyncSettingsListener } from '@/features/timeline/types'
 import type { StopNativeFeature } from '../featureLifecycle';
 import { getLegacyTurnIndex } from '../fork/turnId';
 import { isGeminiConversationRoute } from '../timeline/conversationRoute';
-import { watchRouteChanges } from '../utils/routeWatcher';
 import { TimestampService } from './TimestampService';
 import { historyTimestampStore } from './historyTimestamps';
 import { MessageTimestampCollector } from './messageTimestampCollector';
+import { buildTimestampConversationId } from './messageTimestampIdentity';
 import { getLocalMessageTimestamp } from './messageTimestampLookup';
 
 const ROUTE_SETTLE_MS = 500;
@@ -41,6 +42,7 @@ export function startMessageTimestampPageService(): StopNativeFeature {
   const lifetime = new AbortController();
   // Route collectors must share one cache: independent whole-cache persists can lose other routes.
   const timestamps = new TimestampService();
+  timestamps.setPageAccount(historyTimestampStore.storageAccount);
   const cacheReady = previousWrites.then(() => {
     if (!lifetime.signal.aborted) return timestamps.initialize();
   });
@@ -84,6 +86,14 @@ export function startMessageTimestampPageService(): StopNativeFeature {
       console.error('[Gemini Voyager] Message timestamp collection failed:', error);
     });
   };
+
+  // The signed-in account may become known after the composer mounts, or
+  // change without navigation. Retire the old labels before accepting a capture.
+  const stopAccount = historyTimestampStore.onAccountChange((firstProof) => {
+    destroyCollector();
+    timestamps.setPageAccount(historyTimestampStore.storageAccount, firstProof);
+    if (routeOf(lastUrl) === routeOf(location.href) && settleTimer === null) mount();
+  });
 
   const stopRoute = watchRouteChanges(({ currentHref }) => {
     if (routeOf(currentHref) === routeOf(lastUrl)) return;
@@ -140,6 +150,7 @@ export function startMessageTimestampPageService(): StopNativeFeature {
       destroyCollector();
       // Initialization may still be removing legacy v1 data; retire that write before a successor reads.
       retiringWrites = cacheReady.then(() => timestamps.whenPersisted()).catch(() => {});
+      stopAccount();
       stopRoute();
       try {
         removeSettingsListener?.();
@@ -166,7 +177,9 @@ export function startMessageTimestampPageService(): StopNativeFeature {
         ? historyTimestampStore.getTurns(cid)?.find((turn) => turn.turnId === canonical)
             ?.timestampMs
         : undefined;
-      const timestamp = serverTimestamp ?? getLocalMessageTimestamp(timestamps, url, aliases, text);
+      const timestamp =
+        serverTimestamp ??
+        getLocalMessageTimestamp(timestamps, buildTimestampConversationId(url), aliases, text);
       return timestamp == null ? null : timestamps.formatAbsoluteTime(timestamp);
     },
   };

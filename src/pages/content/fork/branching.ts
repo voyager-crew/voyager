@@ -1,4 +1,5 @@
-import type { ForkNode } from './forkTypes';
+import type { ForkNode } from '@/core/types/fork';
+
 import { normalizeTurnId } from './turnId';
 
 export interface ForkPlan {

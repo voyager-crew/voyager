@@ -10,6 +10,7 @@
 import './testSetup';
 import { describe, expect, it, vi } from 'vitest';
 
+import { StorageFactory } from '@/core/services/StorageService';
 import { StorageKeys, type TurnId } from '@/core/types/common';
 import {
   CATALOG_SEND_CONVERSATIONS_LIMITED,
@@ -40,7 +41,7 @@ import {
   storedTimeKeys,
   thread,
   tooltipOf,
-} from './sendTimestampsHarness';
+} from './__tests__/sendTimestampsHarness';
 
 vi.mock('@/utils/i18n', () => ({
   onCachedLanguageChange: () => () => {},
@@ -114,7 +115,7 @@ describe('catalog timeline message times', () => {
       conversations: { 'gemini-old': { 'r-1': SENT_AT - 60_000 } },
     });
     // A Gemini tab loaded its times before the ChatGPT send.
-    const geminiTab = new TimestampService();
+    const geminiTab = new TimestampService(StorageFactory.create('local'));
     await geminiTab.initialize();
 
     await send('New question', 'turn-2');

@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import browser from 'webextension-polyfill';
 
 import { accountIsolationService } from '@/core/services/AccountIsolationService';
+import { GEMINI_FOLDER_CONFIG } from '@/features/folder/sites/platformFolderConfig';
 import { budgetCopyBridge } from '@/features/storage/__tests__/budgetCopyBridge';
 
 import { FolderRepository } from '../FolderRepository';
-import { GEMINI_FOLDER_CONFIG } from '../platformFolderConfig';
 import { LocalStorageFolderAdapter } from '../storage/FolderStorageAdapter';
 import type { FolderData } from '../types';
 

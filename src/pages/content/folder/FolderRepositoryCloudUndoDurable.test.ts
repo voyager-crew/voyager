@@ -10,15 +10,15 @@ import {
 import { isUndoneCloudSyncValue } from '@/core/services/CloudSyncUndoMarkers';
 import { parseCloudSyncSnapshotSlot } from '@/core/services/cloudSyncSnapshotTypes';
 import { StorageKeys } from '@/core/types/common';
-import { budgetCopyBridge } from '@/features/storage/__tests__/budgetCopyBridge';
-import { type MemoryStorage, createMemoryStorage, settle } from '@/tests/memoryStorage';
-
-import { FolderRepository } from './FolderRepository';
 import {
   AISTUDIO_FOLDER_CONFIG,
   GEMINI_FOLDER_CONFIG,
   type PlatformFolderConfig,
-} from './platformFolderConfig';
+} from '@/features/folder/sites/platformFolderConfig';
+import { budgetCopyBridge } from '@/features/storage/__tests__/budgetCopyBridge';
+import { type MemoryStorage, createMemoryStorage, settle } from '@/tests/memoryStorage';
+
+import { FolderRepository } from './FolderRepository';
 import { AIStudioFolderStorageAdapter } from './storage/AIStudioFolderStorageAdapter';
 import { type IFolderStorageAdapter, SafariFolderAdapter } from './storage/FolderStorageAdapter';
 import type { FolderData } from './types';

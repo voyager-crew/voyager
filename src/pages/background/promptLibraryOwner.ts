@@ -1,3 +1,4 @@
+import { backgroundWriteQueue } from '@/core/storage/writeQueue';
 /**
  * Background owner of prompt-library writes. Writers send their changes here
  * and one queue applies them against the latest stored library; the Drive
@@ -8,7 +9,6 @@ import {
   isPromptLibraryApplyMessage,
 } from '@/features/prompt/library/promptLibraryMessages';
 import { createPromptLibraryOwner } from '@/features/prompt/library/promptLibraryOwner';
-import { backgroundWriteQueue } from '@/features/storage/writeQueue';
 
 import { isTrustedExtensionPageSender } from './runtimeMessageRouting';
 

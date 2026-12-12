@@ -11,11 +11,11 @@ import {
 import type { GoogleDriveSyncTransfer } from '@/core/services/GoogleDriveSyncTransfer';
 import { HighlightDriveSyncCoordinator } from '@/core/services/HighlightDriveSyncCoordinator';
 import { exportBackupableSyncSettings } from '@/core/services/SettingsBackupService';
+import type { StarredMessagesData } from '@/core/stars/starTypes';
+import { catalogTimelineFileName } from '@/core/sync/catalogHierarchySync';
+import type { ForkNodesData } from '@/core/types/fork';
 import { FOLDER_PLATFORMS } from '@/features/folder/platforms';
 import type { StarStore } from '@/features/savedLibrary/starStore';
-import type { StarredMessagesData } from '@/features/savedLibrary/starTypes';
-import { catalogTimelineFileName } from '@/features/timeline/catalogHierarchySync';
-import type { ForkNodesData } from '@/pages/content/fork/forkTypes';
 
 import { prepareCatalogUpload } from './catalogTimelineSyncMessages';
 import {
