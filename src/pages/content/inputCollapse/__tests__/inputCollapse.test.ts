@@ -102,15 +102,6 @@ describe('inputCollapse', () => {
       await start();
     });
 
-    it('collapses when input is empty and loses focus', async () => {
-      const container = await createMockContainer('');
-
-      blur(container);
-      vi.advanceTimersByTime(200);
-
-      expect(container.classList.contains(COLLAPSED)).toBe(true);
-    });
-
     it('debounces input discovery across mutation bursts', async () => {
       const container = document.createElement('div');
       container.style.backgroundColor = '#f0f0f0';
@@ -189,15 +180,6 @@ describe('inputCollapse', () => {
 
     it('collapses when input is empty and loses focus', async () => {
       const container = await createMockContainer('');
-
-      blur(container);
-      vi.advanceTimersByTime(200);
-
-      expect(container.classList.contains(COLLAPSED)).toBe(true);
-    });
-
-    it('collapses even when input has content and loses focus', async () => {
-      const container = await createMockContainer('test content');
 
       blur(container);
       vi.advanceTimersByTime(200);

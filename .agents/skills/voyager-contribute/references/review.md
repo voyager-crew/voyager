@@ -1,0 +1,9 @@
+# Independent review
+
+Use the models or reviewers requested by the maintainer. Record the actual model and tool for each role. Report unavailable reviewers. One person can own multiple roles when independent review was never requested.
+
+1. **Implementation.** Freeze a candidate by commit or a local snapshot including untracked paths. Give each reviewer the same base, candidate, user goal, affected sites and verification constraints. Describe known limitations. Keep other reviewers' findings out of the first pass.
+2. **Review.** Ask for read-only findings. Each finding names a path and line, a trigger, expected and observed behavior, impact and a way to disprove it. Separate reproductions, static inferences and untested hypotheses. Include the checks run. For broad diffs, divide attention between lifecycle and data ownership, and performance and compatibility. Keep overlap on the highest-risk paths.
+3. **Adjudication.** Group reports by root cause. Compare against the base, reproduce with the smallest faithful fixture and decide from evidence. A majority vote cannot settle a finding. Record the reason for accepting, deferring or rejecting each one. For disputed changes, keep the reproduction and counterexample together.
+4. **Verification.** When fixes are authorized, change the owning module and cover the failure at the lowest faithful layer. Rerun affected checks and any required browser flow. For a timing or unload failure, exercise the built extension in a browser. Mark evidence from superseded code with its SHA. Request a fresh read for material risk left by the fix.
+5. **Handoff.** State which revision each reviewer saw, what changed afterward, what passed on the final tree, outstanding risks and who owns each gap. Distinguish automated checks and fixture runs from a contributor's own verification.

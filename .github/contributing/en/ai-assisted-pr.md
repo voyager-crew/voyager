@@ -10,3 +10,4 @@ AI tools can be helpful, but copy-paste PRs without clear intent, focused scope,
 - Verification matters most: after making changes, use the real workflow yourself. For UI or behavior changes, please spend about 15 minutes testing it when possible.
 - Submit the PR after verification, and include visual proof such as screenshots, screen recordings, or before/after clips.
 - **Workflow Proficiency**: You should be familiar with GitHub and Git workflows and able to collaborate correctly using AI tools. If you are new to this, please learn the basics first to ensure a clean Git history in your PRs.
+- End the PR with the implementation model and tool when known. Identify independent reviewers and who verified the result separately. State what you checked personally. For multiple reviewers, use the [review procedure](../../../.agents/skills/voyager-contribute/references/review.md).

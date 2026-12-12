@@ -10,7 +10,7 @@ Report only the highest level actually reached:
 - **Loaded**: that artifact is enabled once in the browser with no manifest or load error.
 - **Live**: after reloading the extension and the target tab, the changed workflow works and existing state is intact. `dist_chrome_dev` reloads itself, so only the tab needs a refresh; [verify-in-browser](../../verify-in-browser/SKILL.md) covers confirming the loaded build.
 
-A build, unit test or code reading is not `Loaded` or `Live`. For those two, record the browser, its exact version, the scenario, the result and redacted evidence.
+For `Loaded` and `Live`, record the browser, exact version, tested revision, scenario, result and redacted evidence. Label a [replica recording](../../record-feature-clip/SKILL.md) as a fixture even when it runs the real extension. Only the target site can establish `Live`.
 
 ## Route by risk
 

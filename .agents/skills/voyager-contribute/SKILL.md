@@ -1,34 +1,25 @@
 ---
 name: voyager-contribute
-description: Prepare Voyager commits, pull requests, and contribution evidence, or claim an issue and check review readiness.
+description: Prepare a Voyager contribution, claim an issue, coordinate independent review or verify a candidate for publication.
 ---
 
-# Voyager Contribution
+# Voyager contributions
 
-Run only the stages the request includes: a readiness review delivers findings; an authorized commit or publication continues through handoff. Issue investigation goes to `issue-review`, Safari loading to `update-safari-extension`, releases to `release`.
+Follow the requested stages. For incoming PR admission use [contribution-triage](../contribution-triage/SKILL.md). For releases use [release](../release/SKILL.md).
 
-## 1. Preflight
+## Scope
 
-1. Read the linked issue and its comments. A new feature needs the maintainer's explicit approval of the approach, in the issue or as a direct instruction in this task; assignment or `/claim` only picks an owner. Outside contributors' non-`fix:` PRs need that alignment before opening: `.github/workflows/pr-gate.yml` closes them.
-2. Work on one focused topic branch targeting `main`.
-3. Read [repo-traps.md](references/repo-traps.md) before writing code.
-4. Before any GitHub write, confirm `gh auth status` shows the account you mean to contribute as.
+- Read the reported issue and comments. Search for existing work before claiming. Follow the [assignment rules](../../../.github/contributing/en/claiming-an-issue.md) for a claim. For a feature, establish maintainer approval of the approach separately from assignment.
+- Check the [intake policy](../../../.github/CONTRIBUTING.md) and [repository traps](references/repo-traps.md) before implementation. Identify the intended base, branch, affected sites, entry points and data at risk. Keep unrelated edits out of the change.
 
-Preflight is complete when the issue or rationale, approval state, scope, branch and ownership of every changed file are known.
+## Evidence
 
-## 2. Verify
+1. Reproduce the problem. Apply the [test criteria](../../../.github/contributing/en/testing-strategy.md) to decide which proof belongs in the suite. Run the checks in [AGENTS.md](../../../AGENTS.md) and the [required workflow](../../../.github/contributing/en/required-workflow.md). For bundle changes follow the [size budget](../../../scripts/bundle-size.md).
+2. For runtime, UI, permission, packaging, native or plugin changes, use the [browser matrix](references/browser-testing.md). Record the highest level actually reached per browser and the tested revision. Collect shareable visual evidence with [verify-in-browser](../verify-in-browser/SKILL.md) or [record-feature-clip](../record-feature-clip/SKILL.md).
+3. For independent reviews, multiple models or conflicting reports, follow the [review procedure](references/review.md). A review-only request ends with findings. For authorized fixes, verify the resulting candidate again.
 
-1. Run the AGENTS.md verification for the changed surface. CI proves neither that the extension loaded nor that live behavior works.
-2. For runtime, UI, manifest, permission, packaging, native or plugin changes, collect the evidence in [browser-testing.md](references/browser-testing.md).
-3. Record every omitted command or browser check with its reason; coverage another person must finish names the browser and owner and stays pending.
+## Publication
 
-Verification is complete when every applicable check has a truthful result, the tree matches the tested snapshot, and remaining work is assigned.
+Stage only intended paths when committing. Inspect the commit and worktree after hooks. Reuse results only for matching inputs. Name every remaining check, reason and owner.
 
-## 3. Commit and publish
-
-1. Stage only intended paths. The `commit-msg` hook checks the header against `commitlint.config.cjs`; keep the harness's attribution footer.
-2. Inspect with `git show --stat --format=fuller HEAD` and `git status --short`. `HEAD` is the tested commit only while the verified paths match it.
-3. When publishing is authorized, push only the topic branch and open or update a draft PR on `main`. Force-push only with explicit approval. A maintainer working outside a contribution follows the AGENTS.md push rules instead.
-4. The PR states the tested commit and every pending check; write it with `pr-description`. Verify author, base, commits, files and CI with `gh` before handoff.
-
-Publishing is complete when the draft PR reports its evidence and gaps truthfully and the user has its URL plus the pending review or CI work.
+Confirm the intended account and remote before any GitHub write. When publication is authorized, push the topic branch and open or update a draft against the requested base (default `main`). Use [pr-description](../pr-description/SKILL.md) for the body. Keep force pushes, readiness changes and merging within explicit authorization. Read back the author, base, head, files, body and checks before handing off the PR URL.

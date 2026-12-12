@@ -8,15 +8,12 @@
  *
  * Each test file mocks `webextension-polyfill` to read `globalThis.chrome.storage`.
  */
-import { vi } from 'vitest';
-
 import { StorageKeys } from '@/core/types/common';
 import type { FolderData } from '@/core/types/folder';
 import { ROOT_CONVERSATIONS_ID } from '@/features/folder/constants';
-import { PluginHost } from '@/features/plugins/runtime/PluginHost';
-import { BundledCatalogPluginSource } from '@/features/plugins/sources/BundledCatalogPluginSource';
-import type { PluginSettings } from '@/features/plugins/types';
-import { type MemoryStorage, createMemoryStorage, settle } from '@/tests/memoryStorage';
+
+import { createFolderHarness } from './folderPage';
+export { type Page, nextPass } from './folderPage';
 
 export const PLUGIN_ID = 'voyager.claude-folders';
 export const GUIDE_ID = 'claude-folders-sidebar-intro-v1';
@@ -153,68 +150,9 @@ export function mountSidebar(): ClaudeSidebar {
   };
 }
 
-export async function nextPass(): Promise<void> {
-  await settle(5);
-  await vi.dynamicImportSettled();
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-  await settle(20);
-  await new Promise<void>((resolve) => setTimeout(resolve, 0));
-  await settle(20);
-}
-
-export interface Page {
-  readonly memory: MemoryStorage;
-  readonly host: PluginHost;
-  stored(): FolderData;
-  /** Turns the plugin on or off, or changes its settings, as the popup does. */
-  setPlugin(enabled: boolean, settings?: PluginSettings): Promise<void>;
-  close(): Promise<void>;
-}
-
-let original: typeof chrome.storage | undefined;
-
-const pluginsState = (enabled: boolean, settings?: PluginSettings) => ({
-  [PLUGIN_ID]: { enabled, installedAt: 1, ...(settings ? { settings } : {}) },
+export const { installStorage, restoreStorage, openPage } = createFolderHarness({
+  pluginId: PLUGIN_ID,
+  dataKey: StorageKeys.FOLDER_DATA_CLAUDE,
+  seed: DATA,
+  guideId: GUIDE_ID,
 });
-
-/** Fresh storage with Claude's earlier data, its guide seen and the plugin `enabled`. */
-export function installStorage(
-  enabled: boolean,
-  settings?: PluginSettings,
-  data: FolderData = DATA,
-): MemoryStorage {
-  const memory = createMemoryStorage();
-  original ??= globalThis.chrome.storage;
-  globalThis.chrome.storage = memory.api;
-  memory.values.sync.set(StorageKeys.COACHMARKS_SEEN, [GUIDE_ID]);
-  memory.values.local.set(StorageKeys.FOLDER_DATA_CLAUDE, structuredClone(data));
-  memory.values.local.set(StorageKeys.PLUGINS_STATE, pluginsState(enabled, settings));
-  return memory;
-}
-
-export function restoreStorage(): void {
-  if (original) globalThis.chrome.storage = original;
-}
-
-export async function openPage(memory: MemoryStorage): Promise<Page> {
-  const host = new PluginHost({
-    url: location.href,
-    sources: [new BundledCatalogPluginSource()],
-    doc: document,
-    requestCatalogRefresh: () => {},
-    isTopFrame: true,
-  });
-  await host.start();
-  return {
-    memory,
-    host,
-    stored: () => memory.values.local.get(StorageKeys.FOLDER_DATA_CLAUDE) as FolderData,
-    setPlugin: async (enabled, settings) => {
-      await memory.api.local.set({ [StorageKeys.PLUGINS_STATE]: pluginsState(enabled, settings) });
-    },
-    close: async () => {
-      host.stop();
-      await nextPass();
-    },
-  };
-}

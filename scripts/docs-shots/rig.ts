@@ -34,8 +34,8 @@ export class Rig {
     readonly page: string,
   ) {}
 
-  static async connect(): Promise<Rig> {
-    const cdp = await Cdp.connect();
+  static async connect(ws?: string): Promise<Rig> {
+    const cdp = await Cdp.connect(ws);
     return new Rig(cdp, await cdp.page());
   }
 

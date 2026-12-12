@@ -17,6 +17,8 @@
 
 > [!WARNING]
 > **PR 自动准入（[`pr-gate.yml`](workflows/pr-gate.yml)）：** 维护者（[`MAINTAINERS`](MAINTAINERS)）、列在 [`APPROVED_CONTRIBUTORS`](APPROVED_CONTRIBUTORS) 的贡献者、被维护者加上 `maintainer-approved` 标签的 PR，以及 dependabot 等 CI 机器人不受限制。其他人的 PR 必须同时满足：标题为 `fix: ...` 或 `fix(scope): ...`；改动不超过 20 个文件、增删合计不超过 1000 行。不满足的 PR 会被自动关闭并留言，**文档、翻译、重构和新功能（`docs:`、`feat:` 等标题）同样如此**，所以这类改动请先在 Discussions 与维护者对齐。如果被误关，在 PR 里 @ 维护者；只有经验证的维护者重新打开才有效，其他人重开会再次被关闭。
+>
+> 若[准入工作流](https://github.com/voyager-crew/voyager/actions/workflows/pr-gate.yml)未运行或启动失败，准入状态待确认。维护者可按[分诊流程](../.agents/skills/contribution-triage/SKILL.md)核对。
 
 感谢你考虑为 Voyager 做出贡献！🚀
 
@@ -55,6 +57,8 @@
 
 > [!WARNING]
 > **Automatic PR intake ([`pr-gate.yml`](workflows/pr-gate.yml)):** maintainers ([`MAINTAINERS`](MAINTAINERS)), contributors listed in [`APPROVED_CONTRIBUTORS`](APPROVED_CONTRIBUTORS), PRs a maintainer labeled `maintainer-approved`, and CI bots such as dependabot are not limited. Everyone else's PR must have a `fix: ...` or `fix(scope): ...` title and change no more than 20 files and 1,000 added plus deleted lines. Anything else is closed automatically with a comment, **including docs, translation, refactor and feature PRs (`docs:`, `feat:` and similar titles)**, so align with a maintainer in Discussions first. If a PR was closed by mistake, tag a maintainer on it; only a verified maintainer can reopen it, and reopening by anyone else is closed again.
+>
+> If [PR Gate](https://github.com/voyager-crew/voyager/actions/workflows/pr-gate.yml) is missing or fails to start, admission is unconfirmed. Maintainers can use the [triage procedure](../.agents/skills/contribution-triage/SKILL.md) to assess the PR.
 
 Thank you for considering contributing to Voyager! 🚀
 
