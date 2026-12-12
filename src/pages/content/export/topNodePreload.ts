@@ -1,3 +1,5 @@
+import { throwIfExportCancelled } from './exportCancellation';
+
 type Fingerprint = {
   signature: string;
   count: number;
@@ -12,45 +14,27 @@ function hashString(input: string): string {
   return (h >>> 0).toString(36);
 }
 
-function normalizeText(text: string | null): string {
-  try {
-    return String(text || '')
-      .replace(/\s+/g, ' ')
-      .trim();
-  } catch {
-    return '';
-  }
-}
-
-function filterTopLevel(elements: Element[], selector: string): HTMLElement[] {
-  const out: HTMLElement[] = [];
-  for (const el of elements) {
-    const parent = el.parentElement;
-    if (parent && parent.closest(selector)) continue;
-    out.push(el as HTMLElement);
-  }
-  return out;
-}
-
 export function computeConversationFingerprint(
   root: ParentNode,
   selectors: string[],
-  maxSamples: number,
+  maxSamples = DEFAULT_OPTIONS.maxSamples,
 ): Fingerprint {
   const selector = selectors.join(',');
   if (!selector) return { signature: '', count: 0 };
-  const nodes = Array.from(root.querySelectorAll(selector));
-  const topLevel = filterTopLevel(nodes, selector);
   const texts: string[] = [];
-  for (let i = 0; i < topLevel.length && texts.length < maxSamples; i++) {
-    const t = normalizeText(topLevel[i]?.textContent ?? '');
-    if (t) texts.push(t);
+  let count = 0;
+  for (const node of root.querySelectorAll(selector)) {
+    if (node.parentElement?.closest(selector)) continue;
+    count++;
+    if (texts.length >= maxSamples) continue;
+    const text = node.textContent?.replace(/\s+/g, ' ').trim();
+    if (text) texts.push(text);
   }
-  const signature = hashString(texts.join('|'));
-  return { signature, count: topLevel.length };
+  return { signature: hashString(texts.join('|')), count };
 }
 
 export type WaitForConversationChangeOptions = {
+  signal?: AbortSignal;
   timeoutMs: number;
   idleMs: number;
   minWaitMs: number;
@@ -68,10 +52,10 @@ export type WaitForConversationChangeResult = {
 };
 
 const DEFAULT_OPTIONS: WaitForConversationChangeOptions = {
-  timeoutMs: 20000,
+  timeoutMs: 12000,
   idleMs: 320,
-  minWaitMs: 600,
-  pollIntervalMs: 80,
+  minWaitMs: 700,
+  pollIntervalMs: 90,
   maxSamples: 10,
 };
 
@@ -82,6 +66,7 @@ export async function waitForConversationFingerprintChangeOrTimeout(
   options?: Partial<WaitForConversationChangeOptions>,
 ): Promise<WaitForConversationChangeResult> {
   const opt: WaitForConversationChangeOptions = { ...DEFAULT_OPTIONS, ...options };
+  throwIfExportCancelled(opt.signal);
   const selector = selectors.join(',');
 
   const start = Date.now();
@@ -106,14 +91,6 @@ export async function waitForConversationFingerprintChangeOrTimeout(
     }
   }
 
-  const cleanup = () => {
-    try {
-      observer?.disconnect();
-    } catch {
-      // ignore
-    }
-  };
-
   const sleep = (ms: number) =>
     new Promise<void>((resolve) => {
       setTimeout(resolve, ms);
@@ -126,6 +103,7 @@ export async function waitForConversationFingerprintChangeOrTimeout(
   try {
     while (Date.now() < deadline) {
       await sleep(opt.pollIntervalMs);
+      throwIfExportCancelled(opt.signal);
       // The timeout counts from the last load seen, so a page that took long still gets time to render.
       if (isLoading()) {
         deadline = Math.min(hardDeadline, Math.max(deadline, Date.now() + opt.timeoutMs));
@@ -148,7 +126,6 @@ export async function waitForConversationFingerprintChangeOrTimeout(
       // A page still in flight is not "no change": on a slow link it lands seconds later.
       if (!changed) {
         if (metMinWait && stableEnough && !isLoading()) {
-          cleanup();
           return { changed: false, fingerprint: fp };
         }
         continue;
@@ -156,17 +133,15 @@ export async function waitForConversationFingerprintChangeOrTimeout(
 
       const idleEnough = Date.now() - lastMutationAt >= opt.idleMs;
       if ((sawMutation && idleEnough) || stableEnough) {
-        cleanup();
         return { changed: true, fingerprint: fp };
       }
     }
 
-    cleanup();
     return {
       changed: false,
       fingerprint: computeConversationFingerprint(root, selectors, opt.maxSamples),
     };
   } finally {
-    cleanup();
+    observer?.disconnect();
   }
 }

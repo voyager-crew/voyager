@@ -1,49 +1,15 @@
-/**
- * Shared page-side bridge runtime for Google AI sites (`gemini`, `flow`,
- * `flowmusic`, `notebooklm`). Owns document-lifetime `chrome.runtime`
- * messaging, `gv.bridge.hello` handshake, `op.start` / `op.progress` / `op.done`
- * / `op.cancel` / `lease.probe`, user-input tracking, detach grace period, and
- * chunked blob reader/writer relays.
- */
 import { logger } from '@/core/services/LoggerService';
 import { getVoyagerBuildTarget } from '@/core/utils/browser';
 import { isExtensionContextInvalidatedError } from '@/core/utils/extensionContext';
 import { isUserEvent } from '@/core/utils/userEvent';
+import type { BlobChunkReader } from '@/features/bridge/page/blobBytes';
 import {
-  type BridgeTask,
-  type OpName,
-  type OpParamsMap,
-  type OpResultMap,
-  type ValidatedBridgeTask,
-  bridgeError,
-  isOpName,
-  supportsOpVersion,
-  validateOpParams,
-  validateOpResult,
-} from '@/features/bridge/protocol';
-import {
-  type BridgeGrant,
-  type BridgeLeaseProbeReply,
-  type BridgeOpCancelReply,
-  type BridgeOpOutcome,
-  type BridgeOpStartAck,
-  isBridgeMessageType,
-  taskNeedsLease,
-} from '@/features/bridge/runtimeMessages';
-import type { PluginScope } from '@/features/plugins/runtime/pluginScope';
-import type { SiteAdapter } from '@/features/plugins/types';
-
-import { getDocNonce, isOwnDocNonce } from '../../chatgptLocalBridge/docIdentity';
-import type { Defer, PageWakeSubscribe } from '../../chatgptLocalBridge/wake';
-import {
-  type BlobChunkReader,
-  type BlobWriter,
-  type MediaFetcher,
   type RuntimeSend,
   createBlobChunkReader,
   createBlobWriter,
-  createMediaFetcher,
-} from './blobRelay';
+} from '@/features/bridge/page/blobRelay';
+import type { BlobWriter } from '@/features/bridge/page/blobUpload';
+import { getDocNonce, isOwnDocNonce } from '@/features/bridge/page/docIdentity';
 import {
   type ChallengeKind,
   GRANT_MARGIN_MS,
@@ -53,7 +19,42 @@ import {
   OpTermination,
   createSiteOpContext,
   defaultSiteOpEnvironment,
-} from './opContext';
+} from '@/features/bridge/page/opContext';
+import type { Defer, PageWakeSubscribe } from '@/features/bridge/page/wake';
+import {
+  type BridgeTask,
+  type OpParamsMap,
+  type OpResultMap,
+  type ValidatedBridgeTask,
+  bridgeError,
+  isOpName,
+  supportsOpVersion,
+  validateOpParams,
+  validateOpResult,
+} from '@/features/bridge/protocol';
+import type { BridgeSite } from '@/features/bridge/protocol';
+import {
+  type BridgeGrant,
+  type BridgeLeaseProbeReply,
+  type BridgeOpCancelReply,
+  type BridgeOpOutcome,
+  type BridgeOpStartAck,
+  isBridgeMessageType,
+  taskNeedsLease,
+} from '@/features/bridge/runtimeMessages';
+import { type PageHandledOp, type SitePageOp, isPageTask } from '@/features/bridge/siteOperations';
+/**
+ * Shared page-side bridge runtime for Google AI sites (`gemini`, `flow`,
+ * `flowmusic`, `notebooklm`, `aistudio`). Owns document-lifetime `chrome.runtime`
+ * messaging, `gv.bridge.hello` handshake, `op.start` / `op.progress` / `op.done`
+ * / `op.cancel` / `lease.probe`, user-input tracking, detach grace period, and
+ * chunked blob reader/writer relays.
+ */
+import { observeBridge } from '@/features/conversation/health';
+import type { PluginScope } from '@/features/plugins/runtime/pluginScope';
+import type { SiteAdapter, PluginSettings } from '@/features/plugins/types';
+
+import { type MediaFetcher, createMediaFetcher } from './blobRelay';
 
 export const DETACH_GRACE_MS = 3_000;
 const OUTCOME_CACHE_SIZE = 16;
@@ -74,10 +75,9 @@ export interface SiteOpContext {
   readonly fetchMedia: MediaFetcher;
 }
 
-export type PageHandledOp = Exclude<
-  OpName,
-  'conversation.open' | 'conversation.close' | 'catalog.refresh'
->;
+export type { PageHandledOp } from '@/features/bridge/siteOperations';
+
+export type SiteHandlersFor<S extends BridgeSite> = Required<Pick<SiteOpHandlers, SitePageOp<S>>>;
 
 export type SiteOpHandlers = {
   readonly [K in PageHandledOp]?: (
@@ -198,14 +198,12 @@ export function createGoogleAiBridgeRuntime(
     }
   };
 
-  const execute = (
+  const execute = <K extends PageHandledOp>(
     ctx: OpContext,
-    task: ValidatedBridgeTask,
+    task: { readonly op: K; readonly params: OpParamsMap[K]; readonly taskId: string },
     snapshot: SiteAdapter | null,
   ): Promise<unknown> => {
-    const handler = config.handlers[task.op as PageHandledOp] as
-      | ((context: SiteOpContext, params: unknown) => Promise<unknown>)
-      | undefined;
+    const handler = config.handlers[task.op];
     if (!handler) {
       ctx.fail('unsupported-op', `${config.siteLabel} does not support ${task.op}.`);
     }
@@ -249,6 +247,7 @@ export function createGoogleAiBridgeRuntime(
         ),
     });
     running = { taskId: task.taskId, ctx, interactive, leaseId: grant.leaseId };
+    const noteBridge = observeBridge(adapter?.id, task.op);
     let outcome: BridgeOpOutcome;
     try {
       if (!supportsOpVersion(task.op, task.opVersion)) {
@@ -261,6 +260,9 @@ export function createGoogleAiBridgeRuntime(
       if (!params.ok)
         return ctx.fail('bad-request', 'Invalid op params.', { issues: params.issues });
       const validated = { ...task, params: params.value } as ValidatedBridgeTask;
+      if (!isPageTask(validated)) {
+        return ctx.fail('unsupported-op', `${config.siteLabel} does not support ${task.op}.`);
+      }
       const data = withWakes(task.op, await execute(ctx, validated, adapter), ctx, env.isHidden());
       const checked = validateOpResult(task.op, data);
       outcome = checked.ok
@@ -278,6 +280,7 @@ export function createGoogleAiBridgeRuntime(
       ctx.dispose();
       if (running?.ctx === ctx) running = null;
     }
+    noteBridge(outcome);
     finish(task.taskId, outcome);
   };
 
@@ -405,4 +408,14 @@ export function createSiteBridgeActivator(
       return () => singleton?.detach();
     }, scopeKey);
   };
+}
+
+/** A lazy native registration owns one document-lifetime runtime for just its site. */
+export function createNativeBridgeActivator(scopeKey: string, config: SiteBridgeConfig) {
+  const activate = createSiteBridgeActivator(scopeKey, config);
+  return (
+    scope: PluginScope,
+    _settings: PluginSettings = {},
+    adapter: SiteAdapter | null = null,
+  ): void => activate(scope, adapter);
 }

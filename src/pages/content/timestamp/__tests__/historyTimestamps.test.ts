@@ -1,3 +1,4 @@
+// @vitest-environment-options { "url": "https://gemini.google.com/app/abc" }
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StorageKeys } from '@/core/types/common';
@@ -8,6 +9,7 @@ import {
   extractHistoryTurns,
   normalizeTurnText,
 } from '../historyTimestamps';
+import { mountAccount } from './accountFixture';
 
 const CID = 'c_26dfc929fd75fe3d';
 const NATIVE_ID = '26dfc929fd75fe3d';
@@ -146,6 +148,7 @@ describe('HistoryTimestampStore', () => {
 
   afterEach(() => {
     store?.stop();
+    document.body.replaceChildren();
     store = null;
     localGetMock.mockReset();
     localSetMock.mockReset();
@@ -343,6 +346,7 @@ describe('HistoryTimestampStore', () => {
   });
 
   it('persists only bounded response ids, never prompt text or response bodies', async () => {
+    mountAccount();
     localGetMock.mockResolvedValue({});
     store = new HistoryTimestampStore();
     await store.start();
@@ -358,6 +362,7 @@ describe('HistoryTimestampStore', () => {
   });
 
   it('merges a live capture with other conversations still loading from cache', async () => {
+    const key = StorageKeys.GV_TURN_IDENTITY_CACHE + mountAccount();
     let resolveCache!: (value: Record<string, unknown>) => void;
     localGetMock.mockImplementation(
       () =>
@@ -372,7 +377,7 @@ describe('HistoryTimestampStore', () => {
     expect(chrome.storage.local.set).not.toHaveBeenCalled();
 
     resolveCache({
-      [StorageKeys.GV_TURN_IDENTITY_CACHE]: {
+      [key]: {
         version: 1,
         conversations: {
           c_aaaaaaaaaaaaaaaa: {
@@ -387,7 +392,7 @@ describe('HistoryTimestampStore', () => {
 
     const write = localSetMock.mock.calls.at(-1)?.[0] as Record<string, unknown> | undefined;
     const conversations = (
-      write?.[StorageKeys.GV_TURN_IDENTITY_CACHE] as {
+      write?.[key] as {
         conversations?: Record<string, unknown>;
       }
     )?.conversations;

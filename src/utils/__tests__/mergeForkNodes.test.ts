@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ForkNode, ForkNodesData } from '@/pages/content/fork/forkTypes';
+import type { ForkNode, ForkNodesData } from '@/core/types/fork';
 
 import { mergeForkNodes } from '../merge';
 

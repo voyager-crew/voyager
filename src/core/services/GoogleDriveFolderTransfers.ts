@@ -1,3 +1,4 @@
+import { decodeStarSyncSources } from '@/core/stars/starSyncPayload';
 /** Full platform transfers, run only through a captured sync session. */
 import type { FolderData } from '@/core/types/folder';
 import type {
@@ -14,7 +15,6 @@ import { FOLDER_PLATFORMS } from '@/features/folder/platforms';
 import type { PluginStateMap } from '@/features/plugins/storage/pluginState';
 import { catalogStarSites } from '@/features/savedLibrary/starSitePolicy';
 import type { StarStore } from '@/features/savedLibrary/starStore';
-import { decodeStarSyncSources } from '@/features/savedLibrary/starSyncPayload';
 
 import { DRIVE_NOT_AUTHENTICATED, cloudSyncFailureCode } from './CloudSyncFailure';
 import type { GoogleDriveAuth } from './GoogleDriveAuth';

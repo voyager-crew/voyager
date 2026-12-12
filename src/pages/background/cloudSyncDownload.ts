@@ -5,10 +5,10 @@ import {
 } from '@/core/services/CloudSyncSnapshotService';
 import type { GoogleDriveSyncTransfer } from '@/core/services/GoogleDriveSyncTransfer';
 import { pullCloudSyncHighlights } from '@/core/services/cloudSyncHighlights';
+import type { StarsExportPayloadV2 } from '@/core/stars/starSyncPayload';
+import { CATALOG_TIMELINE_PULL_MESSAGE } from '@/core/sync/catalogHierarchySync';
+import type { CatalogTimelineBuckets } from '@/core/sync/catalogHierarchySync';
 import { NATIVE_SITE_IDS } from '@/features/plugins/sites/registry';
-import type { StarsExportPayloadV2 } from '@/features/savedLibrary/starSyncPayload';
-import { CATALOG_TIMELINE_PULL_MESSAGE } from '@/features/timeline/catalogHierarchySync';
-import type { CatalogTimelineBuckets } from '@/features/timeline/catalogHierarchySync';
 
 import { handleCatalogTimelineSyncMessage, knownCatalogSites } from './catalogTimelineSyncMessages';
 import { CloudSyncDownloadTracking, recognizedDownloadFiles } from './cloudSyncDownloadTracking';

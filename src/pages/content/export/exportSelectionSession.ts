@@ -1,5 +1,3 @@
-import { resolveExportErrorMessage } from '../../../features/export/ui/ExportErrorMessage';
-import { showExportAlert } from '../../../features/export/ui/exportToasts';
 /**
  * Message selection mode shown before an export is written.
  *
@@ -11,7 +9,11 @@ import { showExportAlert } from '../../../features/export/ui/exportToasts';
  * the UI once, renders every state into it, and removes it synchronously when
  * the machine leaves the statuses that show it.
  */
-import { startMachine } from '../../../features/plugins/runtime/stateMachine';
+import { startMachine } from '@/core/runtime/stateMachine';
+import { nativeDomDecorations } from '@/core/services/NativeDomDecorationService';
+
+import { resolveExportErrorMessage } from '../../../features/export/ui/ExportErrorMessage';
+import { showExportAlert } from '../../../features/export/ui/exportToasts';
 import type { ChatGptTurnRole } from './adapter/type';
 import type { ExportMessage } from './conversationCollector';
 import type { ExportTranslate } from './exportLocale';
@@ -96,6 +98,7 @@ const CHECKBOX_SIZE_PX = 20;
 /** Room the checkbox column takes with a gap on each side; `.gv-export-msg-room` pads by it. */
 const COLUMN_ROOM_PX = CHECKBOX_SIZE_PX + 2 * SELECTOR_INSET_PX;
 const ROOM_CLASS = 'gv-export-msg-room';
+const HOST_CLASSES = ['gv-export-msg-host', 'gv-export-msg-selected', ROOM_CLASS];
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 function createCloseIcon(): SVGSVGElement {
@@ -252,6 +255,8 @@ function createSelectionView(
     host.classList.add('gv-export-msg-host');
 
     const selector = document.createElement('div');
+    // The checkboxes belong to Voyager. Their decorated message is still a native turn.
+    for (const name of HOST_CLASSES) nativeDomDecorations.acquire(host, name, selector);
     selector.className = 'gv-export-msg-selector';
     selector.dataset.gvExportMessageId = msg.messageId;
 
@@ -281,7 +286,8 @@ function createSelectionView(
       checkbox,
       cleanup: () => {
         host.removeEventListener('click', toggle);
-        host.classList.remove('gv-export-msg-host', 'gv-export-msg-selected', ROOM_CLASS);
+        for (const name of HOST_CLASSES) nativeDomDecorations.release(host, name, selector);
+        host.classList.remove(...HOST_CLASSES);
         selector.remove();
       },
     };

@@ -1,12 +1,15 @@
 import {
-  type ChatGptThreadMessage,
+  chatGptTurnRead,
+  type TurnRead,
   TURN_ITEM_SELECTOR,
   TURN_VERSION_ATTRIBUTES,
   mountedTurnItems,
   readTurnFingerprint,
   readTurnKey,
   resolveVisibleConversationRoot,
-} from './chatgptThread';
+} from '@/core/chatgpt/thread';
+
+import type { ChatGptThreadMessage } from './chatgptThread';
 
 /**
  * Whether an item differs from `reference` (turn key to fingerprint): it shows
@@ -19,10 +22,12 @@ function turnChanged(
   reference: Map<string, string>,
   learn: boolean,
 ): boolean {
+  let read: TurnRead | undefined;
   for (const item of items) {
     const key = readTurnKey(item);
     if (!key || item.parentElement?.closest(TURN_ITEM_SELECTOR)) continue;
-    const fingerprint = readTurnFingerprint(item);
+    read ??= chatGptTurnRead(item.ownerDocument);
+    const fingerprint = readTurnFingerprint(item, read);
     const known = reference.get(key);
     if (known === undefined) {
       if (!learn) return true;
@@ -57,10 +62,6 @@ function recordedTurnItems(records: readonly MutationRecord[]): Set<Element> {
     }
   }
   return items;
-}
-
-function fingerprints(messages: readonly ChatGptThreadMessage[]): Map<string, string> {
-  return new Map(messages.map((message) => [message.turnKey, message.fingerprint]));
 }
 
 export interface ThreadVersionWatch {
@@ -119,7 +120,7 @@ export function watchThreadVersions(): ThreadVersionWatch {
     adopt(messages) {
       // Records still pending are judged against what the crawl read.
       reference.clear();
-      fingerprints(messages).forEach((fingerprint, key) => reference.set(key, fingerprint));
+      for (const { turnKey, fingerprint } of messages) reference.set(turnKey, fingerprint);
       learning = false;
       check(mountedTurnItems(resolveVisibleConversationRoot(document)));
     },

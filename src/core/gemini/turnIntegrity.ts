@@ -1,7 +1,7 @@
 import { filterTopLevel, sameItems } from '@/core/utils/array';
-import { shouldSkipElement } from '@/features/export/services/exportDomPolicy';
+import { shouldSkipElement } from '@/core/utils/messageContent';
 
-import { preservesGeminiContentFrames } from './content/reads';
+import { preservesGeminiContentFrames } from './content/frameProof';
 import { getBundledGeminiSelectorView } from './selectors/bundle';
 import type { GeminiTurnProfileKey, GeminiTurnView } from './selectors/types';
 import { GEMINI_EXCHANGE_OWNER } from './turnOwners';
@@ -54,7 +54,10 @@ function hasContent(host: Node, excluded: readonly Node[] = []): boolean {
     if (host.matches('img, canvas, svg, math')) return true;
   }
   if (host.nodeType === Node.TEXT_NODE && host.textContent?.trim()) return true;
-  return Array.from(host.childNodes).some((child) => hasContent(child, excluded));
+  for (let child = host.firstChild; child; child = child.nextSibling) {
+    if (hasContent(child, excluded)) return true;
+  }
+  return false;
 }
 
 /** One gate for remote turn readers: preserve the complete bundle or prove native ownership. */
@@ -68,63 +71,63 @@ export function acceptsGeminiTurnCollection(
     !ordered(candidate.assistants)
   )
     return false;
-  if (
-    sameItems(candidate.users, bundled.users) &&
-    sameItems(candidate.assistants, bundled.assistants)
-  )
-    return true;
+  const sameUsers = sameItems(candidate.users, bundled.users);
+  const sameAssistants = sameItems(candidate.assistants, bundled.assistants);
+  if (sameUsers && sameAssistants) return true;
   if (candidate.users.length === 0) return false;
-  if (bundled.users.length > 0 && !sameItems(candidate.users, bundled.users)) return false;
-  if (bundled.assistants.length > 0 && !sameItems(candidate.assistants, bundled.assistants))
-    return false;
+  if (bundled.users.length > 0 && !sameUsers) return false;
+  if (bundled.assistants.length > 0 && !sameAssistants) return false;
+  const users = filterTopLevel(candidate.users);
+  const assistants = filterTopLevel(candidate.assistants);
+  // Both lists are ordered. Every prompt except the last must have exactly
+  // one reply, so only the reply at the same index can pass the entire proof.
+  if (assistants.length > users.length || assistants.length < users.length - 1) return false;
   const containers = filterTopLevel(
     Array.from(candidate.root.querySelectorAll<HTMLElement>(GEMINI_EXCHANGE_OWNER)).filter(
       (container) => !container.closest(EXCLUDED),
     ),
   ).filter((container) => hasContent(container));
-  const users = filterTopLevel([...candidate.users]);
-  const assistants = filterTopLevel([...candidate.assistants]);
-  const paired: HTMLElement[] = [];
-  const owners: HTMLElement[] = [];
+  if (users.length !== containers.length) return false;
   for (const [index, user] of users.entries()) {
-    const owner = user.closest<HTMLElement>(GEMINI_EXCHANGE_OWNER);
-    if (!owner || owner === user || !candidate.root.contains(owner) || !hasContent(user))
+    const owner = containers[index];
+    if (owner === user || user.closest(GEMINI_EXCHANGE_OWNER) !== owner || !hasContent(user))
       return false;
     if (!preservesGeminiContentFrames(user, owner)) return false;
-    owners.push(owner);
     const next = users[index + 1];
-    const assistant = assistants.find(
-      (node) => before(user, node) && (!next || before(node, next)),
-    );
+    const assistant = assistants[index];
     if (assistant) {
       // Gemini mounts an empty native response while pending or cancelled; the bundle already proves that host.
       if (
+        !before(user, assistant) ||
+        (next && !before(assistant, next)) ||
         assistant.closest(GEMINI_EXCHANGE_OWNER) !== owner ||
-        (!hasContent(assistant) && !bundled.assistants.includes(assistant))
+        (!sameAssistants && !hasContent(assistant))
       )
         return false;
       if (!preservesGeminiContentFrames(assistant, owner)) return false;
       if (hasContent(owner, [user, assistant])) return false;
-      paired.push(assistant);
-    } else if (index !== users.length - 1 || hasContent(owner, [user])) return false;
+    } else if (hasContent(owner, [user])) return false;
   }
-  // A nonempty partial/reordered list must never assign another turn's ID before fallback.
-  return sameItems(owners, containers) && sameItems(paired, assistants);
+  return true;
 }
 
 export function readGeminiTurnMatches(
   root: HTMLElement,
   selectors: readonly string[],
   hosts = false,
+  accepts: (element: HTMLElement) => boolean = isGeminiTurnMatch,
 ): HTMLElement[] {
-  const nodes = Array.from(
-    new Set(
-      hosts
-        ? Array.from(root.querySelectorAll<HTMLElement>(selectors.join(',')))
-        : selectors.flatMap((selector) => Array.from(root.querySelectorAll<HTMLElement>(selector))),
-    ),
-  ).filter(isGeminiTurnMatch);
-  return hosts ? nodes : filterTopLevel(nodes);
+  if (hosts)
+    return Array.from(root.querySelectorAll<HTMLElement>(selectors.join(','))).filter(accepts);
+  if (selectors.length === 1)
+    return filterTopLevel(Array.from(root.querySelectorAll<HTMLElement>(selectors[0]))).filter(
+      accepts,
+    );
+  const matches = new Set<HTMLElement>();
+  for (const selector of selectors) {
+    for (const node of root.querySelectorAll<HTMLElement>(selector)) matches.add(node);
+  }
+  return filterTopLevel([...matches]).filter(accepts);
 }
 
 export function readGeminiTurnCollection(

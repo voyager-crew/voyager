@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { backgroundWriteQueue } from '@/core/storage/writeQueue';
 import { hashValue } from '@/core/utils/canonicalHash';
 import {
   type FaultyStorage,
@@ -13,7 +14,6 @@ import { createFolderOwnerCore } from '@/features/folder/owner/folderOwnerCore';
 import type { FolderSite } from '@/features/folder/owner/folderOwnerPolicy';
 import { ownerMetaKey } from '@/features/folder/owner/folderOwnerState';
 import { PROMPT_LIBRARY_KEY } from '@/features/prompt/library/promptLibraryOwner';
-import { backgroundWriteQueue } from '@/features/storage/writeQueue';
 
 import { handleFolderOwnerMessage, startFolderOwner } from '../folderOwner';
 import { promptLibraryOwner } from '../promptLibraryOwner';

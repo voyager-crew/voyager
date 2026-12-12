@@ -13,13 +13,11 @@ import {
   currentAccountSegment,
   deletedCatalogGemIds,
   gemItemsEqual,
-  parseGemHref,
-  readGemMetadata,
   sanitizePinnedIds,
   selectVisibleGems,
   upsertMru,
 } from './catalog';
-import type { GemsListSource } from './selectorQueries';
+import { readGemPage, type GemsListSource } from './selectorQueries';
 
 interface GemMruEnvelope {
   entries: GemMruEntry[];
@@ -158,13 +156,13 @@ export function createGemsState(
    */
   function recordGemUsageFromPage(): void {
     if (isStopped() || currentCount <= 0) return;
-    if (!parseGemHref(location.pathname)) {
+    const page = readGemPage(location.pathname);
+    if (page.kind === 'other') {
       clearMruRetry();
       return;
     }
 
-    const meta = readGemMetadata(location.pathname);
-    if (!meta) {
+    if (page.kind === 'pending') {
       if (mruCaptureAttempts < MRU_CAPTURE_MAX_ATTEMPTS && mruRetryTimer === null) {
         mruRetryTimer = window.setTimeout(() => {
           mruRetryTimer = null;
@@ -176,6 +174,7 @@ export function createGemsState(
     }
 
     clearMruRetry();
+    const meta = page.metadata;
     // Already front-of-list with identical metadata? Skip the write — inside a
     // gem, every conversation switch re-runs this capture, and rewriting an
     // unchanged MRU just broadcasts storage.onChanged to every open tab.

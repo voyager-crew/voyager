@@ -2,19 +2,21 @@
  * Read-only DOM and route helpers for Gemini Web (`gemini.google.com`).
  * Builds on `src/core/gemini/*` primitives with live-verified selectors.
  */
-import { findGeminiChatInput } from '@/core/gemini/composer/inputs';
-import { findGeminiSendButton } from '@/core/gemini/composer/send';
-import { getBundledGeminiSelectorView, getGeminiSelectorView } from '@/core/gemini/selectors';
 import {
-  GEMINI_EXCHANGE_OWNER,
-  GEMINI_TURN_HOSTS,
-  GEMINI_USER_TURN_HOSTS,
-} from '@/core/gemini/turnOwners';
-import { getGeminiTurnSelectors } from '@/core/gemini/turnSelectors';
+  controlledMenuTarget,
+  createMenuConflictCheck,
+  menuLabelIds,
+} from '@/core/conversation/menu';
+import type { ConversationMessage } from '@/core/conversation/reader';
+import { readGeminiConversationId } from '@/core/gemini/conversationIdentity';
+import {
+  createGeminiConversationReader,
+  readGeminiMessageKey,
+} from '@/core/gemini/conversationReader';
+import { getBundledGeminiSelectorView, getGeminiSelectorView } from '@/core/gemini/selectors';
 import { readComposer } from '@/core/services/composer';
-import { isEditable } from '@/core/services/composer/find';
+import { filterTopLevel } from '@/core/utils/array';
 import type { ChatMode } from '@/features/bridge/protocol';
-import { generatedImageOwner } from '@/pages/content/watermarkRemover/generatedImageOwner';
 
 import {
   isEnabledButton,
@@ -25,8 +27,14 @@ import {
   queryAll,
 } from '../shared/domUtils';
 
-const CONVERSATION_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
-const APP_IGNORED_SEGMENTS = new Set(['download', 'new']);
+export { readGeminiConversationId };
+export {
+  geminiComposerRootOf,
+  isGeminiComposerElement,
+  isGeminiStopButton,
+  hasGeminiStopControl,
+} from '@/core/gemini/composer/controls';
+export { queryGeminiMediaImages } from '@/core/gemini/content/message';
 
 /** Synthetic conversation id returned when Temporary Chat stays on `/app` or `/temp`. */
 export const GEMINI_TEMP_CONVERSATION_ID = 'gemini-temp';
@@ -46,27 +54,8 @@ export function geminiConversationMatches(
   return actual === expectedId;
 }
 
-function getComposerOuterRootSelector(): string {
-  const view = getGeminiSelectorView();
-  return [...view.profiles['vim.host'], '.input-area-container', 'project-chat-window'].join(', ');
-}
-
-function getComposerRootSelector(): string {
-  const view = getGeminiSelectorView();
-  return [getComposerOuterRootSelector(), ...view.profiles['inputCollapse.wrapper']].join(', ');
-}
-
 function getDeepResearchPanelSelector(): string {
   return getGeminiSelectorView().profiles['exportLayout.inactiveCanvas'].join(', ');
-}
-
-function hasClassAncestor(el: Element, className: string): boolean {
-  let cur: Element | null = el;
-  while (cur) {
-    if (cur.classList.contains(className)) return true;
-    cur = cur.parentElement;
-  }
-  return false;
 }
 
 export function findDeepResearchPanel(): HTMLElement | null {
@@ -78,13 +67,6 @@ export function findDeepResearchPanel(): HTMLElement | null {
   );
 }
 
-const SEND_BUTTON_FALLBACK_SELECTORS = [
-  '.send-button.submit button',
-  'button.send-button',
-  'button[aria-label*="发送"]',
-  'button[aria-label*="Send" i]',
-] as const;
-
 const LOGIN_CONTROL_SELECTOR = [
   'a[href*="accounts.google.com"]',
   'a[aria-label*="登录"]',
@@ -93,45 +75,8 @@ const LOGIN_CONTROL_SELECTOR = [
   'button[aria-label*="Sign in" i]',
 ].join(', ');
 
-/** Extract the conversation or notebook id from a Gemini URL pathname. */
-export function readGeminiConversationId(pathname: string = location.pathname): string | null {
-  const appMatch = /\/app\/([^/?#]+)/.exec(pathname)?.[1];
-  if (appMatch && !APP_IGNORED_SEGMENTS.has(appMatch) && CONVERSATION_ID_RE.test(appMatch)) {
-    return appMatch;
-  }
-  const gemMatch = /\/gem\/[^/]+\/([^/?#]+)/.exec(pathname)?.[1];
-  if (gemMatch && CONVERSATION_ID_RE.test(gemMatch)) return gemMatch;
-  const notebookMatch = /\/notebook\/([^/?#]+)/.exec(pathname)?.[1];
-  if (notebookMatch && CONVERSATION_ID_RE.test(notebookMatch)) return notebookMatch;
-  return null;
-}
-
 export function findGeminiComposerField(): HTMLElement | null {
-  const coreMatch = findGeminiChatInput();
-  if (coreMatch && isRendered(coreMatch)) return coreMatch;
-  const view = getGeminiSelectorView();
-  const selectors = ['.ql-editor[role="textbox"]', ...view.profiles['composer.candidates']];
-  for (const selector of selectors) {
-    for (const el of queryAll<HTMLElement>(document, selector)) {
-      if (isEditable(el) && isRendered(el)) return el;
-    }
-  }
-  return null;
-}
-
-export function geminiComposerRootOf(field: HTMLElement): HTMLElement {
-  const wrapper = getGeminiSelectorView().profiles['inputCollapse.wrapper'].join(', ');
-  return (
-    field.closest<HTMLElement>(getComposerOuterRootSelector()) ??
-    (wrapper ? field.closest<HTMLElement>(wrapper) : null) ??
-    field.parentElement ??
-    field
-  );
-}
-
-export function isGeminiComposerElement(target: Element): boolean {
-  if (target.closest(getComposerRootSelector())) return true;
-  return target.matches('.ql-editor, [contenteditable="true"], textarea');
+  return createGeminiConversationReader().composer();
 }
 
 export function hasGeminiLoginControl(): boolean {
@@ -139,54 +84,7 @@ export function hasGeminiLoginControl(): boolean {
 }
 
 export function findGeminiSendControl(field: HTMLElement): HTMLElement | null {
-  const coreBtn = findGeminiSendButton(field);
-  if (coreBtn && isRendered(coreBtn)) return coreBtn;
-  const root = geminiComposerRootOf(field);
-  for (const selector of SEND_BUTTON_FALLBACK_SELECTORS) {
-    for (const el of queryAll<HTMLElement>(root, selector)) {
-      const btn = el.closest('button') ?? el;
-      if (isRendered(btn) && !isGeminiStopButton(btn)) return btn;
-    }
-  }
-  for (const btn of queryAll<HTMLButtonElement>(root, 'button')) {
-    if (!isRendered(btn) || isGeminiStopButton(btn)) continue;
-    const icon = btn.querySelector('mat-icon');
-    const iconName = (icon?.getAttribute('fonticon') ?? icon?.textContent ?? '')
-      .trim()
-      .toLowerCase();
-    if (iconName === 'send') return btn;
-  }
-  return (
-    queryAll<HTMLElement>(
-      document,
-      'button[aria-label="发送"], button[aria-label="Send message"], button.send-button',
-    ).find(
-      (btn) => isVisuallyVisible(btn) && !isGeminiStopButton(btn) && !isVoyagerUiElement(btn),
-    ) ?? null
-  );
-}
-
-export function isGeminiStopButton(el: Element): boolean {
-  const label = [
-    el.getAttribute('aria-label'),
-    el.getAttribute('mattooltip'),
-    el.getAttribute('title'),
-    el.textContent,
-  ]
-    .filter(Boolean)
-    .join(' ');
-  if (/\bstop\b|停止/i.test(label)) return true;
-  const icon = el.querySelector('mat-icon');
-  const iconName = (icon?.getAttribute('fonticon') ?? icon?.textContent ?? '').trim().toLowerCase();
-  return iconName === 'stop' || iconName === 'stop_circle';
-}
-
-export function hasGeminiStopControl(): boolean {
-  const field = findGeminiComposerField();
-  const root = field ? geminiComposerRootOf(field) : document;
-  const buttons = queryAll<HTMLElement>(root, 'button, .send-button.stop');
-  if (buttons.some((btn) => isVisuallyVisible(btn) && isGeminiStopButton(btn))) return true;
-  return queryAll<HTMLElement>(document, '.send-button.stop button').some(isVisuallyVisible);
+  return createGeminiConversationReader().sendButton(field);
 }
 
 export interface GeminiModeButtons {
@@ -218,112 +116,64 @@ export function readComposerDraft(field: HTMLElement): string {
   return normalizeForCompare(readComposer(field));
 }
 
-function dedupeTopLevel(elements: readonly HTMLElement[]): HTMLElement[] {
-  return elements.filter((el, i) => !elements.some((other, j) => j !== i && other.contains(el)));
-}
-
 export function readGeminiUserTurns(): HTMLElement[] {
-  const selectors = getGeminiTurnSelectors('turn.userWithHosts');
-  const inactive = getDeepResearchPanelSelector();
-  const raw = queryAll<HTMLElement>(
-    document.body,
-    [GEMINI_USER_TURN_HOSTS, ...selectors].join(', '),
-  ).filter((el) => isRendered(el) && !el.closest(inactive));
-  const hosts = raw.filter((el) => el.matches(GEMINI_USER_TURN_HOSTS));
-  return dedupeTopLevel(hosts.length > 0 ? hosts : raw);
+  return createGeminiConversationReader()
+    .messages()
+    .filter((turn) => turn.role === 'user')
+    .map((turn) => turn.host);
 }
 
 export function readGeminiAssistantTurns(): HTMLElement[] {
-  const selectors = getGeminiTurnSelectors('turn.assistantWithHosts');
-  const excluded = [
-    getDeepResearchPanelSelector(),
-    'model-thoughts',
-    '[data-test-id*="thought"]',
-  ].join(', ');
-  const raw = queryAll<HTMLElement>(document.body, selectors.join(', ')).filter(
-    (el) =>
-      isRendered(el) &&
-      !el.closest(excluded) &&
-      !hasClassAncestor(el, 'thoughts-container') &&
-      !hasClassAncestor(el, 'thoughts-content'),
-  );
-  const hosts = raw.filter((el) => el.matches(GEMINI_TURN_HOSTS));
-  return dedupeTopLevel(hosts.length > 0 ? hosts : raw);
+  return createGeminiConversationReader()
+    .messages()
+    .filter((turn) => turn.role === 'assistant')
+    .map((turn) => turn.host);
 }
 
-function explicitTurnId(el: Element): string | null {
-  for (const attr of ['data-turn-key', 'data-message-id', 'data-response-id', 'id']) {
-    const val = el.getAttribute(attr)?.trim();
-    if (val) return val;
-  }
-  return null;
-}
-
+// Positional aliases belong to the CLI protocol, never to persisted message identity.
 export function readUserTurnKey(el: Element, index: number): string {
-  const own = explicitTurnId(el);
-  if (own) return own;
-  const ownerId = el.closest(GEMINI_EXCHANGE_OWNER)?.id?.trim();
-  return ownerId ? `${ownerId}:user` : `gemini-user-${index}`;
+  return readGeminiMessageKey(el, 'user') ?? 'gemini-user-' + index;
 }
 
 export function readAssistantTurnKey(el: Element, index: number): string {
-  const own = explicitTurnId(el);
-  if (own) return own;
-  const ownerId = el.closest(GEMINI_EXCHANGE_OWNER)?.id?.trim();
-  return ownerId ? `${ownerId}:assistant` : `gemini-assistant-${index}`;
+  return readGeminiMessageKey(el, 'assistant') ?? 'gemini-assistant-' + index;
 }
 
-function followsInDom(a: Node, b: Node): boolean {
-  return Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+function findPrompt(messages: readonly ConversationMessage[], key: string): HTMLElement | null {
+  const users = messages.filter((turn) => turn.role === 'user');
+  const match = users.find((user, i) => (user.key ?? 'gemini-user-' + i) === key);
+  if (match) return match.host;
+  // A synthetic key can arrive before the page has attached its native id.
+  const synthetic = /^gemini-user-(\d+)$/.exec(key);
+  return synthetic ? (users[Number(synthetic[1])]?.host ?? null) : null;
 }
 
-/** Find the assistant turn paired with `afterUserTurnKey`, or null if not yet mounted. */
-export function findAssistantTurnAfterUserKey(afterUserTurnKey: string): {
-  readonly user: HTMLElement;
-  readonly assistant: HTMLElement | null;
-  readonly assistantIndex: number;
-} | null {
-  const users = readGeminiUserTurns();
-  let userIndex = users.findIndex((u, i) => readUserTurnKey(u, i) === afterUserTurnKey);
-  if (userIndex < 0) {
-    const synthetic = /^gemini-user-(\d+)$/.exec(afterUserTurnKey);
-    if (synthetic) {
-      const idx = Number(synthetic[1]);
-      if (idx >= 0 && idx < users.length) userIndex = idx;
-    }
-  }
-  if (userIndex < 0) return null;
-  const user = users[userIndex];
-  const nextUser = users[userIndex + 1] ?? null;
-  const assistants = readGeminiAssistantTurns();
-  const owner = user.closest(GEMINI_EXCHANGE_OWNER);
-  if (owner) {
-    const idx = assistants.findIndex((a) => owner.contains(a));
-    if (idx >= 0) return { user, assistant: assistants[idx], assistantIndex: idx };
-  }
-  const idx = assistants.findIndex(
-    (a) => followsInDom(user, a) && (!nextUser || followsInDom(a, nextUser)),
-  );
-  return { user, assistant: idx >= 0 ? assistants[idx] : null, assistantIndex: idx };
+export function findAssistantTurnAfterUserKey(afterUserTurnKey: string) {
+  const messages = createGeminiConversationReader().messages();
+  const user = findPrompt(messages, afterUserTurnKey);
+  if (!user) return null;
+  const assistants = messages.filter((turn) => turn.role === 'assistant');
+  const assistantIndex = assistants.findIndex((turn) => turn.prompt === user);
+  return { user, assistant: assistants[assistantIndex]?.host ?? null, assistantIndex };
 }
 
-export function findAssistantTurnByKey(
-  key: string,
-): { readonly element: HTMLElement; readonly turnKey: string } | null {
-  const assistants = readGeminiAssistantTurns();
-  for (let i = 0; i < assistants.length; i += 1) {
-    const turnKey = readAssistantTurnKey(assistants[i], i);
-    if (turnKey === key) return { element: assistants[i], turnKey };
+export function findGeminiAssistant(messages: readonly ConversationMessage[], key: string | null) {
+  const assistants = messages.filter((turn) => turn.role === 'assistant');
+  let index =
+    key === null
+      ? assistants.length - 1
+      : assistants.findIndex((turn, i) => (turn.key ?? 'gemini-assistant-' + i) === key);
+  if (index < 0 && key !== null) {
+    const prompt = findPrompt(messages, key);
+    if (prompt) index = assistants.findIndex((turn) => turn.prompt === prompt);
   }
-  // Also allow looking up by user turn key as fallback.
-  const after = findAssistantTurnAfterUserKey(key);
-  if (after?.assistant) {
-    return {
-      element: after.assistant,
-      turnKey: readAssistantTurnKey(after.assistant, after.assistantIndex),
-    };
-  }
-  return null;
+  const message = assistants[index];
+  if (!message) return null;
+  return { element: message.host, turnKey: message.key ?? 'gemini-assistant-' + index };
+}
+
+export function findAssistantTurnByKey(key: string) {
+  return findGeminiAssistant(createGeminiConversationReader().messages(), key);
 }
 
 export function readGeminiAttachmentChips(root: HTMLElement): HTMLElement[] {
@@ -394,13 +244,19 @@ export function createGeminiOverlayMenuReader(): GeminiOverlayMenuReader {
     ...bundle.profiles['canvasEntry.menus'],
     '[role="menu"]',
   ].join(', ');
+  const overlaySelector = bundle.profiles['modelPicker.overlayPane'].join(', ');
   const anyItemSelector = [
     ...bundle.profiles['modelPicker.thinkingItems'],
     '[role="menuitemradio"]',
     '[role="menuitemcheckbox"]',
   ].join(', ');
   const visible = (element: HTMLElement) =>
-    isVisuallyVisible(element) && !isVoyagerUiElement(element);
+    isVisuallyVisible(element) &&
+    !isVoyagerUiElement(element) &&
+    !element.closest('[inert], [data-gv-plugin], [data-gv-layer]');
+  const panelSelector = containerSelector + ', [role="listbox"]';
+  const isPanel = (element: HTMLElement) =>
+    !element.matches(overlaySelector) || element.matches('[role="menu"], [role="listbox"]');
   const nativeMenus = () => queryAll<HTMLElement>(document, containerSelector).filter(visible);
   const capture = (): MenuScope => ({ previous: new Set(nativeMenus()), claimed: null });
   const main = capture();
@@ -408,14 +264,26 @@ export function createGeminiOverlayMenuReader(): GeminiOverlayMenuReader {
 
   const resolve = (trigger: HTMLElement, scope: MenuScope): HTMLElement | null => {
     if (!trigger.isConnected || !visible(trigger)) return null;
-    const controlledId = trigger.getAttribute('aria-controls');
-    if (controlledId) {
-      const controlled = document.getElementById(controlledId);
-      return controlled && visible(controlled) && trigger.getAttribute('aria-expanded') !== 'false'
-        ? controlled
-        : null;
+    const owner = controlledMenuTarget(trigger);
+    if (owner === null) return null;
+    const conflicts = createMenuConflictCheck(
+      trigger,
+      `button, [aria-haspopup], [role="button"], ${anyItemSelector}`,
+    );
+    if (owner) {
+      if (trigger.getAttribute('aria-expanded') === 'false') return null;
+      // Material panels can wrap a native list, and popovers can wrap gem-menu.
+      // A single chain is one popup. Two branches have no unique owner.
+      const panels = queryAll<HTMLElement>(owner, panelSelector).filter(
+        (panel) => isPanel(panel) && visible(panel),
+      );
+      if (owner.matches(panelSelector) && isPanel(owner) && visible(owner)) panels.unshift(owner);
+      const inner = panels.at(-1);
+      if (!inner || !panels.every((panel) => panel.contains(inner)) || conflicts(inner))
+        return null;
+      return panels[0];
     }
-    if (scope.claimed && visible(scope.claimed)) return scope.claimed;
+    if (scope.claimed && visible(scope.claimed) && !conflicts(scope.claimed)) return scope.claimed;
     const fresh = nativeMenus().filter((menu) => !scope.previous.has(menu));
     // Ignore broad overlay wrappers unless they directly own menu items.
     const owners = fresh.filter((menu) =>
@@ -423,17 +291,13 @@ export function createGeminiOverlayMenuReader(): GeminiOverlayMenuReader {
         (item) => visible(item) && item.closest(containerSelector) === menu,
       ),
     );
-    const roots = owners.filter(
-      (menu) => !owners.some((other) => other !== menu && other.contains(menu)),
-    );
+    const roots = filterTopLevel(owners).filter((menu) => !conflicts(menu));
     const linked = roots.filter(
       (menu) =>
         trigger.contains(menu) ||
         (!!trigger.id &&
           fresh.some(
-            (candidate) =>
-              candidate.contains(menu) &&
-              candidate.getAttribute('aria-labelledby')?.split(/\s+/).includes(trigger.id),
+            (candidate) => candidate.contains(menu) && menuLabelIds(candidate).includes(trigger.id),
           )),
     );
     const candidates = linked.length
@@ -474,32 +338,4 @@ export function createGeminiOverlayMenuReader(): GeminiOverlayMenuReader {
   }) as GeminiOverlayMenuReader;
   read.captureSubmenu = (trigger) => submenus.set(trigger, capture());
   return read;
-}
-
-export function queryGeminiMediaImages(root: HTMLElement): HTMLImageElement[] {
-  return queryAll<HTMLImageElement>(root, 'img').filter(
-    (img) =>
-      isRendered(img) &&
-      (Boolean(generatedImageOwner(img)) ||
-        Boolean(img.closest('single-image, .generated-images, [data-full-size-image-uri]')) ||
-        (img.getAttribute('src') ?? '').includes('googleusercontent.com')),
-  );
-}
-
-export function stripGeminiThoughtsAndActions(clone: HTMLElement): void {
-  const view = getGeminiSelectorView();
-  const skipSelector = [
-    ...view.profiles['responseActions.bars'],
-    'model-thoughts',
-    '.response-footer',
-    '[data-test-id*="thought"]',
-  ].join(', ');
-  for (const skip of clone.querySelectorAll(skipSelector)) {
-    skip.remove();
-  }
-  for (const el of clone.querySelectorAll('*')) {
-    if (el.classList.contains('thoughts-container') || el.classList.contains('thoughts-content')) {
-      el.remove();
-    }
-  }
 }

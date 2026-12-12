@@ -1,13 +1,7 @@
-/** Existing per-origin export overrides; shared by native and unknown-host baseline reads. */
+import { readGeminiPromptPreferences } from '@/core/gemini/promptSelectors';
+
+/** Existing per-origin export overrides, also used on unknown hosts. */
 export function readConfiguredExportUserSelector(allowAuto = true): string {
-  try {
-    return (
-      localStorage.getItem('geminiTimelineUserTurnSelector') ||
-      // Auto belongs to bundled discovery. It cannot add stale nodes to an online profile.
-      (allowAuto ? localStorage.getItem('geminiTimelineUserTurnSelectorAuto') : '') ||
-      ''
-    );
-  } catch {
-    return '';
-  }
+  const { override, auto } = readGeminiPromptPreferences();
+  return override || (allowAuto ? auto : '');
 }

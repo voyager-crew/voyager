@@ -1,5 +1,5 @@
-import { chatgptActionSelector } from '@/features/plugins/builtin/chatgptActionTargets';
-import { chatgptPageData } from '@/features/plugins/builtin/chatgptPageData';
+import { chatgptActionSelector, chatgptNewChatPath } from '@/core/chatgpt/actions';
+import { chatgptPageData } from '@/core/chatgpt/siteData';
 import type { PluginScope } from '@/features/plugins/runtime/pluginScope';
 
 import {
@@ -75,15 +75,7 @@ export function isTemporaryChat(): boolean {
 }
 
 export function getChatGptNewChatPath(): string {
-  try {
-    const pathname = new URL(location.href).pathname;
-    const customGpt = /^(\/u\/[^/]+)?\/g\/([^/]+)/.exec(pathname);
-    if (customGpt) return `${customGpt[1] || ''}/g/${customGpt[2]}/`;
-    const accountPrefix = /^\/u\/[^/]+/.exec(pathname)?.[0];
-    return accountPrefix ? `${accountPrefix}/` : '/';
-  } catch {
-    return '/';
-  }
+  return chatgptNewChatPath(location);
 }
 
 export function discardDeliveredPendingHandoff(): void {
@@ -148,6 +140,11 @@ export async function leaveTemporaryChat(scope: PluginScope): Promise<HTMLElemen
   return await waitForNormalComposer(scope, 30);
 }
 
+async function discardMismatchedHandoff(): Promise<'account-mismatch'> {
+  await discardPendingHandoff();
+  return 'account-mismatch';
+}
+
 export async function handoffTemporaryChat(
   scope: PluginScope,
   delivery: HandoffDelivery,
@@ -176,6 +173,7 @@ export async function handoffTemporaryChat(
     }
     if (handoffWasCancelled()) throw abortError();
     if (scope.signal.aborted) throw abortError();
+    if (readAccountScope() !== accountScope) return discardMismatchedHandoff();
     const input = await leaveTemporaryChat(scope);
     if (handoffWasCancelled()) throw abortError();
     if (!input) {
@@ -183,19 +181,17 @@ export async function handoffTemporaryChat(
       await discardPendingHandoff();
       return 'leave-failed';
     }
-    if (readAccountScope() !== accountScope) {
-      await discardPendingHandoff();
-      return 'account-mismatch';
-    }
+    if (readAccountScope() !== accountScope) return discardMismatchedHandoff();
     if (scope.signal.aborted) throw abortError();
     const deliveredInput = await deliverOnce(
       scope,
       input,
       delivery,
       pendingDraft,
-      handoffWasCancelled,
+      () => handoffWasCancelled() || readAccountScope() !== accountScope,
     );
     if (handoffWasCancelled()) throw abortError();
+    if (readAccountScope() !== accountScope) return discardMismatchedHandoff();
     if (!deliveredInput || !isDeliveryComplete(deliveredInput, delivery, pendingDraft)) {
       return 'delivery-failed';
     }
@@ -213,7 +209,13 @@ export async function handoffTemporaryChat(
 
 export async function pendingAttachmentPreviewReady(): Promise<boolean> {
   const pending = await readPending();
-  if (!pending || pending.delivery.mode !== 'attachment' || isTemporaryChat()) return false;
+  if (
+    !pending ||
+    pending.accountScope !== readAccountScope() ||
+    pending.delivery.mode !== 'attachment' ||
+    isTemporaryChat()
+  )
+    return false;
   const input = currentComposer();
   return !!input && hasAttachmentPreview(input, pending.delivery.filename);
 }
@@ -245,18 +247,23 @@ export async function resumePendingHandoff(scope: PluginScope): Promise<PendingH
       await discardPendingHandoff();
       return null;
     }
-    if (pending.accountScope !== readAccountScope()) {
-      await discardPendingHandoff();
-      return 'account-mismatch';
-    }
+    const accountChanged = () => pending.accountScope !== readAccountScope();
+    if (accountChanged()) return discardMismatchedHandoff();
     // Delivered recovery stays on its original route so another chat never receives the transcript.
-    if (pending.deliveredRoute && pending.deliveredRoute !== readHandoffRoute()) {
+    const routeChanged = () =>
+      !!pending.deliveredRoute && pending.deliveredRoute !== readHandoffRoute();
+    if (routeChanged()) {
       await discardPendingHandoff();
       return null;
     }
     if (isTemporaryChat()) return null;
     const input = await findComposer(scope, 6_000);
     if (recoveryWasCancelled()) return null;
+    if (accountChanged()) return discardMismatchedHandoff();
+    if (routeChanged()) {
+      await discardPendingHandoff();
+      return null;
+    }
     if (!input) return null;
     if (pending.deliveredRoute && isDeliveryComplete(input, pending.delivery, pending.draft)) {
       return null;
@@ -268,9 +275,14 @@ export async function resumePendingHandoff(scope: PluginScope): Promise<PendingH
       input,
       pending.delivery,
       pending.draft,
-      recoveryWasCancelled,
+      () => recoveryWasCancelled() || accountChanged() || routeChanged(),
     );
     if (recoveryWasCancelled()) return null;
+    if (accountChanged()) return discardMismatchedHandoff();
+    if (routeChanged()) {
+      await discardPendingHandoff();
+      return null;
+    }
     if (!deliveredInput || !isDeliveryComplete(deliveredInput, pending.delivery, pending.draft)) {
       return 'delivery-failed';
     }

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import type { StarredMessage, StarredMessagesData } from '@/core/stars/starTypes';
 import { StorageKeys } from '@/core/types/common';
 import { createStarStore } from '@/features/savedLibrary/starStore';
-import type { StarredMessage, StarredMessagesData } from '@/features/savedLibrary/starTypes';
 
 import { createStarredMessagesHandler } from '../starredMessages';
 

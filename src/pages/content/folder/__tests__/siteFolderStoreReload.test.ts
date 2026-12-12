@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StorageKeys } from '@/core/types/common';
 import type { FolderData } from '@/core/types/folder';
+import { FOLDER_SITE_TABLE } from '@/features/folder/sites/folderSiteTable';
 import { type MemoryStorage, createMemoryStorage, settle } from '@/tests/memoryStorage';
 
 import { SiteFolderStore } from '../SiteFolderStore';
-import { CHATGPT_FOLDER_CONFIG } from '../pluginSiteFolderConfigs';
 import type { SyncMessageListener } from '../syncMessageListener';
 
 vi.mock('webextension-polyfill', () => ({
@@ -43,7 +43,7 @@ afterEach(() => {
 describe('a catalog site tab after a popup cloud restore', () => {
   it('shows the restored folders when the popup asks, without waiting for the storage echo', async () => {
     memory.values.local.set(StorageKeys.FOLDER_DATA_CHATGPT, data('Before'));
-    const store = new SiteFolderStore(CHATGPT_FOLDER_CONFIG);
+    const store = new SiteFolderStore(FOLDER_SITE_TABLE.chatgpt.config);
     await store.init();
     const listener = vi.mocked(chrome.runtime.onMessage.addListener).mock.calls.at(-1)?.[0] as
       | SyncMessageListener

@@ -1,3 +1,4 @@
+import { type RouteChange, watchRouteChanges } from '@/core/runtime/routeWatcher';
 /**
  * "New chat in this folder" where the folders run as a plugin: the item opens
  * the site's own new chat, and the conversation the user's first send there
@@ -16,7 +17,6 @@ import type { PluginScope } from '@/features/plugins/runtime/pluginScope';
 import { type Stay, startMachine } from '@/features/plugins/runtime/stateMachine';
 import { clickNativeControl } from '@/pages/content/createMode/newChat';
 import type { TreeActions } from '@/pages/content/folder/floatingTree/shared';
-import { type RouteChange, watchRouteChanges } from '@/pages/content/utils/routeWatcher';
 import { getTranslationSyncUnsafe as t } from '@/utils/i18n';
 
 import type { FolderPickerHandle } from './folderPicker';

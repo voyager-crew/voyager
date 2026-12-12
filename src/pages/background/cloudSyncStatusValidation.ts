@@ -1,11 +1,11 @@
 import { CloudSyncFailure } from '@/core/services/CloudSyncFailure';
 import { readLocalSyncStars } from '@/core/services/GoogleDriveLocalStars';
+import { decodeStarredSnapshot } from '@/core/stars/starData';
+import { normalizeStarTombstones } from '@/core/stars/starSyncData';
+import { catalogHierarchySiteOf } from '@/core/sync/catalogHierarchySync';
 import { StorageKeys } from '@/core/types/common';
 import type { SyncAccountScope } from '@/core/types/sync';
-import { decodeStarredSnapshot } from '@/features/savedLibrary/starData';
-import { normalizeStarTombstones } from '@/features/savedLibrary/starSyncData';
-import { catalogHierarchySiteOf } from '@/features/timeline/catalogHierarchySync';
-import { normalizeTimelineHierarchyConversationData } from '@/features/timeline/hierarchyTypes';
+import { normalizeTimelineHierarchyConversationData } from '@/core/types/timelineHierarchy';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

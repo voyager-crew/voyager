@@ -10,15 +10,15 @@
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 
 import type { FolderData } from '@/core/types/folder';
-import { CHATGPT_FOLDER_CONFIG } from '@/pages/content/folder/pluginSiteFolderConfigs';
-import { type MemoryStorage, createMemoryStorage, settle } from '@/tests/memoryStorage';
-
-import { FolderRepository } from '../FolderRepository';
+import { FOLDER_SITE_TABLE } from '@/features/folder/sites/folderSiteTable';
 import {
   AISTUDIO_FOLDER_CONFIG,
   GEMINI_FOLDER_CONFIG,
   type PlatformFolderConfig,
-} from '../platformFolderConfig';
+} from '@/features/folder/sites/platformFolderConfig';
+import { type MemoryStorage, createMemoryStorage, settle } from '@/tests/memoryStorage';
+
+import { FolderRepository } from '../FolderRepository';
 import { AIStudioFolderStorageAdapter } from '../storage/AIStudioFolderStorageAdapter';
 import { LocalStorageFolderAdapter } from '../storage/FolderStorageAdapter';
 
@@ -37,7 +37,7 @@ export const RESUME_SITES = [
   },
   {
     site: 'ChatGPT',
-    config: CHATGPT_FOLDER_CONFIG,
+    config: FOLDER_SITE_TABLE.chatgpt.config,
     conversationId: 'c1',
     url: 'https://chatgpt.com/c/c1',
   },

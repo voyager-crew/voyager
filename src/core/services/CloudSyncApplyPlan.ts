@@ -1,12 +1,12 @@
 import type { FolderData } from '@/core/types/folder';
 import type { PromptItem } from '@/core/types/sync';
-import { validateFolderData } from '@/features/folder/model/folderData';
-import { isRestorablePluginState } from '@/features/plugins/storage/pluginState';
-import { parsePromptLibraryOp } from '@/features/prompt/library/promptLibraryMessages';
 import {
   type TimelineHierarchyData,
   isTimelineHierarchyData,
-} from '@/features/timeline/hierarchyTypes';
+} from '@/core/types/timelineHierarchy';
+import { validateFolderData } from '@/features/folder/model/folderData';
+import { isRestorablePluginState } from '@/features/plugins/storage/pluginState';
+import { parsePromptLibraryOp } from '@/features/prompt/library/promptLibraryMessages';
 
 export type CloudApplyKind = 'folders' | 'prompts' | 'settings' | 'plugins' | 'timelineHierarchy';
 export type CloudPayloadStatus = 'found' | 'missing' | 'unrecognized' | 'failed';

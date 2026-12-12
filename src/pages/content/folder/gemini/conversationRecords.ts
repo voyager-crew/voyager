@@ -4,11 +4,11 @@
  * returns whether anything changed; the caller saves.
  */
 import { readConversationStars } from '@/features/folder/model/conversationStars';
+import { isSameConversation } from '@/features/folder/model/folderConversationIdentity';
 import { setBucket } from '@/features/folder/model/folderData';
 import { FOLDER_SITE_POLICIES } from '@/features/folder/owner/folderOwnerPolicy';
 
 import { folderDebug } from '../FolderRepository';
-import { isSameConversation } from '../folderConversationIdentity';
 import { syncConversationTitleFromNative } from '../nativeConversationTitles';
 import type { ConversationReference, FolderData } from '../types';
 

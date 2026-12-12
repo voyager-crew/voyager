@@ -1,5 +1,10 @@
+import { attachShadowSurface } from '@/core/ui/shadowHost';
 import { isSaved, type FolderCommands } from '@/features/folder/commands/folderCommands';
 import { ROOT_CONVERSATIONS_ID } from '@/features/folder/constants';
+import {
+  normalizeConversationId,
+  resolveConversationRouteId,
+} from '@/features/folder/model/folderConversationIdentity';
 import type { ConversationSortMode } from '@/features/folder/model/folderData';
 import { FOLDER_SITE_POLICIES } from '@/features/folder/owner/folderOwnerPolicy';
 import { getTranslationSyncUnsafe as t } from '@/utils/i18n';
@@ -19,13 +24,11 @@ import {
 } from './floatingTree/shared';
 import { mountFolderTree } from './floatingTree/treeController';
 import { INLINE_TREE_ATTR } from './floatingTree/treeStyle';
-import { normalizeConversationId, resolveConversationRouteId } from './folderConversationIdentity';
 import type { FolderDialogs } from './folderDialogs';
 import { FOLDER_INDENT_PROPERTY } from './folderDisplay';
 import { DEFAULT_CONVERSATION_ICON, getGemIcon } from './gemConfig';
 import { getCurrentHexIdFromLocation } from './nativeConversationIds';
 import type { GeminiFolderReads } from './session/geminiFolderSession';
-import { attachShadowSurface } from './shadowHost';
 import { type SidebarDropContext, acceptsSidebarDrag, dropOnSidebar } from './sidebarDrops';
 import { searchAndSortOptions } from './sidebarFilter';
 import { SIDEBAR_TREE_CSS } from './sidebarTreeCss';

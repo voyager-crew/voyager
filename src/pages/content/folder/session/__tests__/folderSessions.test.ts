@@ -6,12 +6,12 @@ import {
   buildScopedStorageKey,
 } from '@/core/services/AccountIsolationService';
 import type { FolderData } from '@/core/types/folder';
-import { CHATGPT_FOLDER_CONFIG } from '@/pages/content/folder/pluginSiteFolderConfigs';
+import { FOLDER_SITE_TABLE } from '@/features/folder/sites/folderSiteTable';
+import { GEMINI_FOLDER_CONFIG } from '@/features/folder/sites/platformFolderConfig';
 import { type MemoryStorage, createMemoryStorage, settle } from '@/tests/memoryStorage';
 
 import { FolderRepository } from '../../FolderRepository';
 import { SiteFolderStore } from '../../SiteFolderStore';
-import { GEMINI_FOLDER_CONFIG } from '../../platformFolderConfig';
 import { AIStudioFolderStorageAdapter } from '../../storage/AIStudioFolderStorageAdapter';
 import { createFolderSessions } from '../folderSessions';
 
@@ -74,8 +74,9 @@ afterEach(async () => {
 });
 
 describe('folder sessions', () => {
-  const key = CHATGPT_FOLDER_CONFIG.storageKey;
-  const sessions = () => createFolderSessions(() => new SiteFolderStore(CHATGPT_FOLDER_CONFIG));
+  const key = FOLDER_SITE_TABLE.chatgpt.config.storageKey;
+  const sessions = () =>
+    createFolderSessions(() => new SiteFolderStore(FOLDER_SITE_TABLE.chatgpt.config));
 
   it('release resolves only after an in-flight save settles', async () => {
     memory.values.local.set(key, data('Stored'));

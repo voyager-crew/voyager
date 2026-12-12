@@ -57,7 +57,11 @@ export function findReactModelMenu(
  */
 export function reactModelItems(menu: HTMLElement, itemSelector: string): HTMLElement[] {
   const items = Array.from(menu.querySelectorAll<HTMLElement>(itemSelector)).filter(
-    (item) => !item.hasAttribute('aria-haspopup') && item.getAttribute('aria-disabled') !== 'true',
+    (item) =>
+      !item.hasAttribute('aria-haspopup') &&
+      item.getAttribute('aria-disabled') !== 'true' &&
+      // A submenu rendered inside the menu keeps its levels out of the model rows.
+      item.closest(MENU) === menu,
   );
   const groups = Array.from(menu.querySelectorAll<HTMLElement>(GROUP)).filter((group) =>
     items.some((item) => group.contains(item)),

@@ -1,4 +1,4 @@
-import { startMachine } from '@/features/plugins/runtime/stateMachine';
+import { startMachine } from '@/core/runtime/stateMachine';
 
 type SemanticSource = 'adapter' | 'snapshot';
 type State =

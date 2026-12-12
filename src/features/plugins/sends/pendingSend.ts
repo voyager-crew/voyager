@@ -1,4 +1,4 @@
-import { watchRouteChanges } from '@/pages/content/utils/routeWatcher';
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 
 import { startMachine } from '../runtime/stateMachine';
 

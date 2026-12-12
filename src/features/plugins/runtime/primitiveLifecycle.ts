@@ -93,7 +93,8 @@ export function activatePrimitives(
       const adopt = (handle: void | PrimitiveHandle): void => {
         if (handle && entry.primitiveScope === scope) entry.primitiveHandles.push(handle);
       };
-      if (result instanceof Promise) {
+      // Lazy modules may return a Promise created in another realm.
+      if (result && 'then' in result) {
         result.then(adopt).catch((error) => {
           logger.error('Primitive activation failed', {
             id: entry.manifest.id,

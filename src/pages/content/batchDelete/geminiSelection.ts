@@ -1,3 +1,4 @@
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 import { detectAccountContextFromDocument } from '@/core/services/AccountIsolationService';
 import { askConfirm } from '@/core/ui/confirm';
 import { isVoyagerLayerEvent } from '@/core/ui/layer';
@@ -17,7 +18,6 @@ import {
 import { extractConversationId } from '../folder/nativeConversationIds';
 import { SelectionToolbarHost, type SelectionToolbarOptions } from '../folder/selectionToolbar';
 import { type AccountHints, isDifferentAccount } from '../selectionToolbar/pageIdentity';
-import { watchRouteChanges } from '../utils/routeWatcher';
 import { LONG_PRESS_MS, MAX_BATCH_DELETE_COUNT } from './constants';
 
 /**

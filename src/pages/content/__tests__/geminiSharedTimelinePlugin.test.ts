@@ -1,12 +1,12 @@
 // @vitest-environment-options { "url": "https://gemini.google.com/app/shared" }
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { StarredMessagesData } from '@/core/stars/starTypes';
 import { StorageKeys } from '@/core/types/common';
+import type { TimelineHierarchyData } from '@/core/types/timelineHierarchy';
 import { CleanupManager } from '@/core/utils/cleanupManager';
 import type { PluginHost } from '@/features/plugins/runtime/PluginHost';
 import type { OfficialAdmissionController } from '@/features/plugins/runtime/officialAdmission';
-import type { StarredMessagesData } from '@/features/savedLibrary/starTypes';
-import type { TimelineHierarchyData } from '@/features/timeline/hierarchyTypes';
 
 import {
   type ExtensionFake,

@@ -1,22 +1,21 @@
 import { recordCloudSyncWrites } from '@/core/services/CloudSyncSnapshotService';
-import { StorageKeys } from '@/core/types/common';
-import type { SyncAccountScope } from '@/core/types/sync';
-
-import { retargetKnownStarState } from './starAccountRoute';
-import { mergeStarredMessages, normalizeStarredMessages } from './starData';
+import { retargetKnownStarState } from '@/core/stars/starAccountRoute';
+import { mergeStarredMessages, normalizeStarredMessages } from '@/core/stars/starData';
 import {
   mergeStarState,
   normalizeStarTombstones,
   starDeletionConversationIds,
   type StarState,
-} from './starSyncData';
+} from '@/core/stars/starSyncData';
 import {
   decodeStarSyncSourcesWithAuthority,
   filterStarStateByScope,
   type StarSyncSources,
-} from './starSyncPayload';
-import { getBackfillStarText, legacyStarProjection } from './starText';
-import type { StarredMessage, StarredMessagesData, StarTombstone } from './starTypes';
+} from '@/core/stars/starSyncPayload';
+import { getBackfillStarText, legacyStarProjection } from '@/core/stars/starText';
+import type { StarredMessage, StarredMessagesData, StarTombstone } from '@/core/stars/starTypes';
+import { StorageKeys } from '@/core/types/common';
+import type { SyncAccountScope } from '@/core/types/sync';
 
 export interface StorageArea {
   get(keys: string[]): Promise<Record<string, unknown>>;

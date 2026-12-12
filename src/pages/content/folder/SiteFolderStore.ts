@@ -1,9 +1,9 @@
 import { ownBucket } from '@/features/folder/model/folderData';
+import type { PlatformFolderConfig } from '@/features/folder/sites/platformFolderConfig';
 import { getTranslationSync } from '@/utils/i18n';
 
 import { FolderRepository } from './FolderRepository';
 import { getFolderRecoveryNotice } from './folderRecoveryNotice';
-import type { PlatformFolderConfig } from './platformFolderConfig';
 import { AIStudioFolderStorageAdapter } from './storage/AIStudioFolderStorageAdapter';
 import type { FolderWriteReceipt, IFolderStorageAdapter } from './storage/FolderStorageAdapter';
 import { createSyncMessageListener } from './syncMessageListener';

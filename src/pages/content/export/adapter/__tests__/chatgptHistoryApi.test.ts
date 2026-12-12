@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ChatGptHistoryReader, apiTurnMessages, parseTurnsBefore } from '../chatgptHistoryApi';
 import { conversationTree, stubConversationEndpoint } from './chatgptConversationTree';
@@ -88,6 +88,15 @@ describe('parseTurnsBefore', () => {
 });
 
 describe('ChatGptHistoryReader', () => {
+  beforeEach(() => {
+    document.documentElement.setAttribute('data-theme-user-id', 'user');
+    document.documentElement.setAttribute('data-theme-account-id', 'workspace');
+    return () => {
+      document.documentElement.removeAttribute('data-theme-user-id');
+      document.documentElement.removeAttribute('data-theme-account-id');
+    };
+  });
+
   it("reads a workspace's conversation under its account", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) =>
       String(input) === '/api/auth/session'

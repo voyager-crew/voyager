@@ -1,12 +1,8 @@
+import { packagedSiteForHost, packagedSiteForUrl } from '@/core/runtime/packagedHosts';
+import { type AccountPlatform, ACCOUNT_ISOLATION_KEYS } from '@/core/types/account';
 import { StorageKeys } from '@/core/types/common';
 import { getVoyagerBuildTarget } from '@/core/utils/browser';
 import { hashString } from '@/core/utils/hash';
-import {
-  FOLDER_PLATFORMS,
-  type AccountScopedFolderPlatform,
-  supportsAccountIsolation,
-  getFolderPlatformForHost,
-} from '@/features/folder/platforms';
 
 const EMAIL_PATTERN = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i;
 const PROFILE_MAP_VERSION = 1;
@@ -48,7 +44,7 @@ export interface AccountContext {
 }
 
 /** Platforms with their own folder bucket and account isolation switch. */
-export type AccountPlatform = AccountScopedFolderPlatform;
+export type { AccountPlatform };
 
 interface AccountScopeResolveResponse {
   ok: true;
@@ -61,18 +57,6 @@ function parseUrl(url: string): URL | null {
   } catch {
     return null;
   }
-}
-
-function parseHostname(url: string): string | null {
-  return parseUrl(url)?.hostname.toLowerCase() ?? null;
-}
-
-function isAIStudioHost(hostname: string | null): boolean {
-  return getFolderPlatformForHost(hostname) === 'aistudio';
-}
-
-function isGeminiHost(hostname: string | null): boolean {
-  return getFolderPlatformForHost(hostname) === 'gemini';
 }
 
 /**
@@ -89,12 +73,11 @@ export function detectAccountPlatformFromUrl(
 ): AccountPlatform | null {
   const parsed = parseUrl(pageUrl || '');
   if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) return 'gemini';
-  const platform = getFolderPlatformForHost(parsed.hostname);
-  return platform && supportsAccountIsolation(platform) ? platform : null;
+  return packagedSiteForHost(parsed.hostname);
 }
 
 export function getAccountIsolationStorageKey(platform: AccountPlatform): string {
-  return FOLDER_PLATFORMS[platform].accountIsolationStorageKey;
+  return ACCOUNT_ISOLATION_KEYS[platform];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -251,6 +234,8 @@ function findEmailBySelectors(
 /** Gemini's conversation content and chat list: page text that can carry any email. */
 const GEMINI_CONTENT_SELECTOR = [
   '#chat-history',
+  '[data-chat-scrollport]',
+  '[data-test-id="conversation"]',
   'infinite-scroller.chat-history',
   'chat-window-content',
   '.conversation-container',
@@ -289,9 +274,9 @@ function findGeminiAccountControlEmail(doc: Document): string | null {
 
 export function detectAccountContextFromDocument(pageUrl: string, doc: Document): AccountContext {
   const routeUserId = extractRouteUserIdFromUrl(pageUrl);
-  const hostname = parseHostname(pageUrl);
+  const platform = packagedSiteForUrl(pageUrl);
 
-  if (isAIStudioHost(hostname)) {
+  if (platform === 'aistudio') {
     const aiStudioEmail = findEmailBySelectors(doc, [
       '.account-switcher-text',
       '#account-switcher-button .button-container[aria-label]',
@@ -303,7 +288,7 @@ export function detectAccountContextFromDocument(pageUrl: string, doc: Document)
     return { routeUserId, email: aiStudioEmail };
   }
 
-  if (isGeminiHost(hostname)) {
+  if (platform === 'gemini') {
     // Only account controls count: an email in a reply, a chat title or a mailto link would
     // otherwise rebind this `/u/N` route to a stranger's bucket. No control, no email.
     return { routeUserId, email: findGeminiAccountControlEmail(doc) };

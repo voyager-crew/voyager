@@ -1,3 +1,12 @@
+import {
+  conversationVisibility,
+  invalidateMounted,
+  readMountedWindow,
+  renderedRoot,
+} from '@/core/conversation/mounted';
+import { togglesVisibility } from '@/core/utils/renderedElements';
+import { catalogText } from '@/features/conversation/catalog';
+
 import type {
   TimelineAdapter,
   TimelineHomingPolicy,
@@ -14,10 +23,10 @@ import { type HistoryLoader, startHistoryLoader } from './historyLoader';
 import { HistoryMerge } from './historyMerge';
 import { mountedTurnsWithLaterReplies } from './laterReplies';
 import type { CatalogSendTimestamps } from './sendTimestamps';
+import { TurnBindings } from './turnBindings';
 import { turnSummary } from './turnHash';
-import { type Marker, type MountedTurn, mergeMountedTurns, rememberedMarkers } from './turnMerge';
+import { type Marker, mergeMountedTurns, rememberedMarkers } from './turnMerge';
 import { mountedOwnershipTurns } from './turnOwnership';
-import { renderedCheck, togglesVisibility } from './turnVisibility';
 
 /** Site selectors and virtualized DOM identity; every visual surface belongs to the shared engine. */
 export class CatalogTimelineAdapter implements TimelineAdapter {
@@ -62,14 +71,10 @@ class CatalogTimelineTurnSource implements TimelineTurnSource {
     return document.body;
   }
   get anchor(): HTMLElement | null {
-    return (
-      Array.from(document.querySelectorAll<HTMLElement>(this.config.turnSelector)).find(
-        renderedCheck(),
-      ) ?? this.root
-    );
+    return renderedRoot(this.bindings.root, this.config.turnSelector) ?? this.root;
   }
   count(): number {
-    return document.querySelectorAll(this.config.turnSelector).length;
+    return this.bindings.root.querySelectorAll(this.config.turnSelector).length;
   }
   refresh(): boolean {
     return !!this.root;
@@ -80,9 +85,13 @@ class CatalogTimelineTurnSource implements TimelineTurnSource {
     return this.refresh();
   }
   observe(callback: MutationCallback): MutationObserver {
+    this.observer?.disconnect();
+    this.previews = new WeakMap();
     const observer = new MutationObserver((records, owner) => {
+      this.invalidatePreviews(records);
       if (this.shouldRefresh(records)) callback(records, owner);
     });
+    this.observer = observer;
     // A history read that lands asks the engine for a fresh read like a DOM change does.
     this.notify = () => callback([], observer);
     if (this.root)
@@ -92,17 +101,28 @@ class CatalogTimelineTurnSource implements TimelineTurnSource {
         subtree: true,
         attributes: true,
         attributeOldValue: true,
-        attributeFilter: ['style', 'hidden'],
+        attributeFilter: [
+          'style',
+          'hidden',
+          'aria-hidden',
+          'class',
+          ...(this.config.thinkingBlockSelector ? ['data-testid', 'role'] : []),
+        ],
       });
     return observer;
   }
+  invalidatePreviews(records: readonly MutationRecord[]): void {
+    invalidateMounted(this.previews, records, this.refreshSelector);
+  }
   private known: Marker[] = [];
+  private previews = new WeakMap<HTMLElement, string>();
+  private observer: MutationObserver | null = null;
+
   /** Markers that stand for a later reply rather than a prompt. */
   replyIds: ReadonlySet<string> = new Set();
-  private readonly originalStamps = new Map<HTMLElement, string | null>();
+  private readonly bindings: TurnBindings;
   private history: HistoryLoader | null = null;
   private readonly historyMerge: HistoryMerge | null;
-  private keyById: ReadonlyMap<string, string> = new Map();
   private notify: (() => void) | null = null;
   private readonly refreshSelector: string;
 
@@ -111,8 +131,9 @@ class CatalogTimelineTurnSource implements TimelineTurnSource {
     private readonly ownership: CatalogTurnOwnership,
     private readonly url: string,
   ) {
+    this.bindings = new TurnBindings(config);
     this.historyMerge = config.history?.keyAttributes.length
-      ? new HistoryMerge(config.history.keyAttributes)
+      ? new HistoryMerge(this.bindings)
       : null;
     this.refreshSelector = [config.turnSelector, config.assistantTurnSelector, config.replySelector]
       .filter(Boolean)
@@ -131,39 +152,16 @@ class CatalogTimelineTurnSource implements TimelineTurnSource {
 
   locate(markerId: string): HTMLElement | null {
     const known = this.known.find((marker) => marker.id === markerId);
-    if (known?.element.isConnected) return known.element;
-    const key = this.keyById.get(markerId);
-    const attributes = this.config.history?.keyAttributes ?? [];
-    if (!key) return null;
-    const rendered = renderedCheck();
-    for (const attribute of attributes) {
-      for (const holder of Array.from(document.querySelectorAll(`[${attribute}]`))) {
-        if (holder.getAttribute(attribute)?.trim() !== key) continue;
-        const turn = holder.matches(this.config.turnSelector)
-          ? holder
-          : (holder.querySelector(this.config.turnSelector) ??
-            holder.closest(this.config.turnSelector));
-        if (turn instanceof HTMLElement && rendered(turn)) return turn;
-        // This anchor supplies geometry for an attachment-only prompt.
-        const attachment = this.config.history?.attachmentAnchor?.(holder);
-        if (attachment && rendered(attachment)) return attachment;
-      }
-    }
-    return null;
+    if (!known || location.href.split('#')[0] !== this.url) return null;
+    return this.bindings.locate(known);
   }
   turnItem(element: HTMLElement): Element | null {
     const selector = this.config.turnItemSelector;
     return selector ? element.closest(selector) : null;
   }
   viewport(element: HTMLElement): HTMLElement {
-    if (this.config.scrollContainerSelector) {
-      try {
-        const configured = document.querySelector<HTMLElement>(this.config.scrollContainerSelector);
-        if (configured?.contains(element)) return configured;
-      } catch {
-        /* Fall back to the nearest scroll ancestor for stale catalog selectors. */
-      }
-    }
+    const configured = renderedRoot(document, this.config.scrollContainerSelector);
+    if (configured?.contains(element)) return configured;
     for (
       let parent = element.parentElement;
       parent && parent !== document.body;
@@ -183,20 +181,35 @@ class CatalogTimelineTurnSource implements TimelineTurnSource {
   read(previous: TimelineMarker[]): TimelineTurnSnapshot {
     const container = this.root;
     if (!container) return { markers: [], mountedCount: 0 };
-    const selector = this.config.turnSelector;
-    const replySelector = this.config.replySelector;
-    const mounted: MountedTurn[] = replySelector
-      ? mountedTurnsWithLaterReplies(container, selector, replySelector, renderedCheck())
-      : Array.from(container.querySelectorAll<HTMLElement>(selector))
-          .filter(renderedCheck())
-          .map((element) => ({
-            element,
-            summary: turnSummary(element),
-          }));
-    for (const turn of mounted)
-      if (!this.originalStamps.has(turn.element))
-        this.originalStamps.set(turn.element, turn.element.getAttribute('data-gv-turn-id'));
-    const viewport = this.viewport(mounted[0]?.element ?? container);
+    const {
+      turnSelector: user,
+      assistantTurnSelector: assistant,
+      turnItemSelector: exchange,
+      replySelector,
+      thinkingBlockSelector: thinking,
+    } = this.config;
+    if (this.observer) this.invalidatePreviews(this.observer.takeRecords());
+    const root = this.bindings.root;
+    const { messages, runs } = readMountedWindow(
+      { root, user, assistant, exchange, rendered: conversationVisibility() },
+      replySelector,
+    );
+    const assistantByElement = new Map<HTMLElement, string>();
+    for (const message of messages) {
+      if (message.role !== 'assistant' || !message.prompt || assistantByElement.has(message.prompt))
+        continue;
+      const { host } = message;
+      // Only the live observer can invalidate cached summaries. Standalone reads stay fresh.
+      let summary = this.observer ? this.previews.get(host) : undefined;
+      if (summary === undefined) {
+        summary = thinking ? catalogText(host, thinking, 600) : turnSummary(host);
+        if (this.observer) this.previews.set(host, summary);
+      }
+      assistantByElement.set(message.prompt, summary);
+    }
+    const mounted = mountedTurnsWithLaterReplies(runs, !!replySelector);
+    this.bindings.bind(mounted);
+    const viewport = root === container ? this.viewport(mounted[0]?.element ?? container) : root;
     const viewportTop =
       viewport === document.documentElement || viewport === document.body
         ? 0
@@ -210,87 +223,50 @@ class CatalogTimelineTurnSource implements TimelineTurnSource {
       ? Math.max(0, viewport.scrollHeight - viewport.clientHeight + offset)
       : offset;
     const old = new Map(previous.map((marker) => [marker.id, marker]));
-    // Shared navigation remeasures returned markers; carry its frame back into the merge owner.
-    for (const marker of this.known) {
-      const measured = old.get(marker.id);
-      if (measured?.center !== undefined) marker.center = measured.center;
-      if (measured?.measuredAt !== undefined) marker.measuredAt = measured.measuredAt;
-    }
     const centerOf = (element: HTMLElement): number => {
       const rect = element.getBoundingClientRect();
       return scrollTop + rect.top - viewportTop + rect.height / 2;
     };
     const history = this.history?.turns();
     if (history && this.historyMerge) {
-      this.historyMerge.remember(previous);
-      const composed = this.historyMerge.compose(history, mounted, centerOf);
+      const composed = this.historyMerge.compose(history, mounted, centerOf, previous);
       this.known = composed.markers;
-      this.keyById = composed.keyById;
       if (composed.unknownKey) this.history?.reportUnknown();
     } else {
+      // Shared navigation remeasures returned markers; carry its frame back into the merge owner.
+      for (const marker of this.known) {
+        const measured = old.get(marker.id);
+        if (measured?.center !== undefined) marker.center = measured.center;
+        if (measured?.measuredAt !== undefined) marker.measuredAt = measured.measuredAt;
+      }
       this.known = mergeMountedTurns(rememberedMarkers(this.known, mounted), mounted, centerOf);
     }
     const pass =
       this.known.reduce((latest, marker) => Math.max(latest, marker.measuredAt ?? 0), 0) + 1;
     for (const marker of this.known) {
-      if (!marker.element.isConnected) continue;
-      marker.center = centerOf(marker.element);
-      marker.measuredAt = pass;
+      if (this.bindings.isMounted(marker.element)) marker.measuredAt = pass;
+      else if (!history) marker.element = this.bindings.retire(marker.element);
     }
     this.ownership.observe(mountedOwnershipTurns(mounted));
     this.replyIds = new Set(this.known.filter((marker) => marker.reply).map(({ id }) => id));
-    // A later reply's own text is its summary; the prompt's reply is still read up to the next prompt.
-    const assistantByElement = this.assistantSummaries(
-      mounted.filter((turn) => !turn.reply),
-      container,
-    );
-    const historyAssistant = new Map(
-      (history ?? []).map((turn) => [turn.key, turn.assistantSummary]),
-    );
     const markers = this.known.map((marker, index) => ({
       id: marker.id,
       element: marker.element,
       summary: marker.summary,
       assistantSummary:
         assistantByElement.get(marker.element) ||
-        old.get(marker.id)?.assistantSummary ||
-        historyAssistant.get(this.keyById.get(marker.id) ?? '') ||
-        '',
+        marker.assistantSummary ||
+        (assistantByElement.has(marker.element)
+          ? ''
+          : (old.get(marker.id)?.assistantSummary ?? '')),
       baseN: this.known.length === 1 ? 0.5 : index / Math.max(1, this.known.length - 1),
       starred: false,
       hash: marker.hash,
-      navigationKey: this.keyById.get(marker.id),
+      navigationKey: marker.navigationKey,
       center: marker.center,
       measuredAt: marker.measuredAt,
     }));
     return { markers, mountedCount: mounted.length };
-  }
-
-  private assistantSummaries(
-    mounted: readonly MountedTurn[],
-    container: HTMLElement,
-  ): Map<HTMLElement, string> {
-    const result = new Map<HTMLElement, string>();
-    if (!this.config.assistantTurnSelector || mounted.length === 0) return result;
-    const replies = Array.from(
-      container.querySelectorAll<HTMLElement>(this.config.assistantTurnSelector),
-    ).filter(renderedCheck());
-    let replyIndex = 0;
-    const isBefore = (first: Node, second: Node): boolean =>
-      Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
-    for (let index = 0; index < mounted.length; index++) {
-      const { element } = mounted[index];
-      const next = mounted[index + 1]?.element;
-      while (replyIndex < replies.length && !isBefore(element, replies[replyIndex])) {
-        replyIndex++;
-      }
-      const reply = replies[replyIndex];
-      if (!reply) break;
-      if (next && !isBefore(reply, next)) continue;
-      result.set(element, turnSummary(reply));
-      replyIndex++;
-    }
-    return result;
   }
 
   shouldRefresh(records: MutationRecord[]): boolean {
@@ -315,7 +291,24 @@ class CatalogTimelineTurnSource implements TimelineTurnSource {
         )
       )
         return false;
-      if (record.type === 'attributes') return togglesVisibility(record) && touches(record.target);
+      if (record.type === 'attributes') {
+        if (
+          record.attributeName === 'style' ||
+          record.attributeName === 'hidden' ||
+          record.attributeName === 'aria-hidden'
+        ) {
+          return togglesVisibility(record) && touches(record.target);
+        }
+        if (record.attributeName === 'class' && targetEl) {
+          // A host can park an entire conversation under a utility class.
+          const hidden = /(?:^|\s)(?:hidden|invisible)(?:\s|$)/;
+          if (
+            hidden.test(record.oldValue ?? '') !== hidden.test(targetEl.getAttribute('class') ?? '')
+          )
+            return touches(targetEl);
+        }
+        return !!this.config.thinkingBlockSelector && !!targetEl?.closest(selectors);
+      }
       return (
         !!targetEl?.closest(selectors) ||
         anyTouches(record.addedNodes) ||
@@ -325,14 +318,12 @@ class CatalogTimelineTurnSource implements TimelineTurnSource {
   }
 
   stop(): void {
-    for (const [element, original] of this.originalStamps) {
-      if (original === null) element.removeAttribute('data-gv-turn-id');
-      else element.setAttribute('data-gv-turn-id', original);
-    }
-    this.originalStamps.clear();
+    this.bindings.bind([]);
+    this.observer?.disconnect();
+    this.observer = null;
+    this.historyMerge?.clear();
     this.known = [];
     this.replyIds = new Set();
-    this.keyById = new Map();
     this.notify = null;
     void this.history?.stop();
     this.history = null;

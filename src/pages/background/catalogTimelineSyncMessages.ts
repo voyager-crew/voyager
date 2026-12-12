@@ -9,11 +9,6 @@ import { readLocalSyncStars } from '@/core/services/GoogleDriveLocalStars';
  * carries the catalog star files itself.
  */
 import type { GoogleDriveSyncTransfer } from '@/core/services/GoogleDriveSyncTransfer';
-import { FOLDER_PLATFORM_IDS } from '@/features/folder/platforms';
-import { BUNDLED_SITE_ADAPTERS } from '@/features/plugins/catalog/sites';
-import { NATIVE_SITE_IDS, resolvePluginPlatformId } from '@/features/plugins/sites/registry';
-import { catalogStarSites } from '@/features/savedLibrary/starSitePolicy';
-import type { StarStore } from '@/features/savedLibrary/starStore';
 import {
   CATALOG_TIMELINE_PULL_MESSAGE,
   CATALOG_TIMELINE_PUSH_MESSAGE,
@@ -21,7 +16,12 @@ import {
   catalogTimelineFileName,
   collectCatalogTimelineBuckets,
   isCatalogSiteId,
-} from '@/features/timeline/catalogHierarchySync';
+} from '@/core/sync/catalogHierarchySync';
+import { FOLDER_PLATFORM_IDS } from '@/features/folder/platforms';
+import { BUNDLED_SITE_ADAPTERS } from '@/features/plugins/catalog/sites';
+import { NATIVE_SITE_IDS, resolvePluginPlatformId } from '@/features/plugins/sites/registry';
+import { catalogStarSites } from '@/features/savedLibrary/starSitePolicy';
+import type { StarStore } from '@/features/savedLibrary/starStore';
 
 import {
   getSenderPageUrl,

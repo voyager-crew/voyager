@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ForkNodesService } from '../ForkNodesService';
-import type { ForkNode, ForkNodesData } from '../forkTypes';
+import { ForkNodesService } from '@/core/services/ForkNodesService';
+import type { ForkNode, ForkNodesData } from '@/core/types/fork';
 
 function createForkNode(overrides: Partial<ForkNode> = {}): ForkNode {
   return {
@@ -23,7 +23,11 @@ describe('ForkNodesService', () => {
     vi.clearAllMocks();
 
     sendMessageMock = vi.fn();
-    chrome.runtime.sendMessage = sendMessageMock as unknown as typeof chrome.runtime.sendMessage;
+    Object.defineProperty(chrome.runtime, 'sendMessage', {
+      value: sendMessageMock,
+      writable: true,
+      configurable: true,
+    });
     Object.defineProperty(chrome.runtime, 'lastError', { value: null, configurable: true });
   });
 
@@ -177,6 +181,20 @@ describe('ForkNodesService', () => {
   });
 
   describe('error handling', () => {
+    it('rejects successful replies with malformed nodes or an unrecognized merge status', async () => {
+      sendMessageMock
+        .mockImplementationOnce((_message: unknown, reply: (response: unknown) => void) =>
+          reply({ ok: true, data: { nodes: { conv1: [{}] }, groups: {} } }),
+        )
+        .mockImplementationOnce((_message: unknown, reply: (response: unknown) => void) =>
+          reply({ ok: true, status: 'pending' }),
+        );
+      await expect(ForkNodesService.getAllForkNodes()).rejects.toThrow(
+        'Invalid fork nodes response',
+      );
+      await expect(ForkNodesService.mergeCloud({})).rejects.toThrow('Invalid fork merge response');
+    });
+
     it('should reject when response is not ok', async () => {
       sendMessageMock.mockImplementation(
         (_message: unknown, callback: (response: unknown) => void) => {

@@ -4,35 +4,16 @@
  * reply is every model turn between its user turn and the next one.
  */
 import type { FileCandidate } from '@/features/bridge/protocol';
+import {
+  type AiStudioTurn,
+  isThoughtTurn,
+  readAiStudioTurns,
+} from '@/features/conversation/aistudio/turns';
 
 import { hashText, isVoyagerUiElement, normalizeForCompare, queryAll } from '../shared/domUtils';
 import { elementToMarkdown } from '../shared/siteHelpers';
-
-export type AiStudioTurnRole = 'user' | 'model';
-
-export interface AiStudioTurn {
-  readonly element: HTMLElement;
-  readonly key: string;
-  readonly role: AiStudioTurnRole;
-}
-
-function roleOf(turn: HTMLElement): AiStudioTurnRole | null {
-  const role = turn.querySelector('[data-turn-role]')?.getAttribute('data-turn-role') ?? '';
-  if (/^user$/i.test(role)) return 'user';
-  if (/^model$/i.test(role)) return 'model';
-  return null;
-}
-
-export function readAiStudioTurns(): AiStudioTurn[] {
-  const turns: AiStudioTurn[] = [];
-  for (const element of queryAll<HTMLElement>(document, 'ms-chat-turn')) {
-    if (isVoyagerUiElement(element)) continue;
-    const role = roleOf(element);
-    if (!role) continue;
-    turns.push({ element, role, key: element.id || `ms-turn-${turns.length}` });
-  }
-  return turns;
-}
+export { type AiStudioTurn, isThoughtTurn, readAiStudioTurns };
+export type { AiStudioTurnRole } from '@/features/conversation/aistudio/turns';
 
 /** The model turns that answer the user turn `userKey`, in page order. */
 export function readReplyAfter(userKey: string): AiStudioTurn[] | null {
@@ -51,7 +32,10 @@ export function readReplyAfter(userKey: string): AiStudioTurn[] | null {
 export function readReplyEndingAt(lastKey: string): AiStudioTurn[] | null {
   const turns = readAiStudioTurns();
   const index = turns.findIndex((turn) => turn.key === lastKey && turn.role === 'model');
-  if (index < 0) return null;
+  return index < 0 ? null : replyThrough(turns, index);
+}
+
+function replyThrough(turns: AiStudioTurn[], index: number): AiStudioTurn[] {
   let start = index;
   while (start > 0 && turns[start - 1].role === 'model') start -= 1;
   return turns.slice(start, index + 1);
@@ -60,16 +44,7 @@ export function readReplyEndingAt(lastKey: string): AiStudioTurn[] | null {
 export function readLatestReply(): AiStudioTurn[] {
   const turns = readAiStudioTurns();
   const last = turns.at(-1);
-  return last?.role === 'model' ? (readReplyEndingAt(last.key) ?? []) : [];
-}
-
-export function isThoughtTurn(turn: AiStudioTurn): boolean {
-  return (
-    turn.element.classList.contains('thought-activity-host') ||
-    (turn.element.querySelector('ms-agent-activity-steps') !== null &&
-      turn.element.querySelector('ms-text-chunk, ms-image-chunk, ms-video-generation-gallery') ===
-        null)
-  );
+  return last?.role === 'model' ? replyThrough(turns, turns.length - 1) : [];
 }
 
 export function replyMarkdown(reply: readonly AiStudioTurn[]): string {

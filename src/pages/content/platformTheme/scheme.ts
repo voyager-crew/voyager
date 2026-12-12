@@ -1,3 +1,4 @@
+import { SCHEME_ATTR, getScheme, type Scheme } from '@/core/ui/pageScheme';
 /**
  * Light/dark for ALL Voyager UI, resolved once per page instead of re-derived
  * per surface.
@@ -21,11 +22,7 @@
  */
 import type { SiteThemeDescriptor } from '@/features/plugins/types';
 
-/** Root attribute every Voyager light/dark rule keys off, on every site. */
-export const SCHEME_ATTR = 'data-gv-scheme';
-
-export type Scheme = 'light' | 'dark';
-
+export { SCHEME_ATTR, getScheme, type Scheme };
 /**
  * Attributes a host site flips when its theme changes. Most adapters signal
  * through a class; `style` is here because a site can set a custom property
@@ -89,15 +86,6 @@ export function resolveScheme(
 export function applyScheme(scheme: Scheme, doc: Document = document): Scheme {
   doc.documentElement?.setAttribute(SCHEME_ATTR, scheme);
   return scheme;
-}
-
-/**
- * The scheme Voyager UI is currently painted in. Reads the root attribute
- * rather than a module variable so a surface mounted before `startScheme`, or
- * living in another bundle, still sees the truth.
- */
-export function getScheme(doc: Document = document): Scheme {
-  return doc.documentElement?.getAttribute(SCHEME_ATTR) === 'dark' ? 'dark' : 'light';
 }
 
 type SchemeListener = (scheme: Scheme) => void;

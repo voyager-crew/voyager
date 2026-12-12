@@ -1,7 +1,11 @@
 /**
  * Flow Music (`www.flowmusic.app`) Local Bridge site config & handler registry.
  */
-import type { SiteBridgeConfig, SiteOpHandlers } from '../shared/runtime';
+import {
+  createNativeBridgeActivator,
+  type SiteBridgeConfig,
+  type SiteHandlersFor,
+} from '../shared/runtime';
 import { runFlowMusicComposerAttach } from './ops/composerAttach';
 import { runFlowMusicComposerSend } from './ops/composerSend';
 import { runFlowMusicConversationReady } from './ops/conversationReady';
@@ -15,7 +19,7 @@ import { runFlowMusicTurnsRead } from './ops/turnsRead';
 import { runFlowMusicTurnsWaitReply } from './ops/turnsWaitReply';
 import { isFlowMusicComposerElement, readFlowMusicConversationId } from './pageReaders';
 
-export const flowMusicOpHandlers: SiteOpHandlers = {
+export const flowMusicOpHandlers: SiteHandlersFor<'flowmusic'> = {
   'conversation.ready': runFlowMusicConversationReady,
   'model.inspect': runFlowMusicModelInspect,
   'model.select': runFlowMusicModelSelect,
@@ -42,3 +46,8 @@ export const FLOWMUSIC_BRIDGE_CONFIG: SiteBridgeConfig = {
     return [...allowedRoutes].some((route) => readFlowMusicConversationId(route) === current);
   },
 };
+
+export const activateFlowMusicLocalBridge = createNativeBridgeActivator(
+  'flowmusic-local-bridge',
+  FLOWMUSIC_BRIDGE_CONFIG,
+);

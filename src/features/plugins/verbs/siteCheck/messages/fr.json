@@ -7,6 +7,14 @@
     "message": "Vérification du site Voyager",
     "description": "Heading of the panel listing which Voyager selectors match on the current page"
   },
+  "siteCheckNoticeReload": {
+    "message": "Rechargez cet onglet Gemini (Ctrl+Maj+R, ou Cmd+Maj+R sur Mac), puis relancez la vérification du site.",
+    "description": "Prominent notice at the top of the site check panel when the page script Voyager uses on Gemini is missing or outdated in this tab, usually after an extension update; keep the key names Ctrl, Shift, Cmd and R"
+  },
+  "siteCheckNoticeOpenChat": {
+    "message": "Ouvrez l’une de vos conversations, puis lancez la vérification du site.",
+    "description": "Prominent notice at the top of the site check panel when Gemini is not showing a chat"
+  },
   "siteCheckPrivacy": {
     "message": "Rien ne quitte cette page avant que vous ne copiiez, téléchargiez ou ouvriez un ticket. Le rapport ne contient ni texte des messages, ni titres, ni données de compte, ni liens complets.",
     "description": "Privacy note at the top of the site check panel"
@@ -126,5 +134,37 @@
   "siteCheckCopyFailed": {
     "message": "Impossible de copier le rapport. Utilisez « Télécharger le .json » et joignez le fichier.",
     "description": "Toast when the clipboard is unavailable"
+  },
+  "siteCheckNoTimes": {
+    "message": "Aucune heure ne s’affiche. Les anciens messages peuvent ne pas avoir d’heure enregistrée.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckTimeWrite": {
+    "message": "Voyager n’a pas pu enregistrer les heures des messages de cette conversation.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckSidebarFallback": {
+    "message": "Les dossiers sont dans un panneau flottant, car la barre latérale est indisponible.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckModelPick": {
+    "message": "Voyager n’a pas pu appliquer le modèle ou le niveau de réflexion par défaut.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckFeatureFailure": {
+    "message": "Une fonctionnalité active ne trouve pas un élément nécessaire sur la page.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckExportFailure": {
+    "message": "Voyager n’a pas pu terminer le dernier export de cette conversation.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckBridgeFailure": {
+    "message": "Le pont local n’a pas pu vérifier le résultat de la dernière opération sur cette page.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckPluginTargets": {
+    "message": "Certaines extensions actives ne trouvent pas leurs éléments cibles sur cette page.",
+    "description": "Site check notice for a running feature"
   }
 }

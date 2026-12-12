@@ -6,15 +6,15 @@
 
 import { registerCloudSyncBackupCleanupOwner } from '@/core/services/cloudSyncBackupCleanup';
 import { parseDataBackupKey } from '@/core/services/dataBackupKeys';
-import { readAuthorityFence } from '@/features/folder/owner/authorityFence';
-import { siteOfFolderKey } from '@/features/folder/owner/folderOwnerPolicy';
-import { FOLDER_PLATFORMS, isFolderPlatform } from '@/features/folder/platforms';
 import {
   isCleanUndoneCopiesMessage,
   isWriteCopyMessage,
   type WriteCopyReply,
   type CleanUndoneCopiesReply,
-} from '@/features/storage/budgetCopyMessage';
+} from '@/core/storage/budgetCopyMessage';
+import { readAuthorityFence } from '@/features/folder/owner/authorityFence';
+import { siteOfFolderKey } from '@/features/folder/owner/folderOwnerPolicy';
+import { FOLDER_PLATFORMS, isFolderPlatform } from '@/features/folder/platforms';
 import {
   type StorageBudget,
   storageBudget,

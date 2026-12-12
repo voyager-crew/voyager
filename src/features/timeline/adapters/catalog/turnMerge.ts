@@ -19,6 +19,12 @@ import { hashString } from '@/core/utils/hash';
 import { alignInOrder } from './turnAlignInOrder';
 
 export const TURN_ID_ATTR = 'data-gv-turn-id';
+
+/** Setting even the same value wakes observers, including a virtual export. */
+export function stampTurn(element: HTMLElement, id: string): void {
+  if (element.getAttribute(TURN_ID_ATTR) !== id) element.setAttribute(TURN_ID_ATTR, id);
+}
+
 /**
  * Exact alignment of a repeated-prompt run costs (run + 1) x (markers + 1)
  * cells of time and memory; past this, the run is matched greedily.
@@ -27,6 +33,8 @@ const MAX_ALIGNMENT_CELLS = 250_000;
 
 export interface Marker {
   id: string;
+  navigationKey?: string;
+  assistantSummary?: string;
   hash: string;
   summary: string;
   starred: boolean;
@@ -271,7 +279,7 @@ export function mergeMountedTurns(
   const turnIds = new TurnIds(new Set(known.map((marker) => marker.id)));
   const createMarker = (entry: MountedEntry): Marker => {
     const id = turnIds.claim(entry.hash);
-    entry.element.setAttribute(TURN_ID_ATTR, id);
+    stampTurn(entry.element, id);
     return {
       id,
       hash: entry.hash,
@@ -306,9 +314,10 @@ export function mergeMountedTurns(
     if (knownIndex >= 0) {
       const survivor = known[knownIndex];
       anchorDrift.set(knownIndex, mounted[i].center - survivor.center);
+      survivor.center = mounted[i].center;
       survivor.element = mounted[i].element;
       survivor.summary = mounted[i].summary;
-      mounted[i].element.setAttribute(TURN_ID_ATTR, survivor.id);
+      stampTurn(mounted[i].element, survivor.id);
       lastAnchor = knownIndex;
       continue;
     }

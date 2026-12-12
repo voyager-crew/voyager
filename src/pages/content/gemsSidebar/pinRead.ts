@@ -1,8 +1,8 @@
 import { getGeminiSelectorView } from '@/core/gemini/selectors';
 import { GEMINI_GEMS_PROFILE_KEYS } from '@/core/gemini/selectors/gemsKeys';
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 import { startMachine } from '@/features/plugins/runtime/stateMachine';
 
-import { watchRouteChanges } from '../utils/routeWatcher';
 import { currentAccountSegment } from './catalog';
 
 type State =

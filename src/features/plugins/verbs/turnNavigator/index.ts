@@ -219,6 +219,9 @@ export function activateTurnNavigator(
     get assistantTurnSelector() {
       return adapter.selectors.assistantTurn;
     },
+    get thinkingBlockSelector() {
+      return adapter.selectors.thinkingBlock;
+    },
     conversationIdAttribute: params.conversationIdAttribute,
     accountIdAttributes: params.accountIdAttributes,
     turnItemSelector: params.turnItem,

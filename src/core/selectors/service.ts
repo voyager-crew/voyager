@@ -1,4 +1,4 @@
-import { type Machine, startMachine } from '@/features/plugins/runtime/stateMachine';
+import { type Machine, startMachine } from '@/core/runtime/stateMachine';
 
 import { getBundledSiteSelectorView, getSiteBundledRevision } from './bundle';
 import { SITE_SELECTOR_CONTRACTS } from './contracts';

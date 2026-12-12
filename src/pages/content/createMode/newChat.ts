@@ -1,3 +1,4 @@
+import { chatgptActionSelector, chatgptNewChatPath } from '@/core/chatgpt/actions';
 /**
  * Where each site's new chat lives and how Voyager gets there without a page
  * load: the site's own in-app control first, then, only where the router is
@@ -7,7 +8,6 @@
  * covers, and a miss there leaves the page alone and says so.
  */
 import { findGeminiNewChat } from '@/core/gemini/sidebar/actions';
-import { chatgptActionSelector } from '@/features/plugins/builtin/chatgptActionTargets';
 
 export interface NewChatTarget {
   /** The new-chat path for the account the page (or a URL) is on. */
@@ -50,10 +50,7 @@ export const NEW_CHAT_TARGETS = {
     history: false,
   },
   chatgpt: {
-    path: (location) => {
-      const custom = /^(?:\/u\/[^/]+)?\/g\/[^/]+/.exec(location.pathname)?.[0];
-      return custom ? `${custom}/` : `${/^\/u\/[^/]+/.exec(location.pathname)?.[0] ?? ''}/`;
-    },
+    path: chatgptNewChatPath,
     link: (doc) => nativeLink(doc, chatgptActionSelector('actions.newChat', doc)),
     history: false,
   },

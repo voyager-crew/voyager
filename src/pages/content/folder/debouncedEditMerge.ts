@@ -1,4 +1,5 @@
-import { conversationKeys } from './folderConversationIdentity';
+import { conversationKeys } from '@/features/folder/model/folderConversationIdentity';
+
 import type { ConversationReference, FolderData } from './types';
 
 type ConversationTimestamp = 'lastTurnAt' | 'lastOpenedAt' | 'updatedAt';

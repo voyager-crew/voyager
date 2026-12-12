@@ -18,15 +18,10 @@
 import { hashString } from '@/core/utils/hash';
 
 import type { HistoryTurn } from './historyLoader';
-import { type Marker, type MountedTurn, TURN_ID_ATTR, TurnIds, mountedHash } from './turnMerge';
+import type { TurnBindings } from './turnBindings';
+import { type Marker, type MountedTurn, stampTurn, TurnIds, mountedHash } from './turnMerge';
 
-interface SeenTurn {
-  element: HTMLElement;
-  hash: string;
-  summary: string;
-  center: number;
-  measuredAt?: number;
-}
+type SeenTurn = Pick<Marker, 'element' | 'hash' | 'summary' | 'center' | 'measuredAt' | 'reply'>;
 
 type Anchor =
   | { readonly kind: 'after'; readonly key: string }
@@ -34,25 +29,13 @@ type Anchor =
   | { readonly kind: 'end' };
 
 interface ExtraTurn extends SeenTurn {
-  reply?: true;
   anchor: Anchor;
 }
 
-export interface HistoryComposition {
+interface HistoryComposition {
   readonly markers: Marker[];
-  /** The id each listed history turn has now, by key. */
-  readonly keyById: ReadonlyMap<string, string>;
   /** A mounted prompt carries a key the history lacks: a fresh read would list it. */
   readonly unknownKey: boolean;
-}
-
-/** The key on the turn or its nearest ancestor, from the first attribute present. */
-export function readTurnKey(element: Element, attributes: readonly string[]): string | null {
-  for (const attribute of attributes) {
-    const value = element.closest(`[${attribute}]`)?.getAttribute(attribute)?.trim();
-    if (value) return value;
-  }
-  return null;
 }
 
 /** Route-lifetime memory of what was seen mounted; one per turn source. */
@@ -61,13 +44,21 @@ export class HistoryMerge {
   private readonly placeholders = new Map<string, HTMLElement>();
   private extras: ExtraTurn[] = [];
 
-  constructor(private readonly keyAttributes: readonly string[]) {}
+  constructor(private readonly bindings: TurnBindings) {}
+
+  clear(): void {
+    this.seen.clear();
+    this.placeholders.clear();
+    this.extras = [];
+  }
 
   compose(
     history: readonly HistoryTurn[],
     mounted: readonly MountedTurn[],
     centerOf: (element: HTMLElement) => number,
+    previous: readonly { element: HTMLElement; center?: number; measuredAt?: number }[],
   ): HistoryComposition {
+    this.remember(previous);
     const keys = new Set(history.map((turn) => turn.key));
     const keyByText = new Map<string, string | null>();
     for (const turn of history) {
@@ -75,13 +66,29 @@ export class HistoryMerge {
       keyByText.set(hash, keyByText.has(hash) ? null : turn.key);
     }
     let unknownKey = false;
-    const joined: (string | null)[] = mounted.map((turn) => {
+    const joined = mounted.map((turn) => {
       if (turn.reply) return null;
-      const key = readTurnKey(turn.element, this.keyAttributes);
+      const key = this.bindings.keyOf(turn.element);
       if (key && keys.has(key)) return key;
       if (key) unknownKey = true;
       // Without a key the site still names, a text only one entry has joins it.
       return key ? null : (keyByText.get(mountedHash(turn)) ?? null);
+    });
+
+    // A virtualizer can recycle one element for a different history key.
+    // Detached placeholders keep a usable navigation target without retaining the old DOM.
+    const present = new Set(joined);
+    for (const [key, turn] of this.seen) {
+      if (!keys.has(key)) this.seen.delete(key);
+      else if (!present.has(key)) turn.element = this.placeholder(key);
+    }
+    for (const key of this.placeholders.keys()) if (!keys.has(key)) this.placeholders.delete(key);
+    // A hidden or repurposed DOM cell is no longer a prompt. Only a genuinely
+    // detached cell can be a virtualized turn waiting to remount.
+    this.extras = this.extras.filter((extra) => {
+      if (extra.element.isConnected) return this.bindings.isMounted(extra.element);
+      extra.element = this.bindings.retire(extra.element);
+      return true;
     });
 
     mounted.forEach((turn, index) => {
@@ -101,46 +108,34 @@ export class HistoryMerge {
       const hash = mountedHash(turn);
       const existing = this.extras.find(
         (extra) =>
-          extra.element === turn.element ||
-          (!extra.element.isConnected && extra.hash === hash && sameAnchor(extra.anchor, anchor)),
+          extra.reply === turn.reply &&
+          (extra.element === turn.element ||
+            (!extra.element.isConnected &&
+              extra.hash === hash &&
+              this.bindings.keyOf(extra.element) === this.bindings.keyOf(turn.element) &&
+              sameAnchor(extra.anchor, anchor))),
       );
-      if (existing) {
-        Object.assign(existing, {
-          element: turn.element,
-          hash,
-          summary: turn.summary,
-          center,
-          anchor,
-        });
-      } else {
-        this.extras.push({
-          element: turn.element,
-          hash,
-          summary: turn.summary,
-          center,
-          anchor,
-          ...(turn.reply ? { reply: true as const } : {}),
-        });
-      }
+      const next = { ...turn, hash, center, anchor };
+      if (existing) Object.assign(existing, next);
+      else this.extras.push(next);
     });
-    // A prompt the history has caught up with is listed by its entry now.
-    const listed = new Set(
-      history.map(
-        (turn) => this.seen.get(turn.key)?.hash ?? turn.sourceHash ?? hashString(turn.summary),
-      ),
-    );
-    this.extras = this.extras.filter(
-      (extra) => extra.reply || extra.element.isConnected || !listed.has(extra.hash),
-    );
+    // Use the same evidence as the mounted join. A new prompt can repeat
+    // an earlier one verbatim while its own key is still missing from history.
+    this.extras = this.extras.filter((extra) => {
+      if (extra.reply || extra.element.isConnected) return true;
+      const key = this.bindings.keyOf(extra.element);
+      return key ? !keys.has(key) : !keyByText.get(extra.hash);
+    });
 
     const ids = new TurnIds();
-    const keyById = new Map<string, string>();
     const markers: Marker[] = [];
-    const push = (turn: SeenTurn, reply?: true): string => {
+    const push = (turn: SeenTurn, entry?: HistoryTurn): void => {
       const id = ids.claim(turn.hash);
-      if (turn.element.isConnected) turn.element.setAttribute(TURN_ID_ATTR, id);
+      if (turn.element.isConnected) stampTurn(turn.element, id);
       markers.push({
         id,
+        navigationKey: entry?.key,
+        assistantSummary: entry?.assistantSummary,
         hash: turn.hash,
         summary: turn.summary,
         starred: false,
@@ -148,25 +143,23 @@ export class HistoryMerge {
         center: turn.center,
         ...(turn.measuredAt !== undefined ? { measuredAt: turn.measuredAt } : {}),
         dotElement: null,
-        ...(reply ? { reply } : {}),
+        reply: turn.reply,
       });
-      return id;
     };
     const pushExtras = (matches: (anchor: Anchor) => boolean): void => {
-      for (const extra of this.extras) if (matches(extra.anchor)) push(extra, extra.reply);
+      for (const extra of this.extras) if (matches(extra.anchor)) push(extra);
     };
     for (const turn of history) {
       pushExtras((anchor) => anchor.kind === 'before' && anchor.key === turn.key);
-      const id = push(this.seen.get(turn.key) ?? this.unseen(turn));
-      keyById.set(id, turn.key);
+      push(this.seen.get(turn.key) ?? this.unseen(turn), turn);
       pushExtras((anchor) => anchor.kind === 'after' && anchor.key === turn.key);
     }
     pushExtras((anchor) => anchor.kind === 'end' || !keys.has(anchor.key));
-    return { markers, keyById, unknownKey };
+    return { markers, unknownKey };
   }
 
   /** Carry the navigator's measured frame back, as the DOM-only merge does. */
-  remember(
+  private remember(
     markers: readonly { element: HTMLElement; center?: number; measuredAt?: number }[],
   ): void {
     const byElement = new Map(markers.map((marker) => [marker.element, marker]));
@@ -178,14 +171,18 @@ export class HistoryMerge {
     }
   }
 
-  private unseen(turn: HistoryTurn): SeenTurn {
-    let element = this.placeholders.get(turn.key);
+  private placeholder(key: string): HTMLElement {
+    let element = this.placeholders.get(key);
     if (!element) {
       element = document.createElement('div');
-      this.placeholders.set(turn.key, element);
+      this.placeholders.set(key, element);
     }
+    return element;
+  }
+
+  private unseen(turn: HistoryTurn): SeenTurn {
     return {
-      element,
+      element: this.placeholder(turn.key),
       hash: turn.sourceHash ?? hashString(turn.summary),
       summary: turn.summary,
       center: 0,

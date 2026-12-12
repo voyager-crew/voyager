@@ -1,3 +1,13 @@
+import {
+  chatGptTurnRead,
+  findReplyHost,
+  findUserBubble,
+  isChatGptThreadGenerating,
+  mountedTurnItems,
+  readTurnFingerprint,
+  readTurnKey,
+  resolveVisibleConversationRoot,
+} from '@/core/chatgpt/thread';
 import { logger } from '@/core/services/LoggerService';
 import {
   DEFAULT_EXPORT_THREAD_ORDER,
@@ -14,17 +24,8 @@ import {
   crawlChatGptThread,
 } from './chatgptCrawl';
 import { apiTurnMessages, chatGptHistory } from './chatgptHistoryApi';
-import { assertActive } from './chatgptShared';
-import {
-  type ChatGptThreadMessage,
-  findReplyHost,
-  findUserBubble,
-  isChatGptThreadGenerating,
-  mountedTurnItems,
-  readTurnFingerprint,
-  readTurnKey,
-  resolveVisibleConversationRoot,
-} from './chatgptThread';
+import { captureScope, assertActive } from './chatgptShared';
+import type { ChatGptThreadMessage } from './chatgptThread';
 
 /**
  * Where an export reads the whole ChatGPT conversation from, in the order the
@@ -104,22 +105,24 @@ async function readFromEndpoint(options: ChatGptCrawlOptions): Promise<ChatGptTh
   );
   assertActive(options);
   // The page may have remounted or started a reply while the endpoint answered.
-  const root = resolveVisibleConversationRoot(document);
+  const read = chatGptTurnRead(document);
+  const root = resolveVisibleConversationRoot(document, read.rendered);
   if (isChatGptThreadGenerating(root)) throw new Error('chatgpt_export_response_still_generating');
   const messages = apiTurnMessages(turns);
+  const saved = new Map(messages.map((message) => [message.turnKey, message.fingerprint]));
   const shown = new Map<string, string>();
-  for (const item of mountedTurnItems(root)) {
+  for (const item of mountedTurnItems(root, read.rendered)) {
     const key = readTurnKey(item);
-    const fingerprint = readTurnFingerprint(item);
-    const read = messages.find((message) => message.turnKey === key);
-    if (!read) {
-      if (findUserBubble(item) || findReplyHost(item)) {
+    const expected = saved.get(key);
+    if (expected === undefined) {
+      if (findUserBubble(item, read.user, read.rendered) || findReplyHost(item, read)) {
         throw new Error('chatgpt_export_history_mismatch');
       }
       continue;
     }
     // Ids on the page that differ name another branch; a page without ids cannot tell.
-    if (fingerprint.startsWith('ids:') && fingerprint !== read.fingerprint) {
+    const fingerprint = readTurnFingerprint(item, read);
+    if (fingerprint.startsWith('ids:') && fingerprint !== expected) {
       throw new Error('chatgpt_export_history_mismatch');
     }
     shown.set(key, fingerprint);
@@ -136,8 +139,9 @@ async function readFromEndpoint(options: ChatGptCrawlOptions): Promise<ChatGptTh
  * every source fails, the first failure is the one reported.
  */
 export async function readChatGptThread(
-  options: ChatGptThreadReadOptions,
+  provided: ChatGptThreadReadOptions,
 ): Promise<ChatGptThreadMessage[]> {
+  const options = captureScope(provided);
   const order = options.order?.length ? options.order : DEFAULT_EXPORT_THREAD_ORDER;
   let failure: { readonly error: unknown } | null = null;
   for (const [index, source] of order.entries()) {

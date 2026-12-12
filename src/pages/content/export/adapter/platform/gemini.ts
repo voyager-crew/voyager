@@ -1,6 +1,7 @@
 import { hasGeminiCodeFixes, resolveGeminiCodeHosts } from '@/core/gemini/code/hosts';
-import { GEMINI_PACKAGED_CONTENT } from '@/core/gemini/content/packaged';
+import { readGeminiUserImages, readGeminiUserAttachments } from '@/core/gemini/content/message';
 import { resolveGeminiAnswerElement, readGeminiUserLines } from '@/core/gemini/content/reads';
+import { readGeminiConversationId } from '@/core/gemini/conversationIdentity';
 import { getGeminiSelectorView, type GeminiSelectorView } from '@/core/gemini/selectors';
 import { geminiTitleSelectors } from '@/core/gemini/sidebar/titleProof';
 import { readCorroboratedGeminiTitle } from '@/core/gemini/sidebarTitles';
@@ -15,11 +16,7 @@ import {
   resolveConversationRoot,
 } from '../../conversationDom';
 import type { ExportPlatformAdapter } from './contract';
-import {
-  extractAppConversationId,
-  readConversationRowTitle,
-  readConversationTitle,
-} from './conversationTitle';
+import { readConversationRowTitle, readConversationTitle } from './conversationTitle';
 import { checkedGeminiContentView } from './geminiContentView';
 import {
   bundledGeminiSearchImageSelector,
@@ -52,24 +49,6 @@ function resolveRoot(userSelectors: string[], doc: Document = document): HTMLEle
   return resolveConversationRoot({ userSelectors, doc });
 }
 
-function extractUserImage(element: HTMLElement): NodeListOf<HTMLImageElement> {
-  return element.querySelectorAll(GEMINI_PACKAGED_CONTENT['export.userImages'].join(','));
-}
-
-function getUserAttachmentCandidates(element: HTMLElement): HTMLElement[] | undefined {
-  const uploadedFiles = Array.from(
-    element.querySelectorAll<HTMLElement>(
-      GEMINI_PACKAGED_CONTENT['export.uploadedFiles'].join(','),
-    ),
-  );
-  if (uploadedFiles.length > 0) return uploadedFiles;
-
-  const filePreviews = Array.from(
-    element.querySelectorAll<HTMLElement>(GEMINI_PACKAGED_CONTENT['export.filePreviews'].join(',')),
-  );
-  return filePreviews.length > 0 ? filePreviews : undefined;
-}
-
 export function buildGeminiAdapter(
   site: SiteAdapter,
   acceptedView?: GeminiSelectorView,
@@ -86,7 +65,7 @@ export function buildGeminiAdapter(
     getUserSelectors: geminiUserTurnSelectors,
     getAssistantSelectors: geminiAssistantTurnSelectors,
     extractConversationTitle,
-    extractConversationIdFromUrl: extractAppConversationId,
+    extractConversationIdFromUrl: () => readGeminiConversationId(),
     resolveConversationRoot: resolveRoot,
     resolveAssistantContent: (element) => {
       const content = resolveGeminiAnswerElement(
@@ -113,9 +92,9 @@ export function buildGeminiAdapter(
       };
     },
     getUserTextLines: (element) => readGeminiUserLines(element, contentView(element, 'user')),
-    extractUserImage,
+    extractUserImage: readGeminiUserImages,
     extractUserText,
-    getUserAttachmentCandidates,
+    getUserAttachmentCandidates: readGeminiUserAttachments,
     extractAssistantImage: (child, html, text, flags, tag, debug, processed) =>
       extractGeminiAssistantImage(
         child,

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import type { StarredMessage } from '@/core/stars/starTypes';
 import { chatgptAdapter } from '@/features/plugins/sites/adapters/chatgpt';
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
 import { CatalogTimelineAdapter } from '@/features/timeline/adapters/catalog/CatalogTimelineAdapter';
 import { CatalogTurnOwnership } from '@/features/timeline/adapters/catalog/CatalogTurnOwnership';
 import { setPageUrl } from '@/tests/pageUrl';

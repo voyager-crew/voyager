@@ -72,8 +72,6 @@
       "src/features/export/services/mermaidSvgImage.ts": 1,
       "src/features/folder/owner/bundleIntent.ts": 1,
       "src/features/onboarding/toolbarPin.ts": 1,
-      "src/features/plugins/builtin/chatgptLocalBridge/ops/blobBytes.ts": 1,
-      "src/features/plugins/builtin/chatgptLocalBridge/ops/blobUpload.ts": 1,
       "src/features/plugins/runtime/PluginHost.testHarness.ts": 5,
       "src/features/timeline/timelineStyleCoachmark.ts": 1,
       "src/pages/background/bridge/bridgeTaskStore.ts": 2,

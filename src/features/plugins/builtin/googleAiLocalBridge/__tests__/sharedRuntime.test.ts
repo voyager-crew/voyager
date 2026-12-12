@@ -2,8 +2,9 @@
 // @vitest-environment-options { "url": "https://gemini.google.com/app" }
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getDocNonce } from '../../chatgptLocalBridge/docIdentity';
-import { timerDefer } from '../../chatgptLocalBridge/wake';
+import { getDocNonce } from '@/features/bridge/page/docIdentity';
+import { timerDefer } from '@/features/bridge/page/wake';
+
 import { createBlobChunkReader, createBlobWriter } from '../shared/blobRelay';
 import { isVisuallyVisible, isVoyagerUiElement } from '../shared/domUtils';
 import {

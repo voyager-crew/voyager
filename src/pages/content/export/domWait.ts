@@ -9,20 +9,32 @@ export function waitForAnyElement(
   timeoutMs: number = 10000,
   signal?: AbortSignal,
 ): Promise<Element | null> {
-  return new Promise((resolve) => {
-    const find = (): Element | null => {
+  return waitForDomValue(
+    () => {
       const current = typeof selectors === 'function' ? selectors() : selectors;
-      for (const s of current) {
-        const el = document.querySelector(s);
-        if (el) return el;
+      for (const selector of current) {
+        const element = document.querySelector(selector);
+        if (element) return element;
       }
       return null;
-    };
+    },
+    timeoutMs,
+    signal,
+  );
+}
+
+export function waitForDomValue<T>(
+  find: () => T | null,
+  timeoutMs: number,
+  signal?: AbortSignal,
+  watch?: { attributes: string[]; relevant: (record: MutationRecord) => boolean },
+): Promise<T | null> {
+  return new Promise((resolve) => {
     const present = find();
-    if (present || signal?.aborted) return resolve(present);
+    if (present !== null || signal?.aborted) return resolve(present);
 
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const settle = (value: Element | null) => {
+    const settle = (value: T | null) => {
       try {
         obs.disconnect();
       } catch {}
@@ -31,13 +43,18 @@ export function waitForAnyElement(
       resolve(value);
     };
     const onAbort = () => settle(null);
-    const obs = new MutationObserver(() => {
+    const obs = new MutationObserver((records) => {
+      if (watch && !records.some(watch.relevant)) return;
       const found = find();
-      if (found) settle(found);
+      if (found !== null) settle(found);
     });
 
     try {
-      obs.observe(document.body, { childList: true, subtree: true });
+      obs.observe(document.body ?? document.documentElement, {
+        childList: true,
+        subtree: true,
+        attributeFilter: watch?.attributes,
+      });
     } catch {}
     signal?.addEventListener('abort', onAbort, { once: true });
     if (timeoutMs > 0) timer = setTimeout(() => settle(null), timeoutMs);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
+import type { StarredMessage } from '@/core/stars/starTypes';
 
 import {
   buildStarredMessageUrl,

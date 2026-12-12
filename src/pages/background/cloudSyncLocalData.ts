@@ -3,22 +3,23 @@ import {
   buildScopedStorageKey,
   extractRouteUserIdFromUrl,
 } from '@/core/services/AccountIsolationService';
-import { StorageKeys } from '@/core/types/common';
-import type { FolderData } from '@/core/types/folder';
-import type { PromptItem, SyncAccountScope, SyncPlatform } from '@/core/types/sync';
-import { FOLDER_PLATFORMS } from '@/features/folder/platforms';
-import { sanitizePluginState, type PluginStateMap } from '@/features/plugins/storage/pluginState';
-import type { StarredMessagesData } from '@/features/savedLibrary/starTypes';
-import {
-  type TimelineHierarchyData,
-  normalizeTimelineHierarchyData,
-} from '@/features/timeline/hierarchyTypes';
-import type { ForkNode, ForkNodesData } from '@/pages/content/fork/forkTypes';
 import {
   filterTimelineHierarchyByRouteScope,
   getTimelineHierarchyStorageKey,
   getTimelineHierarchyStorageKeysToRead,
-} from '@/pages/content/timeline/hierarchyStorage';
+} from '@/core/services/timelineHierarchyStorage';
+import type { StarredMessagesData } from '@/core/stars/starTypes';
+import { StorageKeys } from '@/core/types/common';
+import type { FolderData } from '@/core/types/folder';
+import type { ForkNode, ForkNodesData } from '@/core/types/fork';
+import type { PromptItem, SyncAccountScope, SyncPlatform } from '@/core/types/sync';
+import {
+  type TimelineHierarchyData,
+  normalizeTimelineHierarchyData,
+} from '@/core/types/timelineHierarchy';
+import { isRecord } from '@/core/utils/record';
+import { FOLDER_PLATFORMS } from '@/features/folder/platforms';
+import { sanitizePluginState, type PluginStateMap } from '@/features/plugins/storage/pluginState';
 
 import { normalizeLocalPromptsForSync } from './localPromptSyncData';
 
@@ -163,10 +164,6 @@ export function retargetForkNodesToRoute(data: ForkNodesData, routeUserId: strin
       ]),
     ),
   };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** Read the same primary/legacy hierarchy as before, without a corrupt-to-empty fallback. */

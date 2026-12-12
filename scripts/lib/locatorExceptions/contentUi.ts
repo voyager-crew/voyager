@@ -76,15 +76,6 @@ export const CONTENT_UI_LITERAL_EXCEPTIONS: readonly LocatorLiteralException[] =
       'Only invoked after template.cloneNode(true) + clearTemplateSpecificAttributes; these label paths rewrite Voyager’s sanitized native clone. This is the explicit design §6 clone-sanitizer boundary, not a native page data read.',
   },
   {
-    file: 'src/pages/content/timeline/TimelineTurns.ts',
-    kind: 'protocol',
-    values: {
-      'deep-research-immersive-panel': 2,
-    },
-    reason:
-      'After accepted turn/content selection, assistant preview serialization strips thoughts/research and native button controls alongside Voyager UI. These packaged source/control exclusions cannot supply a replacement exported turn.',
-  },
-  {
     file: 'src/pages/content/timeline/timelineTurnIds.ts',
     kind: 'protocol',
     values: {

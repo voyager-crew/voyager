@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { SHADOW_RTL_ATTR, attachShadowSurface, eventPassedThrough } from '@/core/ui/shadowHost';
 import { SCHEME_ATTR } from '@/pages/content/platformTheme/scheme';
 import { SHADOW_SURFACE_ATTR } from '@/pages/content/shadowKeyGuard';
 
-import { SHADOW_RTL_ATTR, attachShadowSurface, eventPassedThrough } from '../shadowHost';
 import { destroyMountedPanels, mountPanel } from './floatingPanelHarness';
 
 vi.mock('@/core/utils/browser', () => ({ isSafari: () => false }));

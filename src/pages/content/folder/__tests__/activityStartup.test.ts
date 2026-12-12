@@ -22,11 +22,15 @@ vi.mock('../../timestamp/TimestampService', () => ({
     }
   },
 }));
-vi.mock('../../timestamp/historyTimestampPageService', () => ({
+vi.mock('@/core/gemini/historyReadiness', () => ({
   whenHistoryTimestampsReady: state.historyReady,
 }));
 vi.mock('../../timestamp/historyTimestamps', () => ({
-  historyTimestampStore: { subscribe: state.subscribe, getLatestTurnTimestamp: () => null },
+  historyTimestampStore: {
+    storageAccount: { suffix: '', canReadStored: true },
+    subscribe: state.subscribe,
+    getLatestTurnTimestamp: () => null,
+  },
 }));
 
 let activity: GeminiConversationActivity;

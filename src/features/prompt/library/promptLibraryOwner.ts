@@ -1,4 +1,5 @@
 import { recordCloudSyncWrites } from '@/core/services/CloudSyncSnapshotService';
+import { type Serialize, createWriteQueue } from '@/core/storage/writeQueue';
 /**
  * The single writer of the prompt library (`gvPromptItems`).
  *
@@ -17,7 +18,6 @@ import { recordCloudSyncWrites } from '@/core/services/CloudSyncSnapshotService'
 import { StorageKeys } from '@/core/types/common';
 import { getPromptNameComparisonKey, getPromptNameConflictIds } from '@/core/utils/promptName';
 import type { PromptItem } from '@/features/backup/types/backup';
-import { type Serialize, createWriteQueue } from '@/features/storage/writeQueue';
 import { mergePromptsWithStats } from '@/utils/merge';
 
 import { type PromptImportStats, mergeImportedPrompts } from './mergeImportedPrompts';

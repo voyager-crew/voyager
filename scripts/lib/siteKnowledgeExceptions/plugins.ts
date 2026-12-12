@@ -2,22 +2,6 @@ import type { SiteKnowledgeException } from '../siteKnowledgeTypes';
 
 export const PLUGINS_SITE_KNOWLEDGE_EXCEPTIONS: readonly SiteKnowledgeException[] = [
   {
-    file: 'src/features/plugins/builtin/chatgptActionTargets.ts',
-    kind: 'site-owned-module',
-    values: {
-      chatgpt: 2,
-    },
-    reason: 'ChatGPT native action-target proof.',
-  },
-  {
-    file: 'src/features/plugins/builtin/chatgptLocalBridge/ops/pageReaders.ts',
-    kind: 'site-owned-module',
-    values: {
-      chatgpt: 2,
-    },
-    reason: 'ChatGPT bridge composer and send-control reads.',
-  },
-  {
     file: 'src/features/plugins/builtin/chatgptModelSelect/pickerDom.ts',
     kind: 'site-owned-module',
     values: {
@@ -40,14 +24,6 @@ export const PLUGINS_SITE_KNOWLEDGE_EXCEPTIONS: readonly SiteKnowledgeException[
       chatgpt: 2,
     },
     reason: 'ChatGPT allowance source tag and precedence.',
-  },
-  {
-    file: 'src/features/plugins/builtin/chatgptReplyContent.ts',
-    kind: 'site-owned-module',
-    values: {
-      chatgpt: 3,
-    },
-    reason: 'ChatGPT complete-reply ownership and readiness proof.',
   },
   {
     file: 'src/features/plugins/builtin/chatgptResponseNotification/page.ts',

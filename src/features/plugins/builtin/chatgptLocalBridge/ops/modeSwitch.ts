@@ -1,4 +1,5 @@
-import { chatgptPageData } from '@/features/plugins/builtin/chatgptPageData';
+import { chatgptPageData } from '@/core/chatgpt/siteData';
+import { isRendered } from '@/core/utils/renderedElements';
 import chatgptSite from '@/features/plugins/catalog/sites/chatgpt/site.json';
 /**
  * The chat/Work switch of a new chat or project page. Structure first: the
@@ -15,7 +16,6 @@ import chatgptSite from '@/features/plugins/catalog/sites/chatgpt/site.json';
  */
 import type { PageHooksSection } from '@/features/plugins/sites/sections/pageHooksData';
 import type { SiteAdapter } from '@/features/plugins/types';
-import { isRendered } from '@/pages/content/export/adapter/chatgptThread';
 
 import { allLabels } from './projectPage';
 

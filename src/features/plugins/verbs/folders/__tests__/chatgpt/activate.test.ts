@@ -5,9 +5,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { StorageKeys } from '@/core/types/common';
 import type { FolderData } from '@/core/types/folder';
 import { ROOT_CONVERSATIONS_ID } from '@/features/folder/constants';
+import { FOLDER_SITE_TABLE } from '@/features/folder/sites/folderSiteTable';
 import { PluginScope } from '@/features/plugins/runtime/pluginScope';
 import { openMenu } from '@/pages/content/folder/floatingTree/__tests__/treeDriver';
-import { CHATGPT_FOLDER_CONFIG } from '@/pages/content/folder/pluginSiteFolderConfigs';
 import { confirmDriver } from '@/tests/confirmDriver';
 import { type MemoryStorage, createMemoryStorage, settle } from '@/tests/memoryStorage';
 import { toastDriver } from '@/tests/toastDriver';
@@ -159,7 +159,7 @@ async function activate(): Promise<void> {
 
 describe('ChatGPT folders plugin', () => {
   it('files the open conversation and writes only its own keys', async () => {
-    const migrate = vi.spyOn(CHATGPT_FOLDER_CONFIG, 'migrateLegacyData');
+    const migrate = vi.spyOn(FOLDER_SITE_TABLE.chatgpt.config, 'migrateLegacyData');
     await activate();
     expect(document.querySelector(PANEL)).toBeNull();
 

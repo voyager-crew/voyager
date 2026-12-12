@@ -1,6 +1,6 @@
+import type { Serialize } from '@/core/storage/writeQueue';
 /** Queue-scoped recovery and retry of an open bundle (addendum P3P4 R3.6). */
 import { storedItemBytes } from '@/features/storage/storageBudget';
-import type { Serialize } from '@/features/storage/writeQueue';
 
 import type { FolderAuthority } from './authority';
 import { BUNDLE_INTENT_KEY, isOpenStatus, resolveBundleIntent } from './bundleIntent';

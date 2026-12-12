@@ -1,4 +1,5 @@
-import { chatgptPageData } from '@/features/plugins/builtin/chatgptPageData';
+import { chatgptPageData } from '@/core/chatgpt/siteData';
+import { isRendered } from '@/core/utils/renderedElements';
 /**
  * Read-only views of ChatGPT's composer attachments, for `composer.attach`.
  * Measured live on 2026-10-17 (zh-CN UI): the composer form holds four
@@ -12,7 +13,6 @@ import { chatgptPageData } from '@/features/plugins/builtin/chatgptPageData';
  * was not observed live; busy markers below are the usual structural ones.
  */
 import { hasComposerAttachments } from '@/features/plugins/builtin/chatgptTemporaryHandoff/composerDelivery';
-import { isRendered } from '@/pages/content/export/adapter/chatgptThread';
 
 const FILE_INPUT_SELECTOR = chatgptPageData.fileInput;
 const NOT_A_CARD = 'input, textarea, select, script, style, template';

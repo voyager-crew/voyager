@@ -179,6 +179,10 @@ export async function openGeminiPage(
   // The export button mounts after a lazily imported entrypoint. Importing it first keeps
   // that real module load off the fake clock, which a busy machine can otherwise outrun.
   await import('@/pages/content/export/sites/resolveExportEntrypoint');
+  const { registerPageLifecycle } = await import('@/pages/content/pageLifecycle');
+  const { CleanupPositions } = await import('@/core/types/cleanupPositions');
+  registerPageLifecycle(cleanup, lifetime);
+  cleanup.registerCleanupFunction(() => host.stop(), CleanupPositions.CleanupPluginHost);
   await host.start();
   await until(() => !!document.querySelector('.gv-persistent-export-btn'));
   return {
@@ -187,11 +191,10 @@ export async function openGeminiPage(
     files,
     printed,
     async close() {
-      host.stop();
       lifetime.abort();
+      cleanup.executeCleanups();
       selectors.stop();
       releaseHandlers();
-      cleanup.executeCleanups();
       await vi.advanceTimersByTimeAsync(500);
       window.dispatchEvent(new Event('afterprint'));
       chrome.storage = originalStorage;

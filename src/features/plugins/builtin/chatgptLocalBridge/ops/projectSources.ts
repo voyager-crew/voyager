@@ -1,3 +1,5 @@
+import { chatgptPageData } from '@/core/chatgpt/siteData';
+import { isRendered } from '@/core/utils/renderedElements';
 /**
  * `project.files`, `project.upload` and `project.remove` (leased): a project's
  * sources view, on the project the tab already shows (`project.open` first).
@@ -25,10 +27,8 @@ import type {
   ProjectUploadParams,
   ProjectUploadResult,
 } from '@/features/bridge/protocol';
-import { chatgptPageData } from '@/features/plugins/builtin/chatgptPageData';
 import type { ProjectsSection } from '@/features/plugins/sites/sections/projectsData';
 import type { SiteAdapter } from '@/features/plugins/types';
-import { isRendered } from '@/pages/content/export/adapter/chatgptThread';
 
 import type { OpContext } from '../opContext';
 import type { PageData } from '../pageData/store';

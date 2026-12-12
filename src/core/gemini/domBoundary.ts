@@ -73,8 +73,11 @@ export function hasGeminiBoundaryConflict(
   boundary: Element | null,
   excluded: string,
 ): boolean {
-  for (let current: Element | null = element; current; current = current.parentElement) {
-    if (!current.matches(excluded)) continue;
+  for (
+    let current = element.closest(excluded);
+    current;
+    current = current.parentElement?.closest(excluded) ?? null
+  ) {
     // Gemini places sidebar and conversation under the same main; an outer landmark is not ownership.
     if (
       boundary &&

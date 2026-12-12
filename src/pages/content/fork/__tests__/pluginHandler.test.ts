@@ -2,7 +2,9 @@
 import { type Mock, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import browser from 'webextension-polyfill';
 
+import { ForkNodesService } from '@/core/services/ForkNodesService';
 import { StorageKeys } from '@/core/types/common';
+import type { ForkNode } from '@/core/types/fork';
 import { PluginHost } from '@/features/plugins/runtime/PluginHost';
 import { getNativeHandler } from '@/features/plugins/runtime/nativeHandlers';
 import { createOfficialAdmission } from '@/features/plugins/runtime/officialAdmission';
@@ -11,9 +13,7 @@ import { BuiltinPluginSource } from '@/features/plugins/sources/BuiltinPluginSou
 import { createForkMessagesOwner } from '@/pages/background/forkMessages';
 
 import { registerBuiltinNativeHandlers } from '../../pluginNativeRegistration';
-import { ForkNodesService } from '../ForkNodesService';
 import { PENDING_FORK_KEY, type PendingForkData } from '../forkLaunch';
-import type { ForkNode } from '../forkTypes';
 import { startForkLinkFinisher } from '../linkFinisher';
 
 vi.mock('webextension-polyfill', () => ({

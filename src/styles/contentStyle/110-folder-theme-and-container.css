@@ -153,6 +153,21 @@ html[data-gv-scheme='light'] {
   border: 2px dashed var(--folder-dragover-border);
 }
 
+/* Keep the title and its chevron together. Narrow rails can move the actions
+ * below them, then wrap the buttons before their targets fall below 24px. */
+.gv-folder-container:not(.gv-aistudio) :is(.gv-folder-header, .gv-folder-header-actions) {
+  flex-wrap: wrap;
+}
+
+.gv-folder-container:not(.gv-aistudio) .gv-folder-header .title-container {
+  flex-basis: max-content;
+}
+
+.gv-folder-container:not(.gv-aistudio) .gv-folder-header-actions > button {
+  flex: 1 1 24px;
+  max-width: var(--gv-folder-header-button-size, 32px);
+}
+
 /* Match Gemini's native section title (.expandable-section-title.gds-body-s). */
 .gv-folder-container:not(.gv-aistudio) .gv-folder-header .title {
   margin: 0;

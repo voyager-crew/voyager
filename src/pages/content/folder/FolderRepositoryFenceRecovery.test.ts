@@ -8,6 +8,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { AUTHORITY_FENCE_KEY } from '@/features/folder/owner/authorityFence';
+import { GEMINI_FOLDER_CONFIG } from '@/features/folder/sites/platformFolderConfig';
 import { toastDriver } from '@/tests/toastDriver';
 
 import {
@@ -29,7 +30,6 @@ import {
   settle,
   stored,
 } from './__tests__/folderRepositoryFenceRecoveryHarness';
-import { GEMINI_FOLDER_CONFIG } from './platformFolderConfig';
 import type { FolderData } from './types';
 
 vi.mock('webextension-polyfill', () => ({

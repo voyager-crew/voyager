@@ -1,3 +1,4 @@
+import { readGeminiAccount } from '@/core/gemini/conversationIdentity';
 import { buildConversationIdFromUrl } from '@/core/utils/conversationIdentity';
 import { hashString } from '@/core/utils/hash';
 
@@ -20,9 +21,24 @@ function getTimestampDraftTabId(): string {
   return timestampDraftTabId;
 }
 
-export function buildTimestampConversationId(url: string): string {
+// Resolve once at the start of a read, outside the per-turn loop. Keep the
+// original unscoped namespace when the page exposes neither a slot nor an account.
+export function timestampAccount(url = location.href) {
+  const { slot, verified, hash } = readGeminiAccount(document, url);
+  return { slot, verified, suffix: hash ? ':acct:' + hash : '' };
+}
+
+export function timestampAccountSuffix(url = location.href): string {
+  return timestampAccount(url).suffix;
+}
+
+export function buildTimestampConversationId(
+  url: string,
+  suffix = timestampAccountSuffix(url),
+): string {
   const conversationId = buildConversationIdFromUrl(url);
-  return conversationId.startsWith('gemini:conv:')
+  const key = conversationId.startsWith('gemini:conv:')
     ? conversationId
     : `${conversationId}:tab:${getTimestampDraftTabId()}`;
+  return key + suffix;
 }

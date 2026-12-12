@@ -1,6 +1,6 @@
 [
   [
-    "pages/content/sendBehavior/send-protocol.json",
+    "core/services/composer/send-protocol.json",
     {
       "composer.sendCandidates": [
         ".update-button",

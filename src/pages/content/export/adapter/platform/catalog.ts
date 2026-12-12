@@ -1,3 +1,4 @@
+import { catalogConversationId, catalogRoot } from '@/features/conversation/catalog';
 import { extractCodeFromCodeElement } from '@/features/export/services/exportCodeBlocks';
 import { escapeHtmlAttribute } from '@/features/export/services/exportDomPolicy';
 import { extractLatexSource, isDisplayMode } from '@/features/formulaCopy/formulaSource';
@@ -26,18 +27,12 @@ export function buildCatalogExportAdapter(provided: SiteAdapter): ExportPlatform
     getUserSelectors: () => (site.selectors.userTurn ? [site.selectors.userTurn] : []),
     getAssistantSelectors: () =>
       site.selectors.assistantTurn ? [site.selectors.assistantTurn] : [],
-    extractConversationIdFromUrl: () => {
-      const pattern = site.conversationIdPattern;
-      return pattern ? (new RegExp(pattern).exec(location.pathname)?.[1] ?? null) : null;
-    },
+    extractConversationIdFromUrl: () => catalogConversationId(site, location.href),
     extractConversationTitle: () =>
       (site.export?.title ? document.querySelector(site.export.title)?.textContent?.trim() : '') ||
       document.title.trim() ||
       site.label,
-    resolveConversationRoot: (_selectors, doc) => {
-      const selector = site.selectors.scrollContainer;
-      return (selector ? doc.querySelector<HTMLElement>(selector) : null) ?? doc.body;
-    },
+    resolveConversationRoot: (_selectors, doc) => catalogRoot(site, doc) ?? doc.body,
     extractUserImage: (element) => element.querySelectorAll('img'),
     extractUserText: (_lines, parts, element) => {
       const text = (element.innerText || element.textContent || '').trim();

@@ -13,7 +13,9 @@
  * validator imports this through `hostPolicy`, and the CLI bundles that chain.
  */
 
-export type PackagedSiteId = 'gemini' | 'aistudio';
+import type { PackagedSiteId } from '../../../core/runtime/packagedHosts';
+
+export type { PackagedSiteId };
 export type OwnedFeatureId =
   | 'batchDelete'
   | 'formulaCopy'

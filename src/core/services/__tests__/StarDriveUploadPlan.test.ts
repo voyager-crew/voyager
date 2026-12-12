@@ -1,13 +1,13 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { buildStarsV2 } from '@/core/stars/starSyncPayload';
+import type { StarredMessage } from '@/core/stars/starTypes';
 import type { SyncAccountScope } from '@/core/types/sync';
 import {
   selectCatalogSiteStars,
   selectGeminiFileStars,
 } from '@/features/savedLibrary/starSitePolicy';
 import { createStarStore } from '@/features/savedLibrary/starStore';
-import { buildStarsV2 } from '@/features/savedLibrary/starSyncPayload';
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
 
 import { StarDriveSyncCoordinator, type StarTransferPort } from '../StarDriveSyncCoordinator';
 

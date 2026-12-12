@@ -7,6 +7,12 @@ import {
 } from '@/core/gemini/selectors';
 import { logger } from '@/core/services/LoggerService';
 
+import {
+  type PickKind,
+  type PickOutcome,
+  type PickReason,
+  recordPickOutcome,
+} from './autoApplyOutcome';
 import { ModelPickerDom } from './modelPickerDom';
 import { isInlineThinkingItem } from './modelPickerMetadata';
 import {
@@ -16,7 +22,9 @@ import {
   readNestedThinkingChoice,
   readThinkingChoice,
 } from './modelPickerOperations';
-import { closeReactModelMenu } from './modelPickerReact';
+import { isReactPickerTrigger } from './modelPickerReact';
+import { pickReactThinking } from './modelPickerReactPick';
+import { closeReactMenus } from './modelPickerReactThinking';
 import { pickerSelector, readPickerPill } from './modelPickerSelectors';
 import { DefaultModelPreferences } from './preferences';
 import type { DefaultModelSetting, DefaultThinkingLevel } from './preferences';
@@ -52,23 +60,47 @@ export class ModelPicker {
     return getGeminiSelectorView();
   }
 
+  /** Notes the pick's outcome for the site check, then returns `result`. */
+  private noted<T extends string>(
+    kind: PickKind,
+    trigger: HTMLElement | null,
+    result: T,
+    outcome: PickOutcome,
+    reason: PickReason,
+  ): T {
+    recordPickOutcome(kind, {
+      result: outcome,
+      reason,
+      ui: isReactPickerTrigger(trigger) ? 'react' : 'angular',
+    });
+    return result;
+  }
+
   public async selectModel(
     targetModel: DefaultModelSetting,
     interaction: PickerInteraction,
   ): Promise<'switched' | 'already-selected' | 'failed' | 'cancelled'> {
-    if (!interaction.isCurrent()) return 'cancelled';
+    const note = <T extends string>(
+      trigger: HTMLElement | null,
+      result: T,
+      outcome: PickOutcome,
+      reason: PickReason,
+    ) => this.noted('model', trigger, result, outcome, reason);
+    if (!interaction.isCurrent()) return note(null, 'cancelled', 'cancelled', 'retired');
     const opening = this.readTrigger();
     const trigger = opening.value.button;
-    if (!trigger || !opening.value.lines.length) return 'failed';
+    if (!trigger || !opening.value.lines.length) {
+      return note(trigger, 'failed', 'failed', 'no-trigger');
+    }
     if (this.preferences.modelMatchesLines(targetModel, opening.value.lines)) {
       interaction.stop();
-      return 'already-selected';
+      return note(trigger, 'already-selected', 'unchanged', 'pill-matches');
     }
     if (interaction.shouldYield()) {
       interaction.stop();
-      return 'failed';
+      return note(trigger, 'failed', 'skipped', 'yielded');
     }
-    if (this.isLocked) return 'failed';
+    if (this.isLocked) return note(trigger, 'failed', 'skipped', 'busy');
     this.isLocked = true;
     try {
       trigger.click();
@@ -78,7 +110,7 @@ export class ModelPicker {
         targetModel,
         interaction.isCurrent,
       );
-      if (!interaction.isCurrent()) return 'cancelled';
+      if (!interaction.isCurrent()) return note(trigger, 'cancelled', 'cancelled', 'retired');
       // The menu may repaint selected state while the await resumes; reread before acting.
       const choice = accepted ? readModelChoice(accepted.view, trigger, targetModel).value : null;
       if (
@@ -89,12 +121,12 @@ export class ModelPicker {
       ) {
         this.closeMenu(trigger);
         interaction.failed();
-        return 'failed';
+        return note(trigger, 'failed', 'failed', accepted ? 'no-row' : 'no-menu');
       }
       if (!choice.selected) {
         choice.item.click();
         interaction.focusInput();
-        return 'switched';
+        return note(trigger, 'switched', 'switched', 'clicked');
       }
       this.closeMenu(trigger);
       interaction.stop();
@@ -103,11 +135,11 @@ export class ModelPicker {
         id: choice.description.id,
         pill: readPickerPill(trigger)[0],
       });
-      if (!interaction.isCurrent()) return 'cancelled';
-      return 'already-selected';
+      if (!interaction.isCurrent()) return note(trigger, 'cancelled', 'cancelled', 'retired');
+      return note(trigger, 'already-selected', 'unchanged', 'already-selected');
     } catch (error) {
       logger.warn('Auto model lock failed', { error: String(error) });
-      return 'failed';
+      return note(trigger, 'failed', 'failed', 'error');
     } finally {
       this.isLocked = false;
     }
@@ -117,29 +149,33 @@ export class ModelPicker {
     target: DefaultThinkingLevel,
     interaction: PickerInteraction,
   ): Promise<ThinkingPickResult> {
-    if (!interaction.isCurrent()) return 'cancelled';
+    let trigger: HTMLElement | null = null;
+    const note = (result: ThinkingPickResult, outcome: PickOutcome, reason: PickReason) =>
+      this.noted('thinking', trigger, result, outcome, reason);
+    if (!interaction.isCurrent()) return note('cancelled', 'cancelled', 'retired');
     if (interaction.shouldYield()) {
       interaction.stop();
-      return 'unchanged';
+      return note('unchanged', 'skipped', 'yielded');
     }
-    if (this.isLocked) return 'unchanged';
+    if (this.isLocked) return note('unchanged', 'skipped', 'busy');
     this.isLocked = true;
     try {
       const opening = this.readTrigger();
-      const trigger = opening.value.button;
-      if (!trigger) return 'unchanged';
-      trigger.click();
+      trigger = opening.value.button;
+      if (!trigger) return note('unchanged', 'failed', 'no-trigger');
+      const opened = trigger;
+      opened.click();
       const accepted = await this.waitForThinkingChoice(
         opening.view,
-        trigger,
+        opened,
         interaction.isCurrent,
       );
-      if (!interaction.isCurrent()) return 'cancelled';
-      const choice = accepted ? readThinkingChoice(accepted.view, trigger).value : null;
+      if (!interaction.isCurrent()) return note('cancelled', 'cancelled', 'retired');
+      const choice = accepted ? readThinkingChoice(accepted.view, opened).value : null;
       if (!choice?.panel.isConnected) {
-        this.closeMenu(trigger);
+        this.closeMenu(opened);
         interaction.failed();
-        return 'unchanged';
+        return note('unchanged', 'failed', 'no-menu');
       }
       if (choice.items.length) {
         const index =
@@ -148,54 +184,68 @@ export class ModelPicker {
             : this.preferences.resolveThinkingRowIndex(choice.labels, target);
         const item = choice.items[index];
         if (!item || !choice.panel.contains(item)) {
-          this.closeMenu(trigger);
+          this.closeMenu(opened);
           interaction.failed();
-          return 'unchanged';
+          return note('unchanged', 'failed', 'no-match');
         }
-        return this.applyThinkingItem(trigger, item, choice.selected[index], interaction);
+        const result = this.applyThinkingItem(opened, item, choice.selected[index], interaction);
+        return note(result, result, result === 'switched' ? 'clicked' : 'already-selected');
       }
       const row = choice.row;
       if (!row) {
-        this.closeMenu(trigger);
+        this.closeMenu(opened);
         interaction.stop();
-        return 'unchanged';
+        return note('unchanged', 'failed', 'no-thinking-row');
       }
       if (!row.isConnected) {
-        this.closeMenu(trigger);
-        return 'unchanged';
+        this.closeMenu(opened);
+        return note('unchanged', 'failed', 'no-thinking-row');
+      }
+      if (choice.react) {
+        const view = choice.view;
+        const pick = await pickReactThinking({
+          row,
+          target,
+          interaction,
+          preferences: this.preferences,
+          read: () => readNestedThinkingChoice(view, opened, row).value,
+          close: () => this.closeMenu(opened),
+        });
+        return note(pick.result, pick.outcome, pick.reason);
       }
       this.openThinkingLevelSubmenu(row, choice.content);
       const acceptedNested = await this.waitForNestedThinkingChoice(
         choice.view,
-        trigger,
+        opened,
         row,
         interaction.isCurrent,
       );
-      if (!interaction.isCurrent()) return 'cancelled';
+      if (!interaction.isCurrent()) return note('cancelled', 'cancelled', 'retired');
       const nested = acceptedNested
-        ? readNestedThinkingChoice(acceptedNested.view, trigger, row).value
+        ? readNestedThinkingChoice(acceptedNested.view, opened, row).value
         : null;
       if (!nested?.pane.isConnected) {
-        this.closeMenu(trigger);
+        this.closeMenu(opened);
         interaction.failed();
-        return 'unchanged';
+        return note('unchanged', 'failed', 'no-submenu');
       }
       // A submenu that mounted without levels is not a failed open.
       if (!nested.items.length) {
-        this.closeMenu(trigger);
-        return 'unchanged';
+        this.closeMenu(opened);
+        return note('unchanged', 'failed', 'no-levels');
       }
       const index = this.preferences.resolveThinkingRowIndex(nested.labels, target);
       const item = nested.items[index];
       if (!item || !nested.pane.contains(item)) {
-        this.closeMenu(trigger);
+        this.closeMenu(opened);
         interaction.failed();
-        return 'unchanged';
+        return note('unchanged', 'failed', 'no-match');
       }
-      return this.applyThinkingItem(trigger, item, nested.selected[index], interaction);
+      const result = this.applyThinkingItem(opened, item, nested.selected[index], interaction);
+      return note(result, result, result === 'switched' ? 'clicked' : 'already-selected');
     } catch (error) {
       logger.warn('Auto thinking-level lock failed', { error: String(error) });
-      return 'unchanged';
+      return note('unchanged', 'failed', 'error');
     } finally {
       this.isLocked = false;
     }
@@ -289,11 +339,12 @@ export class ModelPicker {
 
   /**
    * Close the picker's menu. Angular closes on the body click; the React
-   * interface's menu ignores it, so it also gets Escape (a no-op off React).
+   * interface's menu ignores it, so it (and its open thinking submenu) also
+   * gets Escape (a no-op off React).
    */
   private closeMenu(trigger: HTMLElement): void {
     document.body.click();
-    closeReactModelMenu(
+    closeReactMenus(
       trigger,
       pickerSelector(getBundledGeminiSelectorView(), 'modelPicker.container'),
     );

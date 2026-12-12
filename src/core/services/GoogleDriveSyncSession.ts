@@ -1,4 +1,5 @@
 /** Captured at enqueue time; ending a session invalidates its running and queued work. */
+import { startMachine } from '@/core/runtime/stateMachine';
 import type { SyncProvider } from '@/core/types/sync';
 import type { CloudUploadReceipt } from '@/core/types/syncUploadReceipt';
 import {
@@ -6,7 +7,6 @@ import {
   isSafariGoogleDriveUnsentRefusal,
   type SafariDriveAccountBinding,
 } from '@/core/utils/safariGoogleDrive';
-import { startMachine } from '@/features/plugins/runtime/stateMachine';
 
 type EndCause =
   | { kind: 'cancelled' }

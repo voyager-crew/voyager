@@ -1,5 +1,6 @@
 import type { ConversationReference, Folder, FolderData } from '@/core/types/folder';
 import { readConversationStars } from '@/features/folder/model/conversationStars';
+import { applyNativeTitle } from '@/features/folder/model/conversationTitleSync';
 import {
   getFolderAndDescendants,
   moveFolder,
@@ -10,7 +11,6 @@ import {
 } from '@/features/folder/model/folderData';
 import { canCreateFolderUnder } from '@/features/folder/model/folderDepth';
 import { placeConversations } from '@/features/folder/model/placeConversations';
-import { applyNativeTitle } from '@/pages/content/folder/conversationTitleSync';
 
 import { type ConversationSeed, type FolderOpBody, type OpOutcome, rejected } from './folderOps';
 import type { AddVia, FolderSitePolicy } from './folderOwnerPolicy';

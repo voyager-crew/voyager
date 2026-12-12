@@ -8,8 +8,13 @@ import type { ExportContentDialect } from '@/features/export/services/exportCont
 import { normalizeText } from '@/features/export/services/exportDomPolicy';
 import { chatgptAdapter } from '@/features/plugins/sites/adapters/chatgpt';
 
-import { type ChatGptCrawlTiming, crawlChatGptThread } from '../chatgptCrawl';
+import {
+  type ChatGptCrawlTiming,
+  crawlChatGptThread,
+  DEFAULT_CHATGPT_CRAWL_BEHAVIOR,
+} from '../chatgptCrawl';
 import { ChatGptHistoryReader } from '../chatgptHistoryApi';
+import { createScrollView } from '../chatgptScrollView';
 import { buildChatGptAdapter } from '../platform/chatgpt';
 import { conversationTree, stubConversationEndpoint } from './chatgptConversationTree';
 import { type FixtureTurn, makeTurns, mountThreadFixture } from './chatgptThreadFixture';
@@ -46,6 +51,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   history.replaceState(null, '', '/');
@@ -102,12 +108,14 @@ describe('crawlChatGptThread', () => {
   ])(
     'keeps scrolling the thread when it overflows only once older history loads (%s)',
     async (_label, pageSize) => {
+      vi.useFakeTimers();
       const turns = makeTurns(16, 100);
       const fixture = mountThreadFixture({ turns, initiallyLoaded: 9, pageSize, overscan: 0 });
       expect(fixture.range()).toBe(0);
       vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 
-      const messages = await crawlChatGptThread({ extractor, timing: FAST });
+      const reading = crawlChatGptThread({ extractor, timing: { ...FAST, pollMs: 10 } });
+      const [messages] = await Promise.all([reading, vi.runAllTimersAsync()]);
 
       expect(fixture.loadedCount()).toBe(turns.length);
       expect(messages.map((message) => message.id)).toEqual(ids(turns));
@@ -243,6 +251,8 @@ describe('crawlChatGptThread', () => {
     // Live (#1071): the blank room for unloaded turns showed before the
     // spinner did, the crawl took the thread for fully loaded, and no window
     // over that room ever settled.
+    // Host pagination and the crawler must share one clock, independent of CI load.
+    vi.useFakeTimers();
     history.replaceState(null, '', '/c/conv-1');
     const turns = makeTurns(21);
     const fixture = mountThreadFixture({
@@ -256,12 +266,13 @@ describe('crawlChatGptThread', () => {
     });
     const fetchMock = stubConversationEndpoint(conversationTree(turns));
 
-    const messages = await crawlChatGptThread({
+    const reading = crawlChatGptThread({
       extractor,
-      timing: { ...FAST, historyStallMs: 400 },
+      timing: { ...FAST, pollMs: 10, historyStallMs: 400 },
       history: new ChatGptHistoryReader(),
     });
 
+    const [messages] = await Promise.all([reading, vi.runAllTimersAsync()]);
     expect(fixture.loadedCount()).toBe(turns.length);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(messages.map((message) => message.id)).toEqual(ids(turns));
@@ -425,6 +436,38 @@ describe('crawlChatGptThread', () => {
 
     expect(fromEnd).toBeGreaterThan(0);
     expect(fixture.range() - fixture.offset()).toBe(fromEnd);
+  });
+
+  it('leaves the replacement workspace at its own scroll position on the same URL', async () => {
+    const root = document.documentElement;
+    root.setAttribute('data-theme-user-id', 'owner');
+    root.setAttribute('data-theme-account-id', 'original');
+    const fixture = mountThreadFixture({ turns: makeTurns(6) });
+    try {
+      const onProgress = () => {
+        root.setAttribute('data-theme-account-id', 'other');
+        fixture.setOffset(350);
+      };
+      await expect(crawlChatGptThread({ extractor, timing: FAST, onProgress })).rejects.toThrow(
+        'chatgpt_export_conversation_changed',
+      );
+      expect(fixture.offset()).toBe(350);
+    } finally {
+      root.removeAttribute('data-theme-user-id');
+      root.removeAttribute('data-theme-account-id');
+    }
+  });
+
+  it('does not apply a late anchor correction to a replacement crawl', async () => {
+    const fixture = mountThreadFixture({ turns: makeTurns(6) });
+    const first = createScrollView(fixture.main, DEFAULT_CHATGPT_CRAWL_BEHAVIOR);
+    const restoring = first.restore(() => true, 5);
+    const next = createScrollView(fixture.main, DEFAULT_CHATGPT_CRAWL_BEHAVIOR);
+    fixture.setOffset(fixture.range() - 180);
+    const owned = fixture.offset();
+    await restoring;
+    expect(fixture.offset()).toBe(owned);
+    await next.restore(() => false, 1);
   });
 
   it('stops when cancelled', async () => {

@@ -6,12 +6,12 @@
  * bounded by `MAX_PAGE_OUTLINE_CHARS`.
  */
 import { pageSemanticSelector } from '@/core/selectors/semanticSnapshot';
+import { isRendered } from '@/core/utils/renderedElements';
 import { replyLocator } from '@/features/plugins/local/authoring/replyLocator';
 import { siteAnchors } from '@/features/plugins/local/authoring/siteFacts';
 import { MAX_PAGE_OUTLINE_CHARS } from '@/features/plugins/local/creation/messages';
 import type { SiteAdapter } from '@/features/plugins/types';
 
-import { isRendered } from '../export/adapter/chatgptThread';
 import { LEAF_TAGS, isVoyagerElement, outlineAttributes, outlineTag } from './outlinePolicy';
 
 const INDENT = '  ';

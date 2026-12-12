@@ -17,6 +17,7 @@ import {
 import { isLocalPluginId } from '../../local/localPluginId';
 import type { PluginStatus } from '../../runtime/pluginStatus';
 import type { SiteAdapter } from '../../types';
+import { isFailureNotice, NOTICE_TEXT, type SiteCheckNotice, siteCheckNotices } from './notices';
 import { type Probe, type ProbeResult, probeMatches } from './probes';
 import { redactRoute } from './route';
 import { ancestorChain, buildSkeleton, clampPick, describeElement, isInsideOnly } from './skeleton';
@@ -70,6 +71,7 @@ export interface SiteCheckReport {
   readonly picked: PickedSection | null;
   /** What running features registered (counts and shapes only); absent when none did. */
   readonly diagnostics?: readonly DiagnosticSection[];
+  readonly notices?: readonly SiteCheckNotice[];
 }
 
 /** A probe's source and name, as the picked-element section and the summary list it. */
@@ -152,6 +154,10 @@ export function buildSiteCheckReport(input: ReportInput): SiteCheckReport {
   const scheme = input.doc.documentElement.getAttribute('data-gv-scheme');
   const lang = input.doc.documentElement.lang;
   const features = input.featureDiagnostics ?? collectSiteCheckDiagnostics();
+  const notices: SiteCheckNotice[] = siteCheckNotices(adapter?.id ?? null, input.url, input.doc);
+  for (const { warning } of features) {
+    if (warning && !notices.includes(warning)) notices.push(warning);
+  }
   const count = (verdict: ProbeResult['verdict']) =>
     results.filter((result) => result.verdict === verdict).length;
   return {
@@ -190,6 +196,7 @@ export function buildSiteCheckReport(input: ReportInput): SiteCheckReport {
       }))
       .sort((a, b) => a.id.localeCompare(b.id)),
     picked: input.picked,
+    ...(notices.length ? { notices } : {}),
     ...(features.length ? { diagnostics: features } : {}),
   };
 }
@@ -220,6 +227,8 @@ export type SiteCheckOutcome = 'ok' | 'broken' | 'unknown';
 
 export function siteCheckOutcome(report: SiteCheckReport): SiteCheckOutcome {
   if (reportProblems(report).length > 0) return 'broken';
+  if (report.notices?.some(isFailureNotice)) return 'broken';
+  if (report.diagnostics?.some((section) => section.warning)) return 'unknown';
   return conversationChecksSkipped(report) ? 'unknown' : 'ok';
 }
 
@@ -314,6 +323,7 @@ export function formatSiteCheckMarkdown(report: SiteCheckReport): string {
   const { page, extension, environment } = report;
   const site = report.site ? `${report.site.label} (\`${report.site.id}\`)` : 'unknown site';
   const lines = [
+    ...(report.notices ?? []).flatMap((notice) => [`> ⚠️ **${NOTICE_TEXT[notice]}**`, '']),
     '### Voyager site check',
     `<!-- ${report.format} -->`,
     '',

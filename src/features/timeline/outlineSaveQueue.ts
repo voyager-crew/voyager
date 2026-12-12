@@ -1,4 +1,4 @@
-import type { TimelineHierarchyConversationData } from './hierarchyTypes';
+import type { TimelineHierarchyConversationData } from '@/core/types/timelineHierarchy';
 
 type OutlineEntry = TimelineHierarchyConversationData | null;
 

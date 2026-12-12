@@ -7,6 +7,14 @@
     "message": "Voyager サイトチェック",
     "description": "Heading of the panel listing which Voyager selectors match on the current page"
   },
+  "siteCheckNoticeReload": {
+    "message": "この Gemini のタブを再読み込みしてから（Ctrl+Shift+R、Mac では Cmd+Shift+R）、サイトチェックをもう一度実行してください。",
+    "description": "Prominent notice at the top of the site check panel when the page script Voyager uses on Gemini is missing or outdated in this tab, usually after an extension update; keep the key names Ctrl, Shift, Cmd and R"
+  },
+  "siteCheckNoticeOpenChat": {
+    "message": "チャットをどれか開いてから、サイトチェックを実行してください。",
+    "description": "Prominent notice at the top of the site check panel when Gemini is not showing a chat"
+  },
   "siteCheckPrivacy": {
     "message": "コピー、ダウンロード、Issue の作成を行うまで、このページから何も送信されません。レポートにはメッセージ本文、タイトル、アカウント情報、完全な URL は含まれません。",
     "description": "Privacy note at the top of the site check panel"
@@ -126,5 +134,37 @@
   "siteCheckCopyFailed": {
     "message": "レポートをコピーできませんでした。「.json をダウンロード」でファイルを添付してください。",
     "description": "Toast when the clipboard is unavailable"
+  },
+  "siteCheckNoTimes": {
+    "message": "メッセージの時刻が表示されていません。古いメッセージには時刻の記録がない場合があります。",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckTimeWrite": {
+    "message": "このチャットのメッセージ時刻を保存できませんでした。",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckSidebarFallback": {
+    "message": "サイドバーが使えないため、フォルダをフローティングパネルに表示しました。",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckModelPick": {
+    "message": "デフォルトのモデルまたは思考レベルを適用できませんでした。",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckFeatureFailure": {
+    "message": "実行中の機能に必要なページ要素が見つかりませんでした。",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckExportFailure": {
+    "message": "Voyager は前回、このチャットのエクスポートを完了できませんでした。",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckBridgeFailure": {
+    "message": "ローカルブリッジはこのページでの前回の操作結果を確認できませんでした。",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckPluginTargets": {
+    "message": "一部の有効なプラグインがこのページで対象の要素を見つけられませんでした。",
+    "description": "Site check notice for a running feature"
   }
 }

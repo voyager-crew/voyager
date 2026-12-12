@@ -1,6 +1,8 @@
 /** Popup download planning. Transport and storage owners keep their existing formats. */
+import { ForkNodesService } from '@/core/services/ForkNodesService';
 import type { FolderData } from '@/core/types/folder';
 import type { SyncAccountScope, SyncPlatform } from '@/core/types/sync';
+import type { TimelineHierarchyData } from '@/core/types/timelineHierarchy';
 import { FOLDER_PLATFORMS } from '@/features/folder/platforms';
 import { createRuntimePromptLibraryClient } from '@/features/prompt/library/promptLibraryMessages';
 import { PROMPT_LIBRARY_KEY } from '@/features/prompt/library/promptLibraryOwner';
@@ -9,8 +11,6 @@ import {
   type PulledCatalogTimeline,
   restorePulledCatalogTimeline,
 } from '@/features/timeline/catalogTimelineCloud';
-import type { TimelineHierarchyData } from '@/features/timeline/hierarchyTypes';
-import { ForkNodesService } from '@/pages/content/fork/ForkNodesService';
 import { mergeFolderData, mergeTimelineHierarchy } from '@/utils/merge';
 
 import {

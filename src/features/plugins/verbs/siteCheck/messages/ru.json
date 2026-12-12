@@ -7,6 +7,14 @@
     "message": "Проверка сайта Voyager",
     "description": "Heading of the panel listing which Voyager selectors match on the current page"
   },
+  "siteCheckNoticeReload": {
+    "message": "Перезагрузите эту вкладку Gemini (Ctrl+Shift+R, на Mac — Cmd+Shift+R), затем снова запустите проверку сайта.",
+    "description": "Prominent notice at the top of the site check panel when the page script Voyager uses on Gemini is missing or outdated in this tab, usually after an extension update; keep the key names Ctrl, Shift, Cmd and R"
+  },
+  "siteCheckNoticeOpenChat": {
+    "message": "Откройте один из своих чатов, затем запустите проверку сайта.",
+    "description": "Prominent notice at the top of the site check panel when Gemini is not showing a chat"
+  },
   "siteCheckPrivacy": {
     "message": "Ничего не покидает эту страницу, пока вы не скопируете, не скачаете отчёт или не откроете issue. В отчёте нет текста сообщений, заголовков, данных аккаунта и полных ссылок.",
     "description": "Privacy note at the top of the site check panel"
@@ -126,5 +134,37 @@
   "siteCheckCopyFailed": {
     "message": "Не удалось скопировать отчёт. Нажмите «Скачать .json» и приложите файл.",
     "description": "Toast when the clipboard is unavailable"
+  },
+  "siteCheckNoTimes": {
+    "message": "Время сообщений не отображается. У старых сообщений оно могло не сохраниться.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckTimeWrite": {
+    "message": "Voyager не удалось сохранить время сообщений в этом чате.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckSidebarFallback": {
+    "message": "Боковая панель недоступна. Папки открыты в плавающем окне.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckModelPick": {
+    "message": "Voyager не удалось применить модель или уровень рассуждения по умолчанию.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckFeatureFailure": {
+    "message": "Активная функция не нашла нужный элемент страницы.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckExportFailure": {
+    "message": "Voyager не удалось завершить последний экспорт этого чата.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckBridgeFailure": {
+    "message": "Локальный мост не смог подтвердить результат последней операции на этой странице.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckPluginTargets": {
+    "message": "Некоторые активные плагины не нашли нужные элементы на этой странице.",
+    "description": "Site check notice for a running feature"
   }
 }

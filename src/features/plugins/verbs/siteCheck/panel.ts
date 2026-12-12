@@ -6,6 +6,7 @@
 import { getTranslationSync } from '@/utils/i18n';
 import type { TranslationKey } from '@/utils/translations';
 
+import { NOTICE_KEYS, isFailureNotice } from './notices';
 import type { ProbeVerdict } from './probes';
 import { type SiteCheckReport, conversationChecksSkipped, formatSiteCheckMarkdown } from './report';
 
@@ -121,6 +122,22 @@ function pickedSection(doc: Document, report: SiteCheckReport): Node[] {
   ];
 }
 
+/** What to fix first, above everything else; nothing when the report has no notice. */
+function notices(doc: Document, report: SiteCheckReport): HTMLElement[] {
+  return (report.notices ?? []).map((notice) => {
+    const node = el(doc, 'p', {
+      className: 'gv-sc-notice',
+      text: getTranslationSync(NOTICE_KEYS[notice]),
+    });
+    node.dataset.notice = notice;
+    node.setAttribute(
+      'role',
+      isFailureNotice(notice) || notice === 'reload-tab' ? 'alert' : 'status',
+    );
+    return node;
+  });
+}
+
 /** Replace the panel's content with `report`. */
 export function renderPanel(
   root: ShadowRoot,
@@ -142,6 +159,7 @@ export function renderPanel(
   const panel = el(doc, 'section', { className: 'gv-sc-panel' }, [
     el(doc, 'div', { className: 'gv-sc-head' }, [title, close]),
     el(doc, 'div', { className: 'gv-sc-body' }, [
+      ...notices(doc, report),
       el(doc, 'p', { className: 'gv-sc-note', text: getTranslationSync('siteCheckPrivacy') }),
       summary(doc, report),
       ...(conversationChecksSkipped(report)

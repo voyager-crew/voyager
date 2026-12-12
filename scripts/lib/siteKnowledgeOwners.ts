@@ -3,10 +3,34 @@ import type { SiteKnowledgeOwner } from './siteKnowledgeTypes';
 /** Permissions, not scan exclusions: foreign site ids still require exact-count review. */
 export const SITE_KNOWLEDGE_OWNERS: readonly SiteKnowledgeOwner[] = [
   {
+    kind: 'file',
+    path: 'src/pages/background/geminiTimestampMessages.ts',
+    site: 'gemini',
+    reason: 'Only Gemini top frames may submit native timestamp changes.',
+  },
+  {
+    kind: 'directory',
+    path: 'src/core/chatgpt',
+    site: 'chatgpt',
+    reason: 'ChatGPT native thread, composer and message policies.',
+  },
+  {
+    kind: 'table',
+    path: 'src/features/conversation/readers.ts',
+    sites: ['chatgpt', 'gemini', 'aistudio'],
+    reason: 'Register the specialized readers for native thread layouts.',
+  },
+  {
     kind: 'directory',
     path: 'src/core/gemini',
     site: 'gemini',
     reason: 'Gemini native identity, primitives and selector policies.',
+  },
+  {
+    kind: 'directory',
+    path: 'src/features/conversation/aistudio',
+    site: 'aistudio',
+    reason: 'AI Studio route, composer and reply ownership shared with its Local Bridge.',
   },
   {
     kind: 'directory',
@@ -148,6 +172,18 @@ export const SITE_KNOWLEDGE_OWNERS: readonly SiteKnowledgeOwner[] = [
   },
   {
     kind: 'table',
+    path: 'src/core/runtime/packagedHosts.ts',
+    sites: ['gemini', 'aistudio'],
+    reason: 'Static content-script hosts and native startup coverage.',
+  },
+  {
+    kind: 'table',
+    path: 'src/core/types/account.ts',
+    sites: ['gemini', 'aistudio'],
+    reason: 'Persisted account isolation switches for the packaged sites.',
+  },
+  {
+    kind: 'table',
     path: 'src/features/plugins/sites/hostPolicy.ts',
     sites: ['gemini', 'aistudio'],
     reason: 'Packaged host admission and primitive policy.',
@@ -187,6 +223,12 @@ export const SITE_KNOWLEDGE_OWNERS: readonly SiteKnowledgeOwner[] = [
     path: 'src/features/folder/owner/folderOwnerPolicy.ts',
     sites: ['gemini', 'aistudio', 'chatgpt', 'claude', 'deepseek'],
     reason: 'Background folder write, identity and placement authority.',
+  },
+  {
+    kind: 'table',
+    path: 'src/features/folder/sites/platformFolderConfig.ts',
+    sites: ['gemini', 'aistudio'],
+    reason: 'Native folder storage, migration and account isolation rules.',
   },
   {
     kind: 'table',
@@ -241,6 +283,24 @@ export const SITE_KNOWLEDGE_OWNERS: readonly SiteKnowledgeOwner[] = [
     path: 'src/features/timeline/siteTextData.ts',
     sites: ['gemini', 'aistudio', 'chatgpt', 'claude', 'deepseek', 'kimi'],
     reason: 'Packaged timeline text profile registration.',
+  },
+  {
+    kind: 'table',
+    path: 'src/features/bridge/siteOperations.ts',
+    sites: ['chatgpt', 'gemini', 'aistudio'],
+    reason: 'Packaged Local Bridge operations, checked against per-site handlers.',
+  },
+  {
+    kind: 'file',
+    path: 'src/features/plugins/builtin/chatgptLocalBridge/runtime.ts',
+    site: 'chatgpt',
+    reason: 'The ChatGPT dispatcher exhaustively handles its registered operations.',
+  },
+  {
+    kind: 'table',
+    path: 'src/features/conversation/scope.ts',
+    sites: ['chatgpt', 'gemini', 'aistudio'],
+    reason: 'Select existing account evidence for ephemeral page observations.',
   },
   {
     kind: 'table',

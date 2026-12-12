@@ -1,5 +1,7 @@
 import { vi } from 'vitest';
 
+import { getDocNonce } from '@/features/bridge/page/docIdentity';
+import { timerDefer } from '@/features/bridge/page/wake';
 import type { OpName } from '@/features/bridge/protocol';
 import type {
   BridgeGrant,
@@ -7,8 +9,6 @@ import type {
   BridgeOpStartAck,
 } from '@/features/bridge/runtimeMessages';
 
-import { getDocNonce } from '../../chatgptLocalBridge/docIdentity';
-import { timerDefer } from '../../chatgptLocalBridge/wake';
 import {
   type BridgeRuntime,
   type SiteBridgeConfig,

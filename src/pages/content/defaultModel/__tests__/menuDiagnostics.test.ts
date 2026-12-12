@@ -70,6 +70,9 @@ describe('model menu diagnostics', () => {
     expect(rows()).toEqual({
       'trigger found': 'yes',
       'menu opens seen': '0',
+      'model auto-apply result': 'none',
+      'model auto-apply reason': '—',
+      'model auto-apply menu': '—',
       'menu snapshot': 'open the model menu once, then run the check',
     });
   });

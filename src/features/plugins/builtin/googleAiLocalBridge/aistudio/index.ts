@@ -1,7 +1,11 @@
 /**
  * AI Studio (`aistudio.google.com`) Local Bridge site config & handler registry.
  */
-import type { SiteBridgeConfig, SiteOpHandlers } from '../shared/runtime';
+import {
+  createNativeBridgeActivator,
+  type SiteBridgeConfig,
+  type SiteHandlersFor,
+} from '../shared/runtime';
 import { runAiStudioComposerAttach } from './ops/composerAttach';
 import { runAiStudioComposerSend } from './ops/composerSend';
 import { runAiStudioConversationReady } from './ops/conversationReady';
@@ -12,7 +16,7 @@ import { runAiStudioTurnsRead } from './ops/turnsRead';
 import { runAiStudioTurnsWaitReply } from './ops/turnsWaitReply';
 import { aiStudioSameRoute, isAiStudioComposerElement } from './pageReaders';
 
-export const aiStudioOpHandlers: SiteOpHandlers = {
+export const aiStudioOpHandlers: SiteHandlersFor<'aistudio'> = {
   'conversation.ready': runAiStudioConversationReady,
   'model.inspect': runAiStudioModelInspect,
   'model.select': runAiStudioModelSelect,
@@ -30,3 +34,8 @@ export const AISTUDIO_BRIDGE_CONFIG: SiteBridgeConfig = {
   isComposerInput: (target) => isAiStudioComposerElement(target),
   sameRoute: aiStudioSameRoute,
 };
+
+export const activateAiStudioLocalBridge = createNativeBridgeActivator(
+  'aistudio-local-bridge',
+  AISTUDIO_BRIDGE_CONFIG,
+);

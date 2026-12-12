@@ -8,6 +8,7 @@ import {
   installExtension,
   settle,
 } from '../../timeline/__tests__/geminiTimelineHarness';
+import { mountAccount } from './accountFixture';
 
 vi.mock('webextension-polyfill', async () =>
   (await import('../../timeline/__tests__/geminiTimelineHarness')).polyfillMock(),
@@ -28,9 +29,11 @@ describe('timestamp collection through the shared Gemini turn source', () => {
         conversations: { 'gemini:conv:a': { 's-1111111111111111': storedTime } },
       },
     });
+    const { buildTimestampConversationId } = await import('../messageTimestampIdentity');
     const historyService = await import('../historyTimestampPageService');
     const pageService = await import('../messageTimestampPageService');
     const { installGeminiTurnPatch } = await import('../../__tests__/geminiOnlineTurnFixture');
+    mountAccount();
     const stopHistory = historyService.startHistoryTimestampPageService();
     let stopPage: (() => void) | undefined;
     let stopSelectors: (() => void) | undefined;
@@ -63,7 +66,10 @@ describe('timestamp collection through the shared Gemini turn source', () => {
       }>('local', StorageKeys.GV_MESSAGE_TIMESTAMPS);
       expect(saved?.version).toBe(2);
       expect(saved?.conversations['gemini:conv:a']?.['s-1111111111111111']).toBe(storedTime);
-      expect(saved?.conversations['gemini:conv:a']?.['s-2222222222222222']).toBeDefined();
+      expect(saved?.conversations['gemini:conv:a']?.['s-2222222222222222']).toBeUndefined();
+      expect(
+        saved?.conversations[buildTimestampConversationId(location.href)]?.['s-2222222222222222'],
+      ).toBeDefined();
       expect(document.querySelectorAll('.gv-timestamp')).toHaveLength(2);
     } finally {
       stopPage?.();

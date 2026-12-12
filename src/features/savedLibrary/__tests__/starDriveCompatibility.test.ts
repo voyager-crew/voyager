@@ -3,10 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GoogleDriveSyncPayloads } from '@/core/services/GoogleDriveSyncPayloads';
 import { StarDriveSyncCoordinator } from '@/core/services/StarDriveSyncCoordinator';
 import { noDriveHistory } from '@/core/services/__tests__/fixtures/noDriveHistory';
+import type { StarredMessage, StarredMessagesData } from '@/core/stars/starTypes';
 import { StorageKeys } from '@/core/types/common';
 
 import { createStarStore } from '../starStore';
-import type { StarredMessage, StarredMessagesData } from '../starTypes';
 
 const legacy = StorageKeys.TIMELINE_STARRED_MESSAGES;
 const star = (turnId: string): StarredMessage => ({

@@ -11,6 +11,7 @@
  * table's `tree` (`treeSite.ts`); the site adds its header buttons and look.
  */
 import type { FolderData } from '@/core/types/folder';
+import { attachShadowSurface } from '@/core/ui/shadowHost';
 import type { ConversationSortMode } from '@/features/folder/model/folderData';
 import { FLOATING_PANEL_CSS as panelCss } from '@/pages/content/folder/floatingPanelCss';
 import {
@@ -25,7 +26,6 @@ import {
   createFolderHeader,
   ensureFolderHeaderStyle,
 } from '@/pages/content/folder/folderHeader/folderHeader';
-import { attachShadowSurface } from '@/pages/content/folder/shadowHost';
 
 export interface PanelSectionOptions {
   /** The panel's classes: the site's own, which its page stylesheet and plugins target. */

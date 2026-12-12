@@ -1,3 +1,17 @@
+import { historySessionRetired } from '@/core/gemini/historyReadiness';
+import { extractRouteUserIdFromPath } from '@/core/services/AccountIsolationService';
+import { decodeBatchExecute } from '@/core/utils/batchexecute';
+import { isRecord } from '@/core/utils/record';
+
+import {
+  getLegacyTurnIndex,
+  isServerTurnId,
+  makeServerTurnId,
+  makeStableTurnId,
+} from '../fork/turnId';
+import { HistoryTurnIds } from './historyTurnIds';
+import { timestampAccount } from './messageTimestampIdentity';
+
 /**
  * History timestamps — real server-side message times for the timeline.
  *
@@ -23,15 +37,6 @@
  *   [seconds, nanos] ]                  // ★ turn timestamp (a direct child)
  * ```
  */
-import { StorageKeys } from '@/core/types/common';
-import { decodeBatchExecute } from '@/core/utils/batchexecute';
-
-import {
-  getLegacyTurnIndex,
-  isServerTurnId,
-  makeServerTurnId,
-  makeStableTurnId,
-} from '../fork/turnId';
 
 // Bridge to the MAIN-world conversation-history-observer (document_start).
 // Must match the `source` strings in public/conversation-history-observer.js.
@@ -119,20 +124,22 @@ export function extractHistoryTurnIdentities(payload: unknown): Map<string, Hist
   const byCid = new Map<string, HistoryTurnIdentity[]>();
   if (!Array.isArray(payload)) return byCid;
 
-  const turnList = payload.find(
-    (candidate): candidate is unknown[] =>
-      Array.isArray(candidate) && candidate.some((item) => readTurn(item) !== null),
-  );
-  if (!turnList) return byCid;
-
-  turnList.forEach((item) => {
-    const read = readTurn(item);
-    if (!read) return;
-    const existing = byCid.get(read.cid);
-    if (existing) existing.push(read.turn);
-    else byCid.set(read.cid, [read.turn]);
-  });
+  for (const candidate of payload) {
+    if (!Array.isArray(candidate)) continue;
+    for (const item of candidate) {
+      const read = readTurn(item);
+      if (!read) continue;
+      const existing = byCid.get(read.cid);
+      if (existing) existing.push(read.turn);
+      else byCid.set(read.cid, [read.turn]);
+    }
+    if (byCid.size) break;
+  }
   return byCid;
+}
+
+function hasTimestamp(turn: HistoryTurnIdentity): turn is HistoryTurnTimestamp {
+  return turn.userText !== null && turn.timestampMs !== null;
 }
 
 /**
@@ -142,67 +149,75 @@ export function extractHistoryTurnIdentities(payload: unknown): Map<string, Hist
 export function extractHistoryTurns(payload: unknown): Map<string, HistoryTurnTimestamp[]> {
   const byCid = new Map<string, HistoryTurnTimestamp[]>();
   extractHistoryTurnIdentities(payload).forEach((turns, cid) => {
-    const complete = turns.flatMap((turn): HistoryTurnTimestamp[] => {
-      if (turn.userText == null || turn.timestampMs == null) return [];
-      return [{ turnId: turn.turnId, userText: turn.userText, timestampMs: turn.timestampMs }];
-    });
+    const complete = turns.filter(hasTimestamp);
     if (complete.length > 0) byCid.set(cid, complete);
   });
   return byCid;
 }
 
-interface ObserverCapturePayload {
-  id?: string;
-  url?: string;
-  body?: string;
+// Older observers provide only the RPC URL. A missing slot is not evidence of slot 0.
+function isCurrentCapture(
+  payload: Record<string, unknown>,
+  slot: string | null,
+  retiredSlots: ReadonlyMap<string | null, number>,
+): boolean {
+  // A bare legacy capture is ambiguous after the page has shown another account.
+  const since = retiredSlots.get(slot);
+  if (since !== undefined && !('startedAt' in payload)) return false;
+  const needsSlot = retiredSlots.size > 0 && !('slot' in payload);
+  if ('slot' in payload && payload.slot !== slot) return false;
+  if (
+    'startedAt' in payload &&
+    (typeof payload.startedAt !== 'number' ||
+      !Number.isFinite(payload.startedAt) ||
+      payload.startedAt < (since ?? 0))
+  )
+    return false;
+  if (!('url' in payload)) return !needsSlot;
+  if (typeof payload.url !== 'string') return false;
+  try {
+    const url = new URL(payload.url, location.href);
+    if (url.origin !== location.origin) return false;
+    const requested = extractRouteUserIdFromPath(url.pathname);
+    if (requested !== null && requested !== slot) return false;
+    const authuser = url.searchParams.get('authuser');
+    if (authuser && /^\d+$/.test(authuser)) {
+      if (slot !== null) return authuser === slot;
+      if (authuser !== '0') return false;
+    }
+    return !needsSlot || requested !== null;
+  } catch {
+    return false;
+  }
 }
 
 type HistoryTimestampSubscriber = (cids: string[]) => void;
 
 const MAX_CACHED_CONVERSATIONS = 16;
 const MAX_PROCESSED_CAPTURE_IDS = 64;
-const MAX_PERSISTED_IDENTITY_CONVERSATIONS = 32;
-
-interface PersistedTurnIdentityConversation {
-  turnIds: string[];
-  updatedAt: number;
-}
-
-interface PersistedTurnIdentityCache {
-  version: 1;
-  conversations: Record<string, PersistedTurnIdentityConversation>;
-}
-
-function readPersistedIdentityConversation(
-  value: unknown,
-): PersistedTurnIdentityConversation | null {
-  if (!value || typeof value !== 'object') return null;
-  const candidate = value as { turnIds?: unknown; updatedAt?: unknown };
-  if (!Array.isArray(candidate.turnIds) || candidate.turnIds.length === 0) return null;
-  const turnIds = candidate.turnIds.map((turnId) => String(turnId));
-  if (!turnIds.every(isServerTurnId) || new Set(turnIds).size !== turnIds.length) return null;
-  if (typeof candidate.updatedAt !== 'number' || !Number.isFinite(candidate.updatedAt)) return null;
-  return { turnIds, updatedAt: candidate.updatedAt };
-}
 
 /**
  * Receives observer captures and keeps parsed turns per conversation cid.
  * Later captures for the same conversation (pagination, revisits) merge in;
- * duplicates dedupe on text+time.
+ * the server response id identifies repeated turns.
  */
 export class HistoryTimestampStore {
   private byCid = new Map<string, Map<string, HistoryTurnTimestamp>>();
-  /** Complete ordered server ids from hNvQHb, including unmounted DOM turns. */
-  private turnIdsByCid = new Map<string, string[]>();
-  private turnIdentityUpdatedAt = new Map<string, number>();
+  private aliases = new HistoryTurnIds(null);
   private cidRevisions = new Map<string, number>();
   private revisionCounter = 0;
   private processedCaptureIds = new Set<string>();
   private subscribers = new Set<HistoryTimestampSubscriber>();
   private handler: ((ev: MessageEvent) => void) | null = null;
-  private identityCacheReady: Promise<void> | null = null;
-  /** Bumped by start() and stop(); async work from an older session must not touch this one. */
-  private session = 0;
+  private readonly accountListeners = new Set<(firstProof: boolean) => void>();
+  private awaitingProof = false;
+  private account: ReturnType<typeof timestampAccount> = {
+    slot: null,
+    verified: false,
+    suffix: '',
+  };
+  // On a return to a slot, pending requests from its previous owner stay retired.
+  private readonly retiredSlots = new Map<string | null, number>();
 
   /**
    * Start the page-lifetime bridge and hydrate the durable identity cache.
@@ -210,25 +225,20 @@ export class HistoryTimestampStore {
    * Only the page service (`historyTimestampPageService`) calls this.
    */
   start(_legacyTimestampSetting?: boolean): Promise<void> {
-    if (this.handler) {
-      return this.ensureIdentityCacheLoaded();
-    }
+    if (this.handler) return this.refreshAccount();
 
-    const session = ++this.session;
+    this.account = timestampAccount();
+    this.awaitingProof = !this.account.verified;
     this.handler = (ev: MessageEvent) => {
       if (ev.source !== window || ev.origin !== window.location.origin) return;
-      const data = ev.data as { source?: string; type?: string; payload?: unknown } | null;
-      if (!data || data.source !== OBS_SRC || data.type !== 'capture') return;
-      this.consumeCapture(data.payload as ObserverCapturePayload);
+      const data: unknown = ev.data;
+      if (!isRecord(data) || data.source !== OBS_SRC || data.type !== 'capture') return;
+      this.consumeCapture(data.payload);
     };
     window.addEventListener('message', this.handler);
-    this.configureObserver(true);
-    const ready = this.ensureIdentityCacheLoaded();
-    void ready.finally(() => {
-      // An older session's flush would replay captures into whichever session runs now.
-      if (session === this.session) this.flushObserver();
-    });
-    return ready;
+    this.postCommand('configure', { enabled: true });
+    this.openAliases();
+    return this.ready;
   }
 
   /** @deprecated Identity capture no longer follows the timestamp UI toggle. */
@@ -248,18 +258,72 @@ export class HistoryTimestampStore {
    * script that replaces this one, so switching it off here would blind that one.
    */
   stop(): void {
-    this.session += 1;
     if (this.handler) {
       window.removeEventListener('message', this.handler);
       this.handler = null;
     }
-    this.byCid.clear();
-    this.turnIdsByCid.clear();
-    this.turnIdentityUpdatedAt.clear();
-    this.cidRevisions.clear();
+    this.resetTurns();
+    this.aliases.close();
+    this.aliases = new HistoryTurnIds(null);
+    this.retiredSlots.clear();
     this.processedCaptureIds.clear();
     this.subscribers.clear();
-    this.identityCacheReady = null;
+  }
+
+  onAccountChange(listener: (firstProof: boolean) => void): () => void {
+    this.accountListeners.add(listener);
+    return () => this.accountListeners.delete(listener);
+  }
+
+  /** Keep consumers subscribed, but retire pending reads and aliases from the old account. */
+  refreshAccount(): Promise<void> {
+    if (!this.handler) return Promise.resolve();
+    const account = timestampAccount();
+    const previous = this.account;
+    if (account.suffix === previous.suffix && account.slot === previous.slot) return this.ready;
+
+    // A return to a slot starts a new visit. Losing proof without leaving
+    // the slot is an ambiguous gap, not the beginning of another visit.
+    const changedSlot = account.slot !== previous.slot;
+    const firstProof = !changedSlot && this.awaitingProof && account.verified;
+    this.awaitingProof = changedSlot && !account.verified;
+    if (!firstProof) {
+      this.retiredSlots.set(previous.slot, performance.now());
+      this.resetTurns();
+    }
+    this.account = account;
+    this.openAliases(firstProof);
+    for (const listener of this.accountListeners) listener(firstProof);
+    return this.ready;
+  }
+
+  private resetTurns(): void {
+    this.byCid.clear();
+    this.cidRevisions.clear();
+  }
+
+  /** Aliases and times share one decision, including when the UI remounts mid-gap. */
+  get storageAccount() {
+    const account = this.handler ? this.account : timestampAccount();
+    return { ...account, canReadStored: account.verified || !this.retiredSlots.has(account.slot) };
+  }
+
+  private openAliases(firstProof = false): void {
+    const previous = this.aliases;
+    previous.close();
+    const account = this.storageAccount;
+    const aliases = new HistoryTurnIds(
+      account.canReadStored ? account : null,
+      firstProof ? previous : undefined,
+    );
+    this.aliases = aliases;
+    void aliases.ready.then(() => {
+      if (this.aliases === aliases) this.postCommand('flush');
+    });
+  }
+
+  get ready(): Promise<void> {
+    return this.aliases.ready;
   }
 
   /** Backward-compatible test/helper alias. TimelineManager must not call this on SPA switches. */
@@ -300,7 +364,7 @@ export class HistoryTimestampStore {
 
   /** Whether a complete ordered hNvQHb identity list is available. */
   hasTurnIdentityMap(nativeConversationId: string): boolean {
-    return (this.turnIdsByCid.get(`c_${nativeConversationId}`)?.length ?? 0) > 0;
+    return (this.aliases.get(`c_${nativeConversationId}`)?.length ?? 0) > 0;
   }
 
   /** Resolve either an old positional id or a server id to the canonical server id. */
@@ -311,13 +375,13 @@ export class HistoryTimestampStore {
 
     const legacyIndex = getLegacyTurnIndex(trimmed);
     if (legacyIndex === null) return trimmed;
-    return this.turnIdsByCid.get(`c_${nativeConversationId}`)?.[legacyIndex] ?? null;
+    return this.aliases.get(`c_${nativeConversationId}`)?.[legacyIndex] ?? null;
   }
 
   /** Reliable positional alias for a server id, never derived from mounted DOM order. */
   getLegacyTurnId(nativeConversationId: string, serverTurnId: string): string | null {
     if (!isServerTurnId(serverTurnId)) return null;
-    const turnIds = this.turnIdsByCid.get(`c_${nativeConversationId}`);
+    const turnIds = this.aliases.get(`c_${nativeConversationId}`);
     if (!turnIds) return null;
     const index = turnIds.indexOf(serverTurnId.toLowerCase());
     return index < 0 ? null : makeStableTurnId(index);
@@ -341,110 +405,28 @@ export class HistoryTimestampStore {
     }
   }
 
-  private configureObserver(enabled: boolean): void {
-    this.postCommand('configure', { enabled });
-  }
-
-  private flushObserver(): void {
-    this.postCommand('flush');
-  }
-
-  private acknowledgeCapture(id: string): void {
-    this.postCommand('ack', { id });
-  }
-
   private rememberCapture(id: string): boolean {
     if (this.processedCaptureIds.has(id)) return false;
     this.processedCaptureIds.add(id);
     while (this.processedCaptureIds.size > MAX_PROCESSED_CAPTURE_IDS) {
-      const oldest = this.processedCaptureIds.values().next().value as string | undefined;
+      const oldest = this.processedCaptureIds.values().next().value;
       if (!oldest) break;
       this.processedCaptureIds.delete(oldest);
     }
     return true;
   }
 
-  private touchConversation(
-    cid: string,
-    turns?: Map<string, HistoryTurnTimestamp>,
-  ): Map<string, HistoryTurnTimestamp> {
-    const existing = turns ?? this.byCid.get(cid) ?? new Map<string, HistoryTurnTimestamp>();
+  private touchConversation(cid: string): Map<string, HistoryTurnTimestamp> {
+    const existing = this.byCid.get(cid) ?? new Map<string, HistoryTurnTimestamp>();
     this.byCid.delete(cid);
     this.byCid.set(cid, existing);
     while (this.byCid.size > MAX_CACHED_CONVERSATIONS) {
-      const oldest = this.byCid.keys().next().value as string | undefined;
+      const oldest = this.byCid.keys().next().value;
       if (!oldest) break;
       this.byCid.delete(oldest);
       this.cidRevisions.delete(oldest);
     }
     return existing;
-  }
-
-  private ensureIdentityCacheLoaded(): Promise<void> {
-    if (this.identityCacheReady) return this.identityCacheReady;
-    const session = this.session;
-    this.identityCacheReady = (async () => {
-      try {
-        const result = await chrome.storage.local.get({
-          [StorageKeys.GV_TURN_IDENTITY_CACHE]: null,
-        });
-        // A read that outlived stop() must not refill the emptied store.
-        if (session !== this.session) return;
-        const raw = result?.[StorageKeys.GV_TURN_IDENTITY_CACHE] as
-          | { version?: unknown; conversations?: unknown }
-          | null
-          | undefined;
-        if (raw?.version !== 1 || !raw.conversations || typeof raw.conversations !== 'object') {
-          return;
-        }
-
-        Object.entries(raw.conversations as Record<string, unknown>).forEach(([cid, value]) => {
-          if (!isConversationCid(cid)) return;
-          const parsed = readPersistedIdentityConversation(value);
-          if (!parsed) return;
-          const currentUpdatedAt = this.turnIdentityUpdatedAt.get(cid) ?? 0;
-          if (currentUpdatedAt > parsed.updatedAt) return;
-          this.turnIdsByCid.set(cid, parsed.turnIds);
-          this.turnIdentityUpdatedAt.set(cid, parsed.updatedAt);
-        });
-        this.pruneIdentityCache();
-      } catch {
-        // Cache is an optimization; live captures and server ids still work.
-      }
-    })();
-    return this.identityCacheReady;
-  }
-
-  private pruneIdentityCache(): void {
-    const ordered = Array.from(this.turnIdentityUpdatedAt.entries()).sort((a, b) => b[1] - a[1]);
-    ordered.slice(MAX_PERSISTED_IDENTITY_CONVERSATIONS).forEach(([cid]) => {
-      this.turnIdentityUpdatedAt.delete(cid);
-      this.turnIdsByCid.delete(cid);
-    });
-  }
-
-  private async persistIdentityCache(): Promise<void> {
-    // A live SPA capture can arrive while the initial storage read is still in
-    // flight. Merge that cache first so writing one conversation never drops
-    // aliases already saved for other conversations.
-    const session = this.session;
-    await this.ensureIdentityCacheLoaded();
-    // stop() emptied the maps meanwhile: writing them now would erase every saved alias.
-    if (session !== this.session) return;
-    this.pruneIdentityCache();
-    const conversations: Record<string, PersistedTurnIdentityConversation> = {};
-    this.turnIdsByCid.forEach((turnIds, cid) => {
-      conversations[cid] = {
-        turnIds: [...turnIds],
-        updatedAt: this.turnIdentityUpdatedAt.get(cid) ?? Date.now(),
-      };
-    });
-    const cache: PersistedTurnIdentityCache = { version: 1, conversations };
-    try {
-      await chrome.storage.local.set({ [StorageKeys.GV_TURN_IDENTITY_CACHE]: cache });
-    } catch {
-      // Do not block live identity resolution when durable caching is unavailable.
-    }
   }
 
   private notifySubscribers(cids: string[]): void {
@@ -458,53 +440,37 @@ export class HistoryTimestampStore {
     });
   }
 
-  private consumeCapture(payload: ObserverCapturePayload | null): void {
-    const id = payload?.id;
+  private consumeCapture(payload: unknown): void {
+    if (!isRecord(payload)) return;
+    const { id, body } = payload;
     if (typeof id !== 'string' || !id) return;
 
     try {
-      if (!this.rememberCapture(id)) return;
-      const body = payload?.body;
-      if (typeof body !== 'string' || !body) return;
-      this.ingest(body);
+      // Remember rejected captures too so a replay after a switch cannot revive them.
+      if (!this.rememberCapture(id) || typeof body !== 'string' || !body) return;
+      void this.refreshAccount();
+      if (isCurrentCapture(payload, this.account.slot, this.retiredSlots)) this.ingest(body);
     } finally {
       // ACK malformed and disabled captures too; otherwise they replay forever.
-      this.acknowledgeCapture(id);
+      this.postCommand('ack', { id });
     }
   }
 
   private ingest(body: string): void {
     const updatedCids = new Set<string>();
-    let identityChanged = false;
     decodeBatchExecute(body).forEach(({ payload: rpcPayload }) => {
       extractHistoryTurnIdentities(rpcPayload).forEach((identityTurns, cid) => {
         const turnIds = identityTurns.map((turn) => turn.turnId);
         if (turnIds.length === 0 || new Set(turnIds).size !== turnIds.length) return;
 
-        const previousIds = this.turnIdsByCid.get(cid);
-        if (!previousIds || previousIds.join('|') !== turnIds.join('|')) {
-          this.turnIdsByCid.set(cid, turnIds);
-          this.turnIdentityUpdatedAt.set(cid, Date.now());
-          identityChanged = true;
-          updatedCids.add(cid);
-        }
-
-        const turns = identityTurns.flatMap((turn): HistoryTurnTimestamp[] => {
-          if (turn.userText == null || turn.timestampMs == null) return [];
-          return [{ turnId: turn.turnId, userText: turn.userText, timestampMs: turn.timestampMs }];
-        });
-        let existing = this.byCid.get(cid);
-        if (!existing) {
-          existing = this.touchConversation(cid);
-        } else {
-          this.touchConversation(cid, existing);
-        }
+        if (this.aliases.capture(cid, turnIds)) updatedCids.add(cid);
+        const existing = this.touchConversation(cid);
         let changed = false;
-        turns.forEach((turn) => {
-          if (existing!.has(turn.turnId)) return;
-          existing!.set(turn.turnId, turn);
+        for (const turn of identityTurns) {
+          if (!hasTimestamp(turn) || existing.has(turn.turnId)) continue;
+          existing.set(turn.turnId, turn);
           changed = true;
-        });
+        }
         if (changed) {
           this.cidRevisions.set(cid, ++this.revisionCounter);
           updatedCids.add(cid);
@@ -512,10 +478,14 @@ export class HistoryTimestampStore {
       });
     });
 
-    if (identityChanged) void this.persistIdentityCache();
     this.notifySubscribers(Array.from(updatedCids));
   }
 }
 
 /** One parsed-data store per document; TimelineManager instances only subscribe to it. */
 export const historyTimestampStore = new HistoryTimestampStore();
+
+/** A retired page cannot receive fresh history updates. */
+export function subscribeHistoryTimestamps(subscriber: HistoryTimestampSubscriber): () => void {
+  return historySessionRetired() ? () => {} : historyTimestampStore.subscribe(subscriber);
+}

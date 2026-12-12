@@ -1,8 +1,8 @@
+import type { StarSyncSources } from '@/core/stars/starSyncPayload';
+import type { StarredMessage } from '@/core/stars/starTypes';
 import type { SyncAccountScope } from '@/core/types/sync';
 import { FOLDER_PLATFORM_IDS } from '@/features/folder/platforms';
 import type { StarStore } from '@/features/savedLibrary/starStore';
-import type { StarSyncSources } from '@/features/savedLibrary/starSyncPayload';
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
 
 import { isTrustedSyncMessageSender } from './runtimeMessageRouting';
 

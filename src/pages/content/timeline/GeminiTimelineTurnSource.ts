@@ -1,3 +1,8 @@
+import { createGeminiMountedRead } from '@/core/gemini/conversationTurns';
+import {
+  geminiUserTurnSelectors,
+  readGeminiPromptPreferences,
+} from '@/core/gemini/promptSelectors';
 import {
   getBundledGeminiTurnView,
   getGeminiTurnView,
@@ -20,6 +25,18 @@ interface TurnSelection {
   readonly view: GeminiTurnView;
   readonly selector: string;
   readonly root: HTMLElement;
+  /** Attribute-based layouts initially watch a single parent inside this visible thread. */
+  readonly conversation: HTMLElement;
+}
+
+// Observe above the scrollport so replacing it is visible even on React pages
+// without a main landmark. The active transcript still bounds every read.
+function observationRoot(conversation: HTMLElement): HTMLElement {
+  return conversation.closest<HTMLElement>('main') ?? conversation.ownerDocument.body;
+}
+
+function readRoot({ root, conversation }: TurnSelection): HTMLElement {
+  return root.contains(conversation) ? conversation : root;
 }
 
 export class GeminiTimelineTurnSource implements TimelineTurnSource {
@@ -35,9 +52,10 @@ export class GeminiTimelineTurnSource implements TimelineTurnSource {
     return this.selection?.root ?? null;
   }
   get anchor(): HTMLElement | null {
-    return this.selection
-      ? document.querySelector<HTMLElement>(this.selection.selector) || this.root
-      : this.root;
+    if (!this.selection) return null;
+    const { conversation, selector, root } = this.selection;
+    const mounted = createGeminiMountedRead();
+    return mounted.first(conversation, selector) ?? (mounted.accepts(root) ? root : null);
   }
   count(): number {
     if (!this.selection) return 0;
@@ -46,7 +64,9 @@ export class GeminiTimelineTurnSource implements TimelineTurnSource {
       (candidate) => this.acceptsSelection(candidate),
     );
     this.acceptSelection(selection);
-    return document.querySelectorAll(selection.selector).length;
+    // Count the whole active conversation. A new sibling outside a narrow
+    // observer is what tells the navigation engine it needs to refresh.
+    return createGeminiMountedRead().prompts(selection.conversation, selection.selector).length;
   }
   read(previous: TimelineMarker[]): TimelineTurnSnapshot {
     if (!this.selection) return { mountedCount: 0, markers: [] };
@@ -55,7 +75,13 @@ export class GeminiTimelineTurnSource implements TimelineTurnSource {
         const selection = this.select(view);
         return {
           selection,
-          plan: this.text.plan(selection.root, selection.selector, previous, view),
+          plan: this.text.plan(
+            readRoot(selection),
+            selection.selector,
+            previous,
+            view,
+            createGeminiMountedRead(),
+          ),
         };
       },
       ({ selection, plan }) => plan.markers.length > 0 && this.acceptsSelection(selection),
@@ -66,7 +92,9 @@ export class GeminiTimelineTurnSource implements TimelineTurnSource {
     else if (this.reportHealth)
       nativeHealthReporter.reportMissing('timeline', {
         route: 'conversation',
-        recheck: () => !!this.selection?.root.querySelector(this.selection.selector),
+        recheck: () =>
+          !!this.selection &&
+          !!createGeminiMountedRead().first(readRoot(this.selection), this.selection.selector),
         expected: () => hasRenderedConversationContent(),
       });
     return { mountedCount, markers: this.text.commit(accepted.plan) };
@@ -77,83 +105,96 @@ export class GeminiTimelineTurnSource implements TimelineTurnSource {
       (view) => this.select(view, true),
       (candidate) => this.acceptsSelection(candidate),
     );
-    if (!document.querySelector(selection.selector)) return false;
+    if (!createGeminiMountedRead().first(readRoot(selection), selection.selector)) return false;
     this.acceptSelection(selection);
     return true;
   }
   observe(callback: MutationCallback): MutationObserver {
     this.observer?.disconnect();
-    this.observer = new MutationObserver(callback);
+    const observer = new MutationObserver(callback);
+    this.observer = observer;
+    this.text.onPreviewChange = () => callback([], observer);
     if (this.root) this.observer.observe(this.root, { childList: true, subtree: true });
     return this.observer;
   }
   stop(): void {
     this.observer?.disconnect();
     this.observer = null;
+    this.text.onPreviewChange = undefined;
+    this.text.observePreviews(null);
+    this.selection = null;
     if (this.reportHealth) nativeHealthReporter.withdraw('timeline');
   }
 
-  private conversationRoot(): HTMLElement {
-    return document.querySelector<HTMLElement>('main') || document.body;
-  }
-
   private candidates(view: GeminiTurnView): string[] {
-    const defaults = getGeminiTurnSelectors('turn.user', view);
-    if (this.userOverride) {
-      return [this.userOverride, ...defaults.filter((selector) => selector !== this.userOverride)];
-    }
-    // Auto remains a bundled discovery hint; it cannot add an old node to an online profile.
-    const remoteUser = getGeminiTurnView().remoteKeys.has('turn.user');
-    return !remoteUser && this.autoDetected && !defaults.includes(this.autoDetected)
-      ? [...defaults, this.autoDetected]
-      : defaults;
+    return geminiUserTurnSelectors(
+      view,
+      { override: this.userOverride, auto: this.autoDetected },
+      'observer',
+    );
   }
 
   private findFirst(view: GeminiTurnView): TurnSelection | null {
     // First match wins, so the leading turn.user selector must also match an image-only prompt.
-    for (const selector of this.candidates(view)) {
-      const element = document.querySelector(selector);
+    const candidates = this.candidates(view);
+    const mounted = createGeminiMountedRead();
+    const conversation = mounted.root(candidates);
+    for (const selector of candidates) {
+      const element = mounted.first(conversation, selector);
       if (!element) continue;
       const broad =
         // Online fallback can move outside the first turn's parent; keep the engine's root stable.
         getGeminiTurnView().remoteKeys.has('turn.user') ||
         selector === this.userOverride ||
         getGeminiUserTurnObserverScope(selector) === 'conversation';
-      const root = broad ? this.conversationRoot() : element.parentElement;
-      if (root) return { view, selector, root };
+      const root = broad ? observationRoot(conversation) : element.parentElement;
+      if (root) return { view, selector, root, conversation };
     }
     return null;
   }
 
   private emptySelection(view: GeminiTurnView): TurnSelection {
+    const conversation = createGeminiMountedRead().root(this.candidates(view));
     return {
       view,
+      conversation,
       selector: getGeminiTurnSelectors('turn.user', view).join(','),
-      root: this.conversationRoot(),
+      root: observationRoot(conversation),
     };
   }
 
   private select(view: GeminiTurnView, broad = false): TurnSelection {
     const current = this.selection;
-    if (current && !getGeminiTurnView().remoteKeys.has('turn.user')) {
-      // Bundled discovery latches its winner even while no matching turn is mounted.
-      return { ...current, view, root: broad ? this.conversationRoot() : current.root };
-    }
-    // Keep the chosen first-hit selector, including the joined no-turn startup fallback.
-    if (current?.view === view && document.querySelector(current.selector)) {
-      return broad ? { ...current, root: this.conversationRoot() } : current;
+    const mounted = createGeminiMountedRead();
+    if (current) {
+      const bundled = !getGeminiTurnView().remoteKeys.has('turn.user');
+      const active = mounted.accepts(current.conversation);
+      if (active && (bundled || current.view === view)) {
+        // Latch the bundled selector even when temporarily empty. Refresh can
+        // widen the observation root without scanning every turn on each token.
+        const root = broad ? observationRoot(current.conversation) : current.root;
+        if (bundled && !broad && mounted.accepts(root)) return { ...current, view };
+        if (mounted.first(broad ? current.conversation : readRoot(current), current.selector))
+          return { ...current, view, root };
+        if (bundled) {
+          const conversation = mounted.root(this.candidates(view));
+          return { ...current, view, root: observationRoot(conversation), conversation };
+        }
+      } else if (!active && bundled) {
+        // A new window may be a different frontend. Keep joined startup
+        // selectors when still valid, otherwise discover its actual turn shape.
+        const conversation = mounted.root(this.candidates(view));
+        if (mounted.first(conversation, current.selector))
+          return { ...current, view, root: observationRoot(conversation), conversation };
+      }
     }
     const next = this.findFirst(view) ?? this.emptySelection(view);
-    return {
-      ...next,
-      // Only refresh may replace the root cached by the engine's viewport/observer owners.
-      root: broad ? this.conversationRoot() : (current?.root ?? next.root),
-    };
+    return broad ? { ...next, root: observationRoot(next.conversation) } : next;
   }
 
   private acceptsSelection(selection: TurnSelection): boolean {
     return (
-      !!selection.root.querySelector(selection.selector) &&
+      !!createGeminiMountedRead().first(readRoot(selection), selection.selector) &&
       (selection.selector === this.userOverride ||
         acceptsGeminiTurnView(selection.view, document, [selection.selector]))
     );
@@ -161,6 +202,7 @@ export class GeminiTimelineTurnSource implements TimelineTurnSource {
 
   private acceptSelection(selection: TurnSelection): void {
     const changedRoot = this.root !== selection.root;
+    this.text.observePreviews(readRoot(selection));
     this.selection = selection;
     if (changedRoot && this.observer) {
       this.observer.disconnect();
@@ -195,10 +237,9 @@ export class GeminiTimelineTurnSource implements TimelineTurnSource {
   }
 
   async initialize(signal: AbortSignal): Promise<boolean> {
-    try {
-      this.userOverride = localStorage.getItem('geminiTimelineUserTurnSelector') || '';
-      this.autoDetected = localStorage.getItem('geminiTimelineUserTurnSelectorAuto') || '';
-    } catch {}
+    const { override, auto } = readGeminiPromptPreferences();
+    this.userOverride = override;
+    this.autoDetected = auto;
     const found = await this.waitForTurn(signal);
     if (signal.aborted) return false;
     if (!found) {

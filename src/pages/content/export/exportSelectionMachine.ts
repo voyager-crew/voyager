@@ -267,11 +267,15 @@ export function toSelectionMessages(messages: readonly ExportMessage[]): Selecti
   return messages.map((m) => ({ id: m.messageId, role: m.role }));
 }
 
+function watchAbort(stay: SessionStay, signal: AbortSignal | undefined): void {
+  if (signal) stay.scope.on(signal, 'abort', () => stay.send({ type: 'externalCancel' }));
+}
+
 function watchCancel(stay: SessionStay, signal: AbortSignal | undefined): void {
   stay.scope.on(document, 'keydown', (event) => {
     if (event.key === 'Escape') stay.send({ type: 'cancel' });
   });
-  if (signal) stay.scope.on(signal, 'abort', () => stay.send({ type: 'externalCancel' }));
+  watchAbort(stay, signal);
 }
 
 /** Follow route changes, and lazy-loaded messages while the selection can still change. */
@@ -367,7 +371,8 @@ export function exportSelectionMachine(
           })
           .then(() => deps.confirmSettled());
       },
-      exporting: () => {
+      exporting: (stay) => {
+        watchAbort(stay, deps.signal);
         // Cleanup before capture/export so selection UI is not included in screenshots.
         deps.removeUi();
       },

@@ -21,8 +21,9 @@
  * WeakMap.
  */
 
+import { renderedCheck } from '@/core/utils/renderedElements';
+
 import { type MountedTurn, mountedHash } from './turnMerge';
-import { renderedCheck } from './turnVisibility';
 
 /** A turn on screen and its text hash. */
 export interface ObservedTurn {

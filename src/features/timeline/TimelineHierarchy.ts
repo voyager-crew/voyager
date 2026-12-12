@@ -1,15 +1,15 @@
 import { buildScopedStorageKey } from '@/core/services/AccountIsolationService';
-import { filterTimelineHierarchyByRouteScope } from '@/pages/content/timeline/hierarchyStorage';
-
-import type { TimelineHydration } from './TimelineHydration';
-import type { TimelineStoragePolicy } from './TimelineStoragePolicy';
-import { catalogHierarchySiteOf } from './catalogHierarchySync';
-import { requestCatalogOutlineEdit } from './catalogOutlineMessages';
+import { filterTimelineHierarchyByRouteScope } from '@/core/services/timelineHierarchyStorage';
+import { catalogHierarchySiteOf } from '@/core/sync/catalogHierarchySync';
 import {
   type TimelineHierarchyConversationData,
   type TimelineHierarchyData,
   normalizeTimelineHierarchyData,
-} from './hierarchyTypes';
+} from '@/core/types/timelineHierarchy';
+
+import type { TimelineHydration } from './TimelineHydration';
+import type { TimelineStoragePolicy } from './TimelineStoragePolicy';
+import { requestCatalogOutlineEdit } from './catalogOutlineMessages';
 import { guardLegacyTimelineOutline } from './legacyOutlineUndo';
 import { type OutlineEdit, applyOutlineEdit } from './outlineEdits';
 import { type OutlineChange, type SettledOutline, outlineSaveQueue } from './outlineSaveQueue';

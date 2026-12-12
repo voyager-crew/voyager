@@ -88,11 +88,12 @@ const USER_SHAPES = [
   ['listitem', '<div role="listitem" data-user="true">listitem</div>'],
 ] as const;
 
+// Native fixtures cannot use Voyager's reserved gv- overlay prefix.
 function mountShapes(names: readonly string[]): HTMLElement {
   const main = document.createElement('main');
   main.innerHTML = USER_SHAPES.filter(([name]) => names.includes(name))
     .map(
-      ([name, html]) => `<section class="gv-test-wrapper" data-shape="${name}">${html}</section>`,
+      ([name, html]) => `<section class="fixture-wrapper" data-shape="${name}">${html}</section>`,
     )
     .join('');
   document.body.appendChild(main);
@@ -100,7 +101,7 @@ function mountShapes(names: readonly string[]): HTMLElement {
 }
 
 function shapeOf(element: Element | null): string | undefined {
-  return element?.closest<HTMLElement>('.gv-test-wrapper')?.dataset.shape;
+  return element?.closest<HTMLElement>('.fixture-wrapper')?.dataset.shape;
 }
 
 describe('TimelineManager Gemini user-turn detection', () => {
@@ -117,7 +118,7 @@ describe('TimelineManager Gemini user-turn detection', () => {
   it('detects the bundled shapes in priority order with their observer scope', async () => {
     const main = mountShapes(USER_SHAPES.map(([name]) => name));
     const detected: Array<[string | undefined, 'main' | 'parent']> = [];
-    const recognizable = '.gv-test-wrapper:not([data-shape="contentHost"], [data-shape="host"])';
+    const recognizable = '.fixture-wrapper:not([data-shape="contentHost"], [data-shape="host"])';
 
     // Detect, remove every match, and detect again until only shapes the timeline does not
     // recognize are left.
@@ -126,7 +127,7 @@ describe('TimelineManager Gemini user-turn detection', () => {
       const internal = await detect();
       const matches = internal.matches();
       detected.push([shapeOf(matches[0]), internal.root === main ? 'main' : 'parent']);
-      matches.forEach((element) => element.closest('.gv-test-wrapper')?.remove());
+      matches.forEach((element) => element.closest('.fixture-wrapper')?.remove());
       internal.destroy();
     }
 
@@ -185,9 +186,9 @@ describe('TimelineManager Gemini user-turn detection', () => {
   it('observes the parent for an Auto selector outside the user-query family', async () => {
     const main = mountShapes([]);
     const wrapper = document.createElement('div');
-    wrapper.innerHTML = '<p class="gv-test-custom-turn">custom</p>';
+    wrapper.innerHTML = '<p class="fixture-custom-turn">custom</p>';
     main.appendChild(wrapper);
-    localStorage.setItem('geminiTimelineUserTurnSelectorAuto', '.gv-test-custom-turn');
+    localStorage.setItem('geminiTimelineUserTurnSelectorAuto', '.fixture-custom-turn');
 
     const internal = await detect();
 

@@ -1,3 +1,5 @@
+import { chatgptPageData } from '@/core/chatgpt/siteData';
+import { isRendered } from '@/core/utils/renderedElements';
 /**
  * Read-only views of ChatGPT's projects for the `project.*` ops, driven by the
  * site's `projects` data (measured on chatgpt.com, zh-CN, 2026-10-18; see
@@ -10,11 +12,9 @@ import {
   type ProjectFile,
   type ProjectSummary,
 } from '@/features/bridge/protocol';
-import { chatgptPageData } from '@/features/plugins/builtin/chatgptPageData';
 import type { LocalizedLabels } from '@/features/plugins/sites/sections/modelPickerData';
 import type { ProjectsSection } from '@/features/plugins/sites/sections/projectsData';
 import type { SiteAdapter } from '@/features/plugins/types';
-import { isRendered } from '@/pages/content/export/adapter/chatgptThread';
 
 import { GRANT_MARGIN_MS, type OpContext } from '../opContext';
 import { siteOf } from './pageReaders';

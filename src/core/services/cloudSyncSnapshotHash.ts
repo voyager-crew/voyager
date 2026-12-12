@@ -1,7 +1,7 @@
 import { StorageKeys } from '@/core/types/common';
 import { HIGHLIGHT_INDEX_KEY_PREFIX, HIGHLIGHT_PLATFORMS } from '@/core/types/highlight';
+import { normalizeTimelineHierarchyData } from '@/core/types/timelineHierarchy';
 import { hashValue } from '@/core/utils/canonicalHash';
-import { normalizeTimelineHierarchyData } from '@/features/timeline/hierarchyTypes';
 
 import { folderSnapshotProjectionValues } from './cloudSyncFolderProjection';
 import type { SnapshotValueHash, StorageWriteKey } from './cloudSyncSnapshotTypes';

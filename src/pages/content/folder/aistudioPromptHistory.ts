@@ -1,3 +1,12 @@
+/**
+ * AI Studio's prompt history as a drag source and a title source: the legacy
+ * inline list (`ms-prompt-history-v3`) and the V2 nav's body-level hover
+ * popovers. Each watcher returns the stop that removes what it started. The
+ * prompt-link and popover selectors default to the built-in ones; the folders
+ * pass the ones AI Studio's site.json names.
+ */
+import { applyNativeTitle } from '@/features/folder/model/conversationTitleSync';
+
 import { aistudioPackagedSelector, aistudioPackagedList } from './aistudioLocatorReads';
 import { readAIStudioDragHost, readAIStudioPromptClick } from './aistudioNavigationReads';
 import {
@@ -9,14 +18,6 @@ import {
   promptDragData,
   writePromptDragData,
 } from './aistudioPromptLinks';
-/**
- * AI Studio's prompt history as a drag source and a title source: the legacy
- * inline list (`ms-prompt-history-v3`) and the V2 nav's body-level hover
- * popovers. Each watcher returns the stop that removes what it started. The
- * prompt-link and popover selectors default to the built-in ones; the folders
- * pass the ones AI Studio's site.json names.
- */
-import { applyNativeTitle } from './conversationTitleSync';
 import type { FolderData } from './types';
 
 const PROMPT_LIST_BIND_DEBOUNCE_MS = 120;

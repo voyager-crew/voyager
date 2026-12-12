@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { mountRealGeminiSidebar } from '@/core/gemini/sidebar/__tests__/realSidebarFixture';
+import { ForkNodesService } from '@/core/services/ForkNodesService';
 import { logger } from '@/core/services/LoggerService';
 import { capturePageIdentity } from '@/pages/content/selectionToolbar/pageIdentity';
 
 import { installGeminiSelectorPatch } from '../../__tests__/geminiOnlineSelectorFixture';
 import { installGeminiTurnPatch } from '../../__tests__/geminiOnlineTurnFixture';
-import { ForkNodesService } from '../ForkNodesService';
 import type { PendingForkData } from '../forkLaunch';
 import { handoffPendingForkLink, startForkLinkFinisher } from '../linkFinisher';
 

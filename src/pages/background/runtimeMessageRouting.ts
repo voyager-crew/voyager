@@ -1,4 +1,9 @@
 import { PREPARE_FIGURE_FRAMES_MESSAGE } from '@/core/gemini/deepResearch/figureFrames';
+import { TIMESTAMP_WRITE_MESSAGE } from '@/core/gemini/timestampMessages';
+import {
+  CATALOG_TIMELINE_PULL_MESSAGE,
+  CATALOG_TIMELINE_PUSH_MESSAGE,
+} from '@/core/sync/catalogHierarchySync';
 import { NOTIFICATION_ENABLEMENT_MESSAGE } from '@/core/types/notificationEnablement';
 import type { SyncPlatform } from '@/core/types/sync';
 import { FORM_FACTOR_MESSAGE } from '@/core/utils/formFactor';
@@ -19,10 +24,6 @@ import {
 } from '@/features/plugins/runtime/messages';
 import { LIBRARY_OPEN_MESSAGE } from '@/features/savedLibrary/openLibraryPage';
 import { SEND_TIME_RECORD_MESSAGE } from '@/features/timeline/adapters/catalog/sendTimesMessages';
-import {
-  CATALOG_TIMELINE_PULL_MESSAGE,
-  CATALOG_TIMELINE_PUSH_MESSAGE,
-} from '@/features/timeline/catalogHierarchySync';
 import { CATALOG_OUTLINE_WRITE_MESSAGE } from '@/features/timeline/catalogOutlineMessages';
 import { MERMAID_TOKEN_MESSAGE } from '@/pages/mermaidRenderer/authorization';
 
@@ -127,6 +128,7 @@ const HANDLED_BACKGROUND_MESSAGE_TYPES = new Set([
   CHATGPT_HANDOFF_CANCEL_EXPIRY_MESSAGE,
   CHATGPT_HANDOFF_GET_TAB_ID_MESSAGE,
   'gv.account.resolve',
+  TIMESTAMP_WRITE_MESSAGE,
   SEND_TIME_RECORD_MESSAGE,
   CATALOG_OUTLINE_WRITE_MESSAGE,
   'gv.responseComplete.notify',

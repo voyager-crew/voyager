@@ -305,6 +305,20 @@ describe('TimelineView', () => {
     expect(middlePosition).toBeLessThan(track.scrollTop);
   });
 
+  it('follows viewport progress when virtualized turns have no measurable positions', () => {
+    const { view, viewport, track } = fixture(80);
+    Object.defineProperty(viewport, 'scrollHeight', { value: 4400 });
+    view.measureMarkers([]);
+    const positions = [0, 2000, 4000].map((top) => {
+      viewport.scrollTop = top;
+      view.syncTimelineTrackToMain();
+      return track.scrollTop;
+    });
+    expect(positions[0]).toBe(0);
+    expect(positions[2]).toBeGreaterThan(0);
+    expect(positions[1]).toBe(Math.round(positions[2] / 2));
+  });
+
   it('resumes scroll synchronization after a slider pointercancel', () => {
     const { view, viewport, track, handle } = fixture(80);
     handle.dispatchEvent(pointer('pointerdown', 0, 80));

@@ -1,3 +1,8 @@
+import {
+  CATALOG_TIMELINE_PULL_MESSAGE,
+  CATALOG_TIMELINE_PUSH_MESSAGE,
+  type CatalogTimelineBuckets,
+} from '@/core/sync/catalogHierarchySync';
 /**
  * The page and popup side of catalog timeline sync: each catalog site's outlines and stars. The
  * background reads, merges and uploads the local data; a pull returns the cloud copies, which the
@@ -6,11 +11,6 @@
  */
 import { StarredMessagesService } from '@/features/savedLibrary/StarredMessagesService';
 
-import {
-  CATALOG_TIMELINE_PULL_MESSAGE,
-  CATALOG_TIMELINE_PUSH_MESSAGE,
-  type CatalogTimelineBuckets,
-} from './catalogHierarchySync';
 import { restoreCatalogTimelineBuckets } from './catalogOutlineMessages';
 
 type SendMessage = (message: { type: string; payload?: unknown }) => Promise<unknown>;

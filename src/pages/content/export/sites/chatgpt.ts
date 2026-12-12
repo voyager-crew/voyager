@@ -1,5 +1,6 @@
+import { chatgptIsConversationPage } from '@/core/chatgpt/loggedOut';
+
 import { createChatGptTurnSource } from '../adapter/chatgptTurnSource';
-import { chatgptIsConversationPage } from '../adapter/platform/chatgpt';
 import type { ExportPlatformAdapter } from '../adapter/platformAdapters';
 import { createConversationCollector } from '../conversationCollector';
 import type { ExportSite } from '../exportSite';

@@ -1,3 +1,4 @@
+import { chatgptComposerRootOf } from '@/core/chatgpt/composer';
 import type { AccountTier } from '@/features/bridge/protocol';
 /**
  * The Pro usage ring beside ChatGPT's chat-mode model picker, and the small
@@ -20,7 +21,6 @@ import type { ModelPickerSection } from '@/features/plugins/sites/sections/model
 import type { SiteAdapter } from '@/features/plugins/types';
 import { getCachedLocale, getTranslationSync } from '@/utils/i18n';
 
-import { chatgptComposerRootOf } from '../chatgptComposerTargets';
 import { findTrigger, triggerStep } from '../chatgptModelSelect/pickerDom';
 import { stepLabels } from '../chatgptModelSelect/stepTarget';
 import { type Allowance, TIER_NAMES } from './allowance';

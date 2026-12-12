@@ -1,4 +1,4 @@
-import type { CatalogTimelineBuckets } from '@/features/timeline/catalogHierarchySync';
+import type { CatalogTimelineBuckets } from '@/core/sync/catalogHierarchySync';
 
 /** Explicit operation intent; omitted fields preserve the released service API. */
 export interface DriveTransferSelection {

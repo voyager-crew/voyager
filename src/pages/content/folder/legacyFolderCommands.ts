@@ -14,11 +14,11 @@ import {
   failed,
   legacyOutcome,
 } from '@/features/folder/commands/folderCommands';
+import { resolveConversationRouteId } from '@/features/folder/model/folderConversationIdentity';
 import { ownBucket } from '@/features/folder/model/folderData';
 import { type ConversationSeed, rejected } from '@/features/folder/owner/folderOps';
 
 import type { FolderStore } from './FolderStore';
-import { resolveConversationRouteId } from './folderConversationIdentity';
 import type { DragData } from './types';
 
 type Kind = FolderEditBody['kind'];

@@ -1,4 +1,4 @@
-import { DRIVE_API_BASE } from './GoogleDriveFiles';
+import { DRIVE_API_BASE } from './GoogleDriveEndpoints';
 import { logger } from './LoggerService';
 
 const BACKUP_FOLDER_NAME = 'Voyager Data';

@@ -1,12 +1,12 @@
+import type { ForkNode, ForkNodesData } from '@/core/types/fork';
 import type { PromptItem } from '@/core/types/sync';
-import { getPromptNameConflictIds } from '@/core/utils/promptName';
-import { isNewerPromptCopy } from '@/core/utils/promptRevision';
-import { setBucket } from '@/features/folder/model/folderData';
 import type {
   TimelineHierarchyConversationData,
   TimelineHierarchyData,
-} from '@/features/timeline/hierarchyTypes';
-import type { ForkNode, ForkNodesData } from '@/pages/content/fork/forkTypes';
+} from '@/core/types/timelineHierarchy';
+import { getPromptNameConflictIds } from '@/core/utils/promptName';
+import { isNewerPromptCopy } from '@/core/utils/promptRevision';
+import { setBucket } from '@/features/folder/model/folderData';
 
 type MergeableFolder = {
   readonly id: string;

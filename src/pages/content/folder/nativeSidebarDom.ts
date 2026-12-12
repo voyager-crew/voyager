@@ -5,11 +5,11 @@ import {
   packagedGeminiSidebarRoot,
   resolveGeminiSidebarOperation,
 } from '@/core/gemini/sidebar/queries';
-
 import {
   extractConversationIdFromHref,
   normalizeConversationId,
-} from './folderConversationIdentity';
+} from '@/features/folder/model/folderConversationIdentity';
+
 import { folderDebug as debugLog, folderDebugWarn as debugWarn } from './folderManagerDebug';
 import {
   extractConversationId,

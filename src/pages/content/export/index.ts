@@ -1,3 +1,4 @@
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 // Static imports to avoid CSP issues with dynamic imports in content scripts
 import { StorageKeys } from '@/core/types/common';
 import type { AppLanguage } from '@/utils/language';
@@ -12,7 +13,6 @@ import {
 } from '../../../features/export/services/SpeakerLabelPreferenceService';
 import { type ExportSpeakerLabels } from '../../../features/export/types/export';
 import { ExportDialog } from '../../../features/export/ui/ExportDialog';
-import { watchRouteChanges } from '../utils/routeWatcher';
 import { watchConversationMenusForExport } from './conversationMenuExportObserver';
 import { waitForElement } from './domWait';
 import { startExportEntryGate } from './exportEntryGate';
@@ -36,7 +36,7 @@ import { openSidebarConversationForExport } from './sidebarConversationNavigatio
 
 /** Mounts one export site's entry points and owns its dialog and active run. */
 export function createExportEntrypoint(exportSite: ExportSite) {
-  const exportRunner = createExportRunner({ site: exportSite });
+  const exportRunner = createExportRunner(exportSite);
 
   let activeExportDialog: ExportDialog | null = null;
   // A run cut by Gemini's preload reload resumes on the first mount of the page

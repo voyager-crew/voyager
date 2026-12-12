@@ -26,6 +26,7 @@ import { createToaster } from '@/core/ui/toast/toaster';
 import type { ToastTone } from '@/core/ui/toast/types';
 import { hasValidExtensionContext } from '@/core/utils/extensionContext';
 import { type FolderCommands, failed, isSaved } from '@/features/folder/commands/folderCommands';
+import { AISTUDIO_FOLDER_CONFIG } from '@/features/folder/sites/platformFolderConfig';
 import { createTranslator, initI18n } from '@/utils/i18n';
 
 import { VALID_PATH } from '../../aistudioSidebarPaths';
@@ -39,7 +40,6 @@ import {
 } from '../aistudioAccountScope';
 import { migrateAIStudioLegacySync } from '../aistudioImport';
 import { getFolderRecoveryNotice } from '../folderRecoveryNotice';
-import { AISTUDIO_FOLDER_CONFIG } from '../platformFolderConfig';
 import { AIStudioFolderStorageAdapter } from '../storage/AIStudioFolderStorageAdapter';
 import type { FolderWriteReceipt } from '../storage/FolderStorageAdapter';
 import { createSyncMessageListener } from '../syncMessageListener';

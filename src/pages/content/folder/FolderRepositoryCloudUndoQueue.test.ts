@@ -6,13 +6,13 @@ import {
   recordCloudSyncWrites,
   undoCloudSyncSnapshot,
 } from '@/core/services/CloudSyncSnapshotService';
+import { isWriteCopyMessage } from '@/core/storage/budgetCopyMessage';
 import { StorageKeys } from '@/core/types/common';
 import { AUTHORITY_FENCE_KEY } from '@/features/folder/owner/authorityFence';
-import { isWriteCopyMessage } from '@/features/storage/budgetCopyMessage';
+import { GEMINI_FOLDER_CONFIG } from '@/features/folder/sites/platformFolderConfig';
 import { type MemoryStorage, createMemoryStorage, settle } from '@/tests/memoryStorage';
 
 import { FolderRepository } from './FolderRepository';
-import { GEMINI_FOLDER_CONFIG } from './platformFolderConfig';
 import {
   type IFolderStorageAdapter,
   LocalStorageFolderAdapter,

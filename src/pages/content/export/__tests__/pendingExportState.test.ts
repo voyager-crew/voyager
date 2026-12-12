@@ -169,6 +169,10 @@ describe('pendingExportState', () => {
     expect(restorePendingExportState(sessionStorage, url)).toBeNull();
     expect(sessionStorage.getItem(PENDING_EXPORT_SESSION_KEY)).toBeNull();
 
+    const invalidOwner = { ...JSON.parse(validSerializedState()), accountTag: '' };
+    sessionStorage.setItem(PENDING_EXPORT_SESSION_KEY, JSON.stringify(invalidOwner));
+    expect(restorePendingExportState(sessionStorage, url)).toBeNull();
+
     sessionStorage.setItem(PENDING_EXPORT_SESSION_KEY, validSerializedState());
     expect(restorePendingExportState(sessionStorage, `${url}/other`)).toBeNull();
     expect(sessionStorage.getItem(PENDING_EXPORT_SESSION_KEY)).toBeNull();

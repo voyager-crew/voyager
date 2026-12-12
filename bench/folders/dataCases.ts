@@ -7,9 +7,9 @@
  */
 import type { FolderData } from '@/core/types/folder';
 import { reorderConversations, normalizeFolderData } from '@/features/folder/model/folderData';
+import { GEMINI_FOLDER_CONFIG } from '@/features/folder/sites/platformFolderConfig';
 import { FolderRepository } from '@/pages/content/folder/FolderRepository';
 import { createConversationMembershipLookup } from '@/pages/content/folder/conversationMembership';
-import { GEMINI_FOLDER_CONFIG } from '@/pages/content/folder/platformFolderConfig';
 import { LocalStorageFolderAdapter } from '@/pages/content/folder/storage/FolderStorageAdapter';
 
 import {

@@ -1,3 +1,4 @@
+import { readAccountAttributes } from '@/core/conversation/account';
 import { StorageKeys } from '@/core/types/common';
 import { hashValue } from '@/core/utils/canonicalHash';
 
@@ -12,10 +13,8 @@ import { extractTurnHash } from './turnHash';
 async function resolveCatalogAccountKey(
   config: CatalogTimelineConfig,
 ): Promise<string | undefined> {
-  const values = config.accountIdAttributes?.map((attribute) =>
-    document.documentElement.getAttribute(attribute),
-  );
-  if (!values?.length || values.some((value) => !value)) return undefined;
+  const values = readAccountAttributes(document, config.accountIdAttributes);
+  if (!values) return undefined;
   return `${config.siteId}:${await hashValue(values)}`;
 }
 

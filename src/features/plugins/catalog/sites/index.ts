@@ -39,13 +39,7 @@ const siteModules = import.meta.glob('./*/site.json', {
   eager: true,
 }) as Record<string, string>;
 
-// Non-eager glob: emits zero plugin JSON into this module; only directory keys are inspected.
-const promptManagerPluginPaths = import.meta.glob('./*/plugins/prompt-manager/plugin.json', {
-  eager: false,
-});
-
 const SITE_PATH = /^\.\/([^/]+)\/site\.json$/;
-const PROMPT_MANAGER_SITE_PATH = /^\.\/([^/]+)\/plugins\/prompt-manager\/plugin\.json$/;
 
 function catalogRelative(globPath: string): string {
   return `sites/${globPath.replace(/^\.\//, '')}`;
@@ -64,12 +58,10 @@ export function listBundledSiteEntries(): readonly BundledSiteEntry[] {
 
 /** Site directories that ship a bundled `prompt-manager` plugin manifest. */
 export function listPromptManagerSiteDirs(): readonly string[] {
-  return Object.keys(promptManagerPluginPaths)
+  // Keeping Object.keys directly around the glob lets Vite omit the module loaders.
+  return Object.keys(import.meta.glob('./*/plugins/prompt-manager/plugin.json'))
     .sort()
-    .flatMap((path) => {
-      const match = PROMPT_MANAGER_SITE_PATH.exec(path);
-      return match ? [match[1]] : [];
-    });
+    .map((path) => path.split('/')[1]);
 }
 
 /** Validated adapters of every bundled site, in directory order. */

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import { createWriteQueue } from '@/core/storage/writeQueue';
 import { hashValue } from '@/core/utils/canonicalHash';
 import {
   PROMPT_LIBRARY_KEY,
   createPromptLibraryOwner,
 } from '@/features/prompt/library/promptLibraryOwner';
-import { createWriteQueue } from '@/features/storage/writeQueue';
 
 import { FOLDER_WRITE_AUTHORITY } from '../authority';
 import { AUTHORITY_FENCE_KEY, writeAuthorityFence } from '../authorityFence';

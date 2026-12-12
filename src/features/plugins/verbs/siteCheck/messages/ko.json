@@ -7,6 +7,14 @@
     "message": "Voyager 사이트 점검",
     "description": "Heading of the panel listing which Voyager selectors match on the current page"
   },
+  "siteCheckNoticeReload": {
+    "message": "이 Gemini 탭을 새로고침한 다음(Ctrl+Shift+R, Mac에서는 Cmd+Shift+R) 사이트 점검을 다시 실행하세요.",
+    "description": "Prominent notice at the top of the site check panel when the page script Voyager uses on Gemini is missing or outdated in this tab, usually after an extension update; keep the key names Ctrl, Shift, Cmd and R"
+  },
+  "siteCheckNoticeOpenChat": {
+    "message": "채팅 중 하나를 연 다음 사이트 점검을 실행하세요.",
+    "description": "Prominent notice at the top of the site check panel when Gemini is not showing a chat"
+  },
   "siteCheckPrivacy": {
     "message": "복사, 다운로드 또는 이슈 열기 전까지는 아무것도 이 페이지를 벗어나지 않습니다. 보고서에는 메시지 본문, 제목, 계정 정보, 전체 링크가 포함되지 않습니다.",
     "description": "Privacy note at the top of the site check panel"
@@ -126,5 +134,37 @@
   "siteCheckCopyFailed": {
     "message": "보고서를 복사하지 못했습니다. '.json 다운로드'로 파일을 첨부하세요.",
     "description": "Toast when the clipboard is unavailable"
+  },
+  "siteCheckNoTimes": {
+    "message": "메시지 시간이 표시되지 않습니다. 이전 메시지에는 시간 기록이 없을 수 있습니다.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckTimeWrite": {
+    "message": "이 대화의 메시지 시간을 저장하지 못했습니다.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckSidebarFallback": {
+    "message": "사이드바를 사용할 수 없어 플로팅 패널에 폴더를 표시했습니다.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckModelPick": {
+    "message": "기본 모델 또는 사고 수준을 적용하지 못했습니다.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckFeatureFailure": {
+    "message": "실행 중인 기능에 필요한 페이지 요소를 찾지 못했습니다.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckExportFailure": {
+    "message": "Voyager가 이 대화의 마지막 내보내기를 완료하지 못했습니다.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckBridgeFailure": {
+    "message": "로컬 브리지가 이 페이지의 마지막 작업 결과를 확인하지 못했습니다.",
+    "description": "Site check notice for a running feature"
+  },
+  "siteCheckPluginTargets": {
+    "message": "일부 실행 중인 플러그인이 이 페이지에서 대상 요소를 찾지 못했습니다.",
+    "description": "Site check notice for a running feature"
   }
 }

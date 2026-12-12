@@ -8,6 +8,7 @@
  * floating panel's button instead.
  */
 import type { FolderData } from '@/core/types/folder';
+import { type ShadowSurface, attachShadowSurface } from '@/core/ui/shadowHost';
 import type { ConversationSortMode } from '@/features/folder/model/folderData';
 import { hasSeenCoachmark } from '@/pages/content/coachmark';
 import { FLOATING_PANEL_CSS as panelCss } from '@/pages/content/folder/floatingPanelCss';
@@ -30,7 +31,6 @@ import { applyFolderDisplay } from '@/pages/content/folder/folderDisplay';
 import { FOLDER_HEADER_CSS } from '@/pages/content/folder/folderHeader/folderHeader';
 import type { FolderHeaderActionsOptions } from '@/pages/content/folder/folderHeader/folderHeaderActions';
 import { closeFolderHeaderMenu } from '@/pages/content/folder/folderHeader/folderHeaderMenu';
-import { type ShadowSurface, attachShadowSurface } from '@/pages/content/folder/shadowHost';
 import {
   ACTIVITY_LIST_CSS,
   SidebarActivityList,

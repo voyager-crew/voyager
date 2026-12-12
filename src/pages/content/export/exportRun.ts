@@ -1,18 +1,8 @@
-/**
- * One export run, from the dialog's Export button to the written file.
- *
- * Gemini lazy-loads history, so a run first clicks the topmost message until
- * the conversation stops growing. That click can reload the page: the run is
- * kept in sessionStorage and `resumePending` continues it on the next load.
- * Other hosts let their turn source read the conversation, or scroll to the
- * top when it does not. The run then shows
- * the selection session and exports the chosen messages.
- *
- * The runner owns the active operation: starting a run aborts the previous one
- * and dismisses its selection UI, and `cancel` does the same without starting.
- */
 import { logger } from '@/core/services/LoggerService';
 import { askConfirm } from '@/core/ui/confirm';
+import { observeExport } from '@/features/conversation/health';
+import { captureConversationScope } from '@/features/conversation/scope';
+import { getTranslationSyncUnsafe } from '@/utils/i18n';
 import type { AppLanguage } from '@/utils/language';
 
 import type { ConversationMetadata } from '../../../features/export/types/export';
@@ -24,13 +14,12 @@ import {
   showExportAlert,
   showExportProgress,
 } from '../../../features/export/ui/exportToasts';
-import { removeCanvasExportSections } from './conversationCollector';
-import { waitForAnyElement, waitForElement } from './domWait';
-import { isAbortError, throwIfExportCancelled } from './exportCancellation';
+import { cancelPendingExport, isAbortError, throwIfExportCancelled } from './exportCancellation';
 import { withExportCollectingBanner } from './exportCollectingBanner';
 import { noteExportTurns } from './exportHealth';
 import {
   type ExportDictionaries,
+  type ExportTranslate,
   createExportTranslator,
   loadExportDictionaries,
   readExportLanguage,
@@ -41,48 +30,26 @@ import {
   type ExportSelectionConfirmation,
   startExportSelectionSession,
 } from './exportSelectionSession';
-import type { ExportSite, ExportTurnReader } from './exportSite';
+import type { ExportSite } from './exportSite';
 import {
   captureGeneratedUiScreenshots,
   ensureGeneratedUiScreenshotPermission,
   removeGeneratedUiScreenshotSections,
 } from './generatedUiScreenshots';
-import { watchHistoryRequests } from './historyRequestWatch';
 import {
   type PendingExportState,
-  advancePendingExportState,
   clearPendingExportState,
   createPendingExportState,
   exportPendingConversation,
-  persistPendingExportState,
   restorePendingExportState,
 } from './pendingExportState';
-import { runPreparedExport } from './preparedExport';
-import {
-  computeConversationFingerprint,
-  waitForConversationFingerprintChangeOrTimeout,
-} from './topNodePreload';
+import { type PreparedSelection, runPreparedExport } from './preparedExport';
 
-const EXPORT_PRELOAD_WAIT_OPTIONS = {
-  timeoutMs: 12000,
-  minWaitMs: 700,
-  idleMs: 320,
-  pollIntervalMs: 90,
-  maxSamples: 10,
-  loadTimeoutMs: 60000,
-} as const;
 const FINAL_EXPORT_PREPARE_DELAY_MS = 120;
-/** Gemini loads ten turns per page, so this stops near 3000 turns. */
-const MAX_PRELOAD_PAGES = 300;
-const MAX_PRELOAD_RELOADS = 25;
 
 export interface ExportRunLocale {
   dict: ExportDictionaries;
   lang: AppLanguage;
-}
-
-export interface ExportRunnerDeps {
-  site: ExportSite;
 }
 
 export interface ExportRunner {
@@ -106,229 +73,109 @@ export interface ExportRunner {
   cancel(): void;
 }
 
-function exportRouteKey(url: string): string {
-  const parsed = new URL(url, location.href);
-  return `${parsed.origin}${parsed.pathname}${parsed.search}`;
+interface ExportRead {
+  readonly signal: AbortSignal;
+  readonly abort: () => void;
+  readonly isCurrent: () => boolean;
+  readonly assertCurrent: () => void;
+  readonly note: ReturnType<typeof observeExport>;
+  readonly t: ExportTranslate;
 }
 
-export function createExportRunner(deps: ExportRunnerDeps): ExportRunner {
-  const { site } = deps;
+/** A new run replaces the previous one, including any outstanding permission wait. */
+export function createExportRunner(site: ExportSite): ExportRunner {
   const collector = site.page;
-  let activeExportController: AbortController | null = null;
-  let activeExportSelectionCleanup: (() => void) | null = null;
+  let active: AbortController | null = null;
 
-  function beginExportOperation(): AbortController {
-    activeExportController?.abort();
-    activeExportSelectionCleanup?.();
-    activeExportSelectionCleanup = null;
-    const controller = new AbortController();
-    activeExportController = controller;
-    return controller;
+  // Cancellation, replacement and plugin disable retire the click synchronously.
+  function cancel(): void {
+    if (!active || active.signal.aborted) return;
+    active.abort();
+    if (site.history) cancelPendingExport();
   }
 
-  function cancelActiveExportOperation(): void {
-    activeExportController?.abort();
-    activeExportController = null;
-    activeExportSelectionCleanup?.();
-    activeExportSelectionCleanup = null;
-  }
-
-  /**
-   * Scroll the conversation to the very top so virtual-scroll containers
-   * render their topmost nodes, then wait for the DOM to settle.
-   */
-  async function scrollToTopAndRender(): Promise<void> {
-    const topEl = collector.topUserElement();
-    if (topEl) {
-      topEl.scrollIntoView({ behavior: 'auto', block: 'start' });
-    }
-    // Give virtual scroll frameworks time to render the newly-visible nodes.
-    await new Promise<void>((resolve) => {
-      let settled = false;
-      let idleTimer: ReturnType<typeof setTimeout> | null = null;
-      const done = () => {
-        if (settled) return;
-        settled = true;
-        obs.disconnect();
-        if (idleTimer != null) clearTimeout(idleTimer);
-        resolve();
-      };
-      const obs = new MutationObserver(() => {
-        if (idleTimer != null) clearTimeout(idleTimer);
-        idleTimer = setTimeout(done, 400);
-      });
-      obs.observe(document.body, { childList: true, subtree: true });
-      // Also set a hard cap so we don't hang forever.
-      setTimeout(done, 3000);
-      // Kick the idle timer in case no mutations fire at all.
-      idleTimer = setTimeout(done, 400);
-    });
-  }
-
-  /**
-   * Executes the export sequence:
-   * 1. Find top node and click it.
-   * 2. Wait to see if refresh happens.
-   * 3. If refresh -> script dies, on load we resume.
-   * 4. If no refresh -> we are stable, proceed to export.
-   */
-  async function executeExportSequence(
-    state: PendingExportState,
-    { dict, lang }: ExportRunLocale,
-  ): Promise<void> {
-    const signal = activeExportController?.signal;
-    throwIfExportCancelled(signal);
-
-    // No preload loop: the source reads the thread itself, or we scroll to the top.
-    const history = site.history;
-    const readAndExport = () =>
-      runPreparedExport(
-        site.turns,
-        { signal, expectedUrl: state.url },
-        {
-          // A history protocol already positioned the page. Only an unprepared
-          // source without that protocol needs the generic scroll fallback.
-          scrollToTop: history ? async () => {} : scrollToTopAndRender,
-          exportSelection: (session) =>
-            performFinalExport(state, dict, lang, session ?? site.turns),
-        },
-      );
-    if (!history) return readAndExport();
-
-    // A safety net, not a stop: past it the run offers the turns already loaded.
-    if (state.attempt > MAX_PRELOAD_PAGES || (state.reloads ?? 0) > MAX_PRELOAD_RELOADS) {
-      console.warn('[Gemini Voyager] History preload limit reached; exporting the loaded part.');
-      clearPendingExportState(sessionStorage);
-      const t = createExportTranslator(dict, lang);
-      showExportAlert(t('export_history_partial'), t, 'warning');
-      await readAndExport();
-      return;
-    }
-
-    // 1. Find Top Node
-    if (state.attempt > 0) {
-      logger.debug('[Gemini Voyager] Resuming export... waiting for content load.');
-      await waitForAnyElement(history.userSelectors, 15000, signal);
-      throwIfExportCancelled(signal);
-    }
-
-    // Wait a bit if we just reloaded
-    let topNode = collector.topUserElement();
-    if (!topNode) {
-      await waitForElement('body', 2000, signal);
-      throwIfExportCancelled(signal);
-      const pairs = collector.collectChatPairs();
-      if (pairs.length > 0 && pairs[0].userElement) {
-        topNode = pairs[0].userElement;
-      }
-    }
-
-    if (!topNode) {
-      logger.debug('[Gemini Voyager] No top node found, proceeding to export directly.');
-      clearPendingExportState(sessionStorage);
-      await readAndExport();
-      return;
-    }
-
-    const fingerprintSelectors = history.fingerprintSelectors?.() ?? [
-      ...history.userSelectors(),
-      ...history.assistantSelectors(),
-    ];
-    const beforeFingerprint = computeConversationFingerprint(
-      document.body,
-      fingerprintSelectors,
-      10,
-    );
-
-    logger.debug(`[Gemini Voyager] Simulating click on top node (Attempt ${state.attempt + 1})...`);
-
-    // A run switched off while the page loaded must not click: the click can reload the page.
-    throwIfExportCancelled(signal);
-    // Update state before action to persist across potential reload
-    persistPendingExportState(sessionStorage, state, Date.now());
-
-    // Listen before the click: Gemini starts the older page's request right away.
-    const historyRequests = watchHistoryRequests();
-
-    // Dispatch click logic
-    try {
-      topNode.scrollIntoView({ behavior: 'auto', block: 'center' });
-      const opts = { bubbles: true, cancelable: true, view: window };
-      topNode.dispatchEvent(new MouseEvent('mousedown', opts));
-      topNode.dispatchEvent(new MouseEvent('mouseup', opts));
-      topNode.click();
-    } catch (e) {
-      console.error('[Gemini Voyager] Failed to click top node:', e);
-    }
-
-    // 2. Wait for either hard refresh (page unload) OR a "soft refresh" that loads more history.
-    // If the page unloads, the script stops and `checkPendingExport()` resumes on next load via sessionStorage.
-    let changed: boolean;
-    try {
-      ({ changed } = await waitForConversationFingerprintChangeOrTimeout(
-        document.body,
-        fingerprintSelectors,
-        beforeFingerprint,
-        { ...EXPORT_PRELOAD_WAIT_OPTIONS, isLoading: historyRequests.isLoading },
-      ));
-    } finally {
-      historyRequests.stop();
-    }
-    throwIfExportCancelled(signal);
-
-    if (changed) {
-      logger.debug('[Gemini Voyager] History expanded (soft refresh). Clicking top node again...');
-      await executeExportSequence(advancePendingExportState(state, Date.now()), { dict, lang });
-      return;
-    }
-
-    logger.debug('[Gemini Voyager] No refresh or update detected. Exporting...');
-    clearPendingExportState(sessionStorage);
-    await readAndExport();
-  }
-
-  async function executeExportSequenceWithProgress(
+  async function start(
     request: ExportRunRequest | PendingExportState,
-    locale: ExportRunLocale,
+    prepare: (signal: AbortSignal) => Promise<ExportRunLocale>,
+    owner?: AbortSignal,
   ): Promise<void> {
-    const progress = showExportProgress(
-      exportingProgressText(createExportTranslator(locale.dict, locale.lang)),
-    );
+    cancel();
+    const controller = new AbortController();
+    active = controller;
+    const { signal } = controller;
+    const abort = () => controller.abort();
+    const onDisable = () => {
+      if (active === controller) cancel();
+    };
+    owner?.addEventListener('abort', onDisable, { once: true });
+    const resumed = 'attempt' in request;
+    let t: ExportTranslate = getTranslationSyncUnsafe;
     try {
-      throwIfExportCancelled(activeExportController?.signal);
-      const resumed = 'attempt' in request;
-      // Snapshot before history clicks can replace the open Canvas documents.
-      if (!resumed) collector.snapshotOpenCanvasDocs();
+      // Capture the page before awaiting the dialog or language. Neither may
+      // hand a delayed export to a new workspace at the same URL.
+      const sameConversation = captureConversationScope(site.id, document);
+      const isCurrent = () => !signal.aborted && sameConversation();
+      const assertCurrent = () => {
+        throwIfExportCancelled(signal);
+        if (!isCurrent()) throw new Error('export_conversation_changed');
+      };
+      const { dict, lang } = await prepare(signal);
+      t = createExportTranslator(dict, lang);
+      assertCurrent();
       const state = resumed
         ? request
         : createPendingExportState(request.format, location.href, Date.now(), request);
-      await executeExportSequence(state, locale);
+      const note = observeExport(site.id);
+      note('reading');
+      const read = { site, signal, abort, assertCurrent, isCurrent, t, note };
+      const progress = showExportProgress(exportingProgressText(t));
+      // A replacement needs the shared Canvas and screenshot slots immediately.
+      // A late completion from this run must never release its replacement's slots.
+      const release = () => {
+        progress.hide();
+        collector.releaseCanvasDocs();
+        removeGeneratedUiScreenshotSections();
+      };
+      signal.addEventListener('abort', release, { once: true });
+      try {
+        if (!resumed) collector.snapshotOpenCanvasDocs();
+        await runPreparedExport(state, read, (selection) =>
+          performFinalExport(state, selection, read),
+        );
+      } catch (error) {
+        note(isAbortError(error) ? 'cancelled' : 'failed');
+        throw error;
+      } finally {
+        signal.removeEventListener('abort', release);
+        if (!signal.aborted) release();
+      }
+    } catch (error) {
+      if (signal.aborted) return;
+      if (site.history) clearPendingExportState(sessionStorage);
+      if (isAbortError(error)) return;
+      logger.error('Failed to run export', { error: String(error) });
+      showExportAlert(resolveExportErrorMessage(error, t), t);
     } finally {
-      progress.hide();
-      collector.releaseCanvasDocs();
-      removeGeneratedUiScreenshotSections();
+      owner?.removeEventListener('abort', onDisable);
+      if (active === controller) active = null;
     }
   }
 
-  /**
-   * Performs the actual file generation and download.
-   */
   async function performFinalExport(
     state: PendingExportState,
-    dict: ExportDictionaries,
-    lang: AppLanguage,
-    reader: ExportTurnReader,
-  ) {
-    const t = createExportTranslator(dict, lang);
-    const signal = activeExportController?.signal;
-    throwIfExportCancelled(signal);
+    { reader, selectAllInitially }: PreparedSelection,
+    { signal, abort, isCurrent, assertCurrent, note, t }: ExportRead,
+  ): Promise<void> {
+    assertCurrent();
 
     if (reader.interruption) {
+      note(reader.interruption);
       showExportAlert(t('export_read_interrupted'), t, 'warning');
       return;
     }
     // The empty-selection warning below promises an automatic retry that a failed read never makes.
     if (reader.failure === 'history') {
+      note('history-unavailable');
       showExportAlert(t('export_read_history_unavailable'), t, 'warning');
       return;
     }
@@ -337,18 +184,22 @@ export function createExportRunner(deps: ExportRunnerDeps): ExportRunner {
     }
 
     await new Promise((r) => setTimeout(r, FINAL_EXPORT_PREPARE_DELAY_MS));
-    throwIfExportCancelled(signal);
-    await captureGeneratedUiScreenshots();
-    throwIfExportCancelled(signal);
+    assertCurrent();
+    await captureGeneratedUiScreenshots(isCurrent);
 
-    const messages = reader.messages();
-    if (!noteExportTurns(messages.length > 0, () => collector.collectChatPairs().length > 0)) {
+    assertCurrent();
+    // Use the same DOM read for the empty check and initial checkbox binding.
+    // Drop it after the first bind so later refreshes see newly mounted hosts.
+    let initial: ReturnType<typeof reader.messages> | undefined = reader.messages();
+    note(initial.length ? (reader.completeness ?? 'unknown') : 'empty', initial.length);
+    if (!noteExportTurns(initial.length > 0, () => collector.collectChatPairs().length > 0)) {
       showExportAlert(t('export_dialog_warning'), t, 'warning');
       return;
     }
     hideExportProgress();
 
     const selectionUrl = location.href;
+    const options = { signal, expectedUrl: selectionUrl };
     const selectionTitle = site.title();
     const showCollectingBanner = () =>
       showExportProgress({
@@ -359,22 +210,19 @@ export function createExportRunner(deps: ExportRunnerDeps): ExportRunner {
     const exportSelection = async ({ takeSelection }: ExportSelectionConfirmation) => {
       let hideProgress: (() => void) | null = null;
       try {
-        throwIfExportCancelled(signal);
         // The first await after the Export click: the permission needs the click's user gesture.
+        assertCurrent();
         await ensureGeneratedUiScreenshotPermission();
+        assertCurrent();
         const selectedIdsForExport = takeSelection();
-        await captureGeneratedUiScreenshots();
-        throwIfExportCancelled(signal);
+        await captureGeneratedUiScreenshots(isCurrent);
 
-        const buildTurns = () =>
-          reader.build(selectedIdsForExport, { signal, expectedUrl: selectionUrl });
+        assertCurrent();
+        const buildTurns = () => reader.build(selectedIdsForExport, options);
         const turnsForExport = site.turns.scrollsWhileBuilding
           ? await withExportCollectingBanner(showCollectingBanner, buildTurns)
           : await buildTurns();
-        throwIfExportCancelled(signal);
-        if (exportRouteKey(location.href) !== exportRouteKey(selectionUrl)) {
-          throw new Error('export_conversation_changed');
-        }
+        assertCurrent();
         if (turnsForExport.length === 0) throw new Error('export_empty_selection');
 
         const metadata: ConversationMetadata = {
@@ -407,10 +255,7 @@ export function createExportRunner(deps: ExportRunnerDeps): ExportRunner {
             });
             // Cancel, Escape or an outside press drops the export rather than guess its links.
             if (sources === null) return;
-            throwIfExportCancelled(signal);
-            if (exportRouteKey(location.href) !== exportRouteKey(selectionUrl)) {
-              throw new Error('export_conversation_changed');
-            }
+            assertCurrent();
             includeImageSource = sources === 'include';
           }
         }
@@ -427,20 +272,19 @@ export function createExportRunner(deps: ExportRunnerDeps): ExportRunner {
         const [result] = await Promise.all([resultPromise, minVisiblePromise]);
         throwIfExportCancelled(signal);
 
+        note(result.success ? 'exported' : 'failed');
         if (!result.success) {
           showExportAlert(resolveExportErrorMessage(result.error, t), t);
         } else {
           reportFinishedExport(result, state.format, t);
         }
       } catch (error) {
-        if (!isAbortError(error)) {
-          console.error('[Gemini Voyager] Export error:', error);
-          showExportAlert(resolveExportErrorMessage(error, t), t);
-        }
+        if (signal.aborted || isAbortError(error)) return note('cancelled');
+        note('failed');
+        logger.error('Failed to write export', { error: String(error) });
+        showExportAlert(resolveExportErrorMessage(error, t), t);
       } finally {
         hideProgress?.();
-        removeCanvasExportSections();
-        removeGeneratedUiScreenshotSections();
       }
     };
 
@@ -448,88 +292,64 @@ export function createExportRunner(deps: ExportRunnerDeps): ExportRunner {
     const session = startExportSelectionSession({
       t,
       signal,
-      abortExport: () => activeExportController?.abort(),
-      readMessages: () => reader.messages(),
+      abortExport: abort,
+      readMessages: () => {
+        if (!initial) return reader.messages();
+        const messages = initial;
+        initial = undefined;
+        return messages;
+      },
       initialSelectedMessageId: state.initialSelectedMessageId || null,
-      // A prepared session that read the whole thread offers all of it.
-      selectAllInitially:
-        reader !== site.turns && (reader.completeness ?? 'complete') === 'complete',
+      selectAllInitially,
       anchors: collector,
-      isSameConversation: () => exportRouteKey(location.href) === exportRouteKey(selectionUrl),
+      isSameConversation: isCurrent,
       resolveRoles: resolveRoles
-        ? (messageIds) =>
-            withExportCollectingBanner(showCollectingBanner, () =>
-              resolveRoles(messageIds, { signal, expectedUrl: selectionUrl }),
-            )
+        ? (messageIds) => {
+            assertCurrent();
+            return withExportCollectingBanner(showCollectingBanner, () =>
+              resolveRoles(messageIds, options),
+            );
+          }
         : undefined,
       onConfirm: exportSelection,
     });
-    activeExportSelectionCleanup = session.cancel;
     await session.done;
-    if (activeExportSelectionCleanup === session.cancel) activeExportSelectionCleanup = null;
   }
 
-  /**
-   * Check if there is a pending export operation from a previous page load.
-   */
   async function resumePending(owner?: AbortSignal): Promise<void> {
     if (owner?.aborted) return;
-    let controller: AbortController | null = null;
-    const endWithOwner = () => {
-      if (controller && activeExportController === controller) cancelActiveExportOperation();
-    };
     try {
       const state = restorePendingExportState(sessionStorage, location.href);
       if (!state) return;
-
-      // If state exists, it means we clicked and page refreshed.
-      // So we resume the sequence.
-      logger.debug('[Gemini Voyager] Resuming pending export sequence...');
-      // The resumed run is the active one, so `cancel` (export switched off) ends it too.
-      controller = beginExportOperation();
-      owner?.addEventListener('abort', endWithOwner, { once: true });
-
-      // We need i18n for final export/alert
-      const lang = await readExportLanguage();
-      const dict = await loadExportDictionaries(lang);
-      throwIfExportCancelled(controller.signal);
-
-      await executeExportSequenceWithProgress(
+      // A history traversal can recreate this document and its sessionStorage.
+      // Skip automatic clicks when Back or Forward reconstructs the old page.
+      const navigation = performance.getEntriesByType?.('navigation')[0] as
+        | PerformanceNavigationTiming
+        | undefined;
+      if (navigation?.type === 'back_forward') {
+        clearPendingExportState(sessionStorage);
+        return;
+      }
+      await start(
         { ...state, reloads: (state.reloads ?? 0) + 1 },
-        { dict, lang },
+        async () => {
+          const lang = await readExportLanguage();
+          return { lang, dict: await loadExportDictionaries(lang) };
+        },
+        owner,
       );
-    } catch (e) {
-      // Cancelled like a fresh run: the stored run stays for a reload that cut it short.
-      if (isAbortError(e)) return;
-      console.error('[Gemini Voyager] Failed to resume pending export:', e);
-      clearPendingExportState(sessionStorage);
-    } finally {
-      owner?.removeEventListener('abort', endWithOwner);
-      if (controller && activeExportController === controller) {
-        activeExportController = null;
-        activeExportSelectionCleanup = null;
-      }
+    } catch (error) {
+      logger.warn('Failed to restore pending export', { error: String(error) });
     }
   }
 
-  async function run(
-    request: ExportRunRequest,
-    locale: ExportRunLocale,
-    prepare?: (signal: AbortSignal) => Promise<void>,
-  ): Promise<void> {
-    const controller = beginExportOperation();
-    try {
-      await prepare?.(controller.signal);
-      await executeExportSequenceWithProgress(request, locale);
-    } catch (err) {
-      if (!isAbortError(err)) console.error('[Gemini Voyager] Export error:', err);
-    } finally {
-      if (activeExportController === controller) {
-        activeExportController = null;
-        activeExportSelectionCleanup = null;
-      }
-    }
-  }
-
-  return { run, resumePending, cancel: cancelActiveExportOperation };
+  return {
+    run: (request, locale, prepare) =>
+      start(request, async (signal) => {
+        await prepare?.(signal);
+        return locale;
+      }),
+    resumePending,
+    cancel,
+  };
 }

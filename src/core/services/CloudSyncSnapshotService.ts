@@ -1,3 +1,4 @@
+import { createWriteQueue } from '@/core/storage/writeQueue';
 /**
  * One durable pre-apply slot shared by popup and page downloads. Callers await
  * capture before their first write. A background highlight owner can capture
@@ -7,7 +8,6 @@
  * keys, so the normal storage listeners receive the restored state.
  */
 import { StorageKeys } from '@/core/types/common';
-import { createWriteQueue } from '@/features/storage/writeQueue';
 
 import { CloudSyncFailure, cloudSyncFailureCode } from './CloudSyncFailure';
 import { runCloudSyncUndoOwners } from './CloudSyncUndoOwners';

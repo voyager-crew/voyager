@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DataBackupService } from '@/core/services/DataBackupService';
+import { requestBudgetCopy } from '@/core/storage/budgetCopyMessage';
 import { AUTHORITY_FENCE_KEY } from '@/features/folder/owner/authorityFence';
 import { LegacyFolderFence } from '@/features/folder/owner/legacyFolderFence';
 import { FOLDER_PLATFORMS } from '@/features/folder/platforms';
-import { requestBudgetCopy } from '@/features/storage/budgetCopyMessage';
 import { createStorageBudget } from '@/features/storage/storageBudget';
 
 import { startBudgetCopies } from '../budgetCopies';

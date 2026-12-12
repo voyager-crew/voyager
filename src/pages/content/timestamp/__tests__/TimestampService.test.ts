@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { IStorageService } from '@/core/services/StorageService';
+import { isTimestampTurnId } from '@/core/gemini/timestampStore';
+import { StorageKeyNotFoundError, type IStorageService } from '@/core/services/StorageService';
 import type { Result } from '@/core/types/common';
 import type { TurnId } from '@/core/types/common';
-import { StorageKeys } from '@/core/types/common';
+import { StorageKeys, type StorageKey } from '@/core/types/common';
 
 import {
   MAX_TIMESTAMP_CONVERSATIONS,
@@ -11,14 +12,13 @@ import {
   selectConversationIdsToPrune,
 } from '../TimestampService';
 
-// Mock storage service
 class MockStorageService implements IStorageService {
   private storage = new Map<string, unknown>();
 
-  async get<T>(key: string): Promise<Result<T>> {
+  async get<T>(key: StorageKey): Promise<Result<T>> {
     const value = this.storage.get(key);
     if (value === undefined) {
-      return { success: false, error: new Error('Key not found') };
+      return { success: false, error: new StorageKeyNotFoundError(key) };
     }
     return { success: true, data: value as T };
   }
@@ -48,6 +48,85 @@ describe('TimestampService', () => {
   beforeEach(() => {
     storageService = new MockStorageService();
     timestampService = new TimestampService(storageService);
+  });
+
+  it('keeps adopted draft times on first proof without carrying observations through an account gap', async () => {
+    const id = 's-12345678';
+    if (!isTimestampTurnId(id)) throw Error('Invalid test id');
+    const draft = 'gemini:draft:tab:123:acct:slot';
+    const target = conversationId + ':acct:slot';
+    const unconfirmed = { verified: false, suffix: ':acct:slot' };
+    timestampService.setPageAccount(unconfirmed);
+    await timestampService.recordTimestamp(draft, id, 100);
+    await timestampService.adoptTimestamps(draft, target, [id]);
+    expect(timestampService.getTimestamp(target, id)).toBe(100);
+    expect((await storageService.get(StorageKeys.GV_MESSAGE_TIMESTAMPS)).success).toBe(false);
+    timestampService.setPageAccount({ verified: true, suffix: ':acct:verified' }, true);
+    await timestampService.whenPersisted();
+    expect(timestampService.getTimestamp(conversationId + ':acct:verified', id)).toBe(100);
+    timestampService.setPageAccount(unconfirmed);
+    await timestampService.recordTimestamp(target, id, 200);
+    timestampService.setPageAccount({ verified: true, suffix: ':acct:other' }, false);
+    expect(timestampService.getTimestamp(conversationId + ':acct:other', id)).toBeNull();
+    const loaded = new TimestampService(storageService);
+    await loaded.initialize();
+    expect(loaded.getTimestamp(conversationId + ':acct:verified', id)).toBe(100);
+    expect(loaded.getTimestamp(target, id)).toBeNull();
+  });
+
+  it.each(['', ':acct:slot'])(
+    'isolates live times from synthetic legacy keys in a gap (%s)',
+    async (suffix) => {
+      const cid = conversationId + suffix;
+      const legacy = { 'rt-reused': 100, 'u-0': 200, 's-12345678': 300 };
+      await storageService.set(StorageKeys.GV_MESSAGE_TIMESTAMPS, {
+        version: 2,
+        conversations: { [cid]: legacy },
+      });
+      await timestampService.initialize();
+      timestampService.setPageAccount({ verified: true, suffix: ':acct:verified' });
+      timestampService.setPageAccount({ verified: false, suffix });
+      for (const key of Object.keys(legacy)) {
+        if (!isTimestampTurnId(key)) throw Error('Invalid test id');
+        expect(timestampService.getTimestamp(cid, key)).toBeNull();
+        await timestampService.recordTimestamp(cid, key, 400);
+        expect(timestampService.getTimestamp(cid, key)).toBe(400);
+      }
+      const stored = await storageService.get(StorageKeys.GV_MESSAGE_TIMESTAMPS);
+      expect(stored).toMatchObject({ data: { conversations: { [cid]: legacy } } });
+    },
+  );
+
+  it('merges concurrent writes from tabs with the same initial snapshot', async () => {
+    const other = new TimestampService(storageService);
+    const turn = 's-11223344';
+    if (!isTimestampTurnId(turn)) throw Error('Invalid test id');
+    await Promise.all([timestampService.initialize(), other.initialize()]);
+    await Promise.all([
+      timestampService.recordTimestamp(conversationId, turn, 1000),
+      other.recordTimestamp(secondConversationId, turn, 2000),
+    ]);
+    const reloaded = new TimestampService(storageService);
+    await reloaded.initialize();
+    expect(reloaded.getTimestamp(conversationId, turn)).toBe(1000);
+    expect(reloaded.getTimestamp(secondConversationId, turn)).toBe(2000);
+  });
+
+  it('rejects failed writes and lets the same timestamp be retried', async () => {
+    const turn = 's-11223344';
+    if (!isTimestampTurnId(turn)) throw Error('Invalid test id');
+    await timestampService.initialize();
+    vi.spyOn(storageService, 'set').mockResolvedValueOnce({
+      success: false,
+      error: new Error('disk full'),
+    });
+    await expect(timestampService.recordTimestamp(conversationId, turn, 1000)).rejects.toThrow(
+      'disk full',
+    );
+    await timestampService.recordTimestamp(conversationId, turn, 1000);
+    const reloaded = new TimestampService(storageService);
+    await reloaded.initialize();
+    expect(reloaded.getTimestamp(conversationId, turn)).toBe(1000);
   });
 
   it('should initialize with empty timestamps', async () => {
@@ -199,9 +278,9 @@ describe('TimestampService', () => {
     }> = [];
     const slowStorage: IStorageService = {
       async get<T>(): Promise<Result<T>> {
-        return { success: false, error: new Error('empty') };
+        return storageService.get<T>(StorageKeys.GV_MESSAGE_TIMESTAMPS);
       },
-      async set<T>(_key: string, value: T): Promise<Result<void>> {
+      async set<T>(key: string, value: T): Promise<Result<void>> {
         setCalls++;
         storedValues.push(
           value as { version: number; conversations: Record<string, Record<string, number>> },
@@ -211,7 +290,7 @@ describe('TimestampService', () => {
             releaseFirstSet = resolve;
           });
         }
-        return { success: true, data: undefined };
+        return storageService.set(key, value);
       },
       async remove(): Promise<Result<void>> {
         return { success: true, data: undefined };
@@ -227,7 +306,7 @@ describe('TimestampService', () => {
     // Wait until the first flush is inside storage.set (snapshot already taken)
     await vi.waitFor(() => expect(setCalls).toBe(1));
 
-    // This mutation arrives mid-flush: it reuses the pending persist promise
+    // This mutation arrives mid-flush and must wait for its own write.
     const secondPersist = service.recordTimestamp(conversationId, 'turn-b' as TurnId, 2000);
 
     releaseFirstSet();

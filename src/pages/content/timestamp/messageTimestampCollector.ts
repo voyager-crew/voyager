@@ -1,13 +1,9 @@
 import { GEMINI_REACT_EXCHANGE_OWNER } from '@/core/gemini/turnOwners';
+import { createReactTurnReader, REACT_TURN_ID_ATTRIBUTE } from '@/core/gemini/turnPairs';
 import { extractConversationIdFromUrl } from '@/core/utils/conversationIdentity';
 import type { TimelineMarker } from '@/features/timeline/types';
 
-import {
-  getLegacyTurnIndex,
-  makeStableTurnId,
-  REACT_TURN_ID_ATTRIBUTE,
-  readReactTurnKey,
-} from '../fork/turnId';
+import { getLegacyTurnIndex, makeStableTurnId, readReactTurnKey } from '../fork/turnId';
 import { GeminiTimelineTurnSource } from '../timeline/GeminiTimelineTurnSource';
 import { MessageTimestamps } from './MessageTimestamps';
 import type { TimestampService } from './TimestampService';
@@ -119,7 +115,10 @@ export class MessageTimestampCollector {
       ? this.source.read(this.sourceMarkers).markers
       : [];
     this.reactKeys = new Set();
-    this.markers = this.sourceMarkers.map((marker, index) => this.keyForTimestamps(marker, index));
+    const readReplies = createReactTurnReader();
+    this.markers = this.sourceMarkers.map((marker, index) =>
+      this.keyForTimestamps(marker, index, readReplies),
+    );
     this.timestamps.update(previous, this.markers);
   }
 
@@ -129,9 +128,13 @@ export class MessageTimestampCollector {
    * section (its own `u-N`, or a value Gemini might add), so it takes the key of its exchange
    * (#1113), and without one a positional id that is never recorded or labelled.
    */
-  private keyForTimestamps(marker: TimelineMarker, index: number): TimelineMarker {
+  private keyForTimestamps(
+    marker: TimelineMarker,
+    index: number,
+    readReplies: ReturnType<typeof createReactTurnReader>,
+  ): TimelineMarker {
     if (!marker.element.closest(GEMINI_REACT_EXCHANGE_OWNER)) return marker;
-    const key = readReactTurnKey(marker.element);
+    const key = readReactTurnKey(marker.element, readReplies);
     if (!key) return { ...marker, id: makeStableTurnId(index) };
     this.reactKeys.add(key);
     return { ...marker, id: key };
@@ -143,6 +146,7 @@ export class MessageTimestampCollector {
     readonly markerIds: readonly string[];
     readonly startupEnded: boolean;
     readonly shown: number;
+    readonly writeFailed: boolean;
   } {
     return {
       observing: this.observer !== null,

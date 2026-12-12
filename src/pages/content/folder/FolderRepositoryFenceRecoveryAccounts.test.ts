@@ -13,6 +13,10 @@ import {
 } from '@/core/services/AccountIsolationService';
 import { StorageKeys } from '@/core/types/common';
 import { AUTHORITY_FENCE_KEY } from '@/features/folder/owner/authorityFence';
+import {
+  AISTUDIO_FOLDER_CONFIG,
+  GEMINI_FOLDER_CONFIG,
+} from '@/features/folder/sites/platformFolderConfig';
 
 import {
   clone,
@@ -28,7 +32,6 @@ import {
   settle,
   stored,
 } from './__tests__/folderRepositoryFenceRecoveryHarness';
-import { AISTUDIO_FOLDER_CONFIG, GEMINI_FOLDER_CONFIG } from './platformFolderConfig';
 import type { FolderData } from './types';
 
 vi.mock('webextension-polyfill', () => ({

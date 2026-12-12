@@ -1,5 +1,5 @@
+import { startMachine } from '@/core/runtime/stateMachine';
 import { StorageKeys } from '@/core/types/common';
-import { startMachine } from '@/features/plugins/runtime/stateMachine';
 import {
   isRestorablePluginState,
   restorePluginState,

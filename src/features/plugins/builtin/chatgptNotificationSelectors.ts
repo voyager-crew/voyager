@@ -1,6 +1,5 @@
+import { chatgptSite as site } from '@/core/chatgpt/siteData';
 import { getSiteSelectorView, pageSemanticSelector } from '@/core/selectors';
-import site from '@/features/plugins/catalog/sites/chatgpt/site.json';
-import { chatgptAdapter } from '@/features/plugins/sites/adapters/chatgpt';
 import type { SiteAdapter } from '@/features/plugins/types';
 
 const KEYS = ['userTurn', 'assistantTurn', 'composer', 'composerRoot', 'sendButton'] as const;
@@ -16,8 +15,7 @@ export const BUNDLED_NOTIFICATION_SELECTORS: ChatgptNotificationSelectors = {
 };
 
 export function notificationSelectorsOf(adapter: SiteAdapter | null): ChatgptNotificationSelectors {
-  const pick = (key: Key) =>
-    pageSemanticSelector(adapter ?? chatgptAdapter, key) ?? site.selectors[key];
+  const pick = (key: Key) => pageSemanticSelector(adapter ?? site, key) ?? site.selectors[key];
   return {
     userTurn: pick('userTurn'),
     assistantTurn: pick('assistantTurn'),

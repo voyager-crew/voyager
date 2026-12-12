@@ -1,12 +1,12 @@
+import { ForkNodesService } from '@/core/services/ForkNodesService';
+import type { ForkNode } from '@/core/types/fork';
 import { askConfirm } from '@/core/ui/confirm';
 import { isExtensionContextInvalidatedError } from '@/core/utils/extensionContext';
 
 import { getTranslationSync } from '../../../utils/i18n';
-import { ForkNodesService } from './ForkNodesService';
 import { buildBranchDisplayNodes } from './branching';
 import { collectForkChatPairs } from './chatPairs';
 import { navigateToForkConversation } from './forkNavigation';
-import type { ForkNode } from './forkTypes';
 import { getLegacyTurnIndex } from './turnId';
 
 const FORK_INDICATOR_CLASS = 'gv-fork-indicator';

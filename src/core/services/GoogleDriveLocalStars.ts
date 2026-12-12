@@ -1,8 +1,8 @@
+import { normalizeStarredMessages } from '@/core/stars/starData';
+import { mergeStarState, normalizeStarTombstones } from '@/core/stars/starSyncData';
+import { filterStarStateByScope } from '@/core/stars/starSyncPayload';
 import { StorageKeys } from '@/core/types/common';
 import type { SyncAccountScope } from '@/core/types/sync';
-import { normalizeStarredMessages } from '@/features/savedLibrary/starData';
-import { mergeStarState, normalizeStarTombstones } from '@/features/savedLibrary/starSyncData';
-import { filterStarStateByScope } from '@/features/savedLibrary/starSyncPayload';
 
 /** Discovery/status must not trigger the star owner's lazy migration writes. */
 export async function readLocalSyncStars(

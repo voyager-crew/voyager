@@ -3,8 +3,6 @@ import {
   normalizeGemsSidebarCount,
 } from '@/core/utils/gemsSidebarValues';
 
-import { gemsPackagedSelectors, readGemsList } from './selectorQueries';
-
 /** Single gem as we cache and render it. Keep this small — chrome.storage. */
 export interface GemMetadata {
   /** Slug parsed out of `/gem/<id>`. Doubles as a stable React-style key. */
@@ -33,14 +31,6 @@ export interface GemMruEntry extends GemMetadata {
 
 const MRU_CAP = 20;
 export const DEFAULT_COUNT = DEFAULT_GEMS_SIDEBAR_COUNT;
-
-/**
- * Parse the rendered Gems management page into the cache schema.
- * Pure / side-effect-free so the scraper can be unit-tested in isolation.
- */
-export function scrapeGemsFromDocument(doc: Document = document): GemMetadata[] {
-  return readGemsList(doc).rows.flatMap(({ metadata }) => (metadata ? [metadata] : []));
-}
 
 /**
  * Matches a leading `/u/<n>` Google multi-account segment (e.g. `/u/1`). The
@@ -109,23 +99,6 @@ export function gemItemsEqual(a: GemMetadata[], b: GemMetadata[]): boolean {
       x.iconLetter === y.iconLetter
     );
   });
-}
-
-/**
- * Read the current gem's identity off a `/gem/<id>` page's zero-state hero.
- * `.bot-logo-text` is the same logo-letter class the /gems/view scraper uses,
- * so custom and premade gems resolve identically — no /gems/view visit needed.
- * Pure (DOM + pathname in, metadata out) so it can be unit-tested. Returns null
- * when the path isn't a gem page or the hero hasn't rendered its name yet.
- */
-export function readGemMetadata(pathname: string, doc: Document = document): GemMetadata | null {
-  const parsed = parseGemHref(pathname);
-  if (!parsed) return null;
-  const name = doc.querySelector(gemsPackagedSelectors.currentName)?.textContent?.trim();
-  if (!name) return null;
-  const iconLetter =
-    doc.querySelector(gemsPackagedSelectors.currentIcon)?.textContent?.trim() || undefined;
-  return { id: parsed.id, href: parsed.path, name, iconLetter };
 }
 
 /**

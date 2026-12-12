@@ -8,8 +8,7 @@
  * closes once the anchor leaves the page or the viewport. Toast hosts are marked
  * but never stacked: they take no Escape, outside press or focus.
  */
-import { SHADOW_RTL_ATTR, attachShadowSurface } from '@/pages/content/folder/shadowHost';
-
+import { SHADOW_RTL_ATTR, attachShadowSurface } from './shadowHost';
 import tokensCss from './tokens.css?raw';
 
 export const LAYER_ATTR = 'data-gv-layer';

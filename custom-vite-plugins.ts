@@ -9,6 +9,25 @@ import {
   listContentStyleParts,
 } from './scripts/lib/contentStyle';
 
+// The catalog loader takes JSON text in both the extension and the offline CLI.
+// Keep the source readable and skip shipping its indentation in the extension.
+export function compactCatalogJson(): Plugin {
+  const catalog =
+    /\/src\/features\/plugins\/catalog\/sites\/[^/]+\/(?:site|plugins\/[^/]+\/plugin)\.json\?raw$/;
+  return {
+    name: 'voyager-compact-catalog-json',
+    apply: 'build',
+    enforce: 'pre',
+    load(id) {
+      if (!catalog.test(id.replace(/\\/g, '/'))) return null;
+      const file = id.slice(0, -'?raw'.length);
+      this.addWatchFile(file);
+      const value: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+      return `export default ${JSON.stringify(JSON.stringify(value))};`;
+    },
+  };
+}
+
 // Emits contentStyle.css from its parts where public/ used to supply it. It is
 // emitted at buildStart so the asset is already in the bundle when CRXJS checks
 // the manifest's files, and each part is watched for `vite build --watch`.

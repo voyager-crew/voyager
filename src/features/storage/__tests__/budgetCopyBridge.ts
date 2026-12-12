@@ -4,10 +4,10 @@
  * `write` (usually the mocked `browser.storage.local.set`).
  */
 import { storageQuotaService } from '@/core/services/StorageQuotaService';
+import { isCleanUndoneCopiesMessage, isWriteCopyMessage } from '@/core/storage/budgetCopyMessage';
 import { writeBudgetCopy } from '@/pages/background/budgetCopies';
 import { cleanUndoneBudgetCopies } from '@/pages/background/budgetCopyUndo';
 
-import { isCleanUndoneCopiesMessage, isWriteCopyMessage } from '../budgetCopyMessage';
 import { createStorageBudget } from '../storageBudget';
 
 export function budgetCopyBridge(

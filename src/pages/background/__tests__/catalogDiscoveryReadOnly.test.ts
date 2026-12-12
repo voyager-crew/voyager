@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { StarredMessage } from '@/core/stars/starTypes';
 import { StorageKeys } from '@/core/types/common';
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
 
 import { createScopeSyncDevice } from './cloudSyncScopeHarness';
 

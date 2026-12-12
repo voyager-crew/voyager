@@ -10,38 +10,25 @@ import { getBundledGeminiSelectorView } from '@/core/gemini/selectors';
 import {
   type DiagnosticContribution,
   type DiagnosticRow,
-  formatHistogram,
   registerSiteCheckDiagnostics,
 } from '@/core/services/siteCheckDiagnostics';
-import { buildSkeleton } from '@/features/plugins/verbs/siteCheck/skeleton';
 
+import { readPickOutcome, clearPickOutcomes } from './autoApplyOutcome';
+import { describeMenuTarget, roleWord } from './menuDiagnosticsRows';
 import { findReactModelMenu, isReactPickerTrigger, reactModelItems } from './modelPickerReact';
 import { firstPickerMatch, pickerSelector } from './modelPickerSelectors';
+import {
+  pickOutcomeRows,
+  reactThinkingRowFor,
+  snapshotThinkingSubmenu,
+  THINKING_MENU_DIAGNOSTICS_NAME,
+} from './thinkingMenuDiagnostics';
 
 export const MODEL_MENU_DIAGNOSTICS_NAME = 'gemini-default-model';
 export const MENU_SNAPSHOT_DELAY_MS = 150;
 export const MENU_SNAPSHOT_RETRY_MS = 500;
 const MENU = '[role="menu"]';
 const STAR = '.gv-default-star-btn';
-const ROLE = /^[a-z]{1,20}$/;
-const POPUP_VALUES = new Set(['true', 'false', 'menu', 'listbox', 'tree', 'grid', 'dialog']);
-const CHECKED_VALUES = new Set(['true', 'false', 'mixed']);
-// Shallow on purpose: every row (a thinking-level opener is last) must fit, not one row's insides.
-const MENU_SKELETON = {
-  depth: 3,
-  nodes: 40,
-  children: 10,
-  classes: 0,
-  data: 4,
-} as const;
-
-const enumerated = (value: string | null, allowed: ReadonlySet<string>): string =>
-  value === null ? 'unset' : allowed.has(value) ? value : 'other';
-
-function roleWord(element: Element): string {
-  const role = element.getAttribute('role');
-  return role === null ? 'none' : ROLE.test(role) ? role : 'other';
-}
 
 /** One snapshot of the menu `trigger` has open, as rows and a skeleton. */
 export function snapshotModelMenu(
@@ -87,46 +74,22 @@ export function snapshotModelMenu(
     { key: 'menu found by', value: foundBy },
   ];
   if (!target) return { rows: [...rows, { key: 'snapshot target', value: 'none' }] };
-  const described = Array.from(target.querySelectorAll('[role]'));
-  const roles = described.map(roleWord);
-  const popups = Array.from(target.querySelectorAll('[aria-haspopup]'), (node) =>
-    enumerated(node.getAttribute('aria-haspopup'), POPUP_VALUES),
-  );
-  const checked = Array.from(
-    target.querySelectorAll('[role^="menuitem"], [role="option"]'),
-    (node) =>
-      enumerated(
-        node.getAttribute('aria-checked') ?? node.getAttribute('aria-selected'),
-        CHECKED_VALUES,
-      ),
-  );
-  const skeleton = buildSkeleton(target, () => true, MENU_SKELETON);
+  const described = describeMenuTarget(target, itemSelector, STAR);
   return {
+    ...described,
     rows: [
       ...rows,
       {
         key: 'snapshot target',
         value: found ? 'found menu' : roleWord(target),
       },
-      { key: 'rows by role', value: formatHistogram(roles, 8) },
-      { key: 'aria-haspopup values', value: formatHistogram(popups) },
-      { key: 'row aria-checked', value: formatHistogram(checked) },
-      {
-        key: 'groups',
-        value: target.querySelectorAll('[role="group"]').length,
-      },
-      {
-        key: 'items selector matches',
-        value: target.querySelectorAll(itemSelector).length,
-      },
+      ...described.rows.slice(0, 5),
       {
         key: 'reactModelItems',
         value: found ? reactModelItems(found, itemSelector).length : null,
       },
-      { key: 'stars in menu', value: target.querySelectorAll(STAR).length },
+      ...described.rows.slice(5),
     ],
-    structure: skeleton.lines,
-    structureTruncated: skeleton.truncated,
   };
 }
 
@@ -146,7 +109,9 @@ function findTrigger(doc: Document): HTMLElement | null {
 export function startModelMenuDiagnostics(signal: AbortSignal, doc: Document = document): void {
   if (signal.aborted || !doc.body) return;
   let latest: DiagnosticContribution | null = null;
+  let latestThinking: DiagnosticContribution | null = null;
   let opens = 0;
+  let thinkingOpens = 0;
   const timers = new Set<number>();
   const later = (ms: number, run: () => void): void => {
     const timer = window.setTimeout(() => {
@@ -164,12 +129,28 @@ export function startModelMenuDiagnostics(signal: AbortSignal, doc: Document = d
     const noMenu = snapshot.rows.some((row) => row.key === 'menu found by' && row.value === 'none');
     if (!retry && noMenu) later(MENU_SNAPSHOT_RETRY_MS, () => take(trigger, true));
   };
+  const takeThinking = (row: HTMLElement, trigger: HTMLElement, retry: boolean): void => {
+    const snapshot = snapshotThinkingSubmenu(row, trigger, doc);
+    latestThinking = {
+      ...snapshot,
+      rows: [{ key: 'snapshot', value: retry ? 'retry' : 'first' }, ...snapshot.rows],
+    };
+    const none = snapshot.rows.some((r) => r.key === 'submenu found by' && r.value === 'none');
+    if (!retry && none) later(MENU_SNAPSHOT_RETRY_MS, () => takeThinking(row, trigger, true));
+  };
   const observer = new MutationObserver((records) => {
     for (const record of records) {
       const target = record.target;
       if (!(target instanceof HTMLElement) || target.getAttribute('aria-expanded') !== 'true')
         continue;
-      if (target !== findTrigger(doc)) continue;
+      const trigger = findTrigger(doc);
+      if (trigger && reactThinkingRowFor(target, trigger)) {
+        // The React menu's thinking row opened its submenu.
+        thinkingOpens++;
+        later(MENU_SNAPSHOT_DELAY_MS, () => takeThinking(target, trigger, false));
+        continue;
+      }
+      if (target !== trigger) continue;
       opens++;
       later(MENU_SNAPSHOT_DELAY_MS, () => take(target, false));
     }
@@ -181,12 +162,15 @@ export function startModelMenuDiagnostics(signal: AbortSignal, doc: Document = d
   });
   const unregister = registerSiteCheckDiagnostics(MODEL_MENU_DIAGNOSTICS_NAME, () => {
     const trigger = findTrigger(doc);
+    const warning = readPickOutcome('model')?.result === 'failed' ? 'model-pick' : undefined;
     const header: DiagnosticRow[] = [
       { key: 'trigger found', value: trigger !== null },
       { key: 'menu opens seen', value: opens },
+      ...pickOutcomeRows('model'),
     ];
     if (!latest) {
       return {
+        warning,
         rows: [
           ...header,
           {
@@ -196,7 +180,27 @@ export function startModelMenuDiagnostics(signal: AbortSignal, doc: Document = d
         ],
       };
     }
-    return { ...latest, rows: [...header, ...latest.rows] };
+    return { ...latest, warning, rows: [...header, ...latest.rows] };
+  });
+  const unregisterThinking = registerSiteCheckDiagnostics(THINKING_MENU_DIAGNOSTICS_NAME, () => {
+    const warning = readPickOutcome('thinking')?.result === 'failed' ? 'model-pick' : undefined;
+    const header: DiagnosticRow[] = [
+      { key: 'submenu opens seen', value: thinkingOpens },
+      ...pickOutcomeRows('thinking'),
+    ];
+    if (!latestThinking) {
+      return {
+        warning,
+        rows: [
+          ...header,
+          {
+            key: 'submenu snapshot',
+            value: 'open the thinking level submenu once, then run the check',
+          },
+        ],
+      };
+    }
+    return { ...latestThinking, warning, rows: [...header, ...latestThinking.rows] };
   });
   signal.addEventListener(
     'abort',
@@ -205,6 +209,8 @@ export function startModelMenuDiagnostics(signal: AbortSignal, doc: Document = d
       for (const timer of timers) window.clearTimeout(timer);
       timers.clear();
       unregister();
+      unregisterThinking();
+      clearPickOutcomes();
     },
     { once: true },
   );

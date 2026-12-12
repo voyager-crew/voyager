@@ -2,7 +2,11 @@
  * NotebookLM (`notebook.google.com` / `notebooklm.google.com`) Local Bridge
  * site config & handler registry.
  */
-import type { SiteBridgeConfig, SiteOpHandlers } from '../shared/runtime';
+import {
+  createNativeBridgeActivator,
+  type SiteBridgeConfig,
+  type SiteHandlersFor,
+} from '../shared/runtime';
 import {
   runNotebookLmComposerAttach,
   runNotebookLmProjectUpload,
@@ -20,7 +24,7 @@ import { runNotebookLmTurnsRead } from './ops/turnsRead';
 import { runNotebookLmTurnsWaitReply } from './ops/turnsWaitReply';
 import { isNotebookLmComposerElement, readNotebookLmId } from './pageReaders';
 
-export const notebookLmOpHandlers: SiteOpHandlers = {
+export const notebookLmOpHandlers: SiteHandlersFor<'notebooklm'> = {
   'conversation.ready': runNotebookLmConversationReady,
   'tools.select': runNotebookLmToolsSelect,
   'composer.attach': runNotebookLmComposerAttach,
@@ -47,3 +51,8 @@ export const NOTEBOOKLM_BRIDGE_CONFIG: SiteBridgeConfig = {
     return [...allowedRoutes].some((route) => readNotebookLmId(route) === currentId);
   },
 };
+
+export const activateNotebookLmLocalBridge = createNativeBridgeActivator(
+  'notebooklm-local-bridge',
+  NOTEBOOKLM_BRIDGE_CONFIG,
+);

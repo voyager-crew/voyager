@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { ForkNode } from '@/core/types/fork';
 import { confirmDriver } from '@/tests/confirmDriver';
 
 import { createForkIndicators } from '../forkIndicators';
-import type { ForkNode } from '../forkTypes';
 import { makeTurnId, normalizeTurnId } from '../turnId';
 
 const owners: ReturnType<typeof createForkIndicators>[] = [];

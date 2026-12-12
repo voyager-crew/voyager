@@ -10,10 +10,10 @@ import type {
   UploadGuardDecision,
   UploadGuardRefusedFile,
 } from '@/core/types/syncUploadGuard';
+import { normalizeTimelineHierarchyData } from '@/core/types/timelineHierarchy';
 import { FOLDER_PLATFORMS } from '@/features/folder/platforms';
 import { FolderImportExportService } from '@/features/folder/services/FolderImportExportService';
 import { sanitizePluginState, type PluginStateMap } from '@/features/plugins/storage/pluginState';
-import { normalizeTimelineHierarchyData } from '@/features/timeline/hierarchyTypes';
 
 import { decodePromptDrivePayload } from './drivePromptPayload';
 

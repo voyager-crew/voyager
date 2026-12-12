@@ -3,13 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GoogleDriveSyncPayloads } from '@/core/services/GoogleDriveSyncPayloads';
 import { StarDriveSyncCoordinator } from '@/core/services/StarDriveSyncCoordinator';
 import { noDriveHistory } from '@/core/services/__tests__/fixtures/noDriveHistory';
+import { mergeStarredMessages } from '@/core/stars/starData';
+import type { StarredMessage, StarredMessagesData } from '@/core/stars/starTypes';
 import { StorageKeys } from '@/core/types/common';
 import { createStarredMessagesHandler } from '@/pages/background/starredMessages';
 
 import { StarredMessagesService } from '../StarredMessagesService';
-import { mergeStarredMessages } from '../starData';
 import { createStarStore } from '../starStore';
-import type { StarredMessage, StarredMessagesData } from '../starTypes';
 
 const neutral = StorageKeys.SAVED_LIBRARY_STARS;
 const legacy = StorageKeys.TIMELINE_STARRED_MESSAGES;

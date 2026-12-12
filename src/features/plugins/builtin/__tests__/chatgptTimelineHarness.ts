@@ -13,8 +13,8 @@ import '@/features/timeline/adapters/catalog/testSetup';
  */
 import { afterEach, beforeEach, vi } from 'vitest';
 
+import type { StarredMessage } from '@/core/stars/starTypes';
 import { StorageKeys } from '@/core/types/common';
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
 import { buildConversationId } from '@/features/timeline/adapters/catalog/conversationId';
 import { buildTurnId } from '@/features/timeline/adapters/catalog/turnMerge';
 

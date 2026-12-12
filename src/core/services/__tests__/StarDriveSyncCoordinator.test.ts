@@ -1,11 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { buildStarsV2, type StarsExportPayloadV2 } from '@/core/stars/starSyncPayload';
+import type { StarredMessage } from '@/core/stars/starTypes';
 import type { SyncAccountScope } from '@/core/types/sync';
 import { buildLegacyConversationIdFromUrl } from '@/core/utils/conversationIdentity';
 import { SafariICloudSyncError } from '@/core/utils/safariICloudSync';
 import { createStarStore } from '@/features/savedLibrary/starStore';
-import { buildStarsV2, type StarsExportPayloadV2 } from '@/features/savedLibrary/starSyncPayload';
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
 
 import { StarDriveSyncCoordinator, type StarTransferPort } from '../StarDriveSyncCoordinator';
 

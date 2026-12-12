@@ -310,14 +310,6 @@ export const CONTENT_SITE_KNOWLEDGE_EXCEPTIONS: readonly SiteKnowledgeException[
     reason: 'native Gemini timeline uses its existing settings prefix.',
   },
   {
-    file: 'src/pages/content/watermarkRemover/generatedImageOwner.ts',
-    kind: 'platform-branch',
-    values: {
-      gemini: 1,
-    },
-    reason: 'Gemini native generated-image ownership proof.',
-  },
-  {
     file: 'src/pages/content/watermarkRemover/generatedImageTargets.ts',
     kind: 'platform-branch',
     values: {

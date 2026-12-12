@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { CatalogTimelineBucket } from '@/core/sync/catalogHierarchySync';
 import { StorageKeys } from '@/core/types/common';
-import type { CatalogTimelineBucket } from '@/features/timeline/catalogHierarchySync';
 import { createCatalogOutlineMessageHandler } from '@/pages/background/catalogOutlineMessages';
 import { type MemoryStorage, createMemoryStorage } from '@/tests/memoryStorage';
 

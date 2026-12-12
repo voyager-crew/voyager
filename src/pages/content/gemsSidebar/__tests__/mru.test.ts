@@ -5,10 +5,10 @@ import {
   canPruneCatalogDeletes,
   deletedCatalogGemIds,
   orderGemsByRecency,
-  readGemMetadata,
   upsertMru,
 } from '../catalog';
 import type { GemMetadata } from '../catalog';
+import { readGemPage } from '../selectorQueries';
 
 const gem = (id: string, name = id): GemMetadata => ({ id, name, href: `/gem/${id}` });
 const mru = (id: string, lastUsedAt: number, name = id): GemMruEntry => ({
@@ -90,7 +90,7 @@ describe('gemsSidebar upsertMru', () => {
   });
 });
 
-describe('gemsSidebar readGemMetadata', () => {
+describe('gemsSidebar readGemPage', () => {
   const heroDoc = (name: string | null, letter?: string): Document => {
     const root = document.implementation.createHTMLDocument('');
     if (name !== null) {
@@ -109,24 +109,30 @@ describe('gemsSidebar readGemMetadata', () => {
   };
 
   it('reads id/name/icon from a /gem/<id> hero', () => {
-    const meta = readGemMetadata('/gem/abc123', heroDoc('Resume Coach', 'R'));
+    const meta = readGemPage('/gem/abc123', heroDoc('Resume Coach', 'R'));
     expect(meta).toEqual({
-      id: 'abc123',
-      href: '/gem/abc123',
-      name: 'Resume Coach',
-      iconLetter: 'R',
+      kind: 'ready',
+      metadata: {
+        id: 'abc123',
+        href: '/gem/abc123',
+        name: 'Resume Coach',
+        iconLetter: 'R',
+      },
     });
   });
 
   it('handles the /u/<n>/gem/<id> multi-account path', () => {
-    expect(readGemMetadata('/u/1/gem/xyz', heroDoc('Coder'))?.id).toBe('xyz');
+    expect(readGemPage('/u/1/gem/xyz', heroDoc('Coder'))).toMatchObject({
+      kind: 'ready',
+      metadata: { id: 'xyz' },
+    });
   });
 
-  it('returns null off a gem page', () => {
-    expect(readGemMetadata('/app/5fe7f933', heroDoc('Whatever'))).toBeNull();
+  it('does not schedule another read off a gem page', () => {
+    expect(readGemPage('/app/5fe7f933', heroDoc('Whatever'))).toEqual({ kind: 'other' });
   });
 
-  it('returns null when the hero name has not rendered yet', () => {
-    expect(readGemMetadata('/gem/abc', heroDoc(null))).toBeNull();
+  it('allows a retry when the hero name has not rendered yet', () => {
+    expect(readGemPage('/gem/abc', heroDoc(null))).toEqual({ kind: 'pending' });
   });
 });

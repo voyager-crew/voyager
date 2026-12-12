@@ -92,8 +92,8 @@ function mountSidebar(title = 'New title'): HTMLElement {
   return sidebar;
 }
 
-function activate(): void {
-  foldersPrimitive.activate(
+function activate() {
+  return foldersPrimitive.activate(
     scope,
     {},
     {
@@ -148,9 +148,19 @@ afterEach(async () => {
 });
 
 describe('folders on a sidebar described only by site data', () => {
+  it('does not open a session when disabled while the folders module loads', async () => {
+    mountSidebar();
+    const get = vi.spyOn(memory.api.local, 'get');
+    const pending = activate();
+    await scope.dispose();
+    expect(await pending).toBeUndefined();
+    expect(get).not.toHaveBeenCalled();
+    expect(document.querySelector(SECTION)).toBeNull();
+  });
+
   it("sits before the anchor's container, and again after the site remounts its sidebar", async () => {
     const first = mountSidebar();
-    activate();
+    await activate();
     await nextPass();
 
     expect(section().nextElementSibling).toBe(first.querySelector('.fake-recents'));
@@ -172,7 +182,7 @@ describe('folders on a sidebar described only by site data', () => {
       event.preventDefault();
       clicks.push((event.currentTarget as HTMLAnchorElement).getAttribute('href')!);
     });
-    activate();
+    await activate();
     await nextPass();
 
     const title = section().shadowRoot!.querySelector<HTMLAnchorElement>(
@@ -187,7 +197,7 @@ describe('folders on a sidebar described only by site data', () => {
 
   it("gives filed conversations the title the row's label shows, not its button", async () => {
     mountSidebar();
-    activate();
+    await activate();
     await nextPass();
     await settle(20);
 
@@ -196,7 +206,7 @@ describe('folders on a sidebar described only by site data', () => {
 
   it('keeps the stored title while the row shows a placeholder', async () => {
     mountSidebar('Untitled');
-    activate();
+    await activate();
     await nextPass();
     await settle(20);
 
@@ -204,7 +214,7 @@ describe('folders on a sidebar described only by site data', () => {
   });
 
   it('places nothing and falls back to the floating button without the site sidebar', async () => {
-    activate();
+    await activate();
     await nextPass();
 
     expect(document.querySelector(SECTION)).toBeNull();

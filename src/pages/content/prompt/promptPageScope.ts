@@ -1,10 +1,10 @@
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 import {
   detectAccountContextFromDocument,
   detectAccountPlatformFromUrl,
 } from '@/core/services/AccountIsolationService';
 import { type Machine, startMachine } from '@/features/plugins/runtime/stateMachine';
 
-import { watchRouteChanges } from '../utils/routeWatcher';
 import { PROMPT_ACCOUNT_ATTRIBUTES, promptAccountMutation } from './promptAccountMutation';
 
 export function promptPageScope(): string {

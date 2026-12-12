@@ -96,7 +96,6 @@ const NATIVE_SITE_READERS: Readonly<Record<string, string>> = {
   'src/pages/content/fork/forkControls.ts': 'gemini',
   'src/pages/content/fork/index.ts': 'gemini',
   'src/pages/content/fork/linkFinisher.ts': 'gemini',
-  'src/pages/content/gemsSidebar/catalog.ts': 'gemini',
   'src/pages/content/gemsSidebar/location.ts': 'gemini',
   'src/pages/content/gemsSidebar/section.ts': 'gemini',
   'src/pages/content/highlight/dom.ts': 'gemini',

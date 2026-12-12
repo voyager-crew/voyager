@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type {
   TimelineHierarchyConversationData,
   TimelineHierarchyData,
-} from '@/features/timeline/hierarchyTypes';
+} from '@/core/types/timelineHierarchy';
 
 import { mergeTimelineHierarchy } from '../merge';
 

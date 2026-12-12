@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   CATALOG_TIMELINE_PULL_MESSAGE,
   CATALOG_TIMELINE_PUSH_MESSAGE,
-} from '@/features/timeline/catalogHierarchySync';
+} from '@/core/sync/catalogHierarchySync';
 
 import { GOOGLE_DRIVE_UNAVAILABLE_ON_DEVICE, guardDriveWithoutSignIn } from '../driveDeviceGuard';
 

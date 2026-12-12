@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createWriteQueue } from '../writeQueue';
+import { createWriteQueue } from '@/core/storage/writeQueue';
 
 describe('createWriteQueue', () => {
   it('starts a turn only after the previous one settles, even when it throws', async () => {

@@ -1,6 +1,6 @@
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 import { type Machine, startMachine } from '@/features/plugins/runtime/stateMachine';
 
-import { watchRouteChanges } from '../../utils/routeWatcher';
 import { geminiPageAccountFingerprint } from '../session/geminiAccountRoute';
 
 type SendState = { status: 'pending' } | { status: 'complete' };

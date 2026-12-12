@@ -2,6 +2,7 @@
 import { vi } from 'vitest';
 
 import { createStarStore } from '@/features/savedLibrary/starStore';
+import { createGeminiTimestampHandler } from '@/pages/background/geminiTimestampMessages';
 import { createStarredMessagesHandler } from '@/pages/background/starredMessages';
 
 type Area = 'local' | 'sync';
@@ -112,7 +113,15 @@ export function installExtension(): ExtensionFake {
       getURL: (path: string) => `chrome-extension://test-extension-id/${path}`,
       onMessage: { addListener: () => {}, removeListener: () => {} },
       sendMessage: (message: unknown, callback?: (response: unknown) => void) => {
-        const pending = handle(message) ?? Promise.resolve(undefined);
+        const pending =
+          handleTimes(message, {
+            id: fake.runtime.id,
+            frameId: 0,
+            url: location.href,
+            tab: { url: location.href },
+          }) ??
+          handle(message) ??
+          Promise.resolve(undefined);
         return pending.then((response) => {
           callback?.(response);
           return response;
@@ -122,6 +131,7 @@ export function installExtension(): ExtensionFake {
     i18n: { getMessage: (key: string) => key, getUILanguage: () => 'en' },
   };
   vi.stubGlobal('chrome', fake);
+  const handleTimes = createGeminiTimestampHandler();
   vi.stubGlobal(
     'IntersectionObserver',
     class {

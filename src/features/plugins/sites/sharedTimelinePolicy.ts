@@ -1,9 +1,10 @@
+import { SHARED_TIMELINE_MATCHES } from '../../../core/runtime/packagedHosts';
 import type { ManifestIssue } from '../manifest/validate';
 import type { PluginManifest } from '../types';
 import { OFFICIAL_PLUGIN_IDS } from './featureOwners';
 import { matchesAnyPattern, patternWithinAny } from './matchPattern';
 
-export const SHARED_TIMELINE_MATCHES: readonly string[] = ['https://gemini.google.com/*'];
+export { SHARED_TIMELINE_MATCHES };
 
 /** Native route, account and canonical turn identity cannot come from plugin-authored selectors. */
 export const SHARED_TIMELINE_IDENTITY_PARAMS = [

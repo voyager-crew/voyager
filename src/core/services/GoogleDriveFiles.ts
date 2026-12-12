@@ -26,6 +26,7 @@ import {
 } from './CloudSyncBookkeeping';
 import { isSafariRuntime } from './GoogleDriveAuth';
 import type { GoogleDriveBackupFolder } from './GoogleDriveBackupFolder';
+import { DRIVE_API_BASE, DRIVE_UPLOAD_BASE } from './GoogleDriveEndpoints';
 import { GoogleDriveHistoryFiles } from './GoogleDriveHistoryFiles';
 import { uploadICloudWithReceipt } from './GoogleDriveICloudUpload';
 import { readSafariDriveMetadata, uploadSafariDriveWithMetadata } from './GoogleDriveMetadata';
@@ -37,8 +38,7 @@ import {
 } from './GoogleDriveWriteVersion';
 import { logger } from './LoggerService';
 
-export const DRIVE_API_BASE = 'https://www.googleapis.com/drive/v3';
-export const DRIVE_UPLOAD_BASE = 'https://www.googleapis.com/upload/drive/v3';
+export { DRIVE_API_BASE, DRIVE_UPLOAD_BASE };
 const MAX_RETRIES = 3;
 const INITIAL_RETRY_DELAY_MS = 1000;
 

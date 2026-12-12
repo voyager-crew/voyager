@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import type { StarredMessagesData } from '@/core/stars/starTypes';
 import { buildConversationIdFromUrl } from '@/core/utils/conversationIdentity';
-import type { StarredMessagesData } from '@/features/savedLibrary/starTypes';
 
 import { findMatchingStarredMessages } from '../starredLookup';
 

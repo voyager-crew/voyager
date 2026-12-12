@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { StorageKeys } from '@/core/types/common';
 
+import { mountAccount } from '../../timestamp/__tests__/accountFixture';
 import {
   type GeminiTurn,
   GeminiPage,
@@ -46,6 +47,7 @@ describe('the rail and message time switches are independent', () => {
       [StorageKeys.GV_TIMELINE_ENABLED]: false,
       [StorageKeys.GV_SHOW_MESSAGE_TIMESTAMPS]: true,
     });
+    const suffix = mountAccount();
     const page = new GeminiPage(TURNS.slice(0, 2));
     await startTimelineOnPage();
     expect(timelineBar()).toBeNull();
@@ -57,7 +59,7 @@ describe('the rail and message time switches are independent', () => {
     const times = ext().read('local', StorageKeys.GV_MESSAGE_TIMESTAMPS);
     expect(times).toEqual({
       version: 2,
-      conversations: { [cid]: { [id]: expect.any(Number) } },
+      conversations: { [cid + suffix]: { [id]: expect.any(Number) } },
     });
     ext().external('sync', { [StorageKeys.GV_TIMELINE_ENABLED]: true });
     await vi.waitFor(() => expect(timelineBar()).not.toBeNull());

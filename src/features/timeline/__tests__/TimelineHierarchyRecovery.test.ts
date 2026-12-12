@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildScopedStorageKey } from '@/core/services/AccountIsolationService';
 import { StorageKeys } from '@/core/types/common';
+import type { TimelineHierarchyData } from '@/core/types/timelineHierarchy';
 import { createGeminiTimelineStoragePolicy } from '@/pages/content/timeline/GeminiTimelineStorage';
 
 import { type TimelineDataSession, createTimelineDataSession } from '../TimelineDataSession';
-import type { TimelineHierarchyData } from '../hierarchyTypes';
 
 const OLD = 's-1111111111111111';
 const NEW = 's-2222222222222222';

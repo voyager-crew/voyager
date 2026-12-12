@@ -74,7 +74,7 @@ const SITE_MODULES: Readonly<Record<string, string>> = {
   'src/core/selectors/contracts/aistudioSurfaces.ts': 'aistudio',
   'src/core/selectors/contracts/chatgptActions.ts': 'chatgpt',
   'src/core/selectors/contracts/chatgptExport.ts': 'chatgpt',
-  'src/features/plugins/builtin/chatgptPageData.ts': 'chatgpt',
+  'src/core/chatgpt/siteData.ts': 'chatgpt',
   'src/features/plugins/builtin/index.ts': 'chatgpt',
   'src/pages/content/canvasExport/canvasTargets.ts': 'gemini',
   'src/pages/content/canvasExport/documentTargets.ts': 'gemini',
@@ -88,7 +88,6 @@ const SITE_MODULES: Readonly<Record<string, string>> = {
   'src/pages/content/deepResearch/reportExtractor.ts': 'gemini',
   'src/pages/content/deepResearch/reportFigures.ts': 'gemini',
   'src/pages/content/draftSave/geminiDraftPolicy.ts': 'gemini',
-  'src/pages/content/export/adapter/chatgptExportData.ts': 'chatgpt',
   'src/pages/content/export/adapter/platform/geminiImageRead.ts': 'gemini',
   'src/pages/content/export/adapter/platform/geminiImages.ts': 'gemini',
   'src/pages/content/export/canvasDocExtractor.ts': 'gemini',
@@ -116,7 +115,7 @@ const SITE_MODULES: Readonly<Record<string, string>> = {
   'src/pages/content/sidebarWidth/buttonTargets.ts': 'gemini',
   'src/pages/content/usageStatus/usageDom.ts': 'gemini',
   'src/pages/content/watermarkRemover/downloadButton.ts': 'gemini',
-  'src/pages/content/watermarkRemover/generatedImageOwner.ts': 'gemini',
+  'src/core/gemini/content/generatedImageOwner.ts': 'gemini',
   'src/pages/content/watermarkRemover/generatedImageTargets.ts': 'gemini',
 };
 

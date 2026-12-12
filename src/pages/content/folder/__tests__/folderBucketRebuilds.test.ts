@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { FolderData } from '@/core/types/folder';
-
-import { filterLegacyFolderDataByCurrentAccount } from '../platformFolderConfig';
+import { filterLegacyFolderDataByCurrentAccount } from '@/features/folder/sites/platformFolderConfig';
 
 /** Storage hands data back through JSON, which makes `__proto__` an own key. */
 function stored(contents: Record<string, unknown>): FolderData {

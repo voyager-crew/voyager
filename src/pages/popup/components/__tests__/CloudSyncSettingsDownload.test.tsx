@@ -3,9 +3,9 @@ import { type Root, createRoot } from 'react-dom/client';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { getTimelineHierarchyStorageKey } from '@/core/services/timelineHierarchyStorage';
 import { StorageKeys } from '@/core/types/common';
 import { hashString } from '@/core/utils/hash';
-import { getTimelineHierarchyStorageKey } from '@/pages/content/timeline/hierarchyStorage';
 
 import { CloudSyncSettings } from '../CloudSyncSettings';
 import {

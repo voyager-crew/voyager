@@ -1,7 +1,7 @@
 import { logger } from '@/core/services/LoggerService';
+import type { ForkNode } from '@/core/types/fork';
 
 import { findForkSidebarLink } from './forkSidebar';
-import type { ForkNode } from './forkTypes';
 
 function readConversationRoute(url: URL): { path: string; id: string; account: string } | null {
   const match = url.pathname.match(/^(?:\/u\/(\d+))?(\/app\/([^/]+)|\/gem\/[^/]+\/([^/]+))\/?$/);

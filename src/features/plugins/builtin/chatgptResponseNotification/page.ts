@@ -1,7 +1,7 @@
+import { hasStopLabel, isStopButton } from '@/core/chatgpt/composer';
+import { REPLY_ID_ATTRIBUTE, TURN_ITEM_SELECTOR, findUserBubble } from '@/core/chatgpt/thread';
 import { getSiteSelectorView } from '@/core/selectors';
 import { nativeSiteComposerRoot } from '@/core/services/composer/siteInputReads';
-import { readChatGptConversationPath } from '@/features/folder/sites/chatgptIdentity';
-import { chatgptPageData } from '@/features/plugins/builtin/chatgptPageData';
 import type { SiteAdapter } from '@/features/plugins/types';
 
 import {
@@ -28,22 +28,7 @@ import {
  * - Earlier conversations of the tab stay in the DOM under a `display: none`
  *   ancestor, a stale composer and stop control included, so every reader
  *   skips unrendered nodes.
- *
- * The selectors come from the site adapter (`catalog/sites/chatgpt/site.json`).
- * Kept here, because the adapter names none of them: the turn item, the reply
- * id attribute and the stop control's labels.
  */
-
-// The `[data-turn-key]` item that holds one prompt and its reply; the adapter
-// only lists it as a key attribute (`turnKeyAttributes`), not as a container.
-const TURN_SELECTOR = chatgptPageData.turnItem;
-// The adapter's `assistantTurn` names the reply by this attribute; its value is the reply id.
-const REPLY_ID_ATTRIBUTE = 'data-chatgpt-selection-message-id';
-const LEGACY_STOP_SELECTOR = '[data-testid="stop-button"]';
-// Only a hint, for a reply that is already streaming in view: labels follow the UI language.
-// "停止" is measured; the English forms and the test id are the earlier DOM's.
-const STOP_LABEL = /^(?:stop(?: streaming| generating)?|停止(?:生成)?)$/i;
-const ACTION_SCOPE_MAX_PARENT_DEPTH = 6;
 const MAX_TITLE_LENGTH = 80;
 
 function isRendered(element: Element): boolean {
@@ -71,11 +56,6 @@ function closest(element: Element, selector: string): Element | null {
   }
 }
 
-function hasStopLabel(button: HTMLButtonElement): boolean {
-  if (button.matches(LEGACY_STOP_SELECTOR)) return true;
-  return STOP_LABEL.test(normalizeText(button.getAttribute('aria-label')));
-}
-
 export interface ChatGptPage {
   /** Whether a rendered composer shows a stop control under a label this build knows. */
   hasLabelledStopControl(): boolean;
@@ -86,7 +66,7 @@ export interface ChatGptPage {
   /** Whether a click or key press sends the composer's prompt. */
   isSendGesture(event: Event): boolean;
   getLatestReply(): HTMLElement | null;
-  /** The prompt the reply answers: the bubble in its own turn, else the latest rendered one. */
+  /** A keyed reply can only answer the prompt inside its own turn. */
   getPromptForReply(reply: HTMLElement | null): string;
 }
 
@@ -151,14 +131,7 @@ function readPage(selectors: ChatgptNotificationSelectors): ChatGptPage {
           : !closest(button, selectors.composerRoot))
       )
         return false;
-      if (hasStopLabel(button)) return true;
-      // Work mode's 选择项目 / 文件 buttons also draw inline svgs, but carry visible text.
-      return (
-        button.type === 'button' &&
-        !!button.querySelector('svg') &&
-        !button.querySelector('use') &&
-        normalizeText(button.textContent) === ''
-      );
+      return isStopButton(button);
     },
 
     isSendGesture: (event) => {
@@ -176,9 +149,8 @@ function readPage(selectors: ChatgptNotificationSelectors): ChatGptPage {
     getLatestReply,
 
     getPromptForReply: (reply) => {
-      const turn = reply ? closest(reply, TURN_SELECTOR) : null;
-      const own = turn ? queryAll(selectors.userTurn, turn)[0] : undefined;
-      if (own) return normalizeText(own.textContent);
+      const turn = reply ? closest(reply, TURN_ITEM_SELECTOR) : null;
+      if (turn) return normalizeText(findUserBubble(turn, selectors.userTurn)?.textContent);
       return normalizeText(latestRenderedPrompt()?.textContent);
     },
   };
@@ -204,40 +176,12 @@ export function getReplyIdentity(reply: HTMLElement): string {
   return `${reply.getAttribute(REPLY_ID_ATTRIBUTE) ?? ''}|${normalizeText(reply.textContent)}`;
 }
 
-function actionScope(reply: HTMLElement): HTMLElement | null {
-  const turn = reply.closest<HTMLElement>(TURN_SELECTOR);
-  if (turn) return turn;
-  let scope: HTMLElement | null = reply;
-  for (let depth = 0; scope && depth < ACTION_SCOPE_MAX_PARENT_DEPTH; depth += 1) {
-    scope = scope.parentElement;
-  }
-  return scope;
-}
-
-/**
- * Whether the reply's action row (copy, read aloud, regenerate) has rendered.
- * Labels are localized, so any button after the reply in its turn counts: the
- * prompt's own buttons come before it.
- */
-export function hasReplyActions(reply: HTMLElement): boolean {
-  const scope = actionScope(reply);
-  if (!scope) return false;
-  return Array.from(scope.querySelectorAll(chatgptPageData.replyActions)).some(
-    (button) =>
-      !reply.contains(button) &&
-      !!(reply.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING),
-  );
-}
-
+export { readConversationId } from '@/core/chatgpt/identity';
+export { hasReplyActions } from '@/core/chatgpt/thread';
 export function getChatGptConversationTitle(): string {
   const title = normalizeText(document.title.replace(/\s*[-|–]\s*ChatGPT\s*$/i, ''));
   if (!title || /^chatgpt$/i.test(title)) return '';
   return title.length > MAX_TITLE_LENGTH ? `${title.slice(0, MAX_TITLE_LENGTH - 1)}…` : title;
-}
-
-/** The route's conversation id; null on a page without one (a new chat). */
-export function readConversationId(pathname: string = location.pathname): string | null {
-  return readChatGptConversationPath(pathname)?.id ?? null;
 }
 
 /**

@@ -124,7 +124,7 @@ export async function ensureGeneratedUiScreenshotPermission(): Promise<void> {
  * toast among them) while capturing so they are not in the shot. Never throws: a failed capture leaves
  * the frame's link/text fallback for the exporter.
  */
-export async function captureGeneratedUiScreenshots(): Promise<void> {
+export async function captureGeneratedUiScreenshots(isCurrent: () => boolean): Promise<void> {
   removeGeneratedUiScreenshotSections();
   const frames = Array.from(
     document.querySelectorAll<HTMLIFrameElement>(GENERATED_UI_FRAME_SELECTOR),
@@ -139,10 +139,13 @@ export async function captureGeneratedUiScreenshots(): Promise<void> {
     for (const frame of frames) {
       frame.scrollIntoView({ block: 'center', inline: 'nearest' });
       await new Promise((resolve) => window.setTimeout(resolve, 120));
+      if (!isCurrent()) return;
       const screenshot = await captureVisibleTab();
+      if (!isCurrent()) return;
       if (!screenshot) continue;
       const rect = frame.getBoundingClientRect();
       const cropped = await cropViewportScreenshot(screenshot, rect);
+      if (!isCurrent()) return;
       if (cropped) {
         insertGeneratedUiScreenshot(frame, cropped);
       } else {

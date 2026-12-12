@@ -7,12 +7,15 @@ import {
   undoCloudSyncSnapshot,
 } from '@/core/services/CloudSyncSnapshotService';
 import { isUndoneCloudSyncValue } from '@/core/services/CloudSyncUndoMarkers';
+import { isWriteCopyMessage } from '@/core/storage/budgetCopyMessage';
 import { StorageKeys } from '@/core/types/common';
-import { isWriteCopyMessage } from '@/features/storage/budgetCopyMessage';
+import {
+  GEMINI_FOLDER_CONFIG,
+  type PlatformFolderConfig,
+} from '@/features/folder/sites/platformFolderConfig';
 import { type MemoryStorage, createMemoryStorage, settle } from '@/tests/memoryStorage';
 
 import { FolderRepository } from './FolderRepository';
-import { GEMINI_FOLDER_CONFIG, type PlatformFolderConfig } from './platformFolderConfig';
 import {
   type IFolderStorageAdapter,
   LocalStorageFolderAdapter,

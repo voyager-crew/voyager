@@ -1,11 +1,20 @@
 import { CleanupPositions } from '@/core/types/cleanupPositions';
 import type { CleanupManager } from '@/core/utils/cleanupManager';
 
+// Only the synchronous teardown of a departing document may hand work to a reload.
+// A cached page, a plugin toggle and a content-script replacement stay in this document.
+export let isPageUnloading = false;
+
 export function registerPageLifecycle(manager: CleanupManager, lifetime: AbortController): void {
   const onPageHide = (event: PageTransitionEvent) => {
     if (event.persisted) return;
-    lifetime.abort();
-    manager.executeCleanups();
+    isPageUnloading = true;
+    try {
+      lifetime.abort();
+      manager.executeCleanups();
+    } finally {
+      isPageUnloading = false;
+    }
   };
   window.addEventListener('pagehide', onPageHide);
   manager.registerCleanupFunction(

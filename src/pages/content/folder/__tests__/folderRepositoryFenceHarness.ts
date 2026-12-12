@@ -10,10 +10,10 @@ import { afterEach, beforeEach, vi } from 'vitest';
 
 import { StorageKeys } from '@/core/types/common';
 import { AUTHORITY_FENCE_KEY } from '@/features/folder/owner/authorityFence';
-import { CHATGPT_FOLDER_CONFIG } from '@/pages/content/folder/pluginSiteFolderConfigs';
+import { FOLDER_SITE_TABLE } from '@/features/folder/sites/folderSiteTable';
+import type { PlatformFolderConfig } from '@/features/folder/sites/platformFolderConfig';
 
 import { FolderRepository } from '../FolderRepository';
-import type { PlatformFolderConfig } from '../platformFolderConfig';
 import { AIStudioFolderStorageAdapter } from '../storage/AIStudioFolderStorageAdapter';
 import type { IFolderStorageAdapter } from '../storage/FolderStorageAdapter';
 import type { FolderData } from '../types';
@@ -71,7 +71,7 @@ export function change(value: unknown, area = 'local') {
   for (const listener of listeners) listener({ [AUTHORITY_FENCE_KEY]: { newValue: value } }, area);
 }
 export function repository(
-  config: PlatformFolderConfig = CHATGPT_FOLDER_CONFIG,
+  config: PlatformFolderConfig = FOLDER_SITE_TABLE.chatgpt.config,
   adapter: IFolderStorageAdapter = new AIStudioFolderStorageAdapter(),
 ) {
   const repo = new FolderRepository(config, adapter, {
@@ -87,7 +87,7 @@ export function repository(
 }
 export async function ready(adapter?: IFolderStorageAdapter) {
   stored[StorageKeys.FOLDER_DATA_CHATGPT] = clone(initial);
-  const repo = repository(CHATGPT_FOLDER_CONFIG, adapter);
+  const repo = repository(FOLDER_SITE_TABLE.chatgpt.config, adapter);
   await repo.init();
   await settle();
   return repo;

@@ -1,6 +1,6 @@
 import { startChatGptExportOpenListener } from '@/features/plugins/builtin/chatgptExport/openListener';
 import { openPersistentExportToolbar } from '@/pages/content/export/persistentExportToolbar';
-import { exportSiteFor } from '@/pages/content/export/sites/resolveExportSite';
+import { exportSiteFor, mountExportSite } from '@/pages/content/export/sites/resolveExportSite';
 
 import { getPrimitiveContract } from '../contracts';
 import type { Primitive } from '../types';
@@ -38,15 +38,10 @@ export const conversationExportPrimitive: Primitive = {
         : null;
     scope.effect(
       () =>
-        import('@/pages/content/export/sites/resolveExportEntrypoint')
-          .then(({ exportEntrypointFor }) => {
-            if (scope.signal.aborted) return () => {};
-            return exportEntrypointFor(exportSite, context.doc)({ signal: scope.signal });
-          })
-          .catch((error: unknown) => {
-            void stopOpenListener?.();
-            throw error;
-          }),
+        mountExportSite(exportSite, context.doc, scope.signal).catch((error: unknown) => {
+          void stopOpenListener?.();
+          throw error;
+        }),
       'conversation-export',
     );
   },

@@ -11,6 +11,13 @@ import {
 } from '../utils/extensionContext';
 import { logger } from './LoggerService';
 
+// A missing key may be initialized. A read failure must never authorize a write.
+export class StorageKeyNotFoundError extends StorageError {
+  constructor(key: StorageKey) {
+    super(ErrorCode.STORAGE_READ_FAILED, `Key not found: ${key}`, { key });
+  }
+}
+
 export interface IStorageService {
   get<T>(key: StorageKey): Promise<Result<T>>;
   set<T>(key: StorageKey, value: T): Promise<Result<void>>;
@@ -54,7 +61,7 @@ abstract class BaseChromeStorageService implements IStorageService {
         this.logger.debug(`Key not found: ${key}`);
         return {
           success: false,
-          error: new StorageError(ErrorCode.STORAGE_READ_FAILED, `Key not found: ${key}`, { key }),
+          error: new StorageKeyNotFoundError(key),
         };
       }
 

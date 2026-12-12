@@ -18,16 +18,30 @@ export interface DiagnosticRow {
   readonly value: DiagnosticValue;
 }
 
+const WARNINGS = [
+  'times-unavailable',
+  'timestamp-write',
+  'sidebar-fallback',
+  'model-pick',
+  'feature-failure',
+  'export-failure',
+  'bridge-failure',
+  'plugin-targets',
+] as const;
+export type DiagnosticWarning = (typeof WARNINGS)[number];
+
 export interface DiagnosticContribution {
+  readonly warning?: DiagnosticWarning;
   readonly rows: readonly DiagnosticRow[];
   /** A sanitized structure dump (the site check's skeleton format), one element per line. */
   readonly structure?: readonly string[];
   readonly structureTruncated?: boolean;
 }
 
-export type DiagnosticProvider = () => DiagnosticContribution;
+export type DiagnosticProvider = () => DiagnosticContribution | null;
 
 export interface DiagnosticSection {
+  readonly warning?: DiagnosticWarning;
   readonly name: string;
   readonly rows: readonly { readonly key: string; readonly value: string }[];
   readonly structure?: readonly string[];
@@ -35,7 +49,7 @@ export interface DiagnosticSection {
 }
 
 export const DIAGNOSTIC_LIMITS = {
-  providers: 8,
+  providers: 10,
   rows: 32,
   value: 160,
   structureLines: 48,
@@ -78,7 +92,9 @@ function sanitize(name: string, contribution: DiagnosticContribution): Diagnosti
     key: KEY.test(row.key) ? row.key : 'withheld',
     value: formatValue(row.value),
   }));
-  if (!contribution.structure?.length) return { name, rows };
+  const warning = WARNINGS.find((value) => value === contribution.warning);
+  const section = { name, rows, ...(warning ? { warning } : {}) };
+  if (!contribution.structure?.length) return section;
   const structure: string[] = [];
   let chars = 0;
   let truncated = contribution.structureTruncated === true;
@@ -95,21 +111,26 @@ function sanitize(name: string, contribution: DiagnosticContribution): Diagnosti
     }
     structure.push(safe);
   }
-  return { name, rows, structure, structureTruncated: truncated };
+  return { ...section, structure, structureTruncated: truncated };
 }
 
-/** Every registered provider's rows, by name; a provider that throws reports `error`. */
-export function collectSiteCheckDiagnostics(): DiagnosticSection[] {
-  return [...providers.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .slice(0, DIAGNOSTIC_LIMITS.providers)
-    .map(([name, provider]) => {
-      try {
-        return sanitize(name, provider());
-      } catch {
-        return { name, rows: [{ key: 'provider', value: 'error' }] };
-      }
-    });
+/** One-shot checks can supply a provider without installing page-lifetime listeners. */
+export function collectSiteCheckDiagnostics(
+  extra?: ReadonlyMap<string, DiagnosticProvider>,
+): DiagnosticSection[] {
+  const registered = extra ? new Map([...providers, ...extra]) : providers;
+  const sections: DiagnosticSection[] = [];
+  for (const [name, provider] of [...registered].sort(([a], [b]) => a.localeCompare(b))) {
+    if (!NAME.test(name)) continue;
+    try {
+      const contribution = provider();
+      if (contribution) sections.push(sanitize(name, contribution));
+    } catch {
+      sections.push({ name, rows: [{ key: 'provider', value: 'error' }] });
+    }
+    if (sections.length === DIAGNOSTIC_LIMITS.providers) break;
+  }
+  return sections;
 }
 
 /** Test seam: forget every provider. */

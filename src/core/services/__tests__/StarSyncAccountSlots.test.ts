@@ -1,10 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { buildStarsV2 } from '@/core/stars/starSyncPayload';
+import type { StarredMessage } from '@/core/stars/starTypes';
 import type { SyncAccountScope } from '@/core/types/sync';
 import { buildLegacyConversationIdFromUrl } from '@/core/utils/conversationIdentity';
 import { createStarStore } from '@/features/savedLibrary/starStore';
-import { buildStarsV2 } from '@/features/savedLibrary/starSyncPayload';
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
 
 import { GoogleDriveSyncPayloads } from '../GoogleDriveSyncPayloads';
 import { StarDriveSyncCoordinator } from '../StarDriveSyncCoordinator';

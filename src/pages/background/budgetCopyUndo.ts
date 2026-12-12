@@ -10,10 +10,10 @@ import {
   hashBackupData,
   backupMatchesCanonical,
 } from '@/core/services/dataBackupUndo';
+import type { CleanUndoneCopiesReply } from '@/core/storage/budgetCopyMessage';
 import { StorageKeys } from '@/core/types/common';
 import { AUTHORITY_FENCE_KEY, authorityForSite } from '@/features/folder/owner/authorityFence';
 import { siteOfFolderKey } from '@/features/folder/owner/folderOwnerPolicy';
-import type { CleanUndoneCopiesReply } from '@/features/storage/budgetCopyMessage';
 import type { StorageBudget } from '@/features/storage/storageBudget';
 
 const SLOT = StorageKeys.CLOUD_SYNC_PRE_APPLY_SNAPSHOT;

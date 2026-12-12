@@ -17,6 +17,7 @@ import {
   settle,
   starredDotLabels,
 } from '../timeline/__tests__/geminiTimelineHarness';
+import { mountAccount } from '../timestamp/__tests__/accountFixture';
 
 vi.mock('webextension-polyfill', async () =>
   (await import('../timeline/__tests__/geminiTimelineHarness')).polyfillMock(),
@@ -272,6 +273,7 @@ describe('Gemini timeline through its registered official plugin', () => {
 
   it('disabling the plugin while its engine waits for Gemini DOM leaves core timestamps working', async () => {
     document.querySelector('main')!.remove();
+    const suffix = mountAccount();
     await flush();
     await start();
     expect(host!.getStatuses().find((entry) => entry.id === ID)?.kind).toBe('mounted');
@@ -291,7 +293,7 @@ describe('Gemini timeline through its registered official plugin', () => {
       ext.read<{ conversations: Record<string, Record<string, number>> }>(
         'local',
         StorageKeys.GV_MESSAGE_TIMESTAMPS,
-      )?.conversations[CID]?.[`s-${next.serverId}`],
+      )?.conversations[CID + suffix]?.[`s-${next.serverId}`],
     ).toBeDefined();
   });
 

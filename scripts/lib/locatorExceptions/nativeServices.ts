@@ -6,6 +6,8 @@ export const NATIVE_SERVICES_LITERAL_EXCEPTIONS: readonly LocatorLiteralExceptio
     kind: 'protocol',
     values: {
       '#chat-history': 1,
+      '[data-chat-scrollport]': 1,
+      '[data-test-id="conversation"]': 1,
       'infinite-scroller.chat-history': 1,
       'infinite-scroller': 1,
       '.chat-history': 1,

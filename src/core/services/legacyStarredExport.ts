@@ -1,5 +1,5 @@
+import { legacyStarProjection } from '@/core/stars/starText';
 import type { StarredMessagesDataSync } from '@/core/types/sync';
-import { legacyStarProjection } from '@/features/savedLibrary/starText';
 
 export function legacyStarredExport(data: StarredMessagesDataSync): StarredMessagesDataSync {
   const MAX_CONTENT_LENGTH = 60;

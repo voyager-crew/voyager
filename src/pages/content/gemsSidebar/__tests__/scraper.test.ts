@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { isGemsViewPathname, scrapeGemsFromDocument } from '../catalog';
+import { isGemsViewPathname } from '../catalog';
+import { readGemsList } from '../selectorQueries';
 
 /**
  * Build a JSDOM fragment that mirrors Gemini's actual /gems/view structure.
@@ -73,7 +74,7 @@ describe('gemsSidebar scraper', () => {
   });
 
   it('returns an empty array when the gems list is not on the page', () => {
-    expect(scrapeGemsFromDocument()).toEqual([]);
+    expect(readGemsList().items).toEqual([]);
   });
 
   it('parses gem metadata out of bot-list-row entries', () => {
@@ -84,7 +85,7 @@ describe('gemsSidebar scraper', () => {
       ]),
     );
 
-    const result = scrapeGemsFromDocument();
+    const result = readGemsList().items;
     expect(result).toEqual([
       {
         id: 'e93af280eb39',
@@ -107,7 +108,7 @@ describe('gemsSidebar scraper', () => {
     document.body.appendChild(buildGemsListFragment([{ id: 'scoped', name: 'Scoped Gem' }]));
     document.querySelector('a.bot-row')!.setAttribute('href', '/u/1/gem/scoped');
 
-    expect(scrapeGemsFromDocument()).toEqual([
+    expect(readGemsList().items).toEqual([
       {
         id: 'scoped',
         href: '/gem/scoped',
@@ -128,7 +129,7 @@ describe('gemsSidebar scraper', () => {
     bogus.appendChild(badAnchor);
     list.appendChild(bogus);
 
-    const result = scrapeGemsFromDocument();
+    const result = readGemsList().items;
     expect(result).toHaveLength(1);
     expect(result[0].id).toBe('real');
   });
@@ -156,7 +157,7 @@ describe('gemsSidebar scraper', () => {
     empty.appendChild(anchor);
     list.appendChild(empty);
 
-    const result = scrapeGemsFromDocument();
+    const result = readGemsList().items;
     expect(result.map((g) => g.id)).toEqual(['good']);
   });
 });

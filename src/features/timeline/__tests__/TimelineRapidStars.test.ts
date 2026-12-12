@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { accountIsolationService } from '@/core/services/AccountIsolationService';
+import type { StarredMessagesData } from '@/core/stars/starTypes';
 import { StorageKeys } from '@/core/types/common';
 import { createStarStore } from '@/features/savedLibrary/starStore';
-import type { StarredMessagesData } from '@/features/savedLibrary/starTypes';
 import { createStarredMessagesHandler } from '@/pages/background/starredMessages';
 import { createGeminiTimelineStoragePolicy } from '@/pages/content/timeline/GeminiTimelineStorage';
 

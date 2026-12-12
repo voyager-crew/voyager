@@ -20,6 +20,12 @@ import {
   filterBackupableSyncSettings,
 } from '@/core/services/SettingsBackupService';
 import { legacyStarredExport } from '@/core/services/legacyStarredExport';
+import { buildStarsV2 } from '@/core/stars/starSyncPayload';
+import {
+  catalogTimelineFileName,
+  collectCatalogTimelineBuckets,
+  isCatalogSiteId,
+} from '@/core/sync/catalogHierarchySync';
 import { StorageKeys } from '@/core/types/common';
 import type { SyncAccountScope, SyncPlatform } from '@/core/types/sync';
 import { FOLDER_PLATFORMS } from '@/features/folder/platforms';
@@ -28,12 +34,6 @@ import {
   catalogStarsFileName,
   selectCatalogSiteStars,
 } from '@/features/savedLibrary/starSitePolicy';
-import { buildStarsV2 } from '@/features/savedLibrary/starSyncPayload';
-import {
-  catalogTimelineFileName,
-  collectCatalogTimelineBuckets,
-  isCatalogSiteId,
-} from '@/features/timeline/catalogHierarchySync';
 
 import {
   filterForkNodesByRouteScope,

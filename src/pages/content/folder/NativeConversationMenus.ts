@@ -1,8 +1,9 @@
+import { normalizeConversationId } from '@/features/folder/model/folderConversationIdentity';
 import menuPackaged from '@/features/plugins/catalog/sites/gemini/selector-data/menu-packaged.json';
 import { getTranslationSyncUnsafe } from '@/utils/i18n';
 
 import {
-  MENU_PANEL_SELECTOR as CONVERSATION_MENU_PANEL_SELECTOR,
+  MENU_PANEL_SELECTOR,
   type ConversationMenuContext,
   getConversationMenuContext,
   injectConversationMenuMoveToFolderButton,
@@ -15,7 +16,6 @@ import {
   hasOnlineMenuTargets,
   isMenuPanel,
 } from '../export/menuTargets';
-import { normalizeConversationId } from './folderConversationIdentity';
 import {
   type NativeConversationInfo,
   extractConversationInfoFromPage,
@@ -92,11 +92,9 @@ function wasInjectedConversationMenu(node: HTMLElement): boolean {
   )
     return true;
   return !!(
-    (node.matches?.(CONVERSATION_MENU_PANEL_SELECTOR) &&
-      node.querySelector('.gv-move-to-folder-btn')) ||
-    node.querySelector?.(`${CONVERSATION_MENU_PANEL_SELECTOR} .gv-move-to-folder-btn`) ||
-    (node.querySelector?.(CONVERSATION_MENU_PANEL_SELECTOR) &&
-      node.querySelector('.gv-move-to-folder-btn'))
+    (node.matches?.(MENU_PANEL_SELECTOR) && node.querySelector('.gv-move-to-folder-btn')) ||
+    node.querySelector?.(`${MENU_PANEL_SELECTOR} .gv-move-to-folder-btn`) ||
+    (node.querySelector?.(MENU_PANEL_SELECTOR) && node.querySelector('.gv-move-to-folder-btn'))
   );
 }
 

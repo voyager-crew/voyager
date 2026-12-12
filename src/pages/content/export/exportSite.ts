@@ -105,6 +105,11 @@ export interface ExportSite {
    * prompt until the conversation stops growing, and resumes after a reload.
    */
   readonly history?: {
+    /** Bind a pending click to its owner, including on pages that render account controls late. */
+    readonly account?: {
+      tag(): string | null;
+      waitForTag(signal: AbortSignal): Promise<string | null>;
+    };
     userSelectors(): string[];
     assistantSelectors(): string[];
     /** Both sides read from one accepted view before a preload click. */

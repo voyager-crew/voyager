@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { hashCloudSyncContent } from '@/core/services/cloudSyncSnapshotHash';
-import { StorageKeys } from '@/core/types/common';
-import { AUTHORITY_FENCE_KEY } from '@/features/folder/owner/authorityFence';
 import {
   CLEAN_UNDONE_COPIES_MESSAGE,
   requestBudgetCopy,
   requestUndoneBackupCleanup,
-} from '@/features/storage/budgetCopyMessage';
+} from '@/core/storage/budgetCopyMessage';
+import { StorageKeys } from '@/core/types/common';
+import { AUTHORITY_FENCE_KEY } from '@/features/folder/owner/authorityFence';
 import { createStorageBudget } from '@/features/storage/storageBudget';
 import { type MemoryStorage, createMemoryStorage } from '@/tests/memoryStorage';
 

@@ -1,9 +1,9 @@
-import { isSemanticSelectorKey } from '@/features/plugins/sites/semanticKeys';
 import type { SiteAdapter } from '@/features/plugins/types';
 
 import { guardedChatgptSemanticSelector } from './chatgptSemantics';
 import { guardedComposerSemanticSelector, isComposerSemanticKey } from './composerSemantics';
 import { getSiteSelectorContract } from './contracts';
+import { isSemanticSelectorKey } from './semanticKeys';
 import { getSiteSelectorView } from './service';
 import { guardedSiteStructureSelector, isSiteStructureKey } from './siteSemantics';
 import { getPageSelectorSiteId } from './sites';

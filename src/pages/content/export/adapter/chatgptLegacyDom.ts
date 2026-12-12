@@ -1,77 +1,37 @@
+import {
+  chatgptCollectTurnContainers,
+  isChatGptResponseGenerating,
+  USER_MESSAGE_SELECTOR,
+  ASSISTANT_MESSAGE_SELECTOR,
+  findTurnFrame,
+  resolveTurnRole,
+} from '@/core/chatgpt/legacy';
+import { IMAGEGEN_SELECTOR, generatedImagesOf } from '@/core/chatgpt/thread';
 import type {
   ContentExtractor,
   ExtractedContent,
 } from '@/features/export/services/DOMContentExtractor';
 
 import { computeConversationFingerprint } from '../topNodePreload';
-import { chatgptExportData } from './chatgptExportData';
-import { chatgptStreamingSelector } from './chatgptExportLocators';
+export { chatgptCollectTurnContainers, isChatGptResponseGenerating } from '@/core/chatgpt/legacy';
+import { chatgptStreamingSelector } from '@/core/chatgpt/exportLocators';
+
 import { assertActive, wait } from './chatgptShared';
 import type { ChatGptTurnContainer, ChatGptTurnRole, ExportSelectionOptions } from './type';
 
-// Export for ChatGPT's earlier thread DOM (`[data-turn-id-container]`). The
-// current `[data-turn-key]` thread goes through `chatgptThreadExport.ts`.
-const TURN_CONTAINER_SELECTOR = chatgptExportData['export.legacyContainer'];
-// ChatGPT stores virtual-list bookkeeping roots in the same attribute as turns:
-// `client-created-root` for a conversation started in this tab and
-// `paginated-root:<conversation-id>` for one opened from history.
-const NON_TURN_CONTAINER_ID = /-root(?::|$)/;
-const TURN_FRAME_SELECTOR = chatgptExportData['export.legacyFrame'];
-const USER_MESSAGE_SELECTOR = chatgptExportData['export.legacyUser'];
-const ASSISTANT_MESSAGE_SELECTOR = chatgptExportData['export.legacyAssistant'];
-const IMAGEGEN_SELECTOR = chatgptExportData['export.imageGeneration'];
-const STOP_GENERATING_SELECTOR = [
-  '[data-testid="stop-button"]',
-  'button[aria-label*="stop generating" i]',
-  'button[aria-label*="停止生成"]',
-].join(',');
 const MATERIALIZATION_TIMEOUT_MS = 3000;
 const MATERIALIZATION_POLL_MS = 80;
 const MATERIALIZATION_IDLE_MS = 240;
 const MATERIALIZATION_REPOSITION_MS = 160;
-
-export function isChatGptResponseGenerating(root: ParentNode = document): boolean {
-  return (
-    root.querySelector(`${STOP_GENERATING_SELECTOR},${chatgptStreamingSelector(false, root)}`) !==
-    null
-  );
-}
-
-function resolveTurnRole(container: HTMLElement): ChatGptTurnRole {
-  if (container.querySelector(USER_MESSAGE_SELECTOR)) {
-    return 'user';
-  }
-
-  if (
-    container.querySelector(ASSISTANT_MESSAGE_SELECTOR) ||
-    container.querySelector(IMAGEGEN_SELECTOR)
-  ) {
-    return 'assistant';
-  }
-
-  return resolveTurnFrameRole(container);
-}
-
-function findTurnFrame(container: HTMLElement): Element | null {
-  return container.matches(TURN_FRAME_SELECTOR)
-    ? container
-    : container.querySelector(TURN_FRAME_SELECTOR);
-}
-
-/** ChatGPT labels the rendered turn frame (`section[data-turn]`) even when it holds no message. */
-function resolveTurnFrameRole(container: HTMLElement): ChatGptTurnRole {
-  const role = findTurnFrame(container)?.getAttribute('data-turn');
-  return role === 'user' || role === 'assistant' ? role : 'unknown';
-}
 
 export function extractSiblingGeneratedImages(
   container: HTMLElement,
   assistantElement: HTMLElement,
   extractor: ContentExtractor,
 ): ExtractedContent | null {
-  const siblingImages = Array.from(
-    container.querySelectorAll<HTMLImageElement>(`${IMAGEGEN_SELECTOR} img`),
-  ).filter((image) => !assistantElement.contains(image));
+  const siblingImages = generatedImagesOf(container).filter(
+    (image) => !assistantElement.contains(image),
+  );
   if (siblingImages.length === 0) return null;
 
   // ChatGPT can render generated-image cards beside (rather than inside) the
@@ -82,44 +42,6 @@ export function extractSiblingGeneratedImages(
   return extractor.extractAssistantContent(imageRoot);
 }
 
-/**
- * 读取 ChatGPT 虚拟列表保留的顶层对话容器。
- *
- * 容器属性提供稳定身份和完整 DOM 顺序；内部消息 DOM 可能在离开视口时卸载，
- * 因而 role 可暂时为 unknown。
- */
-export function chatgptCollectTurnContainers(root: ParentNode = document): ChatGptTurnContainer[] {
-  const turnsById = new Map<string, ChatGptTurnContainer>();
-
-  for (const container of root.querySelectorAll<HTMLElement>(TURN_CONTAINER_SELECTOR)) {
-    const id = container.getAttribute('data-turn-id-container')?.trim();
-    if (!id || NON_TURN_CONTAINER_ID.test(id)) continue;
-
-    const role = resolveTurnRole(container);
-    const existing = turnsById.get(id);
-    if (!existing) {
-      // The first occurrence establishes ChatGPT's virtual-list order.
-      turnsById.set(id, {
-        id,
-        sequence: turnsById.size,
-        role,
-        container,
-      });
-      continue;
-    }
-
-    // ChatGPT can briefly retain a duplicate container during virtual-list
-    // reconciliation. Both nodes carry the same stable turn ID and represent
-    // one message, so never emit a second record. Prefer the copy with mounted
-    // content when the first occurrence is currently only an empty shell.
-    if (existing.role === 'unknown' && role !== 'unknown') {
-      turnsById.set(id, { ...existing, role, container });
-    }
-  }
-
-  return Array.from(turnsById.values());
-}
-
 /*
   物化单条，确定角色
  */
@@ -128,13 +50,7 @@ function findTurnContainer(id: string): ChatGptTurnContainer | null {
 }
 
 function hasUsableGeneratedImage(container: HTMLElement): boolean {
-  const imageGenRoot = container.querySelector(IMAGEGEN_SELECTOR);
-  if (!imageGenRoot) return false;
-
-  return Array.from(imageGenRoot.querySelectorAll<HTMLImageElement>('img')).some((image) => {
-    const src = (image.getAttribute('src') || image.src || '').trim();
-    return src.length > 0 && src !== 'about:blank';
-  });
+  return generatedImagesOf(container).length > 0;
 }
 
 function hasMountedContent(turn: ChatGptTurnContainer): boolean {

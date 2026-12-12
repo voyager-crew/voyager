@@ -1,14 +1,14 @@
+import { geminiAccountMutation } from '@/core/gemini/conversationIdentity';
+import { publishHistorySession } from '@/core/gemini/historyReadiness';
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
+
 import type { StopNativeFeature } from '../featureLifecycle';
 import { historyTimestampStore } from './historyTimestamps';
 
-type HistoryTimestampSubscriber = Parameters<typeof historyTimestampStore.subscribe>[0];
+export { whenHistoryTimestampsReady } from '@/core/gemini/historyReadiness';
+export { subscribeHistoryTimestamps } from './historyTimestamps';
 
-interface PageSession {
-  readonly ready: Promise<void>;
-}
-
-let current: PageSession | null = null;
-let retired = false;
+let stopWatch: (() => void) | undefined;
 
 /**
  * The page's only owner of `historyTimestampStore.start()` and `stop()`.
@@ -18,44 +18,39 @@ let retired = false;
  * `whenHistoryTimestampsReady` and subscribe; none of them starts or stops the store.
  */
 export function startHistoryTimestampPageService(): StopNativeFeature {
-  const session: PageSession = { ready: historyTimestampStore.start() };
-  current = session;
-  retired = false;
+  stopWatch?.();
+  // A switch on the same /u/N slot can replace the account control without
+  // changing the URL. Ignore message text and ordinary streamed child changes.
+  const refresh = () => {
+    void historyTimestampStore.refreshAccount();
+  };
+  const accountObserver = new MutationObserver((records) => {
+    if (records.some(geminiAccountMutation)) refresh();
+  });
+  accountObserver.observe(document.documentElement, {
+    subtree: true,
+    childList: true,
+    attributeOldValue: true,
+    attributeFilter: ['data-email', 'aria-label'],
+  });
+  const stopRoute = watchRouteChanges(refresh);
+  void historyTimestampStore.start();
+  const retire = publishHistorySession({
+    // A capture can switch the store before either watcher runs.
+    get ready() {
+      return historyTimestampStore.ready;
+    },
+  });
+  const disconnect = () => {
+    accountObserver.disconnect();
+    stopRoute();
+    retire();
+  };
+  stopWatch = disconnect;
   return () => {
-    if (current !== session) return;
-    current = null;
-    retired = true;
+    if (stopWatch !== disconnect) return;
+    disconnect();
+    stopWatch = undefined;
     historyTimestampStore.stop();
   };
-}
-
-/**
- * Resolves `true` once the durable identity cache is hydrated, so the first lookup already
- * knows saved aliases. Legacy consumers may run without a page service; public shared-data
- * consumers require it with `requirePageService`. Resolves `false`
- * when the page retired or `signal` aborted first: the caller must not attach anything then.
- */
-export function whenHistoryTimestampsReady(
-  signal?: AbortSignal,
-  options: { readonly requirePageService?: boolean } = {},
-): Promise<boolean> {
-  if (signal?.aborted || retired) return Promise.resolve(false);
-  const session = current;
-  if (!session) return Promise.resolve(options.requirePageService !== true);
-  return new Promise((resolve) => {
-    const finish = (ready: boolean) => {
-      signal?.removeEventListener('abort', onAbort);
-      resolve(ready);
-    };
-    const onAbort = () => finish(false);
-    signal?.addEventListener('abort', onAbort, { once: true });
-    const settle = () => finish(current === session && !signal?.aborted);
-    void session.ready.then(settle, settle);
-  });
-}
-
-/** Subscribe to parsed history updates; a retired page hands back a no-op. */
-export function subscribeHistoryTimestamps(subscriber: HistoryTimestampSubscriber): () => void {
-  if (retired) return () => {};
-  return historyTimestampStore.subscribe(subscriber);
 }

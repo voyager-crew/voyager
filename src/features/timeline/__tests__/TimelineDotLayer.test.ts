@@ -113,6 +113,41 @@ describe('TimelineDotLayer', () => {
     expect(current()).toEqual([]);
   });
 
+  it('only mounts the entering dots on scroll and leaves the overlapping window untouched', () => {
+    const { layer, content, geometry } = fixture(Array.from({ length: 100 }, (_, i) => i / 99));
+    const track = content.parentElement!;
+    layer.layout();
+    layer.render();
+    const survivor = content.querySelector<HTMLButtonElement>('[data-target-turn-id="turn-5"]')!;
+    const positions = vi.spyOn(survivor.style, 'setProperty');
+    const levels = vi.spyOn(geometry, 'getHiddenMarkerIndices');
+    const collapsed = vi.spyOn(geometry, 'isMarkerCollapsed');
+    layer.render('scroll');
+    expect(levels).not.toHaveBeenCalled();
+    track.scrollTop = 160;
+    layer.render('scroll');
+    expect(content.querySelector('[data-target-turn-id="turn-0"]')).toBeNull();
+    expect(content.querySelector('[data-target-turn-id="turn-5"]')).toBe(survivor);
+    expect(content.querySelector('[data-target-turn-id="turn-15"]')).not.toBeNull();
+    expect(positions).not.toHaveBeenCalled();
+    expect(collapsed.mock.calls.length).toBeLessThan(12);
+    layer.render();
+    expect(positions).toHaveBeenCalled();
+  });
+
+  it('does no placement work on a compact rail when only the scroll position changes', () => {
+    const { layer, geometry } = fixture(
+      undefined,
+      () => null,
+      () => 'compact',
+    );
+    layer.layout();
+    layer.render();
+    const levels = vi.spyOn(geometry, 'getHiddenMarkerIndices');
+    layer.render('scroll');
+    expect(levels).not.toHaveBeenCalled();
+  });
+
   it('spaces only visible markers after collapse and uses pixel tops when CSS cannot resolve them', async () => {
     const { layer, state, geometry, content } = fixture([0, 0.001, 0.002, 0.003, 0.004, 1]);
     await state.hierarchy.init();
@@ -146,6 +181,38 @@ describe('TimelineDotLayer', () => {
     expect(content.querySelector('[data-target-turn-id="turn-0"]')).toBe(dots[0]);
   });
 
+  it('searches visible ranks across a large collapsed run, including both buffered edges', async () => {
+    const { layer, state, geometry, content } = fixture(
+      Array.from({ length: 101 }, (_, i) => i / 100),
+    );
+    await state.hierarchy.init();
+    geometry.markerLevelEnabled = true;
+    for (let i = 13; i < 79; i++) state.hierarchy.setMarkerLevel('turn-' + i, 2);
+    state.hierarchy.toggleCollapse('turn-12');
+    layer.layout();
+    layer.render();
+    const track = content.parentElement!;
+    expect(layer.yPositions[50]).toBe(-1);
+    const seen = () =>
+      Array.from(content.querySelectorAll<HTMLElement>('.timeline-dot'), (dot) =>
+        Number(dot.dataset.markerIndex),
+      );
+    const hidden = vi.spyOn(geometry, 'getHiddenMarkerIndices');
+    for (const top of [layer.yPositions[12] + 100, layer.yPositions[79] - 200, 101, 440, 0]) {
+      track.scrollTop = top;
+      layer.render('scroll');
+      expect(seen()).toEqual(
+        layer.yPositions.flatMap((y, i) => (y >= 0 && y >= top - 100 && y <= top + 200 ? [i] : [])),
+      );
+    }
+    expect(hidden).not.toHaveBeenCalled();
+    state.hierarchy.toggleCollapse('turn-12');
+    layer.layout();
+    track.scrollTop = layer.yPositions[50];
+    layer.render();
+    expect(seen()).toContain(50);
+  });
+
   it('collapsed turns close up the remaining compact ticks', async () => {
     const { layer, state, geometry, content } = fixture(
       [0, 0.3, 0.6, 1],
@@ -168,6 +235,10 @@ describe('TimelineDotLayer', () => {
     layer.layout();
     layer.render();
     expect(offsets()).toEqual([-4, 4]);
+    expect(layer.railLayout()).toMatchObject({
+      hidden: new Set([1, 2]),
+      positions: [-4, 0, 0, 4],
+    });
 
     state.hierarchy.toggleCollapse('turn-0');
     layer.layout();

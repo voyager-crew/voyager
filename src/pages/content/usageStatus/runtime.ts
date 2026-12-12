@@ -9,6 +9,7 @@
  */
 import browser from 'webextension-polyfill';
 
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 import { LoggerService } from '@/core/services/LoggerService';
 import { StorageKeys } from '@/core/types/common';
 import { isExtensionContextInvalidatedError } from '@/core/utils/extensionContext';
@@ -16,7 +17,6 @@ import type { UsageDisplay } from '@/core/utils/usageDisplayValues';
 import { getCurrentLanguage, initI18n, onCachedLanguageChange } from '@/utils/i18n';
 import { type AppLanguage, localeFromLanguage } from '@/utils/language';
 
-import { watchRouteChanges } from '../utils/routeWatcher';
 import { rememberGeminiUsageRootAtStartup, resolveGeminiUsageRoot } from './usageDom';
 import { formatResetLabel, hydrateUsageResetEpochs, scrapeUsageFromDocument } from './usageParsing';
 import { createUsagePill } from './usagePill';

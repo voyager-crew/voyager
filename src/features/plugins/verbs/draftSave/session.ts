@@ -1,3 +1,4 @@
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 /**
  * Draft auto-save for one site policy: unsent composer text is saved per
  * conversation after a pause in typing and put back into an empty composer when
@@ -21,7 +22,6 @@ import type { Machine } from '@/features/plugins/runtime/stateMachine';
 import { DraftStore, draftStoreOptions } from '@/pages/content/draftSave/draftStore';
 import { registerDraftFlush } from '@/pages/content/draftSave/draftUnloadFlush';
 import { startGeminiDraftSendDetection } from '@/pages/content/draftSave/geminiDraftSendDetection';
-import { watchRouteChanges } from '@/pages/content/utils/routeWatcher';
 
 import { composerEnterIsOwned } from '../composerEnterOwner';
 import { NEW_CHAT_DRAFT } from './draftKey';

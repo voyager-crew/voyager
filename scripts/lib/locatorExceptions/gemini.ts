@@ -65,11 +65,16 @@ export const GEMINI_LITERAL_EXCEPTIONS: readonly LocatorLiteralException[] = [
     values: {
       'message-actions': 2,
       '.message-actions': 1,
-      'code-block': 1,
-      'generated-image': 1,
     },
     reason:
-      'readGeminiContentLeaves excludes thought/action text before complete-leaf identity comparison; this is the independent reference, not answer selection. belongsToHost rejects a candidate crossing a nested original turn/conversation owner; it cannot contribute another turn to the remote result. preservesGeminiContentFrames forbids starting inside native prose/code/math/image frames, preserving serialization and full content independently of remote spelling. Native context-image witness excludes action/icon descendants before requiring full-size source metadata and exact image identity/order. Additional button/attachment-preview exclusions preserve every authored native paragraph in the independent complete reference.',
+      'readGeminiContentLeaves excludes thought/action text before complete-leaf identity comparison; this is the independent reference, not answer selection. belongsToHost rejects a candidate crossing a nested original turn/conversation owner; it cannot contribute another turn to the remote result. Native context-image witness excludes action/icon descendants before requiring full-size source metadata and exact image identity/order. Additional button/attachment-preview exclusions preserve every authored native paragraph in the independent complete reference.',
+  },
+  {
+    file: 'src/core/gemini/content/frameProof.ts',
+    kind: 'proof',
+    values: { 'code-block': 1, 'generated-image': 1 },
+    reason:
+      'preservesGeminiContentFrames forbids starting inside native prose/code/math/image frames, preserving serialization and full content independently of remote spelling.',
   },
   {
     file: 'src/core/gemini/selectors/bundle.ts',

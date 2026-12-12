@@ -1,24 +1,21 @@
+import { chatgptActionSelector } from '@/core/chatgpt/actions';
+import { chatgptComposerRootOf } from '@/core/chatgpt/composer';
+import { chatgptCollectTurnContainers, isChatGptResponseGenerating } from '@/core/chatgpt/legacy';
+import { chatgptPageData } from '@/core/chatgpt/siteData';
+import { hasRenderedThread } from '@/core/chatgpt/thread';
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 import { logger } from '@/core/services/LoggerService';
 import { createToaster } from '@/core/ui/toast/toaster';
 import { isUserEvent } from '@/core/utils/userEvent';
 import { createContentExtractor } from '@/features/export/services/DOMContentExtractor';
 import type { ChatTurn } from '@/features/export/types/export';
-import { chatgptPageData } from '@/features/plugins/builtin/chatgptPageData';
 import { type Dispose, PluginScope } from '@/features/plugins/runtime/pluginScope';
 import type { PluginSettings } from '@/features/plugins/types';
-import {
-  buildChatGptTurnsForSelection,
-  chatgptCollectTurnContainers,
-  isChatGptResponseGenerating,
-} from '@/pages/content/export/adapter/chatgpt';
-import { hasRenderedThread } from '@/pages/content/export/adapter/chatgptThread';
+import { buildChatGptTurnsForSelection } from '@/pages/content/export/adapter/chatgpt';
 import { readChatGptThreadTurns } from '@/pages/content/export/adapter/chatgptThreadExport';
 import { resolveExportAdapter } from '@/pages/content/export/adapter/platformAdapters';
-import { watchRouteChanges } from '@/pages/content/utils/routeWatcher';
 import { getCurrentLanguage } from '@/utils/i18n';
 
-import { chatgptActionSelector } from '../chatgptActionTargets';
-import { chatgptComposerRootOf } from '../chatgptComposerTargets';
 import { findButtonTarget, headerSelector } from './buttonTarget';
 import {
   hasCurrentComposerAttachments,
@@ -37,7 +34,7 @@ import {
 } from './handoff';
 import { buildHandoffBackup, downloadHandoffBackup, planHandoff } from './handoffPlan';
 import { type TemporaryHandoffCopy, getTemporaryHandoffCopy } from './i18n';
-import { discardPendingHandoff } from './pendingHandoff';
+import { discardPendingHandoff, readAccountScope } from './pendingHandoff';
 import { CHATGPT_COMPOSER_SELECTOR, CHATGPT_SEND_CONTROL_SELECTOR } from './selectors';
 import { CHATGPT_TEMPORARY_HANDOFF_CSS } from './styles';
 import { showHandoffConfirmation, showHandoffProgress } from './ui';
@@ -71,9 +68,15 @@ export async function collectTemporaryChatTurns(
   signal: AbortSignal,
   expectedUrl = location.href,
 ): Promise<ChatTurn[]> {
+  const initialAccount = readAccountScope();
   const extractor = createContentExtractor(resolveExportAdapter());
   // The current thread is virtualized: read it whole with the export's crawl.
-  if (hasRenderedThread()) return readChatGptThreadTurns({ signal, expectedUrl, extractor });
+  if (hasRenderedThread()) {
+    const turns = await readChatGptThreadTurns({ signal, expectedUrl, extractor });
+    if (initialAccount !== readAccountScope())
+      throw new Error('chatgpt_export_conversation_changed');
+    return turns;
+  }
   // Refuse incomplete or changed turns rather than hand off a partial or mixed conversation.
   const snapshot = chatgptCollectTurnContainers();
   if (isChatGptResponseGenerating() || snapshot.at(-1)?.role === 'user') {
@@ -89,6 +92,7 @@ export async function collectTemporaryChatTurns(
   });
   const currentSnapshot = chatgptCollectTurnContainers();
   if (
+    initialAccount !== readAccountScope() ||
     isChatGptResponseGenerating() ||
     currentSnapshot.at(-1)?.role === 'user' ||
     currentSnapshot.length !== snapshotIds.length ||

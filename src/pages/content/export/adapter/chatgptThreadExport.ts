@@ -1,13 +1,10 @@
+import { isChatGptThreadGenerating, resolveVisibleConversationRoot } from '@/core/chatgpt/thread';
 import type { ChatTurn } from '@/features/export/types/export';
 import { loadChatGptStarHashes } from '@/features/savedLibrary/exportStars';
 
 import { type ChatGptCrawlOptions, crawlChatGptThread } from './chatgptCrawl';
-import { assertActive } from './chatgptShared';
-import {
-  type ChatGptThreadMessage,
-  isChatGptThreadGenerating,
-  resolveVisibleConversationRoot,
-} from './chatgptThread';
+import { captureScope, assertActive } from './chatgptShared';
+import type { ChatGptThreadMessage } from './chatgptThread';
 import { watchThreadVersions } from './chatgptThreadWatch';
 
 export function turnsFromMessages(
@@ -47,7 +44,7 @@ export function turnsFromMessages(
  * when the thread changed by the time the crawl returned.
  */
 export async function readChatGptThreadTurns(options: ChatGptCrawlOptions): Promise<ChatTurn[]> {
-  const captured = { ...options, expectedUrl: options.expectedUrl ?? location.href };
+  const captured = captureScope(options);
   const versions = watchThreadVersions();
   try {
     const messages = await crawlChatGptThread(captured);

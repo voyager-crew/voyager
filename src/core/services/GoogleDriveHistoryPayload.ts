@@ -1,6 +1,6 @@
+import { isCatalogSiteId } from '@/core/sync/catalogHierarchySync';
 import { parseDriveJson } from '@/core/utils/driveReadResult';
 import { FOLDER_PLATFORMS, FOLDER_PLATFORM_IDS } from '@/features/folder/platforms';
-import { isCatalogSiteId } from '@/features/timeline/catalogHierarchySync';
 
 import {
   type SharedHistoryKind,

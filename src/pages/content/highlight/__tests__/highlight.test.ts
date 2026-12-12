@@ -4,9 +4,10 @@ import type { HighlightRecordV1 } from '@/core/types/highlight';
 import { isHighlightColor, normalizeHighlightColorPalette } from '@/core/types/highlight';
 
 import { historyTimestampStore } from '../../timestamp/historyTimestamps';
+import { HighlightMarks } from '../HighlightMarks';
 import { buildHighlightAnchor, resolveHighlightAnchor } from '../anchor';
 import { collectHighlightTurns, findHighlightTurn, getHighlightSelectionContext } from '../dom';
-import { installConversation, selectText } from './fixtures';
+import { installConversation, makeRecord, selectText } from './fixtures';
 
 describe('highlight anchors', () => {
   beforeEach(() => {
@@ -103,6 +104,50 @@ describe('highlight anchors', () => {
 });
 
 describe('highlight conversation DOM', () => {
+  it('keeps priority and document order within a folded reply, excluding thought roots', () => {
+    const response = installConversation();
+    const host = response.parentElement!;
+    host.hidden = true;
+    host.insertAdjacentHTML(
+      'afterbegin',
+      `
+      <div class="markdown" id="first-markdown"></div>
+      <model-thoughts><message-content id="reasoning"></message-content></model-thoughts>
+      <div class="markdown markdown-main-panel" id="panel"></div>
+      <div class="markdown" id="second-markdown"></div>
+    `,
+    );
+    const [turn] = collectHighlightTurns();
+    expect(turn.assistantRoot).toBe(response);
+    expect(turn.assistantRoots.map((root) => root.id)).toEqual([
+      'response',
+      'panel',
+      'first-markdown',
+      'second-markdown',
+    ]);
+  });
+
+  it('does not rescan a mounted mark until its host is replaced', () => {
+    history.replaceState({}, '', '/app/test');
+    const response = installConversation();
+    const anchor = buildHighlightAnchor(response, selectText(response, 'target'));
+    if (!anchor) throw new Error('Expected anchor');
+    const record = makeRecord(anchor);
+    const records = new Map([[record.id, record]]);
+    const marks = new HighlightMarks();
+    marks.render(records);
+    expect(response.querySelector('mark')?.textContent).toBe('target');
+    const scans = vi.spyOn(response.parentElement!, 'querySelectorAll');
+    marks.render(records);
+    expect(scans).not.toHaveBeenCalled();
+    scans.mockRestore();
+    const replacement = installConversation();
+    marks.render(records);
+    expect(replacement.querySelector('mark')?.textContent).toBe('target');
+    expect(response.querySelector('mark')).toBeNull();
+    marks.clear();
+  });
+
   it('excludes Deep Research immersive nodes from turn pairing', () => {
     document.body.innerHTML = `
       <main>

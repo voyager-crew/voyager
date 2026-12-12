@@ -2,6 +2,8 @@
  * Reusable DOM, login, file-input and field-value injection, and Markdown
  * extraction helpers shared by the Google AI site runtimes.
  */
+import { cleanTextWithoutIcons } from '@/core/utils/visibleText';
+export { cleanTextWithoutIcons };
 import type { BlobRef } from '@/features/bridge/protocol';
 
 import { fetchBlobFile } from './blobRelay';
@@ -100,26 +102,6 @@ export function setFieldValue(
 
 export function isButtonClickable(btn: HTMLElement | null): btn is HTMLElement {
   return Boolean(btn && isRendered(btn) && isEnabledButton(btn));
-}
-
-/** Extract visible text skipping Material/Gem icons, SVGs, and `aria-hidden="true"` nodes. */
-export function cleanTextWithoutIcons(el: Element): string {
-  const walk = (node: Node): string => {
-    if (node.nodeType === Node.TEXT_NODE) return node.nodeValue ?? '';
-    if (!(node instanceof Element)) return '';
-    const tag = node.tagName.toLowerCase();
-    if (
-      tag === 'mat-icon' ||
-      tag === 'gem-icon' ||
-      tag === 'svg' ||
-      node.getAttribute('aria-hidden') === 'true'
-    ) {
-      return '';
-    }
-    const inner = Array.from(node.childNodes).map(walk).join('');
-    return tag === 'br' ? ' ' : inner;
-  };
-  return normalizeForCompare(walk(el));
 }
 
 /** Visible option label without icon ligatures, falling back to aria-label/title/tooltip. */

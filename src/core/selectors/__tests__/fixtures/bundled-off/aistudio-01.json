@@ -8,7 +8,7 @@
       "ms-prompt-box textarea[formcontrolname=promptText], ms-chunk-input textarea, textarea[aria-label]"
     ]
   ],
-  ["profiles/sidebar", [".gv-aistudio .gv-folder-container"]],
+  ["profiles/sidebar", [".nav-content.v3-left-nav, .gv-aistudio .gv-folder-container"]],
   ["profiles/composerRoot", ["ms-prompt-box"]],
   ["profiles/sendButton", ["ms-run-button > button"]],
   [

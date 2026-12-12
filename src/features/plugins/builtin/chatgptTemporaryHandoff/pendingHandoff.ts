@@ -2,6 +2,8 @@
 // Duplicating a tab copies that token, so verify the tab id before reading or removing its record.
 import browser from 'webextension-polyfill';
 
+import { readChatGptIdentity, routeAccount } from '@/core/chatgpt/identity';
+
 import { createHandoffTabToken, type HandoffDelivery } from './handoffPlan';
 import {
   CHATGPT_HANDOFF_CANCEL_EXPIRY_MESSAGE,
@@ -25,12 +27,12 @@ export interface PendingHandoff {
 let deliveredPendingToken: string | null = null;
 
 export function readAccountScope(): string {
-  try {
-    const routeAccount = /^\/u\/([^/]+)(?:\/|$)/.exec(new URL(location.href).pathname)?.[1];
-    return routeAccount ? `route:${routeAccount}` : 'route:default';
-  } catch {
-    return 'route:default';
-  }
+  const slot = routeAccount(location.pathname);
+  const route = 'route:' + (slot ?? 'default');
+  const { accountKey } = readChatGptIdentity(document);
+  // Keep route-only records readable when ChatGPT exposes no account. A different
+  // prefix prevents an arbitrary route segment from impersonating a known account.
+  return accountKey ? accountKey + ':' + route : route;
 }
 
 export function readHandoffRoute(): string {

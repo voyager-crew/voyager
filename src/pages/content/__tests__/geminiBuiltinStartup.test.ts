@@ -1,6 +1,7 @@
 /** Page-owned services and the original admission points after legacy startup retirement. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ForkNodesService } from '@/core/services/ForkNodesService';
 import { CleanupPositions } from '@/core/types/cleanupPositions';
 import { CleanupManager } from '@/core/utils/cleanupManager';
 import { createOfficialAdmission } from '@/features/plugins/runtime/officialAdmission';
@@ -12,7 +13,6 @@ import {
   createNativeFeatureToggle,
   mountNativeFeature,
 } from '../featureLifecycle';
-import { ForkNodesService } from '../fork/ForkNodesService';
 import { handoffPendingForkLink } from '../fork/linkFinisher';
 import { captureForkReceiver } from '../fork/receiverIdentity';
 import { createGeminiBuiltinStartup } from '../geminiBuiltinStartup';

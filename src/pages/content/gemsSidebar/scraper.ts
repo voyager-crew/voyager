@@ -47,10 +47,9 @@ export function createGemsScraper(
     scrapeTimer = window.setTimeout(() => {
       scrapeTimer = null;
       if (!active) return;
-      const read = readGemsList();
-      const items = read.rows.flatMap(({ metadata }) => (metadata ? [metadata] : []));
+      const { items, source } = readGemsList();
       if (items.length === 0) return; // don't clobber cache on transient empty render
-      void saveCache(items, read.source);
+      void saveCache(items, source);
       // Re-inject pin buttons after the cache is updated — the scraped
       // rows may have been re-rendered or reordered by the user.
       void injectPins();

@@ -313,6 +313,21 @@ it('a renamed reply body cannot be mistaken for a connection failure notice', as
   );
 });
 
+it('keeps a notice inside the turn visible when an online reply body loses content', async () => {
+  document.body.innerHTML = `<div data-turn-key="one"><div data-chatgpt-selection-message-id="reply">
+    <h4 data-conversation-role="assistant">ChatGPT said:</h4><div class="body">Partial answer.</div>
+  </div></div>`;
+  await online({ 'bridge.replyContent': ['.body'] });
+  const turn = document.querySelector<HTMLElement>('[data-turn-key]')!;
+  turn
+    .querySelector('[data-chatgpt-selection-message-id]')
+    ?.insertAdjacentHTML(
+      'beforeend',
+      '<span role="alert">Connection interrupted. Waiting for the complete answer</span>',
+    );
+  expect(interruptionNotice(turn)).toBe('Connection interrupted. Waiting for the complete answer');
+});
+
 it('notifications retain the same repaired native composer accepted by the runtime', async () => {
   document.body.innerHTML =
     '<form data-chatgpt-composer><textarea class="renamed-input">Draft</textarea><button class="renamed-send" type="submit">Send</button></form>';

@@ -44,7 +44,7 @@ The user needs desktop Chrome or Edge 133 or later, with "Allow User Scripts" tu
   - userTurn: `.user-prompt-container, [data-turn-role="User"]`
   - reply (one per AI reply): `.model-prompt-container, [data-turn-role="Model"]`
   - composer: `ms-prompt-box textarea[formcontrolname=promptText], ms-chunk-input textarea, textarea[aria-label]`
-  - sidebar: `.gv-aistudio .gv-folder-container`
+  - sidebar: `.nav-content.v3-left-nav, .gv-aistudio .gv-folder-container`
   - composerRoot: `ms-prompt-box`
   - sendButton: `ms-run-button > button`
 - ChatGPT:

@@ -4,16 +4,15 @@ import { MAX_PARALLEL_JOBS } from '@/features/bridge/parallelJobs';
  * answers. `bridgeDispatcher.ts` re-exports all of it for its callers.
  */
 import type {
-  BridgeSite,
   ErrorCode,
   InflightState,
   OpName,
   ValidatedBridgeTask,
 } from '@/features/bridge/protocol';
+import { SUPPORTED_BRIDGE_OPS } from '@/features/bridge/siteOperations';
 
 import type { BridgeClient, PairedConnection } from './bridgeClient';
 import type { BridgePolicy } from './bridgePolicy';
-import { DEFAULT_BRIDGE_SITE } from './bridgeSites';
 import type { BridgeTabs } from './bridgeTabs';
 import type { BridgeTaskRecord, BridgeTaskStore } from './bridgeTaskStore';
 import type { CatalogRefreshRunner } from './catalogRefreshOp';
@@ -26,41 +25,7 @@ import { LEASE_PROBE_TIMEOUT_MS, type PageLeaseArbiter } from './pageLease';
  */
 export const MAX_BRIDGE_TASKS = MAX_PARALLEL_JOBS;
 
-/** Ops this build can run: the service worker's own plus what the content runtime implements. */
-export const SUPPORTED_BRIDGE_OPS: ReadonlySet<OpName> = new Set<OpName>([
-  'conversation.open',
-  'conversation.close',
-  'conversation.ready',
-  'model.inspect',
-  'model.select',
-  'tools.select',
-  'composer.attach',
-  'composer.send',
-  'turns.waitReply',
-  'turns.approve',
-  'turns.read',
-  'files.download',
-  'project.list',
-  'project.create',
-  'project.open',
-  'project.files',
-  'project.upload',
-  'project.remove',
-  'catalog.refresh',
-]);
-
-/**
- * Ops only the Google AI page runtimes implement. ChatGPT's runtime answers
- * them `unsupported-op` from the tab, so neither its capability list nor its
- * intake offers them: a ChatGPT-only CLI sees the same ops as before.
- */
-const GOOGLE_ONLY_OPS: ReadonlySet<OpName> = new Set<OpName>(['model.inspect', 'tools.select']);
-
-/** Whether `site`'s page runtime runs `op`. The legacy default site is ChatGPT. */
-export function siteSupportsOp(site: BridgeSite, op: OpName): boolean {
-  if (!SUPPORTED_BRIDGE_OPS.has(op)) return false;
-  return site !== DEFAULT_BRIDGE_SITE || !GOOGLE_ONLY_OPS.has(op);
-}
+export { SUPPORTED_BRIDGE_OPS, siteSupportsOp } from '@/features/bridge/siteOperations';
 
 export interface DispatcherConfig {
   /** Open bridge tabs in the foreground; off: every op runs in a background tab. */

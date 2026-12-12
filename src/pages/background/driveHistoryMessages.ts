@@ -16,13 +16,13 @@ import {
   HIGHLIGHTS_FILE_NAME,
 } from '@/core/services/GoogleDriveSyncFileNames';
 import type { GoogleDriveSyncTransfer } from '@/core/services/GoogleDriveSyncTransfer';
+import { catalogTimelineFileName } from '@/core/sync/catalogHierarchySync';
 import type { DriveHistoryRestoreTarget } from '@/core/types/driveHistory';
 import type { SyncAccountScope } from '@/core/types/sync';
 import { parseCloudUploadReceipt } from '@/core/types/syncUploadReceipt';
 import { toSyncAccountScope } from '@/core/utils/syncAccountScope';
 import { FOLDER_PLATFORMS, FOLDER_PLATFORM_IDS } from '@/features/folder/platforms';
 import { catalogStarsFileName } from '@/features/savedLibrary/starSitePolicy';
-import { catalogTimelineFileName } from '@/features/timeline/catalogHierarchySync';
 
 import {
   isTrustedExtensionPageSender,

@@ -1,3 +1,13 @@
+import { type ChatGptThreadKind, readChatGptThreadKind } from '@/core/chatgpt/loggedOut';
+import {
+  chatGptTurnRead,
+  findReplyHost,
+  findUserBubble,
+  hasRenderedThread,
+  conversationItems,
+  readTurnKey,
+  userSelectionHost,
+} from '@/core/chatgpt/thread';
 import { logger } from '@/core/services/LoggerService';
 import { createContentExtractor } from '@/features/export/services/DOMContentExtractor';
 import { showExportProgress } from '@/features/export/ui/exportToasts';
@@ -14,18 +24,13 @@ import {
 } from './chatgpt';
 import type { ChatGptCrawlOptions } from './chatgptCrawl';
 import { createChatGptLoggedOutReader } from './chatgptLoggedOut';
-import { type ChatGptThreadKind, readChatGptThreadKind } from './chatgptLoggedOutDom';
-import { assertActive, normalizedConversationUrl } from './chatgptShared';
 import {
-  type ChatGptThreadMessage,
-  findReplyHost,
-  findUserBubble,
-  hasRenderedThread,
-  mountedTurnItems,
-  readTurnKey,
-  resolveVisibleConversationRoot,
-  userSelectionHost,
-} from './chatgptThread';
+  captureScope,
+  scopeIsCurrent,
+  assertActive,
+  normalizedConversationUrl,
+} from './chatgptShared';
+import type { ChatGptThreadMessage } from './chatgptThread';
 import { turnsFromMessages } from './chatgptThreadExport';
 import { chatGptCrawlSettings, readChatGptThread } from './chatgptThreadSources';
 import { watchThreadVersions } from './chatgptThreadWatch';
@@ -75,13 +80,14 @@ export function createChatGptTurnSource(adapter: ExportPlatformAdapter) {
     latest?.release();
     latest = null;
     const route = normalizedConversationUrl(options.expectedUrl);
+    const scope = captureScope({ expectedUrl: route });
     const kind = readChatGptThreadKind();
     prepared = { route, kind };
     if (kind === 'loggedOut') {
       return {
-        messages: () => (normalizedConversationUrl() === route ? loggedOut.messages() : []),
-        build: (ids, readOptions) => loggedOut.build(ids, { ...readOptions, expectedUrl: route }),
-        roles: (ids, readOptions) => loggedOut.roles(ids, { ...readOptions, expectedUrl: route }),
+        messages: () => (scopeIsCurrent(scope) ? loggedOut.messages() : []),
+        build: (ids, readOptions) => loggedOut.build(ids, { ...readOptions, ...scope }),
+        roles: (ids, readOptions) => loggedOut.roles(ids, { ...readOptions, ...scope }),
         release() {},
       };
     }
@@ -124,7 +130,7 @@ export function createChatGptTurnSource(adapter: ExportPlatformAdapter) {
               behavior: { ...settings.behavior, ...options.behavior },
               extractor,
               signal: crawl.signal,
-              expectedUrl: route,
+              ...scope,
               onProgress: (count) => {
                 if (stay.signal.aborted) return;
                 progress?.update({ detail: detail(count) });
@@ -175,7 +181,7 @@ export function createChatGptTurnSource(adapter: ExportPlatformAdapter) {
       return machine.state.status === 'ready' ? machine.state.messages : [];
     }
     function selected(ids: ReadonlySet<string>): readonly ChatGptThreadMessage[] {
-      if (machine.state.status !== 'released' && normalizedConversationUrl() !== route) {
+      if (machine.state.status !== 'released' && !scopeIsCurrent(scope)) {
         throw new Error('chatgpt_export_conversation_changed');
       }
       const current = messages();
@@ -196,7 +202,7 @@ export function createChatGptTurnSource(adapter: ExportPlatformAdapter) {
         return machine.state.status === 'failed' ? 'history' : undefined;
       },
       messages() {
-        if (normalizedConversationUrl() !== route) return [];
+        if (!scopeIsCurrent(scope)) return [];
         const hosts = liveHosts();
         return messages().map((message) => {
           const host = hosts.get(message.id) ?? lastHosts.get(message.id) ?? message.host;
@@ -276,10 +282,11 @@ export function createChatGptTurnSource(adapter: ExportPlatformAdapter) {
 /** Reanchor checkboxes to live bodies while keeping unmounted message hosts stable. */
 function liveHosts(): Map<string, HTMLElement> {
   const hosts = new Map<string, HTMLElement>();
-  for (const item of mountedTurnItems(resolveVisibleConversationRoot(document))) {
+  const read = chatGptTurnRead(document);
+  for (const item of conversationItems(document, read.rendered)) {
     const key = readTurnKey(item);
-    const bubble = findUserBubble(item);
-    const reply = findReplyHost(item);
+    const bubble = findUserBubble(item, read.user, read.rendered);
+    const reply = findReplyHost(item, read);
     if (bubble) hosts.set(`${key}:u`, userSelectionHost(item, bubble));
     if (reply) hosts.set(`${key}:a`, reply);
   }

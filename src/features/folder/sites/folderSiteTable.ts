@@ -26,6 +26,7 @@ import {
 } from '@/features/folder/owner/folderOwnerPolicy';
 import {
   DERIVED_FOLDER_SITES,
+  type CatalogFolderSite,
   type DerivedFolderPlatform,
   FOLDER_PLATFORMS,
   type FolderPlatform,
@@ -33,18 +34,14 @@ import {
 } from '@/features/folder/platforms';
 import type { ImportStrategy } from '@/features/folder/types/import-export';
 import { BUNDLED_SITE_ADAPTERS } from '@/features/plugins/catalog/sites';
+import type { TranslationKey } from '@/utils/translations';
+
 import {
   AISTUDIO_FOLDER_CONFIG,
   GEMINI_FOLDER_CONFIG,
   type PlatformFolderConfig,
-} from '@/pages/content/folder/platformFolderConfig';
-import {
-  CHATGPT_FOLDER_CONFIG,
-  CLAUDE_FOLDER_CONFIG,
-  DEEPSEEK_FOLDER_CONFIG,
-  pluginSiteFolderConfig,
-} from '@/pages/content/folder/pluginSiteFolderConfigs';
-import type { TranslationKey } from '@/utils/translations';
+  catalogFolderConfig,
+} from './platformFolderConfig';
 
 export type FolderEditKind = FolderEditBody['kind'];
 
@@ -161,30 +158,40 @@ function freezeRow(row: FolderSiteRow): FolderSiteRow {
   });
 }
 
-/** A derived site's row: a catalog site's rules over the bucket its id names. */
-function derivedRow(site: DerivedFolderPlatform): FolderSiteRow {
-  const platform = FOLDER_PLATFORMS[site];
+/** Only the three pre-registry sites have persisted UI keys and guide ids. */
+function catalogRow(
+  policy: FolderSitePolicy<CatalogFolderSite>,
+  legacy?: {
+    label: string;
+    panel: StorageKey;
+    section: StorageKey;
+    guideId: string;
+    guideBody: TranslationKey;
+    noConversation?: TranslationKey;
+  },
+): FolderSiteRow {
+  const { site } = policy;
   return freezeRow({
     site,
-    platform,
-    policy: pluginSitePolicy(site),
-    config: pluginSiteFolderConfig({
-      storageKey: platform.folderStorageKey,
-      backupNamespace: platform.backupNamespace,
-      logPrefix: `[SiteFolderStore:${site}]`,
-      debugFlag: `gvFolderDebug:${site}`,
-    }),
+    platform: FOLDER_PLATFORMS[site],
+    policy,
+    config: catalogFolderConfig(site, legacy?.label),
     storage: 'local',
     identity: 'route',
     tree: CATALOG_SITE_TREE,
     prefs: {
       codec: 'record',
-      keys: { panel: `gvFolderPanel:${site}`, section: `gvFolderSection:${site}` },
+      keys: {
+        panel: legacy?.panel ?? `gvFolderPanel:${site}`,
+        section: legacy?.section ?? `gvFolderSection:${site}`,
+      },
     },
     activity: 'sends',
-    // A site-specific guide body would be a new string in every locale; a derived site has none.
-    messages: catalogSiteMessages('siteFoldersNoConversation', 'chatgptFoldersCoachmarkBody'),
-    guideId: null,
+    messages: catalogSiteMessages(
+      legacy?.noConversation ?? 'siteFoldersNoConversation',
+      legacy?.guideBody ?? 'chatgptFoldersCoachmarkBody',
+    ),
+    guideId: legacy?.guideId ?? null,
     importStrategies: ['merge'],
     extension: null,
   });
@@ -276,72 +283,31 @@ export const FOLDER_SITE_TABLE: Readonly<Record<FolderPlatform, FolderSiteRow>> 
     importStrategies: ['merge'],
     extension: 'aistudio',
   }),
-  chatgpt: freezeRow({
-    site: 'chatgpt',
-    platform: FOLDER_PLATFORMS.chatgpt,
-    policy: FOLDER_SITE_POLICIES.chatgpt,
-    config: CHATGPT_FOLDER_CONFIG,
-    storage: 'local',
-    identity: 'route',
-    tree: CATALOG_SITE_TREE,
-    prefs: {
-      codec: 'record',
-      keys: {
-        panel: StorageKeys.CHATGPT_FOLDER_PANEL,
-        section: StorageKeys.CHATGPT_FOLDER_SECTION,
-      },
-    },
-    activity: 'sends',
-    messages: catalogSiteMessages('chatgptFoldersNoConversation', 'chatgptFoldersCoachmarkBody'),
+  chatgpt: catalogRow(FOLDER_SITE_POLICIES.chatgpt, {
+    label: 'ChatGpt',
+    panel: StorageKeys.CHATGPT_FOLDER_PANEL,
+    section: StorageKeys.CHATGPT_FOLDER_SECTION,
+    noConversation: 'chatgptFoldersNoConversation',
+    guideBody: 'chatgptFoldersCoachmarkBody',
     guideId: 'chatgpt-folders-sidebar-intro-v1',
-    importStrategies: ['merge'],
-    extension: null,
   }),
-  claude: freezeRow({
-    site: 'claude',
-    platform: FOLDER_PLATFORMS.claude,
-    policy: FOLDER_SITE_POLICIES.claude,
-    config: CLAUDE_FOLDER_CONFIG,
-    storage: 'local',
-    identity: 'route',
-    tree: CATALOG_SITE_TREE,
-    prefs: {
-      codec: 'record',
-      keys: {
-        panel: StorageKeys.CLAUDE_FOLDER_PANEL,
-        section: StorageKeys.CLAUDE_FOLDER_SECTION,
-      },
-    },
-    // Live once Claude's site.json carries `turnKeyAttributes`; today it does not.
-    activity: 'sends',
-    messages: catalogSiteMessages('siteFoldersNoConversation', 'claudeFoldersCoachmarkBody'),
+  claude: catalogRow(FOLDER_SITE_POLICIES.claude, {
+    label: 'Claude',
+    panel: StorageKeys.CLAUDE_FOLDER_PANEL,
+    section: StorageKeys.CLAUDE_FOLDER_SECTION,
+    guideBody: 'claudeFoldersCoachmarkBody',
     guideId: 'claude-folders-sidebar-intro-v1',
-    importStrategies: ['merge'],
-    extension: null,
   }),
-  deepseek: freezeRow({
-    site: 'deepseek',
-    platform: FOLDER_PLATFORMS.deepseek,
-    policy: FOLDER_SITE_POLICIES.deepseek,
-    config: DEEPSEEK_FOLDER_CONFIG,
-    storage: 'local',
-    identity: 'route',
-    tree: CATALOG_SITE_TREE,
-    prefs: {
-      codec: 'record',
-      keys: {
-        panel: StorageKeys.DEEPSEEK_FOLDER_PANEL,
-        section: StorageKeys.DEEPSEEK_FOLDER_SECTION,
-      },
-    },
-    // Live once DeepSeek's site.json carries `turnKeyAttributes`; today it does not.
-    activity: 'sends',
-    messages: catalogSiteMessages('siteFoldersNoConversation', 'deepseekFoldersCoachmarkBody'),
+  deepseek: catalogRow(FOLDER_SITE_POLICIES.deepseek, {
+    label: 'DeepSeek',
+    panel: StorageKeys.DEEPSEEK_FOLDER_PANEL,
+    section: StorageKeys.DEEPSEEK_FOLDER_SECTION,
+    guideBody: 'deepseekFoldersCoachmarkBody',
     guideId: 'deepseek-folders-sidebar-intro-v1',
-    importStrategies: ['merge'],
-    extension: null,
   }),
-  ...Object.fromEntries([...DERIVED_FOLDER_SITES.keys()].map((site) => [site, derivedRow(site)])),
+  ...Object.fromEntries(
+    [...DERIVED_FOLDER_SITES.keys()].map((site) => [site, catalogRow(pluginSitePolicy(site))]),
+  ),
 });
 
 /** The folder policy of the site `siteId` names; `null` for a site without a folder bucket. */

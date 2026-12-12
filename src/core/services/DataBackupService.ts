@@ -19,8 +19,8 @@
 import browser from 'webextension-polyfill';
 
 import { logger } from '@/core/services/LoggerService';
+import { requestBudgetCopy } from '@/core/storage/budgetCopyMessage';
 import { isSafari } from '@/core/utils/browser';
-import { requestBudgetCopy } from '@/features/storage/budgetCopyMessage';
 
 import { dataBackupKey } from './dataBackupKeys';
 import {

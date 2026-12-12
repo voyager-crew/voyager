@@ -1,6 +1,6 @@
+import { getBackfillStarText } from '@/core/stars/starText';
+import type { StarredMessage } from '@/core/stars/starTypes';
 import { StarredMessagesService } from '@/features/savedLibrary/StarredMessagesService';
-import { getBackfillStarText } from '@/features/savedLibrary/starText';
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
 
 import type { TimelineStoragePolicy } from './TimelineStoragePolicy';
 import type { TimelineMarker } from './types';

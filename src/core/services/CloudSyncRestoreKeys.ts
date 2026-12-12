@@ -1,9 +1,9 @@
-import { StorageKeys } from '@/core/types/common';
 import {
   catalogHierarchySiteOf,
   mergeCatalogBucket,
   readCatalogBucket,
-} from '@/features/timeline/catalogHierarchySync';
+} from '@/core/sync/catalogHierarchySync';
+import { StorageKeys } from '@/core/types/common';
 import type { PulledCatalogTimeline } from '@/features/timeline/catalogTimelineCloud';
 
 import { isCloudRecord } from './CloudSyncApplyPlan';

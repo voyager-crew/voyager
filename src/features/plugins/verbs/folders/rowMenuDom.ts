@@ -4,6 +4,7 @@
  * way its library listens for. Shared by "Move to folder" (`rowMenu.ts`) and
  * the site's own rename (`rowRename.ts`).
  */
+import { readOwnedMenu } from '@/core/conversation/menu';
 import type { FoldersRowMenu } from '@/features/plugins/sites/sections/foldersData';
 
 /** An item that opens a submenu ("Move to project", "Add to project"). */
@@ -30,13 +31,7 @@ export function menuOf(
   trigger: Element,
   doc: Document = document,
 ): HTMLElement | null {
-  if (!trigger.id) return null;
-  // Library ids (`radix-:r1a:`) need escaping in a selector; compare instead.
-  for (const menu of doc.querySelectorAll<HTMLElement>(spec.menu)) {
-    const ids = (menu.getAttribute('aria-labelledby') ?? '').split(/\s+/);
-    if (ids.includes(trigger.id)) return menu;
-  }
-  return null;
+  return trigger.ownerDocument === doc ? readOwnedMenu(trigger, spec) : null;
 }
 
 /** One animation frame. */

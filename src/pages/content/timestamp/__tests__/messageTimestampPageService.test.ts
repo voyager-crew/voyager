@@ -9,6 +9,8 @@ import {
   installExtension,
   settle,
 } from '../../timeline/__tests__/geminiTimelineHarness';
+import { buildTimestampConversationId } from '../messageTimestampIdentity';
+import { mountAccount } from './accountFixture';
 
 vi.mock('webextension-polyfill', async () =>
   (await import('../../timeline/__tests__/geminiTimelineHarness')).polyfillMock(),
@@ -23,6 +25,7 @@ let ext: ExtensionFake;
 let api: typeof import('../messageTimestampPageService');
 let stops: Array<() => void>;
 let stopHistory: () => void;
+let suffix: string;
 
 async function flush(): Promise<void> {
   for (let round = 0; round < 30; round++) await Promise.resolve();
@@ -32,7 +35,7 @@ function saved(): StoredTimes | undefined {
   return ext.read('local', StorageKeys.GV_MESSAGE_TIMESTAMPS);
 }
 
-function seedTime(cid = 'gemini:conv:a'): void {
+function seedTime(cid = 'gemini:conv:a' + suffix): void {
   ext.seed('local', {
     [StorageKeys.GV_MESSAGE_TIMESTAMPS]: {
       version: 2,
@@ -55,6 +58,7 @@ beforeEach(async () => {
   document.body.innerHTML = '';
   history.replaceState({}, '', '/app/a');
   ext = installExtension();
+  suffix = mountAccount();
   ext.seed('sync', { [StorageKeys.GV_SHOW_MESSAGE_TIMESTAMPS]: true });
   stops = [];
   api = await import('../messageTimestampPageService');
@@ -82,7 +86,7 @@ describe('independent message timestamp page service', () => {
     expect(saved()).toBeUndefined();
     page.append({ prompt: 'New turn', serverId: SECOND });
     await settle(201);
-    expect(saved()?.conversations['gemini:conv:a']?.[`s-${SECOND}`]).toBe(Date.now() - 1);
+    expect(saved()?.conversations['gemini:conv:a' + suffix]?.[`s-${SECOND}`]).toBe(Date.now() - 1);
     expect(document.querySelector('.gv-timestamp')?.textContent).toContain('2026-09-05');
   });
 
@@ -101,7 +105,7 @@ describe('independent message timestamp page service', () => {
     expect(label?.isConnected).toBe(true);
     page.append({ prompt: 'After remount', serverId: SECOND });
     await settle(201);
-    expect(saved()?.conversations['gemini:conv:a']?.[`s-${SECOND}`]).toBeDefined();
+    expect(saved()?.conversations['gemini:conv:a' + suffix]?.[`s-${SECOND}`]).toBeDefined();
     expect(document.querySelectorAll('.gv-timestamp')).toHaveLength(2);
     expect(document.querySelector('.gemini-timeline-bar')).toBeNull();
   });
@@ -131,7 +135,7 @@ describe('independent message timestamp page service', () => {
     await settle(101);
     page.append({ prompt: 'New turn', serverId: SECOND });
     await settle(201);
-    expect(saved()?.conversations['gemini:conv:a']?.[`s-${SECOND}`]).toBeDefined();
+    expect(saved()?.conversations['gemini:conv:a' + suffix]?.[`s-${SECOND}`]).toBeDefined();
   });
 
   it('does not display a full-conversation time on an unverified mounted positional turn', async () => {
@@ -143,7 +147,7 @@ describe('independent message timestamp page service', () => {
     await api.whenMessageTimestampsReady();
     await settle(801);
     expect(document.querySelector('.gv-timestamp')).toBeNull();
-    expect(saved()?.conversations['gemini:conv:a']?.[`s-${FIRST}`]).toBe(STORED_TIME);
+    expect(saved()?.conversations['gemini:conv:a' + suffix]?.[`s-${FIRST}`]).toBe(STORED_TIME);
   });
 
   it('retires old-route collection before the new chat DOM settles', async () => {
@@ -157,13 +161,13 @@ describe('independent message timestamp page service', () => {
     expect(document.querySelector('.gv-timestamp')).toBeNull();
     page.render([{ prompt: 'B', serverId: SECOND }]);
     await settle(499);
-    expect(saved()?.conversations['gemini:conv:a']?.[`s-${SECOND}`]).toBeUndefined();
+    expect(saved()?.conversations['gemini:conv:a' + suffix]?.[`s-${SECOND}`]).toBeUndefined();
     expect(document.querySelector('.gv-timestamp')).toBeNull();
     await settle(802);
     page.append({ prompt: 'New B', serverId: THIRD });
     await settle(201);
-    expect(saved()?.conversations['gemini:conv:b']?.[`s-${THIRD}`]).toBeDefined();
-    expect(saved()?.conversations['gemini:conv:a']?.[`s-${THIRD}`]).toBeUndefined();
+    expect(saved()?.conversations['gemini:conv:b' + suffix]?.[`s-${THIRD}`]).toBeDefined();
+    expect(saved()?.conversations['gemini:conv:a' + suffix]?.[`s-${THIRD}`]).toBeUndefined();
   });
 
   it('a route change without popstate cannot write the new DOM into the old conversation', async () => {
@@ -178,8 +182,34 @@ describe('independent message timestamp page service', () => {
     await settle(1800);
     page.append({ prompt: 'New B', serverId: THIRD });
     await settle(201);
-    expect(saved()?.conversations['gemini:conv:b']?.[`s-${THIRD}`]).toBeDefined();
-    expect(saved()?.conversations['gemini:conv:a']).toBeUndefined();
+    expect(
+      saved()?.conversations[buildTimestampConversationId(location.href)]?.[`s-${THIRD}`],
+    ).toBeDefined();
+    expect(saved()?.conversations['gemini:conv:b']).toBeUndefined();
+    expect(saved()?.conversations['gemini:conv:a' + suffix]).toBeUndefined();
+  });
+
+  it('retires labels when the account changes on the same route', async () => {
+    const page = new GeminiPage([{ prompt: 'First', serverId: FIRST }]);
+    const account = document.querySelector<HTMLElement>('[data-email]')!;
+    account.setAttribute('data-email', 'one@example.org');
+    const first = buildTimestampConversationId(location.href);
+    start();
+    await api.whenMessageTimestampsReady();
+    await settle(801);
+    page.append({ prompt: 'Second', serverId: SECOND });
+    await settle(201);
+    expect(saved()?.conversations[first]?.['s-' + SECOND]).toBeDefined();
+    expect(document.querySelectorAll('.gv-timestamp')).toHaveLength(1);
+    account.setAttribute('data-email', 'two@example.org');
+    await settle(1000);
+    expect(document.querySelectorAll('.gv-timestamp')).toHaveLength(0);
+    const second = buildTimestampConversationId(location.href);
+    expect(second).not.toBe(first);
+    page.append({ prompt: 'Third', serverId: THIRD });
+    await settle(201);
+    expect(saved()?.conversations[second]?.['s-' + THIRD]).toBeDefined();
+    expect(saved()?.conversations[first]?.['s-' + THIRD]).toBeUndefined();
   });
 
   it('keeps both conversation caches when an old-route persist finishes after a new-route write', async () => {
@@ -219,8 +249,8 @@ describe('independent message timestamp page service', () => {
     await settle(201);
     finish();
     await settle(201);
-    expect(saved()?.conversations['gemini:conv:a']?.[`s-${SECOND}`]).toBeDefined();
-    expect(saved()?.conversations['gemini:conv:b']?.[`s-${THIRD}`]).toBeDefined();
+    expect(saved()?.conversations['gemini:conv:a' + suffix]?.[`s-${SECOND}`]).toBeDefined();
+    expect(saved()?.conversations['gemini:conv:b' + suffix]?.[`s-${THIRD}`]).toBeDefined();
   });
 
   it.each(['sync', 'local'] as const)(
@@ -245,7 +275,7 @@ describe('independent message timestamp page service', () => {
       ext.external(area, { [StorageKeys.GV_SHOW_MESSAGE_TIMESTAMPS]: false });
       await flush();
       expect(document.querySelector('.gv-timestamp')).toBeNull();
-      expect(saved()?.conversations['gemini:conv:a']?.[`s-${FIRST}`]).toBe(STORED_TIME);
+      expect(saved()?.conversations['gemini:conv:a' + suffix]?.[`s-${FIRST}`]).toBe(STORED_TIME);
     },
   );
 
@@ -262,7 +292,7 @@ describe('independent message timestamp page service', () => {
     await settle(801);
     page.append({ prompt: 'New turn', serverId: SECOND });
     await settle(201);
-    expect(saved()?.conversations['gemini:conv:a']?.[`s-${SECOND}`]).toBeDefined();
+    expect(saved()?.conversations['gemini:conv:a' + suffix]?.[`s-${SECOND}`]).toBeDefined();
   });
 
   it('records a new turn while the answer above it keeps streaming', async () => {
@@ -276,7 +306,7 @@ describe('independent message timestamp page service', () => {
       streaming.data += 'token ';
       await settle(50);
     }
-    expect(saved()?.conversations['gemini:conv:a']?.[`s-${SECOND}`]).toBeDefined();
+    expect(saved()?.conversations['gemini:conv:a' + suffix]?.[`s-${SECOND}`]).toBeDefined();
   });
 
   it('a retired service late read and stop cannot disturb its successor labels', async () => {

@@ -21,7 +21,7 @@ import {
   scope,
   thread,
   tooltipOf,
-} from './sendTimestampsHarness';
+} from './__tests__/sendTimestampsHarness';
 
 vi.mock('@/utils/i18n', () => ({
   onCachedLanguageChange: () => () => {},

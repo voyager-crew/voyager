@@ -51,6 +51,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  document.documentElement.removeAttribute('data-theme-user-id');
+  document.documentElement.removeAttribute('data-theme-account-id');
 });
 
 /** A preparation that crawled the live thread at test speed. */
@@ -151,6 +153,23 @@ describe('ChatGPT selection export on the live thread', () => {
     await expect(session.build(new Set(['turn-01:u', 'missing:a']), {})).rejects.toThrow(
       'chatgpt_export_messages_missing:missing:a',
     );
+  });
+
+  it('discards a prepared selection when the workspace changes at the same URL', async () => {
+    document.documentElement.setAttribute('data-theme-user-id', 'viewer');
+    document.documentElement.setAttribute('data-theme-account-id', 'work');
+    mountThreadFixture({ turns: makeTurns(3) });
+    const session = await prepared();
+    try {
+      expect(session.messages()).toHaveLength(6);
+      document.documentElement.setAttribute('data-theme-account-id', 'personal');
+      expect(session.messages()).toEqual([]);
+      await expect(session.build(new Set(['turn-01:u']), {})).rejects.toThrow(
+        'chatgpt_export_conversation_changed',
+      );
+    } finally {
+      session.release();
+    }
   });
 
   it('refuses to export after the reader switches conversations', async () => {

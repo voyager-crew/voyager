@@ -13,7 +13,7 @@ class CloudSyncBackupCleanup {
     // A service worker does not receive its own runtime.sendMessage.
     if (this.owner) return this.owner();
     // Loading data owners must not eagerly load browser transport, whose provider may import them.
-    return import('@/features/storage/budgetCopyMessage')
+    return import('@/core/storage/budgetCopyMessage')
       .then(({ requestUndoneBackupCleanup }) => requestUndoneBackupCleanup())
       .catch(() => false);
   }

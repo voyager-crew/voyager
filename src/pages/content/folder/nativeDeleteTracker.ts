@@ -1,4 +1,5 @@
 import { extractRouteUserIdFromPath } from '@/core/services/AccountIsolationService';
+import { normalizeConversationId } from '@/features/folder/model/folderConversationIdentity';
 import { getTranslationSyncUnsafe } from '@/utils/i18n';
 
 import {
@@ -7,7 +8,6 @@ import {
   getConversationMenuContext,
 } from '../export/conversationMenuInjection';
 import { isSelfContainedRoleMenu } from '../export/menuTargets';
-import { normalizeConversationId } from './folderConversationIdentity';
 import { getCurrentConversationId } from './nativeConversationIds';
 import { findDialogConfirmAction } from './nativeDeleteConfirm';
 import {

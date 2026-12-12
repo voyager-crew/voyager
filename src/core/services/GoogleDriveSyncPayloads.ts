@@ -1,3 +1,8 @@
+import {
+  decodeStarsV2,
+  type StarsExportPayloadV2,
+  type StarSyncSources,
+} from '@/core/stars/starSyncPayload';
 import type { FolderData } from '@/core/types/folder';
 import { isHighlightExportPayloadV1 } from '@/core/types/highlight';
 import type {
@@ -27,11 +32,6 @@ import { EXTENSION_VERSION } from '@/core/utils/version';
 import { FOLDER_PLATFORMS } from '@/features/folder/platforms';
 import type { PluginStateMap } from '@/features/plugins/storage/pluginState';
 import { catalogStarsFileName } from '@/features/savedLibrary/starSitePolicy';
-import {
-  decodeStarsV2,
-  type StarsExportPayloadV2,
-  type StarSyncSources,
-} from '@/features/savedLibrary/starSyncPayload';
 
 import type { DriveFileMetadata } from './CloudSyncBookkeeping';
 import type { DriveFilesPort } from './GoogleDriveFiles';

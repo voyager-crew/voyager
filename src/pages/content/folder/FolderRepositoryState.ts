@@ -7,11 +7,11 @@ import {
 import { validateFolderData } from '@/features/folder/model/folderData';
 import { AUTHORITY_FENCE_KEY } from '@/features/folder/owner/authorityFence';
 import { LegacyFolderFence } from '@/features/folder/owner/legacyFolderFence';
+import type { PlatformFolderConfig } from '@/features/folder/sites/platformFolderConfig';
 
 import { FolderDataSession } from './FolderDataSession';
 import { FolderRecoveryWriteGuard } from './FolderRecoveryWriteGuard';
 import { type FolderRepositoryHooks, createDebugLog } from './folderRepositoryHooks';
-import type { PlatformFolderConfig } from './platformFolderConfig';
 import type { IFolderStorageAdapter } from './storage/FolderStorageAdapter';
 import { StorageEchoTracker } from './storage/StorageEchoTracker';
 import type { FolderWriter } from './storage/folderWriter';

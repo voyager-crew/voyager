@@ -6,11 +6,11 @@ import { hashCloudSyncContent } from '@/core/services/cloudSyncSnapshotHash';
 import type { CloudSyncUndoneRecord } from '@/core/services/cloudSyncSnapshotTypes';
 import { StorageKeys } from '@/core/types/common';
 import { AUTHORITY_FENCE_KEY } from '@/features/folder/owner/authorityFence';
+import { AISTUDIO_FOLDER_CONFIG } from '@/features/folder/sites/platformFolderConfig';
 import { budgetCopyBridge } from '@/features/storage/__tests__/budgetCopyBridge';
 import { type MemoryStorage, createMemoryStorage } from '@/tests/memoryStorage';
 
 import { FolderRepository } from '../FolderRepository';
-import { AISTUDIO_FOLDER_CONFIG } from '../platformFolderConfig';
 import { AIStudioFolderStorageAdapter } from '../storage/AIStudioFolderStorageAdapter';
 import type { FolderData } from '../types';
 

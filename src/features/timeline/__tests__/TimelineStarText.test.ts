@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import type { StarredMessage, StarredMessagesData } from '@/core/stars/starTypes';
 import { StorageKeys } from '@/core/types/common';
 import { createStarStore } from '@/features/savedLibrary/starStore';
-import type { StarredMessage, StarredMessagesData } from '@/features/savedLibrary/starTypes';
 import { isHandledBackgroundRuntimeMessage } from '@/pages/background/runtimeMessageRouting';
 import { createStarredMessagesHandler } from '@/pages/background/starredMessages';
 import { createGeminiTimelineStoragePolicy } from '@/pages/content/timeline/GeminiTimelineStorage';

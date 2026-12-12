@@ -6,10 +6,10 @@
 import type { CloudApplyKind, CloudPayloadStatus } from '@/core/services/CloudSyncApplyPlan';
 import type { CloudDownloadData } from '@/core/services/CloudSyncDownloadService';
 import type { SyncScopeRow } from '@/core/services/CloudSyncScope';
+import { readCatalogBucket } from '@/core/sync/catalogHierarchySync';
 import type { SyncState } from '@/core/types/sync';
 import type { GuardedUploadKind, UploadGuardRefusedFile } from '@/core/types/syncUploadGuard';
 import { type CloudUploadReceipt, parseCloudUploadReceipt } from '@/core/types/syncUploadReceipt';
-import { readCatalogBucket } from '@/features/timeline/catalogHierarchySync';
 import type { PulledCatalogTimeline } from '@/features/timeline/catalogTimelineCloud';
 
 function record(value: unknown): Record<string, unknown> | null {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { WRITE_COPY_MESSAGE } from '@/features/storage/budgetCopyMessage';
+import { WRITE_COPY_MESSAGE } from '@/core/storage/budgetCopyMessage';
 import { createStorageBudget } from '@/features/storage/storageBudget';
 
 import { startBudgetCopies } from '../budgetCopies';

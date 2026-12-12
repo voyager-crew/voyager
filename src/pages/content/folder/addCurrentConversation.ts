@@ -5,13 +5,13 @@
  * record is the one the top-bar ⋮ "Move to folder" stores.
  */
 import type { FolderCommands } from '@/features/folder/commands/folderCommands';
+import { isSameConversation } from '@/features/folder/model/folderConversationIdentity';
 import { ownBucket } from '@/features/folder/model/folderData';
 import type { ConversationSeed } from '@/features/folder/owner/folderOps';
 import { getTranslationSyncUnsafe as t } from '@/utils/i18n';
 
 import type { FolderFeedback } from './FolderFeedback';
 import type { AddCurrentState, TreeActions } from './floatingTree/shared';
-import { isSameConversation } from './folderConversationIdentity';
 import { buildConversationUrlFromId } from './nativeConversationIds';
 import { extractConversationInfoFromPage } from './nativeConversationTitles';
 import type { GeminiFolderReads } from './session/geminiFolderSession';

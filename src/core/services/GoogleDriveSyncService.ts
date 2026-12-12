@@ -1,8 +1,8 @@
+import { createWriteQueue } from '@/core/storage/writeQueue';
 /** Owns one session-bound queue and the shared Drive file cache. */
 import type { SyncMode, SyncProvider, SyncState } from '@/core/types/sync';
 import { DEFAULT_SYNC_STATE } from '@/core/types/sync';
 import { requestSafariGoogleDriveSession } from '@/core/utils/safariGoogleDrive';
-import { createWriteQueue } from '@/features/storage/writeQueue';
 
 import { GoogleDriveAuth, isSafariRuntime } from './GoogleDriveAuth';
 import { GoogleDriveBackupFolder } from './GoogleDriveBackupFolder';

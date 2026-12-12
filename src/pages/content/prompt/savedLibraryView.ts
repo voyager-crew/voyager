@@ -20,6 +20,7 @@ import {
   detectAccountContextFromDocument,
 } from '@/core/services/AccountIsolationService';
 import { logger } from '@/core/services/LoggerService';
+import type { StarredMessage } from '@/core/stars/starTypes';
 import {
   type HighlightAccountScope,
   type HighlightPlatform,
@@ -36,7 +37,6 @@ import {
 } from '@/features/savedLibrary/model';
 import { openLibraryPage } from '@/features/savedLibrary/openLibraryPage';
 import { savedLibraryEmptyKey } from '@/features/savedLibrary/presentation';
-import type { StarredMessage } from '@/features/savedLibrary/starTypes';
 import { ALL_FILTER } from '@/features/savedLibrary/viewModel';
 import type { TranslationKey } from '@/utils/translations';
 

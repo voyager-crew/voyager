@@ -1,3 +1,4 @@
+import { whenHistoryTimestampsReady } from '@/core/gemini/historyReadiness';
 /**
  * When each filed Gemini chat last had a turn: the server timestamps Gemini's
  * history reports, the stored message timestamps, and a send in the composer
@@ -7,14 +8,16 @@
  */
 import { buildConversationIdFromUrl } from '@/core/utils/conversationIdentity';
 import { isExtensionContextInvalidatedError } from '@/core/utils/extensionContext';
+import {
+  normalizeConversationId,
+  resolveConversationRouteId,
+} from '@/features/folder/model/folderConversationIdentity';
 import { applyFolderOp } from '@/features/folder/owner/applyFolderOp';
 import { FOLDER_SITE_POLICIES } from '@/features/folder/owner/folderOwnerPolicy';
 
 import { TimestampService } from '../../timestamp/TimestampService';
-import { whenHistoryTimestampsReady } from '../../timestamp/historyTimestampPageService';
 import { historyTimestampStore } from '../../timestamp/historyTimestamps';
 import { folderDebugWarn } from '../FolderRepository';
-import { normalizeConversationId, resolveConversationRouteId } from '../folderConversationIdentity';
 import { getCurrentConversationId } from '../nativeConversationIds';
 import type { FolderData } from '../types';
 import { deferActivitySend, startActivityLifetime } from './activityLifetime';
@@ -125,7 +128,11 @@ export class GeminiConversationActivity {
     this.lifetime = null;
   }
 
-  knownLastTurnAt(conversationId: string, url?: string): number | undefined {
+  knownLastTurnAt(
+    conversationId: string,
+    url?: string,
+    account = historyTimestampStore.storageAccount,
+  ): number | undefined {
     const nativeConversationId = normalizeConversationId(conversationId);
     if (!nativeConversationId) return undefined;
 
@@ -136,23 +143,28 @@ export class GeminiConversationActivity {
         id ? (historyTimestampStore.getLatestTurnTimestamp(id) ?? 0) : 0,
       ),
     );
+    // A retired slot may still have legacy v2 entries from a different account.
+    if (!account.canReadStored) return serverTimestamp || undefined;
     const stableConversationId = buildConversationIdFromUrl(
       url || `https://gemini.google.com/app/${nativeConversationId}`,
     );
     const storedTimestamp =
-      this.timestampService?.getLatestTimestampForConversation(stableConversationId) ?? undefined;
+      this.timestampService?.getLatestTimestampForConversation(
+        stableConversationId + account.suffix,
+      ) ?? undefined;
     const latest = Math.max(serverTimestamp, storedTimestamp ?? 0);
     return latest > 0 ? latest : undefined;
   }
 
   /** Raises every filed chat to its last known turn. */
   backfill(): void {
+    const account = historyTimestampStore.storageAccount;
     this.host.apply(
       Object.values(this.host.data().folderContents)
         .flat()
         .map(({ conversationId, url }) => ({
           conversationId,
-          lastTurnAt: this.knownLastTurnAt(conversationId, url) ?? 0,
+          lastTurnAt: this.knownLastTurnAt(conversationId, url, account) ?? 0,
         })),
     );
   }

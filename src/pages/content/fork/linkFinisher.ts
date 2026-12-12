@@ -7,10 +7,14 @@ import {
   resolveGeminiTurnOperation,
 } from '@/core/gemini/selectors';
 import { getGeminiTurnSelectors } from '@/core/gemini/turnSelectors';
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
+import { ForkNodesService } from '@/core/services/ForkNodesService';
 import { logger } from '@/core/services/LoggerService';
+import { isSendKeyboardEvent } from '@/core/services/composer/sendButton';
 import { getSendKeyCoordinator } from '@/core/services/composer/sendKeys/sendKeyCoordinator';
 import { findSendButton } from '@/core/services/composer/sendKeys/sendKeyDom';
 import { SEND_SITE_POLICIES } from '@/core/services/composer/sendKeys/sendSitePolicies';
+import type { ForkNode } from '@/core/types/fork';
 import { isExtensionContextInvalidatedError } from '@/core/utils/extensionContext';
 
 import { geminiDraftPolicy } from '../draftSave/geminiDraftPolicy';
@@ -20,11 +24,7 @@ import {
   routeKeyOf,
   type PageIdentity,
 } from '../selectionToolbar/pageIdentity';
-import { isSendKeyboardEvent } from '../sendBehavior/sendButton';
-import { watchRouteChanges } from '../utils/routeWatcher';
-import { ForkNodesService } from './ForkNodesService';
 import type { PendingForkData } from './forkLaunch';
-import type { ForkNode } from './forkTypes';
 import { isCurrentForkReceiver } from './receiverIdentity';
 import { makeTurnId, readServerTurnId } from './turnId';
 

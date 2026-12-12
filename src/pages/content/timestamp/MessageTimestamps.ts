@@ -1,5 +1,6 @@
+import { whenHistoryTimestampsReady } from '@/core/gemini/historyReadiness';
+import { isTimestampTurnId } from '@/core/gemini/timestampStore';
 import { GEMINI_REACT_EXCHANGE_OWNER, GEMINI_REACT_USER_TURN_HOST } from '@/core/gemini/turnOwners';
-import type { TurnId } from '@/core/types/common';
 import {
   buildConversationIdFromUrl,
   extractConversationIdFromUrl,
@@ -9,11 +10,11 @@ import type { TimelineMarker } from '@/features/timeline/types';
 import { getLegacyTurnIndex } from '../fork/turnId';
 import type { TimestampService } from './TimestampService';
 import {
+  type HistoryTimestampStore,
+  historyTimestampStore,
   subscribeHistoryTimestamps,
-  whenHistoryTimestampsReady,
-} from './historyTimestampPageService';
-import { type HistoryTimestampStore, historyTimestampStore } from './historyTimestamps';
-import { buildTimestampConversationId } from './messageTimestampIdentity';
+} from './historyTimestamps';
+import { buildTimestampConversationId, timestampAccountSuffix } from './messageTimestampIdentity';
 import { getLocalMessageTimestamp } from './messageTimestampLookup';
 
 function isRowFlex(element: HTMLElement): boolean {
@@ -69,7 +70,11 @@ export class MessageTimestamps {
   readonly url = window.location.href;
   readonly conversationId = buildConversationIdFromUrl(this.url);
   private readonly nativeConversationId = extractConversationIdFromUrl(this.url);
-  private readonly timestampConversationId = buildTimestampConversationId(this.url);
+  private readonly accountSuffix = timestampAccountSuffix(this.url);
+  private readonly timestampConversationId = buildTimestampConversationId(
+    this.url,
+    this.accountSuffix,
+  );
   private historyTimestampStore: HistoryTimestampStore | null = null;
   private historyTimestampUnsubscribe: (() => void) | null = null;
   private historyTimestampMarkerRevision = 0;
@@ -92,7 +97,10 @@ export class MessageTimestamps {
     this.enabledValue = options.enabled === true;
     const previousUrl = options.previousUrl;
     this.pendingDraftTimestampSourceConversationId =
-      previousUrl && !extractConversationIdFromUrl(previousUrl) && this.nativeConversationId
+      previousUrl &&
+      !extractConversationIdFromUrl(previousUrl) &&
+      this.nativeConversationId &&
+      timestampAccountSuffix(previousUrl) === this.accountSuffix
         ? buildTimestampConversationId(previousUrl)
         : null;
   }
@@ -144,7 +152,7 @@ export class MessageTimestamps {
   private getTimestampForMarker(marker: TimelineMarker): number | null {
     return getLocalMessageTimestamp(
       this.timestampService,
-      this.url,
+      this.timestampConversationId,
       this.context.getTurnAliases(marker.id),
       this.context.getTurnText(marker.element),
     );
@@ -292,16 +300,13 @@ export class MessageTimestamps {
     // Only record while the message-timestamps feature is enabled; existing
     // stored timestamps are kept untouched (backward compatibility).
     if (!this.isCurrent || !this.enabledValue) return;
-    if (getLegacyTurnIndex(turnId) !== null) return;
+    if (!isTimestampTurnId(turnId) || getLegacyTurnIndex(turnId) !== null) return;
     if (this.context.mayRecordFirstSeen?.(turnId) === false) return;
     const timestampConversationId = this.timestampConversationId;
     if (!this.timestampService) return;
-    if (this.timestampService.getTimestamp(timestampConversationId, turnId as TurnId) !== null)
-      return;
+    if (this.timestampService.getTimestamp(timestampConversationId, turnId) !== null) return;
 
-    this.timestampService
-      .recordTimestamp(timestampConversationId, turnId as TurnId)
-      .catch(() => {});
+    this.timestampService.recordTimestamp(timestampConversationId, turnId).catch(() => {});
   }
 
   private didHistoryTimestampMarkerInputsChange(
@@ -368,16 +373,14 @@ export class MessageTimestamps {
 
     let changed = false;
     turns.forEach(({ turnId, timestampMs }) => {
-      if (!turnId) return;
+      if (!isTimestampTurnId(turnId)) return;
       if (!mountedTurnIds.has(turnId)) return;
-      if (
-        timestampService.getTimestamp(timestampConversationId, turnId as TurnId) === timestampMs
-      ) {
+      if (timestampService.getTimestamp(timestampConversationId, turnId) === timestampMs) {
         return;
       }
       changed = true;
       timestampService
-        .recordTimestamp(timestampConversationId, turnId as TurnId, timestampMs)
+        .recordTimestamp(timestampConversationId, turnId, timestampMs)
         .catch(() => {});
     });
     return changed;
@@ -411,16 +414,24 @@ export class MessageTimestamps {
       .adoptTimestamps(
         sourceConversationId,
         targetConversationId,
-        markerIds.map((markerId) => markerId as TurnId),
+        markerIds.filter(isTimestampTurnId),
       )
       .catch(() => {});
   }
 
   /** For the site check (#1113): whether the startup window ended and how many labels show. */
-  diagnose(): { readonly startupEnded: boolean; readonly shown: number } {
+  diagnose(): {
+    readonly startupEnded: boolean;
+    readonly shown: number;
+    readonly writeFailed: boolean;
+  } {
     let shown = 0;
     for (const label of this.labels.values()) if (label.isConnected) shown++;
-    return { startupEnded: this.timestampTrackingReady, shown };
+    return {
+      startupEnded: this.timestampTrackingReady,
+      shown,
+      writeFailed: this.timestampService.writeFailed(this.timestampConversationId),
+    };
   }
 
   private get isCurrent(): boolean {

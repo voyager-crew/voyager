@@ -1,5 +1,9 @@
+import type { ConversationReader } from '@/core/conversation/reader';
+import { collectSiteCheckDiagnostics } from '@/core/services/siteCheckDiagnostics';
 import { LAYER_ATTR, type LayerHost, mountLayerHost } from '@/core/ui/layer';
 import { createToaster } from '@/core/ui/toast/toaster';
+import { conversationDiagnostics } from '@/features/conversation/diagnostics';
+import { loadConversationReader } from '@/features/conversation/readers';
 import { getTranslationSync, onCachedLanguageChange } from '@/utils/i18n';
 
 import { getPrimitiveContract } from '../contracts';
@@ -28,6 +32,7 @@ export type SiteCheckParams = Readonly<Record<string, never>>;
 export function checkPage(
   context: Pick<PrimitiveContext, 'doc' | 'adapter' | 'pluginId' | 'inspectPlugins'>,
   picked: PickedSection | null,
+  reader?: ConversationReader,
 ): { report: SiteCheckReport; probes: readonly Probe[] } {
   const { doc, adapter } = context;
   const inspection = context.inspectPlugins?.() ?? null;
@@ -36,7 +41,21 @@ export function checkPage(
   const conversation = redactRoute(url, adapter).conversation;
   const results = runProbes(probes, { doc, conversation });
   const statuses = inspection?.statuses ?? [];
-  const report = buildSiteCheckReport({ url, doc, adapter, results, statuses, picked });
+  const featureDiagnostics =
+    reader && reader.siteId === adapter?.id
+      ? collectSiteCheckDiagnostics(
+          new Map([['conversation', () => conversationDiagnostics(reader, statuses)]]),
+        )
+      : collectSiteCheckDiagnostics();
+  const report = buildSiteCheckReport({
+    url,
+    doc,
+    adapter,
+    results,
+    statuses,
+    picked,
+    featureDiagnostics,
+  });
   return { report, probes };
 }
 
@@ -102,6 +121,8 @@ export const siteCheckPrimitive: Primitive<SiteCheckParams> = {
       let picked: PickedSection | null = null;
       let current: { report: SiteCheckReport; probes: readonly Probe[] } | null = null;
       let disposed = false;
+      let reader: ConversationReader | undefined;
+      let loading = false;
 
       const closePanel = (): void => {
         panelLayer?.remove();
@@ -130,7 +151,7 @@ export const siteCheckPrimitive: Primitive<SiteCheckParams> = {
         dot.dataset.state = siteCheckOutcome(report);
         const panel = renderPanel(panelLayer.root, doc, report, {
           rerun: () => {
-            current = checkPage(context, picked);
+            current = checkPage(context, picked, reader);
             render();
           },
           pick: startPick,
@@ -183,10 +204,26 @@ export const siteCheckPrimitive: Primitive<SiteCheckParams> = {
       }
       const openPanel = (): void => {
         if (disposed) return;
-        current = checkPage(context, picked);
+        current = checkPage(context, picked, reader);
         panelLayer ??= mountLayerHost('popover', PANEL_CSS);
         panelLayer.host.classList.add('gv-site-check-panel');
         render();
+        // Open immediately. Only a requested check pays to load the active native reader.
+        const { adapter } = context;
+        if (!adapter || reader || loading) return;
+        loading = true;
+        void loadConversationReader(adapter, doc)
+          .then((loaded) => {
+            if (disposed || scope.signal.aborted) return;
+            reader = loaded;
+            if (!panelLayer || picker) return;
+            current = checkPage(context, picked, reader);
+            render();
+          })
+          .catch(() => {
+            // A tab left open through an update may lose its old chunk. Keep the selector report.
+            loading = false;
+          });
       };
 
       const listeners = new view.AbortController();

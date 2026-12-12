@@ -2,7 +2,8 @@
  * One per-turn outline edit as plain data, so the page can overlay it while the background, the
  * single writer of catalog outlines, applies it to whatever storage holds when its turn comes.
  */
-import type { TimelineHierarchyConversationData } from './hierarchyTypes';
+import type { TimelineHierarchyConversationData } from '@/core/types/timelineHierarchy';
+
 import type { MarkerLevel } from './types';
 
 type OutlineEntry = TimelineHierarchyConversationData | null;

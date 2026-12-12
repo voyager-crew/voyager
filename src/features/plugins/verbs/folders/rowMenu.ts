@@ -20,6 +20,7 @@
  * menu, a few frames longer while the menu renders after its trigger.
  * `rename` is `rowRename.ts`.
  */
+import { menuLabelIds } from '@/core/conversation/menu';
 import type { ConversationReference } from '@/core/types/folder';
 import type { FoldersRowMenu } from '@/features/plugins/sites/sections/foldersData';
 
@@ -216,7 +217,7 @@ class PressRowMenu extends RowMenuEntries {
   private openMenus(): OpenRowMenu[] {
     const open: OpenRowMenu[] = [];
     for (const menu of this.doc.querySelectorAll<HTMLElement>(this.spec.menu)) {
-      const ids = (menu.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean);
+      const ids = menuLabelIds(menu);
       for (const id of ids) {
         const trigger = this.doc.getElementById(id);
         const row = trigger?.matches(this.spec.trigger)

@@ -10,7 +10,11 @@ import browser from 'webextension-polyfill';
 import { buildScopedFolderStorageKey } from '@/core/services/AccountIsolationService';
 import { StorageKeys } from '@/core/types/common';
 import { AUTHORITY_FENCE_KEY } from '@/features/folder/owner/authorityFence';
-import { CHATGPT_FOLDER_CONFIG } from '@/pages/content/folder/pluginSiteFolderConfigs';
+import { FOLDER_SITE_TABLE } from '@/features/folder/sites/folderSiteTable';
+import {
+  AISTUDIO_FOLDER_CONFIG,
+  GEMINI_FOLDER_CONFIG,
+} from '@/features/folder/sites/platformFolderConfig';
 import { toastDriver } from '@/tests/toastDriver';
 
 import {
@@ -26,7 +30,6 @@ import {
   settle,
   stored,
 } from './__tests__/folderRepositoryFenceHarness';
-import { AISTUDIO_FOLDER_CONFIG, GEMINI_FOLDER_CONFIG } from './platformFolderConfig';
 import { AIStudioFolderStorageAdapter } from './storage/AIStudioFolderStorageAdapter';
 import { LocalStorageFolderAdapter } from './storage/FolderStorageAdapter';
 import type { FolderData } from './types';
@@ -45,7 +48,7 @@ vi.mock('webextension-polyfill', () => ({
 installFolderRepositoryFence();
 
 describe('legacy folder authority fence', () => {
-  it.each([GEMINI_FOLDER_CONFIG, AISTUDIO_FOLDER_CONFIG, CHATGPT_FOLDER_CONFIG])(
+  it.each([GEMINI_FOLDER_CONFIG, AISTUDIO_FOLDER_CONFIG, FOLDER_SITE_TABLE.chatgpt.config])(
     'keeps a failed rename through unreadable rebind retries and corrupt recovery for $storageKey',
     async (config) => {
       vi.useFakeTimers();

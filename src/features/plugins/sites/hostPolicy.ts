@@ -24,6 +24,7 @@
  * Kept free of storage keys, browser APIs and `import.meta`: the local-plugin
  * validator imports this, and the CLI bundles that chain.
  */
+import { PACKAGED_HOST_POLICIES, packagedSiteForUrl } from '../../../core/runtime/packagedHosts';
 import type { ManifestIssue } from '../manifest/validate';
 import type { PluginManifest, SiteAdapter } from '../types';
 import { OFFICIAL_PLUGIN_IDS, type PackagedSiteId, pluginOwnedHandlers } from './featureOwners';
@@ -33,61 +34,19 @@ import {
   packagedFoldersPolicyIssues,
   refusesLocalFolders,
 } from './packagedFoldersPolicy';
-import {
-  SHARED_TIMELINE_MATCHES,
-  sharedTimelineAdmissionId,
-  sharedTimelinePolicyIssues,
-} from './sharedTimelinePolicy';
+import { sharedTimelineAdmissionId, sharedTimelinePolicyIssues } from './sharedTimelinePolicy';
 
-export interface PackagedHostPolicy {
-  readonly siteId: PackagedSiteId;
-  /** The site's name in author-facing messages. */
-  readonly label: string;
-  readonly matches: readonly string[];
-  /** Lowercase hostnames covered by `matches`. */
-  readonly hosts: readonly string[];
-}
-
-/** Keep in step with `manifest.json`'s first `content_scripts` entry and `host_permissions`. */
-export const GEMINI_MATCHES: readonly string[] = [
-  ...SHARED_TIMELINE_MATCHES,
-  'https://business.gemini.google/*',
-];
-
-export const AISTUDIO_MATCHES: readonly string[] = [
-  'https://aistudio.google.com/*',
-  'https://aistudio.google.cn/*',
-];
-
-/** Consumer Gemini and AI Studio run the native feature initialization chain. */
-export const NATIVE_START_POINT_MATCHES: readonly string[] = [
-  ...SHARED_TIMELINE_MATCHES,
-  ...AISTUDIO_MATCHES,
-];
-
-function hostsOf(matches: readonly string[]): readonly string[] {
-  return matches.map((pattern) =>
-    pattern
-      .replace(/^https:\/\//, '')
-      .replace(/\/.*$/, '')
-      .toLowerCase(),
-  );
-}
-
-export const PACKAGED_HOST_POLICIES: readonly PackagedHostPolicy[] = [
-  { siteId: 'gemini', label: 'Gemini', matches: GEMINI_MATCHES, hosts: hostsOf(GEMINI_MATCHES) },
-  {
-    siteId: 'aistudio',
-    label: 'AI Studio',
-    matches: AISTUDIO_MATCHES,
-    hosts: hostsOf(AISTUDIO_MATCHES),
-  },
-];
-
-/** Every statically injected match pattern, in packaged policy order. */
-export const PACKAGED_MATCHES: readonly string[] = PACKAGED_HOST_POLICIES.flatMap(
-  (policy) => policy.matches,
-);
+export {
+  type PackagedHostPolicy,
+  AISTUDIO_MATCHES,
+  GEMINI_MATCHES,
+  NATIVE_START_POINT_MATCHES,
+  PACKAGED_HOST_POLICIES,
+  PACKAGED_MATCHES,
+  isStaticallyInjectedHost,
+  nativeStartPointSiteForHost,
+  packagedSiteForUrl,
+} from '../../../core/runtime/packagedHosts';
 
 /**
  * Primitives opened on a site although no owner entry hands them over: a new
@@ -104,31 +63,8 @@ const OFFICIAL_ONLY_HANDLERS: Readonly<Record<PackagedSiteId, Readonly<Record<st
   aistudio: {},
 };
 
-const POLICY_BY_HOST: ReadonlyMap<string, PackagedHostPolicy> = new Map(
-  PACKAGED_HOST_POLICIES.flatMap((policy) => policy.hosts.map((host) => [host, policy] as const)),
-);
-
-const NATIVE_START_POINT_HOSTS: ReadonlySet<string> = new Set(hostsOf(NATIVE_START_POINT_MATCHES));
-
 function isPackagedSiteId(siteId: string): siteId is PackagedSiteId {
   return PACKAGED_HOST_POLICIES.some((policy) => policy.siteId === siteId);
-}
-
-function normalizeHost(host: string): string {
-  return host.trim().toLowerCase();
-}
-
-function policyForHost(host: string): PackagedHostPolicy | undefined {
-  return POLICY_BY_HOST.get(normalizeHost(host));
-}
-
-/** The packaged site `url` is on, judged by its actual hostname. */
-export function packagedSiteForUrl(url: string): PackagedSiteId | null {
-  try {
-    return policyForHost(new URL(url).hostname)?.siteId ?? null;
-  } catch {
-    return null;
-  }
 }
 
 /** The packaged sites a set of match patterns reaches (a pattern within a site's matches). */
@@ -136,17 +72,6 @@ export function packagedSitesForPatterns(patterns: readonly string[]): readonly 
   return PACKAGED_HOST_POLICIES.filter((policy) =>
     patterns.some((pattern) => patternWithinAny(pattern, policy.matches)),
   ).map((policy) => policy.siteId);
-}
-
-/** True for gemini.google.com, business.gemini.google, aistudio.google.com/.cn. */
-export function isStaticallyInjectedHost(host: string): boolean {
-  return policyForHost(host) !== undefined;
-}
-
-/** The packaged site whose native start points run on this host; Business is excluded. */
-export function nativeStartPointSiteForHost(host: string): PackagedSiteId | null {
-  const policy = policyForHost(host);
-  return policy && NATIVE_START_POINT_HOSTS.has(normalizeHost(host)) ? policy.siteId : null;
 }
 
 function siteAllowsPluginTheme(siteId: string): boolean {

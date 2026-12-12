@@ -1,4 +1,5 @@
 import { readConversationStars } from '@/features/folder/model/conversationStars';
+import { conversationKeys } from '@/features/folder/model/folderConversationIdentity';
 import {
   cloneFolderData,
   moveFolder,
@@ -13,7 +14,6 @@ import { FOLDER_SITE_POLICIES } from '@/features/folder/owner/folderOwnerPolicy'
 
 import { type FolderStoreChange, folderDebug } from './FolderRepository';
 import { FolderStoreState } from './FolderStoreState';
-import { conversationKeys } from './folderConversationIdentity';
 import {
   type ConversationActivityEntry,
   GeminiConversationActivity,
