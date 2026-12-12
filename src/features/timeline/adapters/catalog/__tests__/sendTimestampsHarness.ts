@@ -4,22 +4,38 @@
  * in-memory `chrome.storage` and a fresh background send-time handler, with
  * ChatGPT's timeline mounted.
  *
- * Each test file imports `./testSetup` first, mocks `@/utils/i18n` and
- * `@/features/timeline/timelineStyleCoachmark`, and calls `installChatGPTSendTimes()`.
+ * Call `installChatGPTSendTimes()` to install the fixture for each test.
  */
+import '../testSetup';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 
 import { StorageKeys } from '@/core/types/common';
 import { requireBundledSiteAdapter } from '@/features/plugins/catalog/sites';
 import { PluginScope } from '@/features/plugins/runtime/pluginScope';
-import { turnNavigatorPrimitive } from '@/features/plugins/verbs/turnNavigator';
+import {
+  type TurnNavigatorParams,
+  turnNavigatorPrimitive,
+} from '@/features/plugins/verbs/turnNavigator';
 import { SEND_TIME_RECORD_MESSAGE } from '@/features/timeline/adapters/catalog/sendTimesMessages';
 import { createSendTimeMessageHandler } from '@/pages/background/sendTimeMessages';
 import { TimestampService } from '@/pages/content/timestamp/TimestampService';
 import { type MemoryStorage, createMemoryStorage } from '@/tests/memoryStorage';
 
+vi.mock('@/utils/i18n', () => ({
+  onCachedLanguageChange: () => () => {},
+  initI18n: vi.fn().mockResolvedValue(undefined),
+  getTranslationSync: (key: string) => key,
+}));
+vi.mock('@/features/timeline/timelineStyleCoachmark', () => ({
+  showTimelineStyleCoachmark: vi.fn().mockResolvedValue(undefined),
+}));
+
+const formatter = new TimestampService();
+export const formatTime = (at: number): string => formatter.formatAbsoluteTime(at);
 export const SENT_AT = new Date(2026, 9, 5, 12, 34, 56).getTime();
-export const SENT_LABEL = new TimestampService().formatAbsoluteTime(SENT_AT);
+export const SENT_LABEL = formatTime(SENT_AT);
+const RECALC_DEBOUNCE_MS = 200;
+const TOOLTIP_SHOW_DELAY_MS = 250;
 
 export let storage: MemoryStorage;
 export let scope: PluginScope;
@@ -41,7 +57,7 @@ export async function saveFromAnotherTab(turnKey: string, sentAt: number): Promi
 }
 
 export async function flush(): Promise<void> {
-  for (let i = 0; i < 30; i++) await Promise.resolve();
+  await vi.advanceTimersByTimeAsync(0);
 }
 
 export const ONE_KEY = 'gvMessageTimestamps:chatgpt:conv:one';
@@ -52,8 +68,10 @@ export function storedTimeKeys(): string[] {
   return [...storage.values.local.keys()].filter((key) => key.startsWith('gvMessageTimestamps'));
 }
 
-/** Lets timer-scheduled storage writes land. */
-export const macrotask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+/** Flushes DOM mutations and the timeline engine's debounced marker recalc. */
+export async function settleTurns(): Promise<void> {
+  await vi.advanceTimersByTimeAsync(RECALC_DEBOUNCE_MS);
+}
 
 /**
  * One exchange as ChatGPT renders it (see `chatgptThreadFixture`): an item keyed
@@ -110,25 +128,30 @@ export async function tooltipOf(prompt: string): Promise<string> {
   const tip = document.querySelector<HTMLElement>('.timeline-tooltip')!;
   tip.textContent = '';
   dotFor(prompt).dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
-  await vi.waitFor(() => expect(tip.textContent).toContain(prompt));
+  await vi.advanceTimersByTimeAsync(TOOLTIP_SHOW_DELAY_MS);
+  expect(tip.textContent).toContain(prompt);
   return tip.textContent ?? '';
 }
 
 /** Mounts ChatGPT's timeline on the current thread, as a page load does. */
-export async function openTimeline(): Promise<void> {
+export async function openTimeline(params: TurnNavigatorParams = {}): Promise<void> {
   scope = new PluginScope();
-  turnNavigatorPrimitive.activate(
-    scope,
-    {},
-    {
-      doc: document,
-      adapter: requireBundledSiteAdapter('chatgpt'),
-      pluginId: 'voyager.chatgpt-timeline',
-      settings: {},
-      setTargetCounter: () => {},
-    },
-  );
-  await vi.waitFor(() => dotFor('Earlier question'));
+  turnNavigatorPrimitive.activate(scope, params, {
+    doc: document,
+    adapter: requireBundledSiteAdapter('chatgpt'),
+    pluginId: 'voyager.chatgpt-timeline',
+    settings: {},
+    setTargetCounter: () => {},
+  });
+  await flush();
+  dotFor('Earlier question');
+}
+
+/** Tears down and remounts the timeline, optionally after switching the chat route. */
+export async function reloadTimeline(path?: string): Promise<void> {
+  await scope.dispose();
+  if (path !== undefined) history.replaceState({}, '', path);
+  await openTimeline();
 }
 
 /** The user sends `prompt` at `at` and ChatGPT renders it as turn `key`. */
@@ -144,12 +167,13 @@ export async function send(
   composer.textContent = '';
   vi.setSystemTime(at + 5_000);
   thread.append(exchange(key, prompt, reply));
-  await vi.waitFor(() => dotFor(prompt));
+  await settleTurns();
+  dotFor(prompt);
 }
 
 export function installChatGPTSendTimes(): void {
   beforeEach(async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.useFakeTimers();
     vi.setSystemTime(SENT_AT);
     history.replaceState({}, '', '/c/one');
     document.body.innerHTML =

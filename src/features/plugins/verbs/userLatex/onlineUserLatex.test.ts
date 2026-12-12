@@ -5,20 +5,22 @@ import { getBundledGeminiSelectorView } from '@/core/gemini/selectors';
 import { textWithLatexSource } from '@/core/utils/userLatexSource';
 import { installGeminiSelectorPatch } from '@/pages/content/__tests__/geminiOnlineSelectorFixture';
 import { startRenderedQuoteStyling } from '@/pages/content/quoteReply/renderedQuotes';
-import {
-  _resetUserLatexKatexLoader,
-  _setUserLatexKatexLoaderForTest,
-} from '@/pages/content/userLatex';
+import { _resetUserLatexKatexLoader } from '@/pages/content/userLatex';
 
 import { requireBundledSiteAdapter } from '../../catalog/sites';
 import { PluginScope } from '../../runtime/pluginScope';
-import { userLatexPrimitive } from './index';
+import {
+  activateUserLatex,
+  holdKatex,
+  renderToString,
+  rescan,
+} from './__tests__/userLatexTestHarness';
 
-const renderToString = vi.fn((source: string) => `<span class="katex">${source}</span>`);
 vi.mock('katex', () => ({ default: { renderToString } }));
 let scope: PluginScope;
 const cleanups: Array<() => void> = [];
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   scope = new PluginScope();
   _resetUserLatexKatexLoader();
   renderToString.mockClear();
@@ -27,44 +29,22 @@ afterEach(async () => {
   await scope.dispose();
   cleanups.splice(0).forEach((stop) => stop());
   document.body.replaceChildren();
+  vi.useRealTimers();
 });
 async function patch(selector = '.line') {
   cleanups.push(await installGeminiSelectorPatch({ 'userLatex.lines': [selector] }));
 }
 function start(site = 'gemini'): () => number {
-  let count = () => 0;
-  void userLatexPrimitive.activate(
-    scope,
-    { turn: 'p.query-text-line', unit: 'turn' },
-    {
-      doc: document,
-      adapter: requireBundledSiteAdapter(site),
-      pluginId: 'voyager.gemini-user-latex',
-      settings: {},
-      setTargetCounter: (counter) => {
-        count = counter;
-      },
-    },
-  );
-  return () => count();
+  return activateUserLatex(scope, requireBundledSiteAdapter(site), {
+    turn: 'p.query-text-line',
+    unit: 'turn',
+  }).count;
 }
 function install(lines: string, extra = ''): HTMLElement {
   document.body.innerHTML = `<user-query><div class="query-text">${lines}</div></user-query>${extra}`;
   return document.querySelector<HTMLElement>('user-query')!;
 }
 const rendered = () => document.querySelectorAll('.katex').length;
-
-function holdKatex(): () => void {
-  let release!: () => void;
-  _setUserLatexKatexLoaderForTest(
-    () =>
-      new Promise((resolve) => {
-        release = () =>
-          resolve({ default: { renderToString } } as unknown as typeof import('katex'));
-      }),
-  );
-  return () => release();
-}
 
 describe('online Gemini user LaTeX', () => {
   it('keeps the same lines, quote text, source and restored nodes through both profiles', async () => {
@@ -99,6 +79,7 @@ describe('online Gemini user LaTeX', () => {
     line.className = 'line';
     line.textContent = '> later $y$';
     host.querySelector('.query-text')!.append(line);
+    await rescan();
     await vi.waitFor(() => expect(rendered()).toBe(2));
     await vi.waitFor(() => expect(line.classList).toContain('gv-rendered-quote-line'));
     expect(count()).toBe(2);
@@ -222,11 +203,12 @@ describe('online Gemini user LaTeX', () => {
     const before = line.innerHTML;
     await patch();
     const count = start();
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await vi.advanceTimersByTimeAsync(0);
     expect(count()).toBe(0);
     expect(line.innerHTML).toBe(before);
     expect(line.firstChild).toBe(first);
     line.innerHTML = '<span>plain $x$</span>';
+    await rescan();
     await vi.waitFor(() => expect(line.dataset.userLatexOriginal).toBe('plain $x$'));
     expect(count()).toBe(1);
     expect(textWithLatexSource(line)).toBe('plain $x$');
@@ -236,11 +218,12 @@ describe('online Gemini user LaTeX', () => {
     const host = install('<p class="line">Gemini $x$</p>');
     await patch();
     const count = start('chatgpt');
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await vi.advanceTimersByTimeAsync(0);
     const configured = document.createElement('p');
     configured.className = 'query-text-line';
     configured.textContent = 'configured $y$';
     host.append(configured);
+    await rescan();
     await vi.waitFor(() => expect(rendered()).toBe(1));
     expect(count()).toBe(1);
     expect(configured.dataset.userLatexOriginal).toBe('configured $y$');

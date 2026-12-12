@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { checkPanelApis } from '../check-panel-apis';
+
 const directories: string[] = [];
 
 afterEach(() => {
@@ -12,7 +14,7 @@ afterEach(() => {
     rmSync(directory, { recursive: true, force: true });
 });
 
-function checkGraph(
+function writeGraph(
   module: string,
   entry = 'import { run } from "./request"; run();',
   files: Readonly<Record<string, string>> = {},
@@ -23,31 +25,41 @@ function checkGraph(
   writeFileSync(join(directory, 'entry.ts'), entry);
   writeFileSync(join(directory, 'request.ts'), module);
   for (const [name, code] of Object.entries(files)) writeFileSync(join(directory, name), code);
-  return spawnSync('bun', [resolve('scripts/check-panel-apis.ts'), join(directory, 'entry.ts')], {
+  return join(directory, 'entry.ts');
+}
+
+async function checkGraph(...fixture: Parameters<typeof writeGraph>) {
+  const violations = await checkPanelApis(writeGraph(...fixture));
+  return violations.map(({ reason }) => reason);
+}
+
+// Only the exit code and CLI diagnostics need a separate Bun process.
+function runCli(...fixture: Parameters<typeof writeGraph>) {
+  return spawnSync('bun', [resolve('scripts/check-panel-apis.ts'), writeGraph(...fixture)], {
     encoding: 'utf8',
   });
 }
 
 describe('panel API contract through bundled fixture graphs', () => {
   it('accepts runtime messaging and unrelated objects with a tabs property', () => {
-    const result = checkGraph(
+    const result = runCli(
       'export function run() { const local = { tabs: { query() {} } }; local.tabs.query(); return chrome.runtime.sendMessage({ type: "request" }); }',
     );
     expect(result.status, result.stderr).toBe(0);
   });
 
-  it('does not confuse locally shadowed browser names or dynamic keys with API access', () => {
-    const result = checkGraph(
+  it('does not confuse locally shadowed browser names or dynamic keys with API access', async () => {
+    const violations = await checkGraph(
       'export function run() { const chrome = { tabs: { query() {} } }; const browser = chrome; browser.tabs.query(); const tabs = "runtime"; return globalThis.chrome[tabs].sendMessage({}); }',
     );
-    expect(result.status, result.stderr).toBe(0);
+    expect(violations).toEqual([]);
   });
 
-  it('accepts runtime messaging through the real webextension-polyfill package', () => {
-    const result = checkGraph(
+  it('accepts runtime messaging through the real webextension-polyfill package', async () => {
+    const violations = await checkGraph(
       'import api from "webextension-polyfill"; export function run() { return api.runtime.sendMessage({ type: "request" }); }',
     );
-    expect(result.status, result.stderr).toBe(0);
+    expect(violations).toEqual([]);
   });
 
   it.each([
@@ -59,9 +71,9 @@ describe('panel API contract through bundled fixture graphs', () => {
     'const wrapped = { extension: chrome, tabs: { query() {} } }; wrapped.tabs.query(); return wrapped.extension.runtime.sendMessage({});',
     'const getApi = () => chrome; return getApi().runtime.sendMessage({});',
     'function getLocal() { return { tabs: { query() {} } }; } return getLocal().tabs.query();',
-  ])('accepts wrappers that do not access forbidden browser APIs: %s', (operation) => {
-    const result = checkGraph(`export async function run() { ${operation} }`);
-    expect(result.status, result.stderr).toBe(0);
+  ])('accepts wrappers that do not access forbidden browser APIs: %s', async (operation) => {
+    const violations = await checkGraph(`export async function run() { ${operation} }`);
+    expect(violations).toEqual([]);
   });
 
   it.each([
@@ -82,18 +94,20 @@ describe('panel API contract through bundled fixture graphs', () => {
     'const wrapped = { services: { extension: chrome } }; const { extension } = wrapped.services; return extension.windows.getCurrent();',
     'function getApi() { return chrome; } return getApi().tabs.query({});',
     'const getApi = () => chrome; const load = getApi; return load().windows.getCurrent();',
-  ])('rejects API provenance through dynamic imports, objects and functions: %s', (operation) => {
-    const result = checkGraph(`export async function run() { ${operation} }`);
-    expect(result.status, result.stderr).toBe(1);
-    expect(result.stderr).toContain('forbidden browser API');
-  });
+  ])(
+    'rejects API provenance through dynamic imports, objects and functions: %s',
+    async (operation) => {
+      const violations = await checkGraph(`export async function run() { ${operation} }`);
+      expect(violations).toContainEqual(expect.stringContaining('forbidden browser API'));
+    },
+  );
 
-  it('resolves repository dependencies that use the project TypeScript aliases', () => {
-    const result = checkGraph(
+  it('resolves repository dependencies that use the project TypeScript aliases', async () => {
+    const violations = await checkGraph(
       // A small real module whose own import uses `@/`: the panel protocol's graph took over 5s on CI.
       `import { readPlatformFormFactor } from ${JSON.stringify(resolve('src/core/utils/formFactor.ts'))}; export function run() { void readPlatformFormFactor(); return chrome.runtime.sendMessage({ type: 'close' }); }`,
     );
-    expect(result.status, result.stderr).toBe(0);
+    expect(violations).toEqual([]);
   });
 
   it.each([
@@ -101,37 +115,35 @@ describe('panel API contract through bundled fixture graphs', () => {
     'import api from "webextension-polyfill"; export function run() { const { windows: current } = api; return current.getCurrent(); }',
     'import * as extension from "webextension-polyfill"; export function run() { return extension.default.tabs.query({}); }',
     'import { tabs as current } from "webextension-polyfill"; export function run() { return current.query({}); }',
-  ])('rejects forbidden access imported from webextension-polyfill: %s', (module) => {
-    const result = checkGraph(module);
-    expect(result.status, result.stderr).toBe(1);
-    expect(result.stderr).toContain('forbidden browser API');
+  ])('rejects forbidden access imported from webextension-polyfill: %s', async (module) => {
+    const violations = await checkGraph(module);
+    expect(violations).toContainEqual(expect.stringContaining('forbidden browser API'));
   });
 
-  it('accepts a polyfill wrapper that only provides runtime messaging', () => {
-    const result = checkGraph(
+  it('accepts a polyfill wrapper that only provides runtime messaging', async () => {
+    const violations = await checkGraph(
       'import { extension } from "./wrapper"; export function run() { return extension.runtime.sendMessage({}); }',
       undefined,
       { 'wrapper.ts': 'import api from "webextension-polyfill"; export const extension = api;' },
     );
-    expect(result.status, result.stderr).toBe(0);
+    expect(violations).toEqual([]);
   });
 
   it.each([
     'import api from "webextension-polyfill"; export const extension = api;',
     'import api from "webextension-polyfill"; export { api as extension };',
     'export { default as extension } from "webextension-polyfill";',
-  ])('rejects forbidden calls through an exported polyfill alias: %s', (wrapper) => {
-    const result = checkGraph(
+  ])('rejects forbidden calls through an exported polyfill alias: %s', async (wrapper) => {
+    const violations = await checkGraph(
       'import { extension } from "./wrapper"; export function run() { const current = extension; return current.tabs.query({}); }',
       undefined,
       { 'wrapper.ts': wrapper },
     );
-    expect(result.status, result.stderr).toBe(1);
-    expect(result.stderr).toContain('forbidden browser API tabs');
+    expect(violations).toContainEqual(expect.stringContaining('forbidden browser API tabs'));
   });
 
-  it('rejects forbidden calls through multiple re-export hops', () => {
-    const result = checkGraph(
+  it('rejects forbidden calls through multiple re-export hops', async () => {
+    const violations = await checkGraph(
       'import { browser } from "./barrel"; export function run() { const { windows } = browser; return windows.getCurrent(); }',
       undefined,
       {
@@ -140,16 +152,15 @@ describe('panel API contract through bundled fixture graphs', () => {
         'barrel.ts': 'export { extension as browser } from "./bridge";',
       },
     );
-    expect(result.status, result.stderr).toBe(1);
-    expect(result.stderr).toContain('forbidden browser API windows');
+    expect(violations).toContainEqual(expect.stringContaining('forbidden browser API windows'));
   });
 
   it.each([
     'const extension = facade.extension;',
     'const extension = facade["extension"];',
     'const { extension } = facade;',
-  ])('rejects an API alias obtained from a namespace barrel: %s', (alias) => {
-    const result = checkGraph(
+  ])('rejects an API alias obtained from a namespace barrel: %s', async (alias) => {
+    const violations = await checkGraph(
       `import * as facade from "./barrel"; export function run() { ${alias} return extension.tabs.query({}); }`,
       undefined,
       {
@@ -157,8 +168,7 @@ describe('panel API contract through bundled fixture graphs', () => {
         'barrel.ts': 'export * from "./wrapper";',
       },
     );
-    expect(result.status, result.stderr).toBe(1);
-    expect(result.stderr).toContain('forbidden browser API tabs');
+    expect(violations).toContainEqual(expect.stringContaining('forbidden browser API tabs'));
   });
 
   it.each([
@@ -174,23 +184,21 @@ describe('panel API contract through bundled fixture graphs', () => {
     'const { chrome: { tabs: current } } = globalThis; current.query({})',
     'let api; ({ browser: api } = self); api.windows.getCurrent()',
     'const api = globalThis.chrome; const namespace = "tabs"; api[namespace].query({})',
-  ])('rejects forbidden browser access in an imported module: %s', (operation) => {
-    const result = checkGraph(`export function run() { ${operation}; }`);
-    expect(result.status, result.stderr).toBe(1);
-    expect(result.stderr).toContain('forbidden browser API');
+  ])('rejects forbidden browser access in an imported module: %s', async (operation) => {
+    const violations = await checkGraph(`export function run() { ${operation}; }`);
+    expect(violations).toContainEqual(expect.stringContaining('forbidden browser API'));
   });
 
-  it('checks a dynamic import before it can become a panel feature', () => {
-    const result = checkGraph(
+  it('checks a dynamic import before it can become a panel feature', async () => {
+    const violations = await checkGraph(
       'export function run() { return chrome.tabs.query({}); }',
       'void import("./request").then(({ run }) => run());',
     );
-    expect(result.status, result.stderr).toBe(1);
-    expect(result.stderr).toContain('forbidden browser API tabs');
+    expect(violations).toContainEqual(expect.stringContaining('forbidden browser API tabs'));
   });
 
   it('checks modules selected by Vite globs even when their exports are not called', () => {
-    const result = checkGraph(
+    const result = runCli(
       'export function run() { return browser.windows.getCurrent(); }',
       'const modules = import.meta.glob("./request.ts", { eager: true }); void modules;',
     );

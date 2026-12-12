@@ -13,18 +13,10 @@ describe('sortPinnedFirst', () => {
       { id: 'b', pinnedAt: 5 },
       { id: 'c' },
       { id: 'd', pinnedAt: 1 },
+      { id: 'e', pinnedAt: 9 },
     ];
 
-    expect(ids(sortPinnedFirst(items))).toEqual(['b', 'd', 'a', 'c']);
-  });
-
-  it('orders pinned prompts by the manual order, not by when they were pinned', () => {
-    const items: Item[] = [
-      { id: 'late', pinnedAt: 1 },
-      { id: 'early', pinnedAt: 999 },
-    ];
-
-    expect(ids(sortPinnedFirst(items))).toEqual(['late', 'early']);
+    expect(ids(sortPinnedFirst(items))).toEqual(['b', 'd', 'e', 'a', 'c']);
   });
 
   it('returns the input untouched when a divider would have nothing to divide', () => {
@@ -40,36 +32,23 @@ describe('sortPinnedFirst', () => {
 });
 
 describe('togglePin', () => {
-  it('pins and bumps updatedAt so the change survives a cloud merge', () => {
+  it('records each pin change for cloud merge without modifying the previous version', () => {
     const items: Item[] = [{ id: 'a', updatedAt: 10 }];
+    const pinned = togglePin(items, 'a', 500);
+    const unpinned = togglePin(pinned, 'a', 900);
 
-    const [pinned] = togglePin(items, 'a', 500);
-
-    expect(pinned.pinnedAt).toBe(500);
-    expect(pinned.updatedAt).toBe(500);
-    expect(isPinned(pinned)).toBe(true);
-  });
-
-  it('unpins by writing null, which a merge reads as an intentional unpin', () => {
-    const items: Item[] = [{ id: 'a', pinnedAt: 500, updatedAt: 500 }];
-
-    const [unpinned] = togglePin(items, 'a', 900);
-
-    expect(unpinned.pinnedAt).toBeNull();
-    expect(isPinned(unpinned)).toBe(false);
-    expect(unpinned.updatedAt).toBe(900);
-    expect(isPinned(togglePin([unpinned], 'a', 950)[0])).toBe(true);
+    expect(items).toEqual([{ id: 'a', updatedAt: 10 }]);
+    expect(pinned[0]).toMatchObject({ pinnedAt: 500, updatedAt: 500 });
+    expect(isPinned(pinned[0])).toBe(true);
+    // An absent timestamp would let an older pin survive a merge.
+    expect(unpinned[0]).toMatchObject({ pinnedAt: null, updatedAt: 900 });
+    expect(isPinned(unpinned[0])).toBe(false);
+    expect(isPinned(togglePin(unpinned, 'a', 950)[0])).toBe(true);
   });
 
   it('leaves the array alone when the id is gone', () => {
     const items: Item[] = [{ id: 'a' }];
     expect(togglePin(items, 'missing', 1)).toBe(items);
-  });
-
-  it('does not mutate the prompts it was given', () => {
-    const items: Item[] = [{ id: 'a' }];
-    togglePin(items, 'a', 1);
-    expect(items[0].pinnedAt).toBeUndefined();
   });
 });
 

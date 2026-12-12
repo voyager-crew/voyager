@@ -82,8 +82,12 @@ function activate(adapter: SiteAdapter, params = { codeBlock: 'pre' }) {
 const panelOf = (reply: Element) => reply.querySelector<HTMLElement>('.gv-diagram-panel');
 const drawn = (reply: Element) =>
   panelOf(reply)?.shadowRoot?.querySelector('.diagram')?.textContent ?? null;
+/** Runs the engine's 1 s rescan (`RESCAN_DELAY_MS`) that DOM edits and released blocks queue. */
+const rescan = (periods = 1) => vi.advanceTimersByTimeAsync(periods * 1_000);
 
 beforeEach(() => {
+  // Only the timers: the library loads and renders on real promises.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   library.initialize.mockReset();
   library.render.mockReset();
   library.render.mockResolvedValue({ svg: '<svg><text>Diagram</text></svg>' });
@@ -94,6 +98,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await scope.dispose();
+  vi.useRealTimers();
   document.body.replaceChildren();
   document.documentElement.removeAttribute('data-gv-scheme');
 });
@@ -125,8 +130,10 @@ describe('mermaid primitive', () => {
   it.each(sites)('renders a mermaid block that arrives later on $adapter.label', async (site) => {
     activate(site.adapter);
     const reply = site.reply(FLOWCHART);
+    expect(panelOf(reply)).toBeNull();
 
-    await vi.waitFor(() => expect(drawn(reply)).toBe('Diagram'), { timeout: 3000 });
+    await rescan();
+    await vi.waitFor(() => expect(drawn(reply)).toBe('Diagram'));
     expect(reply.querySelector('pre')!.hasAttribute('data-gv-diagram-hidden')).toBe(true);
   });
 
@@ -177,8 +184,9 @@ describe('mermaid primitive', () => {
     activate(chatgpt.adapter);
     scope = first;
 
+    await vi.waitFor(() => expect(drawn(reply)).toBe('Diagram'));
     // Two rescan periods: competing panels would displace each other on every one.
-    await new Promise((resolve) => setTimeout(resolve, 2_500));
+    await rescan(2);
 
     expect(reply.querySelectorAll('.gv-diagram-panel')).toHaveLength(1);
     expect(library.render).toHaveBeenCalledTimes(1);
@@ -186,10 +194,13 @@ describe('mermaid primitive', () => {
 
     // The other plugin takes the block over once the owner turns off.
     await first.dispose();
-    await vi.waitFor(() => expect(drawn(reply)).toBe('Diagram'), { timeout: 3000 });
+    expect(panelOf(reply)).toBeNull();
+    await rescan();
+    await vi.waitFor(() => expect(drawn(reply)).toBe('Diagram'));
     expect(reply.querySelectorAll('.gv-diagram-panel')).toHaveLength(1);
+    expect(library.render).toHaveBeenCalledTimes(2);
     scope = second;
-  }, 10_000);
+  });
 
   it('a non-mermaid code block is left alone', async () => {
     // Mermaid-looking text under another language label stays code, as on Gemini.
@@ -241,7 +252,8 @@ describe('mermaid primitive', () => {
 
     library.render.mockResolvedValue({ svg: '<svg><text>Updated</text></svg>' });
     reply.querySelector('code')!.textContent = `${FLOWCHART}\n  Done --> Again`;
-    await vi.waitFor(() => expect(drawn(reply)).toBe('Updated'), { timeout: 3000 });
+    await rescan();
+    await vi.waitFor(() => expect(drawn(reply)).toBe('Updated'));
     expect(pre.hasAttribute('data-gv-diagram-hidden')).toBe(false);
     expect(reply.querySelectorAll('.gv-diagram-panel')).toHaveLength(1);
 
@@ -306,7 +318,7 @@ describe('mermaid primitive', () => {
     for (const op of manifest.contributes.domOps) {
       void getPrimitive(op.handler)!.activate(scope, op.params as never, context);
     }
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await rescan();
 
     expect(panelOf(reply)).toBeNull();
     expect(library.render).not.toHaveBeenCalled();
@@ -315,7 +327,7 @@ describe('mermaid primitive', () => {
   it('a page without Mermaid never loads the library', async () => {
     chatgptReply('print("hi")', 'python');
     activate(chatgpt.adapter);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await rescan();
 
     expect(library.initialize).not.toHaveBeenCalled();
   });

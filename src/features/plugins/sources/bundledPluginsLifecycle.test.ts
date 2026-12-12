@@ -164,14 +164,17 @@ describe('bundled plugin lifecycle (parametric)', async () => {
   expect(diskPlugins.length).toBeGreaterThan(0);
 
   for (const { path, id } of diskPlugins) {
-    function loadedManifest(): PluginManifest {
+    it(`${id}: mount → updateSettings → unmount restores the host`, async () => {
       const matches = manifests.filter((manifest) => manifest.id === id);
       expect(matches, `${path}: expected exactly one loaded plugin`).toHaveLength(1);
-      return matches[0];
-    }
+      const manifest = matches[0];
+      const adapter = adapterFor(manifest);
+      for (const op of manifest.contributes.domOps ?? []) {
+        if (op.op !== 'native' && op.target.kind === 'semantic') {
+          expect(adapter.selectors[op.target.key], `${id}: ${op.target.key}`).toBeTruthy();
+        }
+      }
 
-    it(`${id}: mount → updateSettings → unmount restores the host`, async () => {
-      const manifest = loadedManifest();
       document.body.className = 'host-class';
       document.body.setAttribute('style', '--host-var: 1px;');
       // Semantic answer operations need real target markup, not an empty body:
@@ -191,7 +194,7 @@ describe('bundled plugin lifecycle (parametric)', async () => {
         body: document.body.outerHTML,
         root: rootAttributes(),
       };
-      const engine = new DeclarativeEngine({ doc: document, adapter: adapterFor(manifest) });
+      const engine = new DeclarativeEngine({ doc: document, adapter });
       const tracked = trackListeners();
       listeners = tracked;
 
@@ -228,17 +231,6 @@ describe('bundled plugin lifecycle (parametric)', async () => {
       expect(headWithoutBaseStyle()).toBe(before.head);
       expect(document.body.outerHTML).toBe(before.body);
       expect(rootAttributes()).toEqual(before.root);
-    });
-
-    it(`${id}: every semantic target resolves on its site adapter`, () => {
-      const manifest = loadedManifest();
-      const adapter = adapterFor(manifest);
-      for (const op of manifest.contributes.domOps ?? []) {
-        if (op.op === 'native') continue;
-        if (op.target.kind === 'semantic') {
-          expect(adapter.selectors[op.target.key], `${manifest.id}: ${op.target.key}`).toBeTruthy();
-        }
-      }
     });
   }
 });

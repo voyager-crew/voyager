@@ -16,6 +16,7 @@ import {
   holdKatex,
   renderToString,
   rendered,
+  rescan,
 } from './__tests__/userLatexTestHarness';
 import type { UserLatexParams } from './index';
 
@@ -28,6 +29,7 @@ function activate(adapter: SiteAdapter, params: UserLatexParams = {}, into: Plug
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   _resetUserLatexKatexLoader();
   renderToString.mockClear();
   document.body.innerHTML = '<main></main>';
@@ -37,6 +39,7 @@ beforeEach(() => {
 afterEach(async () => {
   await scope.dispose();
   document.body.replaceChildren();
+  vi.useRealTimers();
 });
 
 /** Gemini's sent message, one `p.query-text-line` per line (see `pages/content/userLatex`). */
@@ -109,7 +112,7 @@ describe('userLatex on Gemini', () => {
     line.remove();
     await scope.dispose();
     release();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(rendered(line)).toHaveLength(0);
     expect(line.textContent).toBe('detached $x$');
@@ -142,6 +145,7 @@ describe('userLatex on Gemini', () => {
     await vi.waitFor(() => expect(rendered(line)).toHaveLength(1));
 
     line.textContent = 'edited $y$';
+    await rescan();
 
     await vi.waitFor(() => expect(line.dataset.userLatexOriginal).toBe('edited $y$'));
     expect(rendered(line)).toHaveLength(1);
@@ -221,9 +225,6 @@ describe('userLatex on Gemini', () => {
       return into;
     }
 
-    /** Past the observer's rescan, so a plugin that held back has had its second look. */
-    const afterRescan = () => new Promise((resolve) => setTimeout(resolve, 400));
-
     it.each<[Unit, Unit, Unit]>([
       ['leaf', 'turn', 'leaf'],
       ['leaf', 'turn', 'turn'],
@@ -236,7 +237,7 @@ describe('userLatex on Gemini', () => {
         const scopes = { [first]: start(first) } as Record<Unit, PluginScope>;
         await vi.waitFor(() => expect(rendered(line)).toHaveLength(drawnBy[first]));
         scopes[second] = start(second);
-        await afterRescan();
+        await rescan();
 
         // The second plugin takes nothing over or under the first one's claim.
         expect(textWithLatexSource(line)).toBe(SOURCE);
@@ -252,7 +253,8 @@ describe('userLatex on Gemini', () => {
         const remaining: Unit = stopsFirst === first ? second : first;
         await scopes[stopsFirst].dispose();
         // Once the first lets go, the other renders the line its own way.
-        await vi.waitFor(() => expect(rendered(line)).toHaveLength(drawnBy[remaining]));
+        await rescan();
+        expect(rendered(line)).toHaveLength(drawnBy[remaining]);
         expect(textWithLatexSource(line)).toBe(SOURCE);
         if (remaining === 'turn') expect(line.dataset.userLatexOriginal).toBe(SOURCE);
 
@@ -280,12 +282,13 @@ describe('userLatex on Gemini', () => {
         expect(spared.hasAttribute(OWNER)).toBe(false);
         release();
         await vi.waitFor(() => expect(rendered(line)).toHaveLength(drawnBy[first]));
-        await afterRescan();
+        await rescan();
         expect(spared.hasAttribute(OWNER)).toBe(false);
         expect(textWithLatexSource(line)).toBe(SOURCE);
 
         await firstScope.dispose();
-        await vi.waitFor(() => expect(rendered(line)).toHaveLength(drawnBy[second]));
+        await rescan();
+        expect(rendered(line)).toHaveLength(drawnBy[second]);
         expect(textWithLatexSource(line)).toBe(SOURCE);
         if (second === 'turn') expect(line.dataset.userLatexOriginal).toBe(SOURCE);
 

@@ -22,31 +22,21 @@ describe('gemsSidebar MRU ordering', () => {
     expect(orderGemsByRecency([], catalog).map((g) => g.id)).toEqual(['a', 'b', 'c']);
   });
 
-  it('ranks recently-used gems first, newest first', () => {
-    const catalog = [gem('a'), gem('b'), gem('c')];
-    const recent = [mru('c', 200), mru('a', 100)];
-    // c (200) and a (100) used; b never used → padded last in catalog order.
-    expect(orderGemsByRecency(recent, catalog).map((g) => g.id)).toEqual(['c', 'a', 'b']);
+  it('orders distinct gems by last use, then appends unused gems in catalog order', () => {
+    const catalog = [{ ...gem('a'), description: 'rich' }, gem('d'), gem('c'), gem('b')];
+    // Storage can deliver stale entries before a newer use of the same gem.
+    const recent = [mru('a', 100), mru('c', 50), mru('c', 200)];
+    const ordered = orderGemsByRecency(recent, catalog);
+    expect(ordered.map((g) => g.id)).toEqual(['c', 'a', 'd', 'b']);
+    expect(ordered[1].description).toBe('rich');
   });
 
   it('includes used gems that are absent from the catalog (e.g. premade)', () => {
     const catalog = [gem('a')];
-    const recent = [mru('premade-x', 500, 'Brainstormer'), mru('a', 100)];
+    const recent = [mru('a', 100), mru('premade-x', 500, 'Brainstormer')];
     const ordered = orderGemsByRecency(recent, catalog);
     expect(ordered.map((g) => g.id)).toEqual(['premade-x', 'a']);
     expect(ordered[0].name).toBe('Brainstormer');
-  });
-
-  it('prefers richer catalog metadata (description) for shared ids', () => {
-    const catalog: GemMetadata[] = [{ id: 'a', name: 'A', href: '/gem/a', description: 'rich' }];
-    const recent = [mru('a', 100)];
-    expect(orderGemsByRecency(recent, catalog)[0].description).toBe('rich');
-  });
-
-  it('never emits duplicates', () => {
-    const catalog = [gem('a'), gem('b')];
-    const recent = [mru('a', 100), mru('a', 50)];
-    expect(orderGemsByRecency(recent, catalog).map((g) => g.id)).toEqual(['a', 'b']);
   });
 });
 

@@ -1,37 +1,69 @@
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { cleanupFixtures, lintSource } from './testing.mjs';
+import { relativeFilename } from './baseline.mjs';
+import { cleanupFixtures, fixture, lintFiles, lintSource } from './testing.mjs';
 
 afterAll(cleanupFixtures);
 
 function expectError(source, rule, message, count = 1, filename) {
   const result = lintSource(source, filename);
   expect(result.status).toBe(1);
-  expect(result.diagnostics).toHaveLength(count);
-  for (const diagnostic of result.diagnostics) {
+  expectDiagnostics(result.diagnostics, rule, message, count);
+}
+
+function expectDiagnostics(diagnostics, rule, message, count) {
+  expect(diagnostics).toHaveLength(count);
+  for (const diagnostic of diagnostics) {
     expect(diagnostic.code).toBe(`voyager(${rule})`);
     expect(diagnostic.severity).toBe('error');
     expect(diagnostic.message).toMatch(message);
   }
 }
 
+function lintTable(cases) {
+  const targets = cases.map(([, source]) => fixture(source));
+  const { status, diagnostics } = lintFiles(targets.map(({ file }) => file));
+  const reports = new Map(targets.map(({ relative }) => [relative, []]));
+  for (const diagnostic of diagnostics) {
+    const errors = reports.get(relativeFilename(diagnostic.filename));
+    if (!errors)
+      throw new Error(`Unexpected diagnostic in ${diagnostic.filename}: ${diagnostic.message}`);
+    errors.push(diagnostic);
+  }
+  return { status, reports: [...reports.values()] };
+}
+
+// Start Oxlint once, only if a test from this table was selected.
+function rejectEach(cases, rule, message, count = 1) {
+  let batch;
+  cases.forEach(([title], index) => {
+    it(title, () => {
+      batch ??= lintTable(cases);
+      expect(batch.status).toBe(1);
+      expectDiagnostics(batch.reports[index], rule, message, count);
+    });
+  });
+}
+
 describe('no-real-sleep-in-tests', () => {
-  it.each([
+  const executors = [
     ['arrow executor', 'await new Promise(r => setTimeout(r, 25))'],
     ['typed block executor', 'await new Promise<void>(done => { setTimeout(() => done(), 25); })'],
     ['function executor', 'await new Promise(function(finish) { window.setTimeout(finish, 25); })'],
     ['computed global timer', 'await new globalThis.Promise(r => globalThis["setTimeout"](r, 25))'],
     ['unknown delay', 'await new Promise(r => setTimeout(r, Number(Date.now())))'],
     ['positive constant', 'const pause = 25; await new Promise(r => setTimeout(r, pause))'],
-  ])('rejects %s in a new scratch test', (_name, body) => {
-    expectError(
+  ];
+  rejectEach(
+    executors.map(([name, body]) => [
+      `rejects ${name} in a new scratch test`,
       `it('waits', async () => { ${body}; });`,
-      'no-real-sleep-in-tests',
-      /Advance fake timers or await the event/,
-    );
-  });
+    ]),
+    'no-real-sleep-in-tests',
+    /Advance fake timers or await the event/,
+  );
 
-  it.each([
+  const helpers = [
     [
       'local arrow helper',
       'const nap = (ms: number) => new Promise(r => setTimeout(r, ms));',
@@ -88,16 +120,18 @@ describe('no-real-sleep-in-tests', () => {
       'const { nap = (ms: number) => new Promise(r => setTimeout(r, ms)) } = {};',
       'nap(25)',
     ],
-  ])('counts every call to a %s', (_name, helper, call) => {
-    expectError(
+  ];
+  rejectEach(
+    helpers.map(([name, helper, call]) => [
+      `counts every call to a ${name}`,
       `${helper}\nit('waits twice', async () => { await ${call}; await ${call}; });`,
-      'no-real-sleep-in-tests',
-      /instead of sleeping on real time/,
-      2,
-    );
-  });
+    ]),
+    'no-real-sleep-in-tests',
+    /instead of sleeping on real time/,
+    2,
+  );
 
-  it.each([
+  const promiseTimers = [
     ["import { setTimeout as nap } from 'node:timers/promises';", 'nap(25)'],
     ["import * as timers from 'timers/promises';", 'timers.setTimeout(25)'],
     ["import timers from 'node:timers/promises';", 'timers.setTimeout(25)'],
@@ -113,13 +147,15 @@ describe('no-real-sleep-in-tests', () => {
     ["const { setTimeout: nap } = require('node:timers/promises');", 'nap(25)'],
     ["import { setTimeout as nap } from 'node:timers/promises';", 'nap()'],
     ["import { setTimeout as nap } from 'node:timers/promises';", 'nap(undefined)'],
-  ])('rejects promise-timer API %s %s', (imports, call) => {
-    expectError(
+  ];
+  rejectEach(
+    promiseTimers.map(([imports, call]) => [
+      `rejects promise-timer API ${imports} ${call}`,
       `${imports}\nit('waits', async () => { await ${call}; });`,
-      'no-real-sleep-in-tests',
-      /Advance fake timers/,
-    );
-  });
+    ]),
+    'no-real-sleep-in-tests',
+    /Advance fake timers/,
+  );
 
   it('checks a named callback passed to a test', () => {
     expectError(
@@ -278,7 +314,7 @@ describe('no-real-sleep-in-tests', () => {
 });
 
 describe('no-per-test-timeout', () => {
-  it.each([
+  const timeouts = [
     "it('slow', () => {}, 10_000)",
     "test.only('slow', () => {}, 10_000)",
     "it.concurrent.only('slow', async () => {}, 10_000)",
@@ -299,9 +335,12 @@ describe('no-per-test-timeout', () => {
     'vi.setConfig({ testTimeout: 10_000 })',
     "import { vi as config } from 'vitest'; config.setConfig({ testTimeout: 10_000 })",
     "import * as suite from 'vitest'; suite.test.only('slow', () => {}, 10_000)",
-  ])('rejects %s', (source) => {
-    expectError(source, 'no-per-test-timeout', /Keep the shared test timeout/);
-  });
+  ];
+  rejectEach(
+    timeouts.map((source) => [`rejects ${source}`, source]),
+    'no-per-test-timeout',
+    /Keep the shared test timeout/,
+  );
 
   it('allows suite timeouts, other options, and shadowed test APIs', () => {
     const result = lintSource(`
@@ -319,7 +358,7 @@ describe('no-per-test-timeout', () => {
 });
 
 describe('no-unlinked-skip', () => {
-  it.each([
+  const skips = [
     "it.skip('later', () => {})",
     "test.todo('later')",
     "describe.skip('later', () => {})",
@@ -334,9 +373,12 @@ describe('no-unlinked-skip', () => {
     "/* quarantine: #123 */\nit.skip('later', () => {})",
     "// quarantine: soon\nit.skip('later', () => {})",
     "const note = '// quarantine: #123'; it.skip(note, () => {})",
-  ])('requires an adjacent issue link: %s', (source) => {
-    expectError(source, 'no-unlinked-skip', /Link the quarantine with a \/\/ quarantine: #<issue>/);
-  });
+  ];
+  rejectEach(
+    skips.map((source) => [`requires an adjacent issue link: ${source}`, source]),
+    'no-unlinked-skip',
+    /Link the quarantine with a \/\/ quarantine: #<issue>/,
+  );
 
   it.each([
     "// quarantine: #123\nit.skip('later', () => {})",

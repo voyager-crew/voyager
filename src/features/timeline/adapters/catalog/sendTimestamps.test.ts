@@ -7,7 +7,6 @@
  * cases cover the rail's tooltips and the stored times; the inline labels in the
  * thread live in `sendTimestampsInline.test.ts`.
  */
-import './testSetup';
 import { describe, expect, it, vi } from 'vitest';
 
 import { StorageFactory } from '@/core/services/StorageService';
@@ -30,27 +29,18 @@ import {
   dotFor,
   exchange,
   flush,
+  formatTime,
   installChatGPTSendTimes,
-  macrotask,
-  openTimeline,
+  reloadTimeline,
   replies,
   saveFromAnotherTab,
-  scope,
   send,
+  settleTurns,
   storage,
   storedTimeKeys,
   thread,
   tooltipOf,
 } from './__tests__/sendTimestampsHarness';
-
-vi.mock('@/utils/i18n', () => ({
-  onCachedLanguageChange: () => () => {},
-  initI18n: vi.fn().mockResolvedValue(undefined),
-  getTranslationSync: (key: string) => key,
-}));
-vi.mock('@/features/timeline/timelineStyleCoachmark', () => ({
-  showTimelineStyleCoachmark: vi.fn().mockResolvedValue(undefined),
-}));
 
 installChatGPTSendTimes();
 
@@ -65,13 +55,13 @@ describe('catalog timeline message times', () => {
     await flush();
     // The user scrolls up and ChatGPT mounts an older message.
     thread.prepend(exchange('turn-0', 'Oldest question'));
-    await vi.waitFor(() => dotFor('New question') && dotFor('Oldest question'));
+    await settleTurns();
 
     expect(await tooltipOf('New question')).toContain(SENT_LABEL);
     for (const history of ['Oldest question', 'Earlier question']) {
       expect(await tooltipOf(history)).not.toMatch(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/);
     }
-    await vi.waitFor(() => expect(storedTimeKeys()).toContain(ONE_KEY));
+    expect(storedTimeKeys()).toContain(ONE_KEY);
     expect(storage.values.local.has(StorageKeys.GV_MESSAGE_TIMESTAMPS)).toBe(false);
   });
 
@@ -81,29 +71,21 @@ describe('catalog timeline message times', () => {
       { prompt: 'Second new question', key: 'turn-3', at: SENT_AT + 61_999 },
       { prompt: 'Third new question', key: 'turn-4', at: SENT_AT + 3_600_500 },
     ];
-    const label = (at: number) => new TimestampService().formatAbsoluteTime(at);
     for (const { prompt, key, at } of sends) {
       await send(prompt, key, at);
-      await vi.waitFor(async () => expect(await tooltipOf(prompt)).toContain(label(at)));
+      expect(await tooltipOf(prompt)).toContain(formatTime(at));
     }
-    await macrotask();
 
-    await scope.dispose();
-    await openTimeline();
+    await reloadTimeline();
     for (const { prompt, at } of sends) {
-      await vi.waitFor(async () => expect(await tooltipOf(prompt)).toContain(label(at)));
+      expect(await tooltipOf(prompt)).toContain(formatTime(at));
     }
   });
 
   it('with message timestamps turned off, a send leaves no time behind', async () => {
     storage.external('sync', StorageKeys.GV_SHOW_MESSAGE_TIMESTAMPS, false);
     await flush();
-    composer.textContent = 'New question';
-    composer.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    composer.textContent = '';
-    thread.append(exchange('turn-2', 'New question'));
-    await vi.waitFor(() => dotFor('New question'));
-    await flush();
+    await send('New question', 'turn-2');
 
     expect(await tooltipOf('New question')).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     expect(storedTimeKeys()).toEqual([]);
@@ -119,19 +101,17 @@ describe('catalog timeline message times', () => {
     await geminiTab.initialize();
 
     await send('New question', 'turn-2');
-    await vi.waitFor(async () => expect(await tooltipOf('New question')).toContain(SENT_LABEL));
-    await macrotask();
-    void geminiTab.recordTimestamp('gemini-new', 'r-2' as TurnId, SENT_AT + 1_000);
-    await vi.waitFor(() =>
-      expect(storage.values.local.get(StorageKeys.GV_MESSAGE_TIMESTAMPS)).toMatchObject({
-        conversations: { 'gemini-new': { 'r-2': SENT_AT + 1_000 } },
-      }),
-    );
+    expect(await tooltipOf('New question')).toContain(SENT_LABEL);
+    const saved = geminiTab.recordTimestamp('gemini-new', 'r-2' as TurnId, SENT_AT + 1_000);
+    await flush();
+    await saved;
+    expect(storage.values.local.get(StorageKeys.GV_MESSAGE_TIMESTAMPS)).toMatchObject({
+      conversations: { 'gemini-new': { 'r-2': SENT_AT + 1_000 } },
+    });
 
     // The ChatGPT page is reloaded.
-    await scope.dispose();
-    await openTimeline();
-    await vi.waitFor(async () => expect(await tooltipOf('New question')).toContain(SENT_LABEL));
+    await reloadTimeline();
+    expect(await tooltipOf('New question')).toContain(SENT_LABEL);
   });
 
   it("ChatGPT sends never evict Gemini's message times", async () => {
@@ -147,8 +127,7 @@ describe('catalog timeline message times', () => {
     storage.values.local.set(StorageKeys.GV_MESSAGE_TIMESTAMPS, structuredClone(gemini));
 
     await send('New question', 'turn-2');
-    await vi.waitFor(async () => expect(await tooltipOf('New question')).toContain(SENT_LABEL));
-    await macrotask();
+    expect(await tooltipOf('New question')).toContain(SENT_LABEL);
 
     expect(storage.values.local.get(StorageKeys.GV_MESSAGE_TIMESTAMPS)).toEqual(gemini);
   });
@@ -169,52 +148,43 @@ describe('catalog timeline message times', () => {
     };
 
     await send('New question', 'turn-2');
-    await vi.waitFor(() => expect(release).not.toBeNull());
+    expect(release).not.toBeNull();
     // The other tab, on chat two, loaded before this write and sends now.
-    await scope.dispose();
-    history.replaceState({}, '', '/c/two');
-    await openTimeline();
+    await reloadTimeline('/c/two');
     await send('Question in chat two', 'turn-3');
-    await macrotask();
     release!();
-    await vi.waitFor(async () =>
-      expect(await tooltipOf('Question in chat two')).toContain(SENT_LABEL),
-    );
+    await flush();
+    expect(await tooltipOf('Question in chat two')).toContain(SENT_LABEL);
 
-    await scope.dispose();
-    await openTimeline();
-    await vi.waitFor(async () =>
-      expect(await tooltipOf('Question in chat two')).toContain(SENT_LABEL),
-    );
-    await scope.dispose();
-    history.replaceState({}, '', '/c/one');
-    await openTimeline();
-    await vi.waitFor(async () => expect(await tooltipOf('New question')).toContain(SENT_LABEL));
+    await reloadTimeline();
+    expect(await tooltipOf('Question in chat two')).toContain(SENT_LABEL);
+    await reloadTimeline('/c/one');
+    expect(await tooltipOf('New question')).toContain(SENT_LABEL);
   });
 
   describe('a late reply never hides a send time another tab just saved', () => {
     const OTHER_AT = SENT_AT + 60_000;
-    const OTHER_LABEL = new TimestampService().formatAbsoluteTime(OTHER_AT);
+    const OTHER_LABEL = formatTime(OTHER_AT);
     const OTHER_PROMPT = 'Question from another tab';
 
     /** The other tab's turn, once this page shows it. */
     async function showOtherTabsTurn(): Promise<void> {
       thread.append(exchange('turn-3', OTHER_PROMPT));
-      await vi.waitFor(() => dotFor(OTHER_PROMPT));
+      await settleTurns();
+      dotFor(OTHER_PROMPT);
     }
 
     it("when this tab's own send replies after the other tab's save", async () => {
       let deliver!: () => void;
       replies.gate = new Promise((resolve) => (deliver = resolve));
       await send('New question', 'turn-2');
-      await vi.waitFor(() => expect(storage.values.local.has(ONE_KEY)).toBe(true));
+      expect(storage.values.local.has(ONE_KEY)).toBe(true);
       await saveFromAnotherTab('turn-3', OTHER_AT);
       await showOtherTabsTurn();
-      await macrotask();
 
       // The reply holds only this tab's send.
       deliver();
-      await macrotask();
+      await flush();
 
       expect(await tooltipOf(OTHER_PROMPT)).toContain(OTHER_LABEL);
       expect(await tooltipOf('New question')).toContain(SENT_LABEL);
@@ -235,14 +205,13 @@ describe('catalog timeline message times', () => {
         }
         return result;
       };
-      await scope.dispose();
-      await openTimeline();
-      await vi.waitFor(() => expect(stalled).toBe(true));
+      await reloadTimeline();
+      expect(stalled).toBe(true);
 
       await saveFromAnotherTab('turn-3', OTHER_AT);
-      await macrotask();
+      await flush();
       resume();
-      await macrotask();
+      await flush();
       await showOtherTabsTurn();
 
       expect(await tooltipOf(OTHER_PROMPT)).toContain(OTHER_LABEL);
@@ -255,13 +224,11 @@ describe('catalog timeline message times', () => {
       conversations: { 'chatgpt:conv:one': { 'turn-1': SENT_AT - 60_000 } },
     };
     storage.values.local.set(StorageKeys.GV_MESSAGE_TIMESTAMPS, structuredClone(gemini));
-    await scope.dispose();
-    await openTimeline();
+    await reloadTimeline();
 
-    const earlier = new TimestampService().formatAbsoluteTime(SENT_AT - 60_000);
-    await vi.waitFor(async () => expect(await tooltipOf('Earlier question')).toContain(earlier));
+    expect(await tooltipOf('Earlier question')).toContain(formatTime(SENT_AT - 60_000));
     await send('New question', 'turn-2');
-    await vi.waitFor(() => expect(storage.values.local.has(ONE_KEY)).toBe(true));
+    expect(storage.values.local.has(ONE_KEY)).toBe(true);
     expect(storage.values.local.get(StorageKeys.GV_MESSAGE_TIMESTAMPS)).toEqual(gemini);
   });
 
@@ -285,15 +252,12 @@ describe('catalog timeline message times', () => {
     storage.values.local.set(INDEX_KEY, { v: 1, conversations: older });
 
     await send('New question', 'turn-2');
-    await vi.waitFor(() =>
-      expect(storage.values.local.has('gvMessageTimestamps:chatgpt:conv:old-0')).toBe(false),
-    );
-    await macrotask();
 
     const index = storage.values.local.get(INDEX_KEY) as { conversations: string[] };
     expect(index.conversations).toHaveLength(cap);
     expect(index.conversations).toContain('chatgpt:conv:one');
     expect(index.conversations).not.toContain('chatgpt:conv:old-0');
+    expect(storage.values.local.has('gvMessageTimestamps:chatgpt:conv:old-0')).toBe(false);
     expect(storage.values.local.has('gvMessageTimestamps:chatgpt:conv:old-1')).toBe(true);
     expect(storage.values.local.has(ONE_KEY)).toBe(true);
   });

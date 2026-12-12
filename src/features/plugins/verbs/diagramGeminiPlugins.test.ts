@@ -146,8 +146,26 @@ function activate(kind: Kind): PluginScope {
 const panelOf = (reply: Element) => reply.querySelector<HTMLElement>('.gv-diagram-panel');
 const targetOf = (reply: Element) =>
   panelOf(reply)?.shadowRoot?.querySelector<HTMLElement>('.diagram') ?? null;
+const whenDrawn = (kind: Kind, reply: Element) =>
+  vi.waitFor(
+    () => {
+      const target = targetOf(reply);
+      expect(target && kind.isDrawn(target)).toBe(true);
+    },
+    { timeout: 5000 },
+  );
+/** Runs the engine's 1 s rescan (`RESCAN_DELAY_MS`) and the shorter collapse scan queued with it. */
+const rescan = () => vi.advanceTimersByTimeAsync(1_000);
+/** Waits until no activation holds the block: its draw finished, or failed and let go. */
+const whenReleased = (reply: Element) => {
+  const block = reply.querySelector('code-block')!;
+  expect(block.hasAttribute('data-gv-diagram-owner')).toBe(true);
+  return vi.waitFor(() => expect(block.hasAttribute('data-gv-diagram-owner')).toBe(false));
+};
 
 beforeEach(() => {
+  // Only the timers: the libraries load and render on real promises.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   mermaidLibrary.initialize.mockReset();
   mermaidLibrary.render.mockReset();
   mermaidLibrary.render.mockImplementation(async (_id: string, code: string) => ({
@@ -161,6 +179,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await Promise.all(scopes.splice(0).map((scope) => scope.dispose()));
+  vi.useRealTimers();
   document.body.replaceChildren();
   document.documentElement.removeAttribute('data-gv-scheme');
   vi.unstubAllGlobals();
@@ -179,12 +198,7 @@ describe.each(KINDS)('Gemini $kind plugin', (kind) => {
         const reply = geminiReply(kind.source, kind.label, code);
         activate(kind);
 
-        await vi.waitFor(
-          () => expect(targetOf(reply) && kind.isDrawn(targetOf(reply)!)).toBe(true),
-          {
-            timeout: 5000,
-          },
-        );
+        await whenDrawn(kind, reply);
         // Drawing alone proves little: Mermaid's stand-in draws any text, and the
         // ECharts parser finds the option behind a stray label. Copy hands over the read source.
         panelOf(reply)!.shadowRoot!.querySelector<HTMLButtonElement>('button')!.click();
@@ -200,9 +214,7 @@ describe.each(KINDS)('Gemini $kind plugin', (kind) => {
     const before = reply.innerHTML;
     const copy = reply.querySelector('.copy-button');
     const scope = activate(kind);
-    await vi.waitFor(() => expect(targetOf(reply) && kind.isDrawn(targetOf(reply)!)).toBe(true), {
-      timeout: 5000,
-    });
+    await whenDrawn(kind, reply);
     expect(reply.querySelector('code-block')!.hasAttribute('data-gv-diagram-hidden')).toBe(true);
 
     await scope.dispose();
@@ -214,16 +226,14 @@ describe.each(KINDS)('Gemini $kind plugin', (kind) => {
   it(`hands a block to another ${kind.kind} plugin after its owner released it`, async () => {
     const reply = geminiReply(kind.source, kind.label);
     const first = activate(kind);
-    await vi.waitFor(() => expect(targetOf(reply) && kind.isDrawn(targetOf(reply)!)).toBe(true), {
-      timeout: 5000,
-    });
+    await whenDrawn(kind, reply);
     activate(kind);
 
     await first.dispose();
+    expect(panelOf(reply)).toBeNull();
 
-    await vi.waitFor(() => expect(targetOf(reply) && kind.isDrawn(targetOf(reply)!)).toBe(true), {
-      timeout: 5000,
-    });
+    await rescan();
+    await whenDrawn(kind, reply);
     expect(reply.querySelectorAll('.gv-diagram-panel')).toHaveLength(1);
   });
 });
@@ -232,26 +242,26 @@ describe('Gemini diagram plugins while a reply streams', () => {
   it('retries a streaming wavedrom block whose source is still changing and settles on the final source', async () => {
     const reply = geminiReply('{ signal: [\n  { name: "clk", wave: "p..', 'WaveDrom');
     activate(KINDS[0]);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await whenReleased(reply);
     expect(panelOf(reply)).toBeNull();
 
     reply.querySelector('code')!.textContent = WAVEJSON;
 
-    await vi.waitFor(() => expect(targetOf(reply)?.querySelector('svg')).toBeTruthy(), {
-      timeout: 5000,
-    });
+    await rescan();
+    await vi.waitFor(() => expect(targetOf(reply)?.querySelector('svg')).toBeTruthy());
     expect(targetOf(reply)!.textContent).toContain('clk');
   });
 
   it('retries a streaming echarts block whose source is still changing and settles on the final source', async () => {
     const reply = geminiReply('{\n  "xAxis": { "type": "cat', 'ECharts');
     activate(KINDS[1]);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await whenReleased(reply);
     expect(echartsLibrary.init).not.toHaveBeenCalled();
 
     reply.querySelector('code')!.textContent = BAR_OPTION;
 
-    await vi.waitFor(() => expect(echartsLibrary.init).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    await rescan();
+    await vi.waitFor(() => expect(echartsLibrary.init).toHaveBeenCalledTimes(1));
     expect(echartsLibrary.instances[0].setOption).toHaveBeenCalledWith(
       expect.objectContaining({ series: [expect.objectContaining({ data: [1, 2] })] }),
       true,
@@ -265,9 +275,8 @@ describe('Gemini diagram plugins while a reply streams', () => {
 
     reply.querySelector('code')!.textContent = FLOWCHART;
 
-    await vi.waitFor(() => expect(targetOf(reply)?.textContent).toBe('3 lines'), {
-      timeout: 3000,
-    });
+    await rescan();
+    await vi.waitFor(() => expect(targetOf(reply)?.textContent).toBe('3 lines'));
     expect(mermaidLibrary.render).toHaveBeenLastCalledWith(expect.any(String), FLOWCHART);
   });
 
@@ -287,14 +296,16 @@ describe('Gemini diagram plugins while a reply streams', () => {
     mermaidLibrary.render.mockResolvedValue({ svg: '<svg><text>Dark</text></svg>' });
     document.documentElement.setAttribute('data-gv-scheme', 'dark');
     // Past the rescan the panel's insertion scheduled, so only the finished draw can ask again.
-    await new Promise((resolve) => setTimeout(resolve, 1_200));
+    await rescan();
     finish();
+    await vi.waitFor(() => expect(targetOf(reply)?.textContent).toBe('Light'));
 
-    await vi.waitFor(() => expect(targetOf(reply)?.textContent).toBe('Dark'), { timeout: 3000 });
+    await rescan();
+    await vi.waitFor(() => expect(targetOf(reply)?.textContent).toBe('Dark'));
     expect(mermaidLibrary.initialize).toHaveBeenLastCalledWith(
       expect.objectContaining({ theme: 'dark' }),
     );
-  }, 10_000);
+  });
 
   it('redraws a rendered echarts chart in the new theme when the page scheme flips', async () => {
     document.documentElement.setAttribute('data-gv-scheme', 'light');
@@ -338,9 +349,8 @@ describe('Gemini diagram plugins while a reply streams', () => {
     codeButton.click();
     // A new source while the code is shown draws the chart at zero size.
     reply.querySelector('code')!.textContent = BAR_OPTION.replace('[1, 2]', '[3, 4]');
-    await vi.waitFor(() => expect(echartsLibrary.init).toHaveBeenCalledTimes(2), {
-      timeout: 3000,
-    });
+    await rescan();
+    await vi.waitFor(() => expect(echartsLibrary.init).toHaveBeenCalledTimes(2));
     const chart = panelOf(reply)!.shadowRoot!.querySelector<HTMLElement>('.gv-echarts-diagram')!;
     const watcher = observed.find((entry) => entry.targets.includes(chart));
     expect(watcher).toBeDefined();
@@ -395,13 +405,15 @@ describe('Gemini Mermaid plugin beside the code block collapse plugin', () => {
     activateCollapse();
     activate(mermaid);
     await vi.waitFor(() => expect(drawn(first)).toBe(true), { timeout: 5000 });
-    await vi.waitFor(() => expect(toggleIn(first)).toBeNull(), { timeout: 2000 });
+    await rescan();
+    expect(toggleIn(first)).toBeNull();
 
     // Mermaid first: the collapse never takes a block the diagram already holds.
     const second = geminiReply(LONG_FLOWCHART, 'Plain Text');
-    await vi.waitFor(() => expect(drawn(second)).toBe(true), { timeout: 5000 });
+    await rescan();
+    await vi.waitFor(() => expect(drawn(second)).toBe(true));
     activateCollapse();
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await rescan();
     expect(toggleIn(first)).toBeNull();
     expect(toggleIn(second)).toBeNull();
   });
