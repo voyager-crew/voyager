@@ -221,6 +221,7 @@ describe('official plugin rows with options', () => {
     });
 
     it('mirrors the topic cards for Arabic, on Gemini and AI Studio', async () => {
+      await loadTranslations('ar');
       sync[StorageKeys.LANGUAGE] = 'ar';
       await mount();
       const card = () => row(OFFICIAL_PLUGIN_IDS.geminiTimeline)!.closest('[dir]');
