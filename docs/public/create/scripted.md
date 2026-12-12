@@ -51,12 +51,12 @@ The user needs desktop Chrome or Edge 133 or later, with "Allow User Scripts" tu
   - userTurn: `[data-user-message-bubble], [data-message-author-role="user"]:not(:has([data-user-message-bubble]))`
   - reply (one per AI reply): `[data-dil-source-message-id]`
   - codeBlock: `[data-markdown-copy="code-block"]`
-  - composer: `#prompt-textarea, [data-composer-markdown][contenteditable="true"]`
+  - composer: `#prompt-textarea, [data-composer-markdown][contenteditable="true"], form[data-mobile-composer] textarea[data-mobile-composer-prompt]`
   - sidebar: `nav[aria-label], #stage-slideover-sidebar`
   - headerActions: `[data-app-shell-main-titlebar] > .ms-auto, #conversation-header-actions`
   - scrollContainer: `[data-app-action-timeline-scroll]`
-  - composerRoot: `form:has(#prompt-textarea, [data-composer-markdown])`
-  - sendButton: `form:has(#prompt-textarea, [data-composer-markdown]) button[type="submit"]`
+  - composerRoot: `form:has(#prompt-textarea, [data-composer-markdown]), form[data-mobile-composer]`
+  - sendButton: `form:has(#prompt-textarea, [data-composer-markdown]) button[type="submit"], form[data-mobile-composer] button[type="submit"][data-composer-submit]`
 - Claude:
   - userTurn: `[data-testid="user-message"]`
   - reply (one per AI reply): `.font-claude-message, [data-testid="assistant-message"]`
@@ -64,7 +64,7 @@ The user needs desktop Chrome or Edge 133 or later, with "Allow User Scripts" tu
   - sidebar: `nav[aria-label], [data-testid="menu-sidebar"], [data-testid="sidebar"]`
   - sidePanel: `iframe[src*="claudeusercontent.com"]`
   - scrollContainer: `[data-autoscroll-container="true"]`
-  - composerRoot: `[data-composer-card-holder] > div`
+  - composerRoot: `[data-composer-card-holder] > :is(div, fieldset)`
   - sendButton: `[data-testid="chat-input-send"]`
 - DeepSeek:
   - userTurn: `.ds-message:has(.ds-collapsible-text):not(:has(.ds-assistant-message-main-content, .ds-think-content))`
@@ -80,7 +80,7 @@ The user needs desktop Chrome or Edge 133 or later, with "Allow User Scripts" tu
   - userTurn: `div[data-testid="user-message"]`
   - reply (one per AI reply): `div[data-testid="assistant-message"]`
   - thinkingBlock: `[data-testid="conversation-thought"]`
-  - composer: `div.tiptap.ProseMirror.query-bar-editor[contenteditable="true"][role="textbox"]`
+  - composer: `form [data-testid="chat-input"] :is([data-query-bar-editor], .query-bar-editor)[contenteditable="true"][role="textbox"]`
   - sidebar: `aside#app-sidebar`
   - scrollContainer: `div[data-testid="chat-transcript-scroller"]`
   - composerRoot: `form:has([data-testid="chat-input"])`

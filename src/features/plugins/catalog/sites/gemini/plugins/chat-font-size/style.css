@@ -1,109 +1,47 @@
-/* voyager.gemini-chat-font-size - Gemini's chat font size, as a plugin.
- * The same rules as the native module (src/pages/content/chatFontSize), with
- * its computed size replaced by the {{fontSize}} setting, which the plugin
- * host fills from gvChatFontSize. The setting enters through one custom
- * property, so the stylesheet stays parseable CSS before substitution. A
- * custom property inherits as the token `120%`, and each matched element
- * resolves it against its parent, so nested matches (message-content, then its
- * p) compound exactly as the native module's literal percentages do.
- * The plugin's own stylesheet is the scope: the engine adds it only while the
- * plugin runs. Theme-independent. */
+/* Both Gemini renderers set sizes at several nested levels. Base every
+ * match on the root so another wrapper cannot multiply the slider value. */
 :root {
-  --gv-chat-font-size: {{fontSize}}%;
-  --gv-chat-font-size-rem: calc(1rem * {{fontSize}} / 100);
+  --gv-chat-font-size: calc(1rem * {{fontSize}} / 100);
 }
 
-/* User message inner text elements (Gemini sets font-size on these directly) */
-.query-text,
-.query-text-line,
-user-query-content .gds-body-l,
-user-query .gds-body-l,
-.user-query-bubble-with-background .gds-body-l,
-div[aria-label='User message'] .gds-body-l,
-[data-message-author-role='user'] .gds-body-l {
-  font-size: var(--gv-chat-font-size) !important;
-  line-height: 1.6 !important;
-}
-
-/* Model response inner text elements */
+:is(.query-text, .query-text-line),
+:is(
+    user-query-content,
+    user-query,
+    .user-query-bubble-with-background,
+    div[aria-label='User message'],
+    [data-message-author-role='user']
+  )
+  .gds-body-l,
 message-content,
 .response-content,
-model-response .markdown,
-model-response .markdown-main-panel,
-.model-response .markdown,
-.model-response .markdown-main-panel,
-response-container .markdown,
-response-container .markdown-main-panel,
-.response-container .markdown,
-.response-container .markdown-main-panel,
-.presented-response-container .markdown,
-.presented-response-container .markdown-main-panel,
-[data-message-author-role='assistant'] .markdown,
-[data-message-author-role='model'] .markdown {
+:is(
+    model-response,
+    .model-response,
+    response-container,
+    .response-container,
+    .presented-response-container
+  )
+  :is(.markdown, .markdown-main-panel),
+:is([data-message-author-role='assistant'], [data-message-author-role='model']) .markdown,
+:is(model-response, .model-response, message-content) :is(p, li, td, th),
+section[data-test-id='user-query'] [data-testid='user-prompt-content'] :is(p, li),
+section[data-test-id='user-query'] [data-testid='user-prompt-content'] :is(p, li) span,
+section[data-test-id='model-response'] [data-model-response-turn-id] :is(p, li, td, th),
+section[data-test-id='model-response']
+  [data-model-response-turn-id]
+  :is(p, li, td, th)
+  span:not(pre *, code *) {
   font-size: var(--gv-chat-font-size) !important;
   line-height: 1.6 !important;
 }
 
-/* Markdown block elements that may have their own font-size */
-model-response p,
-model-response li,
-model-response td,
-model-response th,
-.model-response p,
-.model-response li,
-.model-response td,
-.model-response th,
-message-content p,
-message-content li,
-message-content td,
-message-content th {
-  font-size: var(--gv-chat-font-size) !important;
-  line-height: 1.6 !important;
-}
-
-/* Code blocks: slightly smaller than body text */
-model-response code,
-model-response pre,
-.model-response code,
-.model-response pre,
-message-content code,
-message-content pre,
+/* Keep inline code and its highlighting spans smaller, even in a list. */
+:is(model-response, .model-response, message-content, .formatted-code-block-internal-container)
+  :is(code, pre),
 .code-container,
-.formatted-code-block-internal-container pre,
-.formatted-code-block-internal-container code {
+section[data-test-id='model-response'] [data-model-response-turn-id] :is(pre, code),
+section[data-test-id='model-response'] [data-model-response-turn-id] :is(pre, code) span {
   font-size: calc(var(--gv-chat-font-size) * 0.875) !important;
-  line-height: 1.5 !important;
-}
-
-/* Gemini's React interface (#1113): turns are section[data-test-id] blocks with
- * hashed classes, and the text sits a few spans deep, each carrying its own
- * size. A percentage there would compound once per level, so these rules size
- * the paragraph, list and table text and the spans inside them against the
- * root size instead (Gemini's body text is 1rem). Headings keep their sizes.
- * None of these selectors match the Angular page. */
-section[data-test-id='user-query'] [data-testid='user-prompt-content'] p,
-section[data-test-id='user-query'] [data-testid='user-prompt-content'] li,
-section[data-test-id='user-query'] [data-testid='user-prompt-content'] p span,
-section[data-test-id='user-query'] [data-testid='user-prompt-content'] li span,
-section[data-test-id='model-response'] [data-model-response-turn-id] p,
-section[data-test-id='model-response'] [data-model-response-turn-id] li,
-section[data-test-id='model-response'] [data-model-response-turn-id] td,
-section[data-test-id='model-response'] [data-model-response-turn-id] th,
-section[data-test-id='model-response'] [data-model-response-turn-id] p span,
-section[data-test-id='model-response'] [data-model-response-turn-id] li span,
-section[data-test-id='model-response'] [data-model-response-turn-id] td span,
-section[data-test-id='model-response'] [data-model-response-turn-id] th span {
-  font-size: var(--gv-chat-font-size-rem) !important;
-  line-height: 1.6 !important;
-}
-
-/* React code, inline and in blocks, with its highlighting spans. Same
- * specificity as the span rules above and later, so code inside a list item
- * keeps the code size. */
-section[data-test-id='model-response'] [data-model-response-turn-id] pre,
-section[data-test-id='model-response'] [data-model-response-turn-id] code,
-section[data-test-id='model-response'] [data-model-response-turn-id] pre span,
-section[data-test-id='model-response'] [data-model-response-turn-id] code span {
-  font-size: calc(var(--gv-chat-font-size-rem) * 0.875) !important;
   line-height: 1.5 !important;
 }

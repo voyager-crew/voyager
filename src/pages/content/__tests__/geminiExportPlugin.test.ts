@@ -170,6 +170,48 @@ afterEach(async () => {
 });
 
 describe('Gemini conversation export through its official plugin', () => {
+  it('keeps the floating button on chat surfaces across navigation and setting changes', async () => {
+    const path = location.pathname;
+    const visit = (url: string) => {
+      history.replaceState(null, '', url);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    };
+    const setting = (value: boolean) =>
+      harness.emitStorageChange(
+        {
+          [StorageKeys.PERSISTENT_EXPORT_TOOLBAR_ENABLED]: { newValue: value },
+        },
+        'sync',
+      );
+    try {
+      await start();
+      await vi.waitFor(() => expect(count(TOOLBAR)).toBe(1));
+      visit('/u/0/library');
+      expect(count(TOOLBAR)).toBe(0);
+      setting(false);
+      setting(true);
+      expect(count(TOOLBAR)).toBe(0);
+      openConversationMenu();
+      await vi.waitFor(() => expect(count(MENU_ITEM)).toBe(1));
+      visit('/u/0/gem/example/chat');
+      expect(count(TOOLBAR)).toBe(1);
+      setting(false);
+      visit('/usage');
+      visit('/app/test');
+      expect(count(TOOLBAR)).toBe(0);
+      setting(true);
+      visit('/notebook/example');
+      expect(count(TOOLBAR)).toBe(1);
+      visit('/gems/view');
+      expect(count(TOOLBAR)).toBe(0);
+      host?.stop();
+      visit(path);
+      expect(count(TOOLBAR)).toBe(0);
+    } finally {
+      visit(path);
+    }
+  });
+
   it('mounts the toolbar, the menu item and copy-as-image for a user who never touched it', async () => {
     await start();
     openConversationMenu();

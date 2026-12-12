@@ -246,19 +246,25 @@ export function createExportEntrypoint(exportSite: ExportSite) {
     };
     stops.push(() => ensureToolbarVisibility(false));
 
+    let toolbarEnabled = await readToolbarEnabled();
+    if (signal?.aborted || stopped) return stop;
+    const syncToolbar = () =>
+      ensureToolbarVisibility(
+        toolbarEnabled && (entryPoints.isConversationPage?.(document, location.href) ?? true),
+      );
+    syncToolbar();
+    if (entryPoints.isConversationPage) stops.push(watchRouteChanges(syncToolbar));
     const onToolbarSettingChange = (
       changes: Record<string, chrome.storage.StorageChange>,
       area: string,
     ) => {
       if (area !== 'sync') return;
       const toolbarChange = changes[StorageKeys.PERSISTENT_EXPORT_TOOLBAR_ENABLED];
-      if (toolbarChange && 'newValue' in toolbarChange) {
-        ensureToolbarVisibility(toolbarChange.newValue !== false);
+      if (toolbarChange) {
+        toolbarEnabled = toolbarChange.newValue !== false;
+        syncToolbar();
       }
     };
-    const toolbarEnabled = await readToolbarEnabled();
-    if (signal?.aborted || stopped) return stop;
-    ensureToolbarVisibility(toolbarEnabled);
     try {
       chrome.storage?.onChanged?.addListener(onToolbarSettingChange);
       stops.push(() => {

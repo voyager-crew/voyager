@@ -73,6 +73,8 @@ export type ExportEntryPoints =
    */
   | {
       readonly kind: 'gemini';
+      /** Only the floating toolbar follows the route. Sidebar menus still export other chats. */
+      readonly isConversationPage?: (doc: Document, url: string) => boolean;
       readonly userSelectors: () => string[];
       /** The `turns` message id of the response a response-menu trigger belongs to. */
       readonly assistantMessageIdFor: (trigger: HTMLElement | null) => string | null;

@@ -1,52 +1,63 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 
-const css = readFileSync(
-  resolve(
-    process.cwd(),
-    'src/features/plugins/catalog/sites/chatgpt/plugins/reading-width/style.css',
-  ),
-  'utf8',
-);
+import { elementValue, injectStyleText } from '@/tests/pseudoElementPaint';
 
-function mount(html: string): void {
-  const style = document.createElement('style');
-  style.textContent = css;
-  document.head.append(style);
-  document.body.className = 'gv-plugin-chatgpt-readable';
-  document.body.innerHTML = html;
-}
-
-function byId(id: string): HTMLElement {
-  const element = document.getElementById(id);
-  if (!element) throw new Error(`Missing fixture element #${id}`);
-  return element;
-}
+import css from './style.css?raw';
 
 afterEach(() => {
-  document.head.innerHTML = '';
-  document.body.innerHTML = '';
+  document.head.replaceChildren();
+  document.body.replaceChildren();
   document.body.removeAttribute('class');
 });
 
-describe('ChatGPT reading width layout', () => {
-  // Shape of the new-chat page (2026-11): the composer sits in a flex-1 wrapper
-  // that declares the width variable but carries no mx-auto.
-  it('centers the new-chat composer column instead of pinning it left', () => {
-    mount(`<main>
-      <div id="wrapper" class="relative min-h-0 flex-1 flex flex-col [--thread-content-max-width:42rem]">
-        <div id="column" class="[--thread-content-max-width:var(--thread-content-responsive-max-width,inherit)] mx-auto max-w-(--thread-content-max-width)">
-          <form data-chatgpt-composer=""><div contenteditable="true" data-composer-markdown=""></div></form>
-        </div>
+it('leaves the new-chat flex wrapper, padded column and legacy footer in charge of layout', () => {
+  injectStyleText(css);
+  document.body.className = 'gv-plugin-chatgpt-readable';
+  document.body.innerHTML = `<main>
+    <div class="flex-1 [--thread-content-max-width:42rem]">
+      <div class="[--thread-content-max-width:var(--thread-content-responsive-max-width,inherit)] mx-auto max-w-(--thread-body-max-width)">
+        <form data-chatgpt-composer><div contenteditable="true" data-composer-markdown></div></form>
       </div>
-    </main>`);
+      <div id="thread-bottom-container" class="max-w-(--thread-content-max-width)"></div>
+    </div>
+  </main>`;
+  const columns = document.querySelectorAll('main div[class]');
+  expect(columns).toHaveLength(3);
+  for (const column of columns) {
+    expect(elementValue(column, '--thread-content-max-width')).toBe(
+      'var(--gv-plugin-reading-width, 768px)',
+    );
+    for (const key of ['max-width', 'width', 'margin-inline'])
+      expect(elementValue(column, key)).toBeNull();
+  }
+});
 
-    for (const id of ['wrapper', 'column']) {
-      const style = getComputedStyle(byId(id));
-      expect(style.getPropertyValue('margin-inline'), id).toBe('auto');
-      // Auto margins alone let the flex item shrink to its content.
-      expect(style.width, id).toBe('100%');
-    }
-  });
+it('widens both signed-out composer slots without touching unrelated forms', () => {
+  injectStyleText(css);
+  document.body.className = 'gv-plugin-chatgpt-readable';
+  document.body.innerHTML = `<div data-slot="composer"></div>
+    <footer data-ds-composer><div data-slot="composer-replacement"><div data-slot="composer">
+      <form data-mobile-composer><textarea data-mobile-composer-prompt></textarea></form>
+    </div></div></footer>`;
+  expect(elementValue(document.body.firstElementChild!, 'max-width')).toBeNull();
+  for (const slot of document.querySelectorAll('footer [data-slot]'))
+    expect(elementValue(slot, 'max-width')).toBe('var(--gv-plugin-reading-width, 768px)');
+});
+
+it('centers current and earlier user turns only when opted in', () => {
+  injectStyleText(css);
+  document.body.className = 'gv-plugin-chatgpt-readable';
+  document.body.innerHTML = `<section data-testid="conversation-turn-1">
+    <div data-message-author-role="user"></div><div data-message-author-role="assistant"></div>
+  </section><div data-turn-key><div data-chatgpt-search-unit-key><div><span data-user-message-bubble></span></div></div></div>`;
+  const turns = document.querySelectorAll(
+    '[data-message-author-role=user], [data-chatgpt-search-unit-key], [data-chatgpt-search-unit-key] > div',
+  );
+  for (const el of turns) expect(elementValue(el, 'align-items')).toBeNull();
+  document.body.dataset.gvCenterConversation = 'true';
+  for (const el of turns) expect(elementValue(el, 'align-items')).toBe('center');
+  expect(
+    elementValue(document.querySelector('[data-message-author-role=assistant]')!, 'align-items'),
+  ).toBeNull();
+  delete document.body.dataset.gvCenterConversation;
 });

@@ -1,18 +1,5 @@
-/**
- * Renaming a filed conversation with the site's own rename, from `rowMenu.rename`
- * in its `folders` section: open the row's menu, choose its rename item, and
- * let the site put its name field in the row. The site saves the name and
- * title sync brings it into the folders, so the name stays the site's. Nothing
- * reloads.
- *
- * The trigger is pressed as a menu library opens on (a primary pointerdown,
- * not a click). The rename item is the menu's `plainItem`-th item without a
- * submenu, leaving out Voyager's own entry: the labels are translated and the
- * site's items carry no attribute that names them, so position is all there is
- * to go on. Only the site's name field taking focus in the row confirms the
- * item was Rename; anything else reports no rename, and the folders keep their
- * titles.
- */
+import { isRendered } from '@/core/utils/renderedElements';
+import { extractMenuItemVisibleText, getRenameKeywords } from '@/features/folder/nativeMenuLabels';
 import type { FoldersRowMenu } from '@/features/plugins/sites/sections/foldersData';
 
 import { SUBMENU_ITEM, closeMenu, itemsOf, menuOf, nextFrame } from './rowMenuDom';
@@ -43,40 +30,66 @@ async function waitFor<T>(
   return null;
 }
 
-/** The site's name field in `row`: focused and editable. */
-function focusedNameField(row: HTMLElement | null, doc: Document): HTMLElement | null {
+/** The editor may be inline or in a newly opened dialog prefilled with this row's title. */
+function focusedNameField(
+  row: HTMLElement | null,
+  doc: Document,
+  title: string,
+  previous: Set<Element>,
+): HTMLElement | null {
   const field = doc.activeElement;
   if (!(field instanceof HTMLElement)) return null;
   const editable =
     field instanceof HTMLInputElement ||
     field instanceof HTMLTextAreaElement ||
     field.isContentEditable;
-  // The library gives focus back to the trigger, which is in the row too, after any other item.
-  return editable && row?.contains(field) ? field : null;
+  if (!editable) return null;
+  if (row?.contains(field)) return field;
+  const dialog = field.closest('dialog, [role="dialog"]');
+  return dialog &&
+    !previous.has(dialog) &&
+    title &&
+    field instanceof HTMLInputElement &&
+    field.value.trim() === title
+    ? field
+    : null;
 }
 
 /**
- * The site's rename for bare id `id`: resolves to the title the row showed
- * before once the site's name field has focus, or `null` when the row, its
- * menu or the field never appeared (a chat on a history page the sidebar has
- * not loaded, or a menu whose rename item is elsewhere).
+ * Return only the editor opened for this row. The sidebar sync confirms
+ * whether the user saved a new title before clearing a local override.
  */
 export function createRowRename(
   spec: FoldersRowMenu,
-  plainItem: number,
   site: RowRenameSite,
   doc: Document = document,
-): (id: string, options: NativeRenameOptions) => Promise<string | null> {
-  const renameItemOf = (menu: HTMLElement): HTMLElement | null =>
-    itemsOf(menu, spec.item).filter(
-      (item) => !item.matches(SUBMENU_ITEM) && !item.hasAttribute(site.entryAttribute),
-    )[plainItem] ?? null;
+): (id: string, options: NativeRenameOptions) => Promise<HTMLElement | null> {
+  // Format 1's plainItem is a historical position. Pin can now precede Rename.
+  const renameItemOf = (menu: HTMLElement): HTMLElement | null => {
+    const labels = getRenameKeywords();
+    const matches = itemsOf(menu, spec.item).filter(
+      (item) =>
+        !item.matches(
+          `${SUBMENU_ITEM}, :disabled, [aria-disabled="true"], [data-disabled], [inert] *`,
+        ) &&
+        !item.hasAttribute(site.entryAttribute) &&
+        isRendered(item) &&
+        labels.includes(extractMenuItemVisibleText(item).toLowerCase()),
+    );
+    return matches.length === 1 ? matches[0] : null;
+  };
 
   return async (id, options) => {
     const row = site.dom.rowElement(id, doc);
     const conversation = row ? site.dom.list(row).find((found) => found.id === id) : undefined;
     const trigger = row?.querySelector<HTMLElement>(spec.trigger);
-    if (!conversation || !trigger) return null;
+    if (
+      !conversation ||
+      !trigger ||
+      !options.active() ||
+      trigger.matches(':disabled, [aria-disabled="true"], [inert] *')
+    )
+      return null;
     const shownTitle = site.dom.title(conversation);
     const release = options.reveal(id);
     try {
@@ -96,19 +109,24 @@ export function createRowRename(
       );
       if (!menu) return null;
       const rename = renameItemOf(menu);
-      if (!rename || !options.active()) {
+      if (
+        !rename ||
+        !options.active() ||
+        site.dom.rowElement(id, doc) !== row ||
+        menuOf(spec, trigger, doc) !== menu
+      ) {
         closeMenu(menu);
         return null;
       }
+      const dialogs = new Set(doc.querySelectorAll('dialog, [role="dialog"]'));
       rename.click();
       // Keep the row shown until the field has focus. The site may render the row
       // again, so look it up by id each frame.
-      const field = await waitFor(
-        () => focusedNameField(site.dom.rowElement(id, doc), doc),
+      return await waitFor(
+        () => focusedNameField(site.dom.rowElement(id, doc), doc, shownTitle, dialogs),
         FIELD_WAIT_FRAMES,
         options.active,
       );
-      return field ? shownTitle : null;
     } finally {
       // The hiding rule spares a row that holds focus, so the field stays shown.
       release();

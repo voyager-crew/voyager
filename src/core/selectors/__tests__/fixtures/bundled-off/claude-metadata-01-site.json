@@ -46,13 +46,13 @@
           "keepShown": [":has([aria-current=\"page\"])"]
         },
         "rowMenu": {
-          "trigger": "button[aria-haspopup=\"menu\"][id]",
-          "menu": "[role=\"menu\"][data-open][aria-labelledby]",
+          "trigger": "button[aria-haspopup=\"menu\"]",
+          "menu": "[role=\"menu\"][data-open]",
           "item": "[role=\"menuitem\"]",
           "open": "press",
           "template": "[data-testid=\"rename-chat-trigger\"]",
           "after": "lastSubmenu",
-          "strip": ["data-testid", "aria-keyshortcuts"],
+          "strip": ["data-testid", "data-cds-needs-page", "data-counted-menu"],
           "iconHolder": "[data-cds=\"Icon\"]"
         },
         "page": {

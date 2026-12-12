@@ -7,12 +7,10 @@ Disabling it restores the site's normal keyboard handling immediately.
 
 The plugin invokes Voyager's `sendShortcut` primitive with no params. Its
 contract requires the adapter's `composer`, `composerRoot` and `sendButton`
-semantic keys. Kimi's composer is a `contenteditable` editor, and its send
-control is a `div` whose disabled state is a `.disabled` class rather than a
-native `disabled`/`aria-disabled` attribute, so the adapter's `sendButton` is
-`.send-button-container:not(.disabled)`: an empty composer has no send control
-to press, and Site check counts it 0 there (not judged, since the key is
-transient).
+semantic keys. Kimi chat uses a rich text editor and a div for Send.
+Kimi Design uses a textarea and a button with a send icon. Both use the
+`disabled` class while the composer is empty. The shortcut only activates
+an enabled send control in the same editor.
 
 This requires an extension update that ships `sendShortcut`. The manifest uses
 a concrete engine floor.

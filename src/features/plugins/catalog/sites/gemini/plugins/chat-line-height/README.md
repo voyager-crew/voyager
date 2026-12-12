@@ -6,20 +6,13 @@ Voyager's built-in Gemini chat spacing setting, packaged as an official plugin.
 
 ## How it works
 
-CSS only: `style.css` holds the rules of the two native modules
-(`src/pages/content/chatLineHeight` and `chatParagraphSpacing`) with their
-values replaced by the `lineHeight` (percent) and `paragraphSpacing` (px)
-settings. Every selector keeps its `body` prefix, so its line height outranks
-the 1.6 / 1.5 line heights of the chat font size rules whichever stylesheet is
-injected first, and whichever of the two (plugin or native module) runs each
-feature. The plugin's stylesheet is its scope: the engine adds it while the
-plugin runs, rewrites it in place when a value changes, and removes it on
-unmount. There are no DOM ops, so the plugin adds no class, observer or health
-tracking to the page. The rules do not depend on the light or dark theme.
+The plugin applies the line height to messages, nested text, table cells
+and code in both Gemini layouts. The `body` prefix gives these rules priority
+over the default line heights in the font size plugin, in either load order.
+The paragraph spacing setting controls the margins between reply blocks.
 
-On Gemini's React interface (#1113) the line height goes on the same
-paragraphs, list items, cells, code and text spans the chat font size plugin
-sizes there, and the paragraph spacing on the reply's blocks.
+The host updates the stylesheet when the sliders move and removes it when
+the plugin is off.
 
 ## Delivery and control
 

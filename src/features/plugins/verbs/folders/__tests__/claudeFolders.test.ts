@@ -174,6 +174,64 @@ describe('Claude folders', () => {
     expect(menu.querySelector(ENTRY)).toBeNull();
   });
 
+  it('pairs an id-less expanded row with its own labelled portal only', async () => {
+    sidebar = mountSidebar();
+    await open();
+    const menu = sidebar.openMenu(TARGET.id);
+    const trigger = document.getElementById('trigger-' + TARGET.id)!;
+    trigger.removeAttribute('id');
+    trigger.setAttribute('aria-expanded', 'true');
+    trigger.insertAdjacentHTML('afterend', '<span><span aria-owns="portal"></span></span>');
+    const portal = document.createElement('div');
+    portal.id = 'portal';
+    menu.replaceWith(portal);
+    portal.append(menu);
+    menu.removeAttribute('aria-labelledby');
+    menu.setAttribute('aria-label', 'Another menu');
+    await nextPass();
+    expect(menu.querySelector(ENTRY)).toBeNull();
+
+    menu.setAttribute('aria-label', trigger.getAttribute('aria-label')!);
+    const template = menu.querySelector('[data-testid="rename-chat-trigger"]')!;
+    template.innerHTML =
+      '<span>Rename</span><span aria-hidden="true" data-cds="Shortcut"><kbd>R</kbd></span>';
+    trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    await nextPass();
+    const entry = menu.querySelector<HTMLElement>(ENTRY)!;
+    expect(entry.getAttribute('data-gv-claude-move-to-folder')).toBe(TARGET.id);
+    expect(entry.querySelector('kbd, [data-cds="Shortcut"]')).toBeNull();
+    expect(entry.textContent).toBe('Move to folder');
+  });
+
+  it('finds the menu when the trigger receives a click without a pointerdown', async () => {
+    sidebar = mountSidebar();
+    await open();
+    const trigger = document.getElementById('trigger-' + TARGET.id)!;
+    trigger.click();
+    const menu = document.createElement('div');
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('data-open', '');
+    menu.setAttribute('aria-labelledby', trigger.id);
+    menu.innerHTML = '<div role="menuitem" data-testid="rename-chat-trigger">Rename</div>';
+    document.body.append(menu);
+    await nextPass();
+    expect(menu.querySelectorAll(ENTRY)).toHaveLength(1);
+  });
+
+  it('refuses a click on a stale entry after the host reassigns its menu', async () => {
+    sidebar = mountSidebar();
+    await open();
+    const menu = sidebar.openMenu(TARGET.id);
+    await nextPass();
+    const stale = menu.querySelector<HTMLElement>(ENTRY)!;
+    menu.setAttribute('aria-labelledby', 'trigger-' + OTHER.id);
+    stale.click();
+    await nextPass();
+    expect(stale.isConnected).toBe(false);
+    expect(menu.hasAttribute('data-open')).toBe(true);
+    expect(filedIn('f2')).toEqual([]);
+  });
+
   it('gives a menu Claude reuses for another row one entry, for that row, and drops the stale one', async () => {
     sidebar = mountSidebar();
     await open();

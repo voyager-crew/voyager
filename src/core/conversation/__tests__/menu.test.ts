@@ -37,6 +37,35 @@ it('uses the row menu label for a press-open menu that keeps aria-expanded false
   expect(readOwnedMenu(trigger, spec)).toBeNull();
 });
 
+it('pairs a press menu through its own row’s aria-owns portal, never by title alone', () => {
+  document.body.innerHTML = `
+    <li><button aria-haspopup="menu" aria-label="More options for A" aria-expanded="true"></button></li>
+    <li><button aria-haspopup="menu" aria-label="More options for A"></button>
+      <span><span aria-owns="popup"></span></span></li>
+    <div id="popup"><div role="menu" data-open aria-label="More options for A"></div></div>`;
+  const trigger = document.querySelector('button')!;
+  const menu = document.querySelector('[role="menu"]')!;
+  const relay = document.querySelector('[aria-owns]')!;
+  const spec = { menu: '[role="menu"][data-open]', open: 'press' };
+  const read = () => readOwnedMenu(trigger, spec, 'li');
+  expect(read()).toBeNull();
+  trigger.after(relay.parentElement!);
+  expect(read()).toBe(menu);
+  expect(readOwnedMenu(trigger)).toBeNull();
+  trigger.setAttribute('aria-expanded', 'false');
+  expect(read()).toBeNull();
+  trigger.setAttribute('aria-expanded', 'true');
+  const other = document.querySelectorAll('button')[1];
+  other.setAttribute('aria-controls', 'popup');
+  expect(read()).toBeNull();
+  other.removeAttribute('aria-controls');
+  menu.setAttribute('aria-labelledby', 'someone-else');
+  expect(read()).toBeNull();
+  menu.removeAttribute('aria-labelledby');
+  menu.after(menu.cloneNode(true));
+  expect(read()).toBeNull();
+});
+
 it.each(['hidden', 'inert', 'style="visibility:hidden"', 'data-gv-layer', 'class="gv-panel"'])(
   'ignores a popup in a %s container',
   (attribute) => {

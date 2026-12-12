@@ -8,6 +8,7 @@ import { watchRouteChanges } from '@/core/runtime/routeWatcher';
  * data is a lease on the site's session (`siteSession.ts`).
  */
 import type { ConversationReference } from '@/core/types/folder';
+import { captureConversationScope } from '@/features/conversation/scope';
 import { type Dispose, PluginScope } from '@/features/plugins/runtime/pluginScope';
 import { sendSiteOf, trackUserSends } from '@/features/plugins/sends/trackUserSends';
 import type { PluginSettings, SiteAdapter } from '@/features/plugins/types';
@@ -130,20 +131,27 @@ export function startSiteFolders(
     if (scope.isDisposed) return;
     // Set by `setHideFiled` below, from closures the compiler cannot follow.
     let hidden = null as { readonly rows: SidebarHideFiled; readonly stop: Dispose } | null;
+    const titles = new SidebarTitleSync(
+      store,
+      commands,
+      {
+        rows: site.sidebar,
+        isPlaceholderTitle: (title) => site.page.isPlaceholderTitle(title),
+        storedId: (id) => site.identity.storedId(id),
+      },
+      scope,
+    );
     const nativeRename = site.native.rename;
     const renameNative = async (conversation: ConversationReference): Promise<void> => {
       if (!nativeRename) return;
-      const nativeTitle = await nativeRename(site.identity.bareId(conversation.conversationId), {
-        sidebar: () => site.sidebar.find(),
+      const id = site.identity.bareId(conversation.conversationId);
+      const samePage = captureConversationScope(site.platform, document);
+      const active = () => !scope.isDisposed && samePage();
+      const field = await nativeRename(id, {
         reveal: (id) => hidden?.rows.reveal(id) ?? (() => {}),
-        active: () => !scope.isDisposed,
+        active,
       });
-      if (nativeTitle === null || scope.isDisposed) return;
-      await commands.run({
-        kind: 'restoreNativeTitle',
-        conversationId: conversation.conversationId,
-        nativeTitle,
-      });
+      if (field && active()) titles.followRename(id, field, active);
     };
     const shown = new SiteFoldersView(scope, site, store, commands, prefs, (c) => {
       void renameNative(c);
@@ -161,7 +169,11 @@ export function startSiteFolders(
     }
     const sidebar = new SidebarWatcher(
       scope,
-      { find: (doc) => site.sidebar.find(doc), attributes: site.sidebar.observedAttributes },
+      {
+        find: (doc) => site.sidebar.find(doc),
+        attributes: site.sidebar.observedAttributes,
+        editor: () => titles.editor,
+      },
       key,
     );
     const moveMenu =
@@ -171,11 +183,6 @@ export function startSiteFolders(
         canFile: () => store.ready,
         onMove: (conversation) => shown.pickFolderFor(conversation),
       }) ?? null;
-    const titles = new SidebarTitleSync(store, commands, {
-      rows: site.sidebar,
-      isPlaceholderTitle: (title) => site.page.isPlaceholderTitle(title),
-      storedId: (id) => site.identity.storedId(id),
-    });
     const guide = site.guide
       ? new SiteFolderGuide(
           scope,

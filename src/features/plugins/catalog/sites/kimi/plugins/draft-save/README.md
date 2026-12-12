@@ -6,8 +6,9 @@ again, it goes back into the composer, but only while the composer is empty, so
 anything you already typed is never replaced. The restore does not move focus.
 Sending the message drops its draft.
 
-Drafts are keyed by conversation id (`/chat/<id>`). A page without a matching
-conversation route (the new-chat page) shares one new-chat draft. Drafts live in
+Drafts are keyed by conversation id (`/chat/<id>`). Only the home page (`/`)
+uses the new-chat draft. Separate tools such as Design and Slides leave it
+untouched. Drafts live in
 `chrome.storage.local` as `gvDraft:kimi:…`, at most five per site, and are
 cleared from the popup's storage page together with Gemini drafts. They are not
 backed up or synced.

@@ -22,9 +22,12 @@ export function inputCandidates(doc: Document, selectors: readonly string[]): HT
   ];
 }
 
+/** Catalog readers can supply their installed selectors even on sites without online locators. */
+type ContentOwners = string | Readonly<Record<string, string>>;
+
 /** Reply/turn/canvas ownership is checked against installed data, never a remote alias. */
-export function hasSiteContentOwner(siteId: string, field: HTMLElement): boolean {
-  const profiles = getBundledSiteSelectorView(siteId).profiles;
+export function hasSiteContentOwner(site: ContentOwners, field: HTMLElement): boolean {
+  const profiles = typeof site === 'string' ? getBundledSiteSelectorView(site).profiles : site;
   const owners = ['userTurn', 'assistantTurn', 'sidePanel']
     .flatMap((key) => profiles[key] ?? [])
     .join(',');
@@ -39,14 +42,14 @@ export function nativeSiteComposerRoot(siteId: string, field: HTMLElement): Elem
 }
 
 /** An app form cannot lend composer ownership to its sidebar, turns or modal controls. */
-export function hasSiteComposerForeignOwner(siteId: string, element: HTMLElement): boolean {
+export function hasSiteComposerForeignOwner(site: ContentOwners, element: HTMLElement): boolean {
   return (
     element.closest(OTHER_OWNER) !== null ||
     hasForeignPageOwner(
       element,
       'dialog, [role="dialog"], [role="alertdialog"], nav, aside, [role="navigation"]',
     ) ||
-    hasSiteContentOwner(siteId, element) ||
+    hasSiteContentOwner(site, element) ||
     hasVoyagerOwner(element)
   );
 }

@@ -2,14 +2,14 @@
   "$schema": "https://voyager.nagi.fun/plugin.schema.json",
   "id": "voyager.gemini-chat-line-height",
   "name": "Gemini · Chat Spacing",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Set the line height and the paragraph spacing of Gemini's chat messages.",
-  "changelog": "First release: Gemini's built-in chat spacing settings (line height and paragraph spacing), packaged as an official CSS-only plugin.",
+  "changelog": "Line spacing now stays consistent when the font size changes, including in lists and code.",
   "i18n": {
     "zh": {
       "name": "Gemini · 对话间距",
       "description": "调整 Gemini 对话消息的行高和段落间距。",
-      "changelog": "首个版本：将 Gemini 内置的对话间距设置（行高与段落间距）打包为纯 CSS 官方插件。",
+      "changelog": "调整字号时，正文、列表和代码仍会使用设定的行距。",
       "settings": {
         "lineHeight": {
           "label": "行高（%）",
@@ -26,7 +26,7 @@
     "zh_TW": {
       "name": "Gemini · 對話間距",
       "description": "調整 Gemini 對話訊息的行高和段落間距。",
-      "changelog": "首個版本：將 Gemini 內建的對話間距設定（行高與段落間距）打包為純 CSS 官方外掛。",
+      "changelog": "調整字級時，內文、清單與程式碼仍會套用設定的行距。",
       "settings": {
         "lineHeight": {
           "label": "行高（%）",
@@ -43,7 +43,7 @@
     "ja": {
       "name": "Gemini · チャットの間隔",
       "description": "Gemini のチャットメッセージの行間と段落間隔を調整します。",
-      "changelog": "初版：Gemini 内蔵のチャットの間隔設定（行間と段落間隔）を、CSS のみの公式プラグインとして同梱しました。",
+      "changelog": "文字サイズを変更しても、本文、リスト、コードで設定した行間が維持されます。",
       "settings": {
         "lineHeight": {
           "label": "行間（%）",
@@ -60,7 +60,7 @@
     "ko": {
       "name": "Gemini · 대화 간격",
       "description": "Gemini 대화 메시지의 줄 높이와 문단 간격을 조절합니다.",
-      "changelog": "첫 릴리스: Gemini 내장 대화 간격 설정(줄 높이와 문단 간격)을 CSS 전용 공식 플러그인으로 포함했습니다.",
+      "changelog": "글자 크기를 변경해도 본문, 목록, 코드에 설정한 줄 간격이 유지됩니다.",
       "settings": {
         "lineHeight": {
           "label": "줄 높이(%)",
@@ -77,7 +77,7 @@
     "fr": {
       "name": "Gemini · Espacement du chat",
       "description": "Règle l'interligne et l'espacement des paragraphes des messages du chat Gemini.",
-      "changelog": "Première version : les réglages d'espacement intégrés à Gemini (interligne et espacement des paragraphes), livrés comme plugin officiel uniquement en CSS.",
+      "changelog": "Le texte, les listes et le code gardent l’interligne choisi lorsque la taille des caractères change.",
       "settings": {
         "lineHeight": {
           "label": "Interligne (%)",
@@ -94,7 +94,7 @@
     "es": {
       "name": "Gemini · Espaciado del chat",
       "description": "Ajusta el interlineado y el espacio entre párrafos de los mensajes del chat de Gemini.",
-      "changelog": "Primera versión: los ajustes de espaciado integrados de Gemini (interlineado y espacio entre párrafos), incluidos como plugin oficial solo de CSS.",
+      "changelog": "El texto, las listas y el código mantienen el interlineado elegido al cambiar el tamaño de letra.",
       "settings": {
         "lineHeight": {
           "label": "Interlineado (%)",
@@ -111,7 +111,7 @@
     "pt": {
       "name": "Gemini · Espaçamento do chat",
       "description": "Ajusta a altura da linha e o espaço entre parágrafos das mensagens do chat do Gemini.",
-      "changelog": "Primeira versão: os ajustes de espaçamento integrados do Gemini (altura da linha e espaço entre parágrafos), incluídos como plugin oficial somente em CSS.",
+      "changelog": "O texto, as listas e o código mantêm o espaçamento entre linhas ao alterar o tamanho da fonte.",
       "settings": {
         "lineHeight": {
           "label": "Altura da linha (%)",
@@ -128,7 +128,7 @@
     "ru": {
       "name": "Gemini · Интервалы чата",
       "description": "Задаёт межстрочный интервал и интервал между абзацами в сообщениях чата Gemini.",
-      "changelog": "Первая версия: встроенные в Gemini настройки интервалов чата (межстрочный интервал и интервал между абзацами), поставляемые как официальный плагин только на CSS.",
+      "changelog": "При изменении размера шрифта текст, списки и код сохраняют выбранный межстрочный интервал.",
       "settings": {
         "lineHeight": {
           "label": "Межстрочный интервал (%)",
@@ -145,7 +145,7 @@
     "ar": {
       "name": "Gemini · تباعد الدردشة",
       "description": "يضبط ارتفاع السطر وتباعد الفقرات في رسائل دردشة Gemini.",
-      "changelog": "الإصدار الأول: إعدادات تباعد الدردشة المدمجة في Gemini (ارتفاع السطر وتباعد الفقرات)، مضمّنة كإضافة رسمية تعتمد على CSS فقط.",
+      "changelog": "يحافظ النص والقوائم والشفرة على تباعد الأسطر المحدد عند تغيير حجم الخط.",
       "settings": {
         "lineHeight": {
           "label": "ارتفاع السطر (%)",

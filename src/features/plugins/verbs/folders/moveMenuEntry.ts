@@ -36,6 +36,7 @@ const LIBRARY_ATTRIBUTES = [
   'aria-haspopup',
   'aria-expanded',
   'aria-controls',
+  'aria-keyshortcuts',
   'data-state',
 ];
 
@@ -66,14 +67,24 @@ export function buildMenuEntry(
 ): HTMLElement {
   const entry = template.cloneNode(true) as HTMLElement;
   for (const name of [...LIBRARY_ATTRIBUTES, ...strip]) entry.removeAttribute(name);
+  // A shortcut may be the template's only aria-hidden element. It is not an icon slot.
+  for (const key of entry.querySelectorAll('kbd')) {
+    const holder = key.closest('[aria-hidden="true"]');
+    key.remove();
+    if (holder && holder !== entry && !holder.textContent?.trim() && !holder.querySelector('svg'))
+      holder.remove();
+  }
   entry.setAttribute(attribute, '');
   entry.setAttribute('tabindex', '-1');
   const icon = folderIcon();
-  const nativeIcon = entry.querySelector('svg');
-  if (nativeIcon) {
-    // A native sprite SVG may have no aria-hidden wrapper. Keep its sizing class.
-    icon.setAttribute('class', nativeIcon.getAttribute('class') ?? '');
-    nativeIcon.replaceWith(icon);
+  const nativeIcons = entry.querySelectorAll('svg');
+  if (nativeIcons.length) {
+    // The host can switch between compact and large icons without remounting the menu.
+    for (const nativeIcon of nativeIcons) {
+      const replacement = icon.cloneNode(true) as SVGSVGElement;
+      replacement.setAttribute('class', nativeIcon.getAttribute('class') ?? '');
+      nativeIcon.replaceWith(replacement);
+    }
   } else {
     const holder = entry.querySelector(`[aria-hidden="true"], ${MASK_PAINTED_ICON}`);
     if (holder?.matches(MASK_PAINTED_ICON)) {

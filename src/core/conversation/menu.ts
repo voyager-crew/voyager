@@ -66,11 +66,37 @@ export function controlledMenuTarget(trigger: Element): HTMLElement | null | und
 export function readOwnedMenu(
   trigger: Element,
   spec?: { readonly menu: string; readonly open: string },
+  rowSelector?: string,
 ): HTMLElement | null {
   // A press-open portal can leave aria-expanded=false while its menu is open.
   if (spec?.open !== 'press' && trigger.getAttribute('aria-expanded') === 'false') return null;
-  const owner = controlledMenuTarget(trigger);
-  if (owner === null || (!owner && !trigger.id)) return null;
+  let owner = controlledMenuTarget(trigger);
+  if (owner === null) return null;
+
+  // Some portals put aria-owns on an accessibility helper in the row.
+  // A title alone can never identify a conversation: two rows may share it.
+  let relay: Element | undefined;
+  let name: string | undefined;
+  if (!owner && !trigger.id) {
+    if (
+      spec?.open !== 'press' ||
+      !rowSelector ||
+      !trigger.matches('[aria-haspopup="menu"][aria-expanded="true"]')
+    )
+      return null;
+    name = trigger.getAttribute('aria-label')?.trim();
+    const row = trigger.closest(rowSelector);
+    const links = row?.querySelectorAll('[aria-owns]');
+    if (!name || links?.length !== 1) return null;
+    relay = links[0];
+    if (
+      relay.closest(rowSelector) !== row ||
+      relay.matches('button, [role="button"], [aria-haspopup]')
+    )
+      return null;
+    owner = controlledMenuTarget(relay);
+    if (!owner) return null;
+  }
 
   let match: HTMLElement | null = null;
   for (const menu of trigger.ownerDocument.querySelectorAll<HTMLElement>(
@@ -78,9 +104,11 @@ export function readOwnedMenu(
   )) {
     const labels = menuLabelIds(menu);
     const labelled = !!trigger.id && labels.includes(trigger.id);
-    if (spec && !labelled) continue;
     if (owner ? !owner.contains(menu) : !labelled) continue;
-    if (labels.length && trigger.id && !labelled) continue;
+    if (relay) {
+      if (labels.length || menu.getAttribute('aria-label')?.trim() !== name) continue;
+      if (createMenuConflictCheck(relay, '[aria-haspopup="menu"]')(menu)) continue;
+    } else if (!labelled && (spec || (trigger.id && labels.length))) continue;
     if (!available(menu)) continue;
     if (match) return null;
     match = menu;

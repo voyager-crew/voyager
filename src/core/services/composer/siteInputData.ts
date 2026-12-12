@@ -1,4 +1,4 @@
-import { locatorSiteForHost } from '@/core/selectors/sites';
+import { getPageSelectorSiteId, locatorSiteForHost } from '@/core/selectors/sites';
 import aistudio from '@/features/plugins/catalog/sites/aistudio/selector-data/input-packaged.json';
 import chatgpt from '@/features/plugins/catalog/sites/chatgpt/selector-data/input-packaged.json';
 import claude from '@/features/plugins/catalog/sites/claude/selector-data/input-packaged.json';
@@ -6,6 +6,7 @@ import deepseek from '@/features/plugins/catalog/sites/deepseek/selector-data/in
 import geminiInput from '@/features/plugins/catalog/sites/gemini/selector-data/input-packaged.json';
 import geminiVim from '@/features/plugins/catalog/sites/gemini/selector-data/vim-packaged.json';
 import kimi from '@/features/plugins/catalog/sites/kimi/selector-data/input-packaged.json';
+import kimiSite from '@/features/plugins/catalog/sites/kimi/site.json';
 
 import generic from './generic-input.json';
 
@@ -41,4 +42,20 @@ export function packagedInputSelectors(key: string, doc: Document = document): r
 
 export function packagedInputSelector(key: string, doc: Document = document): string {
   return packagedInputSelectors(key, doc).join(',');
+}
+
+const DESIGN_COMPOSER = {
+  composer: kimi['input.designComposer'],
+  composerRoot: kimiSite.selectors.composerRoot,
+  sendButton: kimi['input.designSend'],
+};
+
+/** Keep these controls with the draft isolation shipped in the extension.
+ * Older clients consume site.json too and would share the home draft. */
+export function packagedToolComposer(siteId: string, doc: Document) {
+  return siteId === kimiSite.id &&
+    /^\/design\/?$/.test(doc.location?.pathname ?? '') &&
+    getPageSelectorSiteId(doc) === siteId
+    ? DESIGN_COMPOSER
+    : null;
 }

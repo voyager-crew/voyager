@@ -2,7 +2,7 @@
 id: voyager.chatgpt-reading-width
 name: ChatGPT · Comfortable Reading Width
 category: readability
-version: 1.1.0
+version: 1.2.5
 author: voyager-official
 license: MIT
 matches:
@@ -20,22 +20,13 @@ caps every conversation turn — and the composer — at a fixed width, so the
 thread feels narrow on large displays. This plugin widens that single centered
 column.
 
-## The fix
+## How it works
 
-- ChatGPT sizes turns and the input box from the CSS variable
-  `--thread-content-max-width` (`48rem` / 768px), consumed through the Tailwind
-  utility `max-w-(--thread-content-max-width)`. The plugin raises **both** the
-  variable and the resolved `max-width` on those containers.
-- The content columns are `mx-auto`, so they stay **centered**. The new-chat
-  page holds its composer in a wrapper that only declares the variable, so the
-  plugin also centers the columns that contain the page composer.
+Voyager sets `--thread-content-max-width` on ChatGPT's column wrappers.
+ChatGPT adds its own gutters and centers the composer and messages, so the
+slider value measures the reading area. The signed-out layout uses separate
+width limits on two nested composer slots. Voyager updates both.
 
-## Adjustable
-
-Exposes a **width** setting (600–1600 px, default **768** — ChatGPT's native
-width). In the Voyager popup the plugin shows a slider; dragging it updates the
-width live. The value is substituted into the CSS (`max-width: {{width}}px`) by
-Voyager's bundled engine.
-
-This is a **declarative** plugin: pure CSS + a typed setting, interpreted by
-Voyager's engine. No executable code.
+The width slider ranges from 600 to 1600 px and defaults to 768 px. The
+optional centering setting aligns user messages in the middle of the column.
+Assistant text keeps its original alignment.

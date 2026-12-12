@@ -1,7 +1,12 @@
+// @vitest-environment-options { "url": "https://www.kimi.com/" }
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { withGuardedPageAdapter } from '@/core/selectors/semanticSnapshot';
+
 import { requireBundledSiteAdapter } from '../../catalog/sites';
+import publishedSite from '../../catalog/sites/kimi/site.json';
 import { PluginScope } from '../../runtime/pluginScope';
+import { draftKeyFor } from './draftKey';
 import { draftSavePrimitive } from './index';
 import { DRAFT_RESTORE_DELAY_MS, DRAFT_SAVE_DEBOUNCE_MS } from './session';
 
@@ -67,7 +72,13 @@ beforeEach(() => {
   void draftSavePrimitive.activate(
     scope,
     {},
-    { doc: document, adapter: kimi, pluginId: 'test', settings: {}, setTargetCounter: () => {} },
+    {
+      doc: document,
+      adapter: withGuardedPageAdapter(kimi, document),
+      pluginId: 'test',
+      settings: {},
+      setTargetCounter: () => {},
+    },
   );
 });
 
@@ -80,6 +91,47 @@ afterEach(async () => {
 });
 
 describe('draftSave on a Lexical composer (Kimi)', () => {
+  it('keeps Design controls out of the online selectors used by clients with a shared draft', async () => {
+    const home = { content: 'Only on the home page', timestamp: Date.now(), path: 'new' };
+    records['gvDraft:kimi:new'] = home;
+    history.pushState({}, '', '/design/');
+    document.body.innerHTML = `<div class="chat-editor-content">
+      <div class="input-area"><textarea class="chat-input"></textarea></div>
+      <div class="chat-editor-action"><button class="send-button" type="button"><svg class="send-icon"></svg></button></div>
+    </div>`;
+    const input = document.querySelector('textarea')!;
+    const send = document.querySelector('button')!;
+    expect(input.matches(publishedSite.selectors.composer)).toBe(false);
+    expect(send.matches(publishedSite.selectors.sendButton)).toBe(false);
+    const page = withGuardedPageAdapter(kimi, document)!;
+    expect(input.matches(page.selectors.composer!)).toBe(true);
+    expect(send.matches(page.selectors.sendButton!)).toBe(true);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(input.value).toBe('');
+    input.value = 'Design only';
+    const event = new Event('input', { bubbles: true });
+    userEvents.add(event);
+    input.dispatchEvent(event);
+    await vi.advanceTimersByTimeAsync(DRAFT_SAVE_DEBOUNCE_MS);
+    expect(records['gvDraft:kimi:new']).toEqual(home);
+    send.click();
+    input.value = '';
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(records['gvDraft:kimi:new']).toEqual(home);
+    history.pushState({}, '', `/chat/${ID}`);
+    expect(input.matches(page.selectors.composer!)).toBe(false);
+    expect(send.matches(page.selectors.sendButton!)).toBe(false);
+  });
+
+  it('keeps the new-chat draft on the Kimi home page and out of separate tools', () => {
+    const keyAt = (path: string) => draftKeyFor(kimi, new URL(path, 'https://www.kimi.com'));
+    expect(keyAt('/?chat_enter_method=new_chat')).toBe('new');
+    expect(keyAt('/chat/' + ID)).toBe('conv:' + ID);
+    for (const path of ['/design/', '/slides', '/deep-research', '/chat/history']) {
+      expect(keyAt(path)).toBeNull();
+    }
+  });
+
   it('drops the saved draft once the person clears the composer with Backspace', async () => {
     await vi.advanceTimersByTimeAsync(DRAFT_RESTORE_DELAY_MS * 2);
     type('Voyager 测试');

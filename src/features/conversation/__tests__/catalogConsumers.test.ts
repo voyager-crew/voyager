@@ -31,6 +31,24 @@ it.each(BUNDLED_SITE_ADAPTERS.map((site) => [site.id, site] as const))(
   },
 );
 
+it('reads Grok’s editor without a CSS class or online locator contract and rejects reply copies', async () => {
+  const reader = await loadConversationReader(requireBundledSiteAdapter('grok'));
+  document.body.innerHTML = `<form data-composer>
+    <div data-testid="chat-input"><div data-query-bar-editor role="textbox" contenteditable="true"></div></div>
+    <button data-testid="chat-submit" type="submit"></button>
+  </form>`;
+  const form = document.querySelector('form')!;
+  expect(reader.composer()).toBe(form.querySelector('[data-query-bar-editor]'));
+  expect(reader.sendButton()).toBe(form.querySelector('button'));
+
+  const reply = document.createElement('div');
+  reply.dataset.testid = 'assistant-message';
+  document.body.append(reply);
+  reply.append(form);
+  expect(reader.composer()).toBeNull();
+  expect(reader.sendButton()).toBeNull();
+});
+
 it('reads the same Claude messages, keys and route for export and navigation despite hidden or nested hosts', async () => {
   document.body.innerHTML = `
     <div hidden data-autoscroll-container="true"><div data-testid="user-message">Old</div>

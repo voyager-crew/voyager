@@ -1,4 +1,4 @@
-import { getTranslationSyncUnsafe } from '@/utils/i18n';
+import { getRenameKeywords } from '@/features/folder/nativeMenuLabels';
 
 import { isSelfContainedRoleMenu } from '../export/menuTargets';
 import {
@@ -21,22 +21,6 @@ import { isVisibleElement, isVoyagerOwned, snapshotDialogs } from './nativeOwner
  */
 
 const RENAME_ICON_NAMES = ['edit', 'edit_square', 'drive_file_rename_outline', 'stylus'];
-const RENAME_FALLBACK_LABELS = [
-  'rename',
-  '重新命名',
-  '重命名',
-  '名前を変更',
-  '이름 바꾸기',
-  'renombrar',
-  'cambiar nombre',
-  'renommer',
-  'renomear',
-  'umbenennen',
-  'rinomina',
-  'переименовать',
-  'إعادة تسمية',
-];
-
 /** How the Delete item was reached, which decides how its confirmation is found. */
 export interface NativeDeleteClick {
   /** `owned`: a Base UI popup bound to the row's trigger; `legacy`: the Angular overlay. */
@@ -50,13 +34,6 @@ interface OwnedItemSpec {
   icons: (name: string) => boolean;
   labels: () => string[];
   name: string;
-}
-
-function getRenameKeywords(): string[] {
-  const translated = getTranslationSyncUnsafe('folder_rename')?.trim().toLowerCase();
-  const labels = new Set<string>(RENAME_FALLBACK_LABELS);
-  if (translated && translated !== 'folder_rename') labels.add(translated);
-  return Array.from(labels);
 }
 
 /** One look inside the owned popup: test id, then icon glyph, then an exact label. */

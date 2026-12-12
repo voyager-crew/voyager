@@ -25,6 +25,20 @@ afterEach(() => {
   history.replaceState(null, '', '/');
 });
 
+it('picks the signed-out composer and its own submit, ignoring search and other forms', () => {
+  document.body.innerHTML = `<main>
+    <form><textarea name="prompt"></textarea><button type="submit">Search</button></form>
+    <form data-mobile-composer><textarea data-mobile-composer-prompt></textarea>
+      <button type="submit" data-composer-submit>Send</button></form>
+  </main>`;
+  const reader = createChatGptConversationReader();
+  expect(reader.composer()).toBe(document.querySelector('[data-mobile-composer-prompt]'));
+  expect(reader.sendButton()).toBe(document.querySelector('[data-composer-submit]'));
+  document.querySelector('form[data-mobile-composer]')!.remove();
+  expect(reader.composer()).toBeNull();
+  expect(reader.sendButton()).toBeNull();
+});
+
 it('reads the current account and route again as a draft becomes a settled project conversation', () => {
   const reader = createChatGptConversationReader();
   history.replaceState(null, '', '/u/3/g/g-p-project/c/local-chatgpt:uuid');

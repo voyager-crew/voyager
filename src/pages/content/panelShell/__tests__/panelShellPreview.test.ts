@@ -83,7 +83,7 @@ afterEach(async () => {
 
 function fontSize(): string | undefined {
   const style = document.querySelector(`style[data-gv-plugin="${FONT_ID}"]`);
-  return style?.textContent?.match(/--gv-chat-font-size: (\d+)%/)?.[1];
+  return style?.textContent?.match(/--gv-chat-font-size: calc\(1rem \* (\d+) \/ 100\)/)?.[1];
 }
 
 function slide(value: number): void {

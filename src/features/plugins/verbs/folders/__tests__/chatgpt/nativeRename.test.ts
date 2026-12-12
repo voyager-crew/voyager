@@ -209,26 +209,184 @@ describe('ChatGPT folder section: renaming a filed chat', () => {
     expect(alpha.title).toBe('Alpha, renamed');
   });
 
-  it('writes nothing when the first plain item of the menu is not Rename', async () => {
-    sidebar.destroy();
-    sidebar = mountSidebarFixture(ROWS, { menuItems: ['Pin', 'Rename', 'Share'] });
+  it('ignores title previews until the editor closes and the site confirms the name', async () => {
+    memory.values.local.set(KEY, data({ title: 'Alias', customTitle: true }));
+    const view = await activate();
+    titleOf(view, 'work', 'Alias').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await frames();
+    sidebar.nameField()!.value = 'Part';
+    sidebar.rename(ROWS[0].id, 'Part');
+    await frames(2);
+    expect(stored().folderContents.work[0]).toMatchObject({ title: 'Alias', customTitle: true });
+    saveName('Full title');
+    await frames(2);
+    const alpha = stored().folderContents.work[0];
+    expect(alpha.title).toBe('Full title');
+    expect(alpha.customTitle).toBeUndefined();
+  });
+
+  it('keeps a custom title when the user cancels an inline rename', async () => {
     memory.values.local.set(KEY, data({ title: 'My own name', customTitle: true }));
     const view = await activate();
     const writes = folderWrites();
-
     titleOf(view, 'work', 'My own name').dispatchEvent(
-      new MouseEvent('dblclick', { bubbles: true, cancelable: true, composed: true }),
+      new MouseEvent('dblclick', { bubbles: true }),
     );
-    await frames(12);
-
-    expect(sidebar.nameField()).toBeNull();
+    await frames();
+    const field = sidebar.nameField()!;
+    field.value = 'Not saved';
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await frames(2);
+    // A later external change with the same text is not confirmation of a cancelled rename.
+    sidebar.rename(ROWS[0].id, 'Not saved');
+    await frames(2);
     expect(folderWrites()).toBe(writes);
     expect(stored().folderContents.work[0]).toMatchObject({
       title: 'My own name',
       customTitle: true,
     });
-    expect(view.outline()).toContain('  · My own name');
   });
+
+  it.each(['confirmed', 'expired', 'switched account', 'cancelled'] as const)(
+    'accepts only an in-scope sidebar confirmation after a dialog closes (%s)',
+    async (outcome) => {
+      sidebar.destroy();
+      sidebar = mountSidebarFixture(ROWS, { menuItems: ['Pin', 'Rename', 'Share'] });
+      memory.values.local.set(KEY, data({ title: 'My own name', customTitle: true }));
+      const view = await activate();
+      const writes = folderWrites();
+      titleOf(view, 'work', 'My own name').dispatchEvent(
+        new MouseEvent('dblclick', { bubbles: true }),
+      );
+      const item = document.querySelectorAll<HTMLElement>('[role="menuitem"]')[1];
+      item.innerHTML =
+        '<svg><use href="#pencil"></use></svg><span>重命名</span><span aria-hidden="true">R</span>';
+      const dialog = document.createElement('div');
+      dialog.setAttribute('role', 'dialog');
+      const field = document.createElement('input');
+      field.value = 'Alpha';
+      dialog.append(field);
+      item.addEventListener(
+        'click',
+        (event) => {
+          event.stopImmediatePropagation();
+          const menu = item.closest('[role="menu"]')!;
+          document
+            .getElementById(menu.getAttribute('aria-labelledby')!)!
+            .setAttribute('aria-expanded', 'false');
+          menu.remove();
+          document.body.append(dialog);
+          field.focus();
+        },
+        true,
+      );
+      await frames();
+      expect(document.activeElement).toBe(field);
+      expect(folderWrites()).toBe(writes);
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        field.value = 'Updated';
+        if (outcome === 'cancelled')
+          field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        dialog.remove();
+        // Removing the portal does not produce a sidebar mutation.
+        await frames(2);
+        if (outcome === 'expired') await vi.advanceTimersByTimeAsync(6000);
+        if (outcome === 'switched account') {
+          document.documentElement.dataset.themeUserId = 'someone-else';
+          document.documentElement.dataset.themeAccountId = 'another-space';
+        }
+        sidebar.rename(ROWS[1].id, 'Updated');
+        await frames(2);
+        expect(stored().folderContents.work[0].customTitle).toBe(true);
+        sidebar.rename(ROWS[0].id, 'Updated');
+        await frames(2);
+        const entry = stored().folderContents.work[0];
+        if (outcome === 'confirmed') {
+          expect(entry.title).toBe('Updated');
+          expect(entry.customTitle).toBeUndefined();
+        } else {
+          expect(entry).toMatchObject({ title: 'My own name', customTitle: true });
+        }
+      } finally {
+        vi.useRealTimers();
+        delete document.documentElement.dataset.themeUserId;
+        delete document.documentElement.dataset.themeAccountId;
+      }
+    },
+  );
+
+  it.each([
+    'Zmień nazwę',
+    'Naam wijzigen',
+    'Yeniden adlandır',
+    'Перейменувати',
+    'नाम बदलें',
+    'Ganti nama',
+    'Đổi tên',
+    'เปลี่ยนชื่อ',
+  ])('recognizes the native action “%s” independently of Voyager language', async (label) => {
+    const view = await activate();
+    titleOf(view, 'work', 'Alpha').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    const item = document.querySelector<HTMLElement>('[role="menuitem"]')!;
+    item.innerHTML = `<span>${label}</span><kbd>R</kbd>`;
+    const selected = vi.fn();
+    item.addEventListener('click', selected, true);
+    await frames();
+    expect(selected).toHaveBeenCalledOnce();
+  });
+
+  it('never infers Rename from a hidden label or a keyboard shortcut', async () => {
+    const view = await activate();
+    titleOf(view, 'work', 'Alpha').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    const item = document.querySelector<HTMLElement>('[role="menuitem"]')!;
+    item.innerHTML = '<span aria-hidden="true">Rename</span>';
+    const clicked = vi.fn();
+    item.addEventListener('click', clicked, true);
+    await frames();
+    expect(clicked).not.toHaveBeenCalled();
+    expect(sidebar.nameField()).toBeNull();
+  });
+
+  it('opens Rename even when Pin comes first, without clicking Pin', async () => {
+    sidebar.destroy();
+    sidebar = mountSidebarFixture(ROWS, { menuItems: ['Pin', 'Rename', 'Share'] });
+    const view = await activate();
+    titleOf(view, 'work', 'Alpha').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    const pin = vi.fn();
+    document.querySelector('[role="menuitem"]')!.addEventListener('click', pin);
+    await frames();
+    expect(pin).not.toHaveBeenCalled();
+    expect(sidebar.nameField()?.value).toBe('Alpha');
+  });
+
+  it.each([{ menuItems: ['Pin', 'Share', 'Delete'] }, { menuItems: ['Pin', 'Rename', 'Rename'] }])(
+    'clicks nothing and preserves custom titles without a unique rename action ($menuItems)',
+    async ({ menuItems }) => {
+      sidebar.destroy();
+      sidebar = mountSidebarFixture(ROWS, { menuItems });
+      memory.values.local.set(KEY, data({ title: 'My own name', customTitle: true }));
+      const view = await activate();
+      const writes = folderWrites();
+
+      titleOf(view, 'work', 'My own name').dispatchEvent(
+        new MouseEvent('dblclick', { bubbles: true, cancelable: true, composed: true }),
+      );
+      const clicked = vi.fn();
+      document.querySelector('[role="menu"]')!.addEventListener('click', clicked, true);
+      await frames();
+
+      expect(clicked).not.toHaveBeenCalled();
+      expect(document.querySelector('[role="menu"]')).toBeNull();
+      expect(sidebar.nameField()).toBeNull();
+      expect(folderWrites()).toBe(writes);
+      expect(stored().folderContents.work[0]).toMatchObject({
+        title: 'My own name',
+        customTitle: true,
+      });
+      expect(view.outline()).toContain('  · My own name');
+    },
+  );
 
   it('does nothing for a filed chat the sidebar has not loaded', async () => {
     const view = await activate();

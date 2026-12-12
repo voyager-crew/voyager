@@ -30,8 +30,9 @@ export function menuOf(
   spec: FoldersRowMenu,
   trigger: Element,
   doc: Document = document,
+  rowSelector?: string,
 ): HTMLElement | null {
-  return trigger.ownerDocument === doc ? readOwnedMenu(trigger, spec) : null;
+  return trigger.ownerDocument === doc ? readOwnedMenu(trigger, spec, rowSelector) : null;
 }
 
 /** One animation frame. */

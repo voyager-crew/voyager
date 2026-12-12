@@ -1,5 +1,7 @@
 import { getTranslationSyncUnsafe } from '@/utils/i18n';
 
+export { extractMenuItemVisibleText } from '@/features/folder/nativeMenuLabels';
+
 /** Timing and polling shared by the native menu, item and confirm steps. */
 
 export const NATIVE_ACTION_TIMING = {
@@ -77,25 +79,6 @@ export function extractMenuItemIconNames(item: HTMLElement): string[] {
     if (/^[a-z0-9_]+$/.test(text)) names.push(text);
   }
   return names;
-}
-
-/** Visible label text of a menu item, excluding decorative icon ligatures and SVGs. */
-export function extractMenuItemVisibleText(item: HTMLElement): string {
-  const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
-  const parts: string[] = [];
-  let current: Node | null = walker.nextNode();
-  while (current) {
-    const trimmed = current.textContent?.trim() ?? '';
-    if (trimmed) {
-      const parent = current.parentElement;
-      const inIgnored =
-        parent?.closest('svg, mat-icon, .material-icons, [aria-hidden="true"], style, script') !==
-        null;
-      if (!inIgnored) parts.push(trimmed);
-    }
-    current = walker.nextNode();
-  }
-  return parts.length > 0 ? parts.join(' ') : item.textContent?.trim() || '';
 }
 
 /** Waits `ms`, or less when `signal` aborts. */

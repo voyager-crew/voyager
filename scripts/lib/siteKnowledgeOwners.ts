@@ -208,6 +208,12 @@ export const SITE_KNOWLEDGE_OWNERS: readonly SiteKnowledgeOwner[] = [
   },
   {
     kind: 'table',
+    path: 'src/features/plugins/verbs/draftSave/draftKey.ts',
+    sites: ['kimi', 'grok'],
+    reason: 'Packaged storage policy isolates new-chat drafts from tool pages sharing the editor.',
+  },
+  {
+    kind: 'table',
     path: 'src/features/plugins/storage/legacyEnableBindingTable.ts',
     sites: ['gemini', 'aistudio'],
     reason: 'Legacy sync-switch binding authority.',

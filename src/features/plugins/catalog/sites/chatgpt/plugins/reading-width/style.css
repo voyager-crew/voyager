@@ -1,26 +1,14 @@
-/* voyager.chatgpt-reading-width - one wider, centered reading column.
- * The width variable is declared on both real content columns and structural
- * wrappers, so every one of them takes the chosen width. */
+/* The host adds its own gutters to this variable. Capping the wrappers
+ * again subtracts both gutters from the requested width and shifts home. */
 .gv-plugin-chatgpt-readable [class*='--thread-content-max-width'] {
   --thread-content-max-width: var(--gv-plugin-reading-width, 768px) !important;
-  max-width: var(--gv-plugin-reading-width, 768px) !important;
 }
 
-/* On the new-chat page the composer sits in a flex-1 wrapper that only declares
- * the variable and is not mx-auto, so the cap above pins it to the left. Center
- * the columns that hold the page composer (not the inline edit form); width:100%
- * stops the flex item shrinking to its content once its margins are auto. */
+/* The signed-out composer has two nested caps and no thread width variable. */
 .gv-plugin-chatgpt-readable
-  [class*='--thread-content-max-width']:has(form[data-chatgpt-composer], #prompt-textarea) {
-  width: 100% !important;
-  margin-inline: auto !important;
-}
-
-/* Constraining #thread-bottom-container itself pins the composer to the left
- * (that id is absent from the current DOM; the rule stays for the earlier one). */
-.gv-plugin-chatgpt-readable #thread-bottom-container {
-  width: 100% !important;
-  max-width: none !important;
+  footer[data-ds-composer]
+  :is([data-slot='composer'], [data-slot='composer-replacement']) {
+  max-width: var(--gv-plugin-reading-width, 768px) !important;
 }
 
 /* Optional centered-turn mode: keep the selected reading width and only change

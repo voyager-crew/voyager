@@ -2,14 +2,14 @@
   "$schema": "https://voyager.nagi.fun/plugin.schema.json",
   "id": "voyager.gemini-chat-font-size",
   "name": "Gemini · Chat Font Size",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Set the text size of Gemini's chat messages, code blocks included.",
-  "changelog": "First release: Gemini's built-in chat font size setting, packaged as an official CSS-only plugin.",
+  "changelog": "Text and code now scale once, even inside nested lists and tables.",
   "i18n": {
     "zh": {
       "name": "Gemini · 对话字体大小",
       "description": "调整 Gemini 对话消息的文字大小，代码块也随之缩放。",
-      "changelog": "首个版本：将 Gemini 内置的对话字体大小设置打包为纯 CSS 官方插件。",
+      "changelog": "修复嵌套列表、表格和代码中的字号被重复缩放的问题。",
       "settings": {
         "fontSize": {
           "label": "对话字体大小（%）",
@@ -21,7 +21,7 @@
     "zh_TW": {
       "name": "Gemini · 對話字體大小",
       "description": "調整 Gemini 對話訊息的文字大小，程式碼區塊也隨之縮放。",
-      "changelog": "首個版本：將 Gemini 內建的對話字體大小設定打包為純 CSS 官方外掛。",
+      "changelog": "修正巢狀清單、表格與程式碼中的字級重複縮放問題。",
       "settings": {
         "fontSize": {
           "label": "對話字體大小（%）",
@@ -33,7 +33,7 @@
     "ja": {
       "name": "Gemini · チャットのフォントサイズ",
       "description": "Gemini のチャットメッセージの文字サイズを調整します。コードブロックも合わせて変わります。",
-      "changelog": "初版：Gemini 内蔵のチャットのフォントサイズ設定を、CSS のみの公式プラグインとして同梱しました。",
+      "changelog": "入れ子のリストや表、コードで文字サイズが重複して拡大・縮小される問題を修正しました。",
       "settings": {
         "fontSize": {
           "label": "チャットのフォントサイズ（%）",
@@ -45,7 +45,7 @@
     "ko": {
       "name": "Gemini · 대화 글꼴 크기",
       "description": "Gemini 대화 메시지의 글자 크기를 조절합니다. 코드 블록도 함께 바뀝니다.",
-      "changelog": "첫 릴리스: Gemini 내장 대화 글꼴 크기 설정을 CSS 전용 공식 플러그인으로 포함했습니다.",
+      "changelog": "중첩된 목록, 표, 코드에서 글자 크기가 여러 번 조정되던 문제를 수정했습니다.",
       "settings": {
         "fontSize": {
           "label": "대화 글꼴 크기(%)",
@@ -57,7 +57,7 @@
     "fr": {
       "name": "Gemini · Taille de police du chat",
       "description": "Règle la taille du texte des messages du chat Gemini, blocs de code compris.",
-      "changelog": "Première version : le réglage de taille de police intégré à Gemini, livré comme plugin officiel uniquement en CSS.",
+      "changelog": "La taille du texte et du code s’applique une seule fois, même dans les listes et tableaux imbriqués.",
       "settings": {
         "fontSize": {
           "label": "Taille de police du chat (%)",
@@ -69,7 +69,7 @@
     "es": {
       "name": "Gemini · Tamaño de fuente del chat",
       "description": "Ajusta el tamaño del texto de los mensajes del chat de Gemini, incluidos los bloques de código.",
-      "changelog": "Primera versión: el ajuste de tamaño de fuente integrado de Gemini, incluido como plugin oficial solo de CSS.",
+      "changelog": "El texto y el código se ajustan una sola vez, incluso dentro de listas y tablas anidadas.",
       "settings": {
         "fontSize": {
           "label": "Tamaño de fuente del chat (%)",
@@ -81,7 +81,7 @@
     "pt": {
       "name": "Gemini · Tamanho da fonte do chat",
       "description": "Ajusta o tamanho do texto das mensagens do chat do Gemini, incluindo os blocos de código.",
-      "changelog": "Primeira versão: o ajuste de tamanho da fonte integrado do Gemini, incluído como plugin oficial somente em CSS.",
+      "changelog": "O texto e o código são redimensionados uma só vez, mesmo em listas e tabelas aninhadas.",
       "settings": {
         "fontSize": {
           "label": "Tamanho da fonte do chat (%)",
@@ -93,7 +93,7 @@
     "ru": {
       "name": "Gemini · Размер шрифта чата",
       "description": "Задаёт размер текста сообщений чата Gemini, включая блоки кода.",
-      "changelog": "Первая версия: встроенная в Gemini настройка размера шрифта чата, поставляемая как официальный плагин только на CSS.",
+      "changelog": "Текст и код масштабируются один раз, даже во вложенных списках и таблицах.",
       "settings": {
         "fontSize": {
           "label": "Размер шрифта чата (%)",
@@ -105,7 +105,7 @@
     "ar": {
       "name": "Gemini · حجم خط الدردشة",
       "description": "يضبط حجم نص رسائل دردشة Gemini، بما في ذلك كتل التعليمات البرمجية.",
-      "changelog": "الإصدار الأول: إعداد حجم خط الدردشة المدمج في Gemini، مضمّنًا كإضافة رسمية تعتمد على CSS فقط.",
+      "changelog": "يتغيّر حجم النص والشفرة مرة واحدة حتى داخل القوائم والجداول المتداخلة.",
       "settings": {
         "fontSize": {
           "label": "حجم خط الدردشة (%)",

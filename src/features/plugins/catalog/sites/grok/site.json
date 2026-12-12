@@ -7,7 +7,7 @@
     "userTurn": "div[data-testid=\"user-message\"]",
     "assistantTurn": "div[data-testid=\"assistant-message\"]",
     "thinkingBlock": "[data-testid=\"conversation-thought\"]",
-    "composer": "div.tiptap.ProseMirror.query-bar-editor[contenteditable=\"true\"][role=\"textbox\"]",
+    "composer": "form [data-testid=\"chat-input\"] :is([data-query-bar-editor], .query-bar-editor)[contenteditable=\"true\"][role=\"textbox\"]",
     "sidebar": "aside#app-sidebar",
     "scrollContainer": "div[data-testid=\"chat-transcript-scroller\"]",
     "composerRoot": "form:has([data-testid=\"chat-input\"])",

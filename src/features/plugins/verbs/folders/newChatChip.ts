@@ -12,6 +12,7 @@ import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 import { findComposer } from '@/core/services/composer';
 import {
   type AnchorPosition,
+  COMPOSER_ANCHOR_CSS,
   composerRootOf,
   positionAnchor,
   unclippedAnchor,
@@ -25,10 +26,6 @@ import chipCss from './newChatChip.css?raw';
 import type { NewChatEvent, NewChatPort, NewChatState } from './newChatFiling';
 
 export const NEW_CHAT_CHIP_CLASS = 'gv-new-chat-folder-chip';
-/** Added to a statically positioned anchor while it holds the chip. */
-const ANCHOR_CLASS = 'gv-new-chat-folder-chip-anchor';
-/** `contentStyle.css` is not on every plugin site, so the anchor's one rule comes with the chip. */
-const ANCHOR_CSS = `.${ANCHOR_CLASS} { position: relative !important; }`;
 /** SPA navigation replaces the composer; the chip follows once the page settles. */
 const REBIND_DELAY_MS = 250;
 /** Room the chip takes above its anchor: `bottom: calc(100% + 4px)` and a 26px tab. */
@@ -66,7 +63,7 @@ export function mountNewChatChip(port: NewChatPort, machine: ChipMachine): () =>
   const surface = attachShadowSurface(host, chipCss);
   const anchorStyle = document.createElement('style');
   anchorStyle.setAttribute('data-gv-plugin-scope', '');
-  anchorStyle.textContent = ANCHOR_CSS;
+  anchorStyle.textContent = COMPOSER_ANCHOR_CSS;
   document.head.append(anchorStyle);
 
   const chip = document.createElement('div');
@@ -104,7 +101,7 @@ export function mountNewChatChip(port: NewChatPort, machine: ChipMachine): () =>
     if (next !== anchor) {
       releaseAnchor();
       anchor = next;
-      if (anchor) anchorPosition = positionAnchor(anchor, window, ANCHOR_CLASS, host);
+      if (anchor) anchorPosition = positionAnchor(anchor, window, host);
     }
     anchorPosition?.reapply();
     if (anchor && host.parentElement !== anchor) anchor.append(host);

@@ -40,6 +40,14 @@ export const KIMI_TRUST = {
   inactiveCanvas: { tier: 'B' },
   'input.candidates': { tier: 'A' },
   'input.clearance': { tier: 'B' },
+  'input.designComposer': {
+    tier: 'S6',
+    why: 'Older clients would restore the home draft into Design.',
+  },
+  'input.designSend': {
+    tier: 'S6',
+    why: 'Older clients would clear the home draft on a Design submission.',
+  },
   'input.fab': { tier: 'B' },
   interactive: { tier: 'B' },
   overlaySidebar: { tier: 'B' },
