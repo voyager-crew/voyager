@@ -29,6 +29,9 @@ export function activateUserLatex(
   return { count: () => counter() };
 }
 
+/** Run the debounced scan triggered by a line edit or another plugin releasing its claim. */
+export const rescan = () => vi.advanceTimersByTimeAsync(300);
+
 export const rendered = (element: Element) => element.querySelectorAll('.katex');
 
 /** Holds KaTeX loading until the returned function is called. */

@@ -31,71 +31,46 @@ const linkedSites = sites.filter((site) => !inlinesCreatePage(site.id));
 // Text a template engine would treat as a placeholder or a replacement pattern.
 const TRICKY_REQUEST = 'Show {engine} and $& in a badge on {site}';
 
+// The create page writes name and description in the language the message names.
+const UI_LANGUAGE: Readonly<Record<string, string>> = {
+  en: 'English',
+  zh: '简体中文',
+  zh_TW: '繁體中文',
+  ja: '日本語',
+  ko: '한국어',
+  fr: 'français',
+  es: 'español',
+  pt: 'português',
+  ru: 'русском',
+  ar: 'بالعربية',
+};
+
 describe('creation message', () => {
-  it.each(sites.map((site) => [site.label, site] as const))(
-    'points the chat AI on %s at its own page',
-    (_label, site) => {
-      const message = buildCreationMessage('Round my messages', site, english);
-      expect(message).toContain(createPageUrl(site.id));
-      expect(message).toContain(site.label);
-    },
-  );
-
   it.each(locales)(
-    'carries the request verbatim, the engine and the reply format in %s, in under 500 more characters',
-    (_locale, t) => {
-      const message = buildCreationMessage(`  ${TRICKY_REQUEST}\n`, claude, t);
-      expect(message.endsWith(`\n${TRICKY_REQUEST}`)).toBe(true);
-      const wrapper = message.slice(0, -TRICKY_REQUEST.length);
-      expect(wrapper).toContain(EFFECTIVE_PLUGIN_ENGINE_VERSION);
-      expect(wrapper).toContain('json');
-      expect(wrapper).not.toMatch(/\{\w+\}/);
-      expect(wrapper.length).toBeLessThan(500);
+    'keeps the link template and literal request for each site in %s',
+    (locale, t) => {
+      expect(UI_LANGUAGE[locale], `add ${locale} to UI_LANGUAGE`).toBeDefined();
+      const template = t('createModeChatMessage');
+      expect(template).toContain('json');
+      expect(template.split('\n\n')[0]).toContain(UI_LANGUAGE[locale]);
+      expect(template.endsWith('\n{request}')).toBe(true);
+      for (const site of linkedSites) {
+        const message = buildCreationMessage(`  ${TRICKY_REQUEST}\n`, site, t);
+        const expected = template
+          .replaceAll('{pageUrl}', createPageUrl(site.id))
+          .replaceAll('{site}', site.label)
+          .replaceAll('{engine}', EFFECTIVE_PLUGIN_ENGINE_VERSION)
+          .replaceAll('{request}', () => TRICKY_REQUEST);
+        expect(message, site.id).toBe(expected);
+        const wrapper = message.slice(0, -TRICKY_REQUEST.length);
+        expect(wrapper, site.id).toContain(createPageUrl(site.id));
+        expect(wrapper, site.id).toContain(site.label);
+        expect(wrapper, site.id).toContain(EFFECTIVE_PLUGIN_ENGINE_VERSION);
+        expect(wrapper, site.id).not.toMatch(/\{\w+\}/);
+        expect(wrapper.length, site.id).toBeLessThan(500);
+      }
     },
   );
-
-  it.each(
-    locales.flatMap(([locale, t]) =>
-      linkedSites.map((site) => [locale, site.label, site, t] as const),
-    ),
-  )(
-    'links the page in %s on %s, the message unchanged since links were the only form',
-    (_locale, _label, site, t) => {
-      const expected = t('createModeChatMessage')
-        .split('{pageUrl}')
-        .join(createPageUrl(site.id))
-        .split('{site}')
-        .join(site.label)
-        .split('{engine}')
-        .join(EFFECTIVE_PLUGIN_ENGINE_VERSION)
-        .split('{request}')
-        .join(TRICKY_REQUEST);
-      expect(buildCreationMessage(TRICKY_REQUEST, site, t)).toBe(expected);
-    },
-  );
-
-  // The create page writes name and description in the language the message names.
-  const UI_LANGUAGE: Readonly<Record<string, string>> = {
-    en: 'English',
-    zh: '简体中文',
-    zh_TW: '繁體中文',
-    ja: '日本語',
-    ko: '한국어',
-    fr: 'français',
-    es: 'español',
-    pt: 'português',
-    ru: 'русском',
-    ar: 'بالعربية',
-  };
-
-  it.each(locales)('names the Voyager UI language in %s, on every site', (locale, t) => {
-    expect(UI_LANGUAGE[locale], `add ${locale} to UI_LANGUAGE`).toBeDefined();
-    for (const site of sites) {
-      const message = buildCreationMessage(TRICKY_REQUEST, site, t);
-      const [wrapper] = message.split('\n\n');
-      expect(wrapper, site.id).toContain(UI_LANGUAGE[locale]);
-    }
-  });
 
   it('keeps no more of the request than the composer field accepts', () => {
     const request = 'x'.repeat(MAX_PLUGIN_REQUEST_CHARS + 50);
@@ -118,7 +93,7 @@ describe('creation message on a site whose AI cannot open links', () => {
 
   it.each(locales)(
     'carries the published page, then the request verbatim and last, in %s',
-    (_locale, t) => {
+    (locale, t) => {
       const message = buildCreationMessage(`  ${request}\n`, gemini, t);
       expect(message.endsWith(`\n${request}`)).toBe(true);
       const wrapper = message.slice(0, -request.length);
@@ -127,6 +102,7 @@ describe('creation message on a site whose AI cannot open links', () => {
       expect(intro).toContain(EFFECTIVE_PLUGIN_ENGINE_VERSION);
       expect(intro).toContain('json');
       expect(intro).toContain(gemini.label);
+      expect(intro.split('\n\n')[0]).toContain(UI_LANGUAGE[locale]);
       expect(intro).toContain(createPageUrl(gemini.id));
       expect(`${intro}${outro}`).not.toMatch(/\{\w+\}/);
       expect(outro.length).toBeLessThan(100);

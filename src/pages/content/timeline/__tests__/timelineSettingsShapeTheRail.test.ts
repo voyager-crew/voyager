@@ -132,12 +132,6 @@ function pointer(type: string, target: EventTarget, clientX: number, clientY: nu
 describe('timeline container setting', () => {
   const ext = useTimelinePage();
 
-  it('the rail keeps its container by default', async () => {
-    new GeminiPage(TURNS);
-    await startTimelineOnPage();
-    expect(bar().classList.contains('timeline-no-container')).toBe(false);
-  });
-
   it('a saved "hide container" setting renders the rail without its container', async () => {
     ext().seed('sync', { geminiTimelineHideContainer: true });
     new GeminiPage(TURNS);
@@ -145,9 +139,14 @@ describe('timeline container setting', () => {
     expect(bar().classList.contains('timeline-no-container')).toBe(true);
   });
 
-  it('toggling "hide container" in the popup updates the open rail', async () => {
+  it('starts with the container and only responds to sync changes', async () => {
     new GeminiPage(TURNS);
     await startTimelineOnPage();
+    expect(bar().classList.contains('timeline-no-container')).toBe(false);
+
+    ext().external('local', { geminiTimelineHideContainer: true });
+    await settle();
+    expect(bar().classList.contains('timeline-no-container')).toBe(false);
 
     ext().external('sync', { geminiTimelineHideContainer: true });
     await settle();
@@ -157,45 +156,26 @@ describe('timeline container setting', () => {
     await settle();
     expect(bar().classList.contains('timeline-no-container')).toBe(false);
   });
-
-  it('a change in local storage under the same name is not a settings change', async () => {
-    new GeminiPage(TURNS);
-    await startTimelineOnPage();
-
-    ext().external('local', { geminiTimelineHideContainer: true });
-    await settle();
-
-    expect(bar().classList.contains('timeline-no-container')).toBe(false);
-  });
 });
 
 describe('timeline rail width', () => {
   const ext = useTimelinePage();
 
-  it('uses the 4px default width without a saved width', async () => {
+  it.each([
+    [16, '16px'],
+    [99, '4px'],
+  ] as const)('loads a saved width of %i as %s', async (saved, expected) => {
+    ext().seed('sync', { geminiTimelineBarWidth: saved });
     new GeminiPage(TURNS);
     await startTimelineOnPage();
+    expect(barWidth()).toBe(expected);
+  });
+
+  it('starts at 4px and applies a new width from the popup', async () => {
+    new GeminiPage(TURNS);
+    await startTimelineOnPage();
+
     expect(barWidth()).toBe('4px');
-  });
-
-  it('applies a saved width within 4 to 24px', async () => {
-    ext().seed('sync', { geminiTimelineBarWidth: 16 });
-    new GeminiPage(TURNS);
-    await startTimelineOnPage();
-    expect(barWidth()).toBe('16px');
-  });
-
-  it('ignores a saved width outside 4 to 24px', async () => {
-    ext().seed('sync', { geminiTimelineBarWidth: 99 });
-    new GeminiPage(TURNS);
-    await startTimelineOnPage();
-    expect(barWidth()).toBe('4px');
-  });
-
-  it('a width changed in the popup applies to the open rail', async () => {
-    new GeminiPage(TURNS);
-    await startTimelineOnPage();
-
     ext().external('sync', { geminiTimelineBarWidth: 10 });
     await settle();
 
@@ -232,7 +212,7 @@ describe('timeline draggable position', () => {
     await settle();
   }
 
-  it('with dragging enabled, dragging the rail moves it and saves its position as percentages', async () => {
+  it('saves the dragged position as percentages and restores it on reload', async () => {
     ext().seed('sync', { geminiTimelineDraggable: true });
     new GeminiPage(TURNS);
     await startTimelineOnPage();
@@ -246,6 +226,10 @@ describe('timeline draggable position', () => {
       topPercent: (300 / window.innerHeight) * 100,
       leftPercent: (500 / window.innerWidth) * 100,
     });
+
+    await reloadPage(TURNS);
+    expect(bar().style.left).toBe('500px');
+    expect(bar().style.top).toBe('300px');
   });
 
   it('with dragging disabled (the default), the rail does not move or save a position', async () => {
@@ -256,18 +240,6 @@ describe('timeline draggable position', () => {
 
     expect(bar().style.left).toBe('900px');
     expect(ext().read('sync', 'geminiTimelinePosition')).toBeUndefined();
-  });
-
-  it('a dragged position is restored after a reload', async () => {
-    ext().seed('sync', { geminiTimelineDraggable: true });
-    new GeminiPage(TURNS);
-    await startTimelineOnPage();
-    await dragRail();
-
-    await reloadPage(TURNS);
-
-    expect(bar().style.left).toBe('500px');
-    expect(bar().style.top).toBe('300px');
   });
 
   it('an old pixel position is applied and upgraded to a percentage position', async () => {

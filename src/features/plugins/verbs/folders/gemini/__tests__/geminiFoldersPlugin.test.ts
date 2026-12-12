@@ -293,7 +293,11 @@ describe('Gemini folders as an official plugin', () => {
 });
 
 describe("Gemini folders' account gate", () => {
+  // Account changes on a mounted view are polled by geminiFolderSession.syncPoll.
+  const accountPollMs = 1200;
+
   beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     memory.values.sync.set(StorageKeys.GV_ACCOUNT_ISOLATION_ENABLED_GEMINI, true);
   });
 
@@ -311,16 +315,14 @@ describe("Gemini folders' account gate", () => {
     expect(folderWrites()).toEqual([]);
 
     showGeminiAccount('a@example.com');
-    await vi.waitFor(() => expect(outline()).toEqual(['Thesis', '  · Chat aa']), {
-      timeout: 4000,
-    });
+    await vi.advanceTimersByTimeAsync(accountPollMs);
+    await vi.waitFor(() => expect(outline()).toEqual(['Thesis', '  · Chat aa']));
     expect(requestData()).toMatchObject({ ok: true, data: STORED });
     expect(folderWrites()).toEqual([]);
     expect(memory.values.local.get(KEY)).toEqual(STORED);
   });
 
   it("says why the folders are hidden instead of loading forever while Gemini's account stays unreadable", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
     memory.values.local.set(await keyOf('a'), structuredClone(STORED));
     await openPage();
     await vi.waitFor(() => expect(panel()).not.toBeNull());
@@ -343,9 +345,8 @@ describe("Gemini folders' account gate", () => {
     expect(outline()).toEqual([]);
 
     showGeminiAccount('a@example.com');
-    await vi.waitFor(() => expect(outline()).toEqual(['Thesis', '  · Chat aa']), {
-      timeout: 4000,
-    });
+    await vi.advanceTimersByTimeAsync(accountPollMs);
+    await vi.waitFor(() => expect(outline()).toEqual(['Thesis', '  · Chat aa']));
     expect(notice()).toBeNull();
     expect(list().inert).toBe(false);
     expect(container().inert).toBe(false);
@@ -353,7 +354,6 @@ describe("Gemini folders' account gate", () => {
   });
 
   it('shows no account warning on a page whose account button is drawn within the grace', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
     memory.values.local.set(await keyOf('a'), structuredClone(STORED));
     await openPage();
     await vi.waitFor(() => expect(panel()).not.toBeNull());
@@ -361,9 +361,8 @@ describe("Gemini folders' account gate", () => {
 
     expect(panel()!.querySelector('.gv-folder-account-notice')).toBeNull();
     showGeminiAccount('a@example.com');
-    await vi.waitFor(() => expect(outline()).toEqual(['Thesis', '  · Chat aa']), {
-      timeout: 4000,
-    });
+    await vi.advanceTimersByTimeAsync(accountPollMs);
+    await vi.waitFor(() => expect(outline()).toEqual(['Thesis', '  · Chat aa']));
     await vi.advanceTimersByTimeAsync(ACCOUNT_NOTICE_GRACE_MS * 2);
     expect(panel()!.querySelector('.gv-folder-account-notice')).toBeNull();
   });
@@ -378,7 +377,8 @@ describe("Gemini folders' account gate", () => {
 
     // Account b signs in on the same route slot.
     showGeminiAccount('b@example.com');
-    await vi.waitFor(() => expect(outline()).toEqual(['Private b']), { timeout: 4000 });
+    await vi.advanceTimersByTimeAsync(accountPollMs);
+    await vi.waitFor(() => expect(outline()).toEqual(['Private b']));
     expect(memory.values.local.get(aKey)).toEqual(folder('Private a'));
     expect(folderWrites()).toEqual([]);
   });
@@ -400,7 +400,7 @@ describe("Gemini folders' account gate", () => {
     hideGeminiAccount();
     window.history.pushState({}, '', '/u/1/app');
     window.dispatchEvent(new PopStateEvent('popstate'));
-    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await vi.advanceTimersByTimeAsync(2 * accountPollMs + 100);
     await pass();
 
     expect(memory.writes).toEqual([]);
@@ -416,7 +416,7 @@ describe("Gemini folders' account gate", () => {
     expect(session!.getFolders().map((entry) => entry.name)).toEqual(['Private b']);
     expect(memory.values.local.get(aKey)).toEqual(folder('Private a'));
     expect(folderWrites()).toEqual([]);
-  }, 10_000);
+  });
 
   it('uploads the folders of an account whose control was unreadable at start with the folders off', async () => {
     const aKey = await keyOf('a');
@@ -445,7 +445,8 @@ describe("Gemini folders' account gate", () => {
     showGeminiAccount('b@example.com');
     await memory.api.sync.set({ [StorageKeys.FOLDER_ENABLED]: true });
 
-    await vi.waitFor(() => expect(outline()).toEqual(['Private b']), { timeout: 4000 });
+    // Enabling the view must read the current account before its first periodic check.
+    await vi.waitFor(() => expect(outline()).toEqual(['Private b']));
     expect(memory.values.local.get(aKey)).toEqual(folder('Private a'));
     expect(folderWrites()).toEqual([]);
   });

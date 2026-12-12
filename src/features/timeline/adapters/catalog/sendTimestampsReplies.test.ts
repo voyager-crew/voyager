@@ -5,32 +5,20 @@
  * prompt's send time must stay on the prompt: never on a run's marker or
  * above a run in the thread.
  */
-import './testSetup';
-import { describe, expect, it, vi } from 'vitest';
-
-import { requireBundledSiteAdapter } from '@/features/plugins/catalog/sites';
-import { PluginScope } from '@/features/plugins/runtime/pluginScope';
-import { turnNavigatorPrimitive } from '@/features/plugins/verbs/turnNavigator';
+import { describe, expect, it } from 'vitest';
 
 import {
+  SENT_AT,
   SENT_LABEL,
   exchange,
   inlineTimes,
   installChatGPTSendTimes,
+  openTimeline,
   saveFromAnotherTab,
   scope,
   thread,
   tooltipOf,
 } from './__tests__/sendTimestampsHarness';
-
-vi.mock('@/utils/i18n', () => ({
-  onCachedLanguageChange: () => () => {},
-  initI18n: vi.fn().mockResolvedValue(undefined),
-  getTranslationSync: (key: string) => key,
-}));
-vi.mock('@/features/timeline/timelineStyleCoachmark', () => ({
-  showTimelineStyleCoachmark: vi.fn().mockResolvedValue(undefined),
-}));
 
 installChatGPTSendTimes();
 
@@ -46,28 +34,15 @@ describe('send times on a scheduled task', () => {
       runs.append(run);
     }
     thread.append(item);
-    await saveFromAnotherTab('turn-2', new Date(2026, 9, 5, 12, 34, 56).getTime());
+    await saveFromAnotherTab('turn-2', SENT_AT);
 
-    const rail = new PluginScope();
-    turnNavigatorPrimitive.activate(
-      rail,
-      { reply: '[data-dil-source-message-id]' },
-      {
-        doc: document,
-        adapter: requireBundledSiteAdapter('chatgpt'),
-        pluginId: 'voyager.chatgpt-timeline',
-        settings: {},
-        setTargetCounter: () => {},
-      },
-    );
-
-    await vi.waitFor(() => expect(inlineTimes('turn-2')).toEqual([SENT_LABEL]));
+    await openTimeline({ reply: '[data-dil-source-message-id]' });
+    expect(inlineTimes('turn-2')).toEqual([SENT_LABEL]);
     expect(await tooltipOf('Daily brief')).toContain(SENT_LABEL);
     expect(await tooltipOf('Brief for Monday')).not.toContain(SENT_LABEL);
     expect(inlineTimes('turn-2')).toEqual([SENT_LABEL]);
     expect(item.querySelector('.gv-timestamp')!.nextElementSibling).toBe(
       item.querySelector('[data-user-message-bubble]'),
     );
-    await rail.dispose();
   });
 });

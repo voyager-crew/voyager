@@ -179,6 +179,7 @@ describe('the official plugin topic cards', () => {
     });
 
     it('mirrors for Arabic', async () => {
+      await loadTranslations('ar');
       sync[StorageKeys.LANGUAGE] = 'ar';
       await mount();
       expect(container.querySelector('nav')!.getAttribute('dir')).toBe('rtl');

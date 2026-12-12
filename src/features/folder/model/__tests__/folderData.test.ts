@@ -242,7 +242,7 @@ describe('folder data traversal and removal', () => {
 });
 
 describe('folder data conversation order', () => {
-  it('counts duplicate selected IDs once when adjusting a same-folder insertion gap', () => {
+  it('adjusts the insertion gap once for each distinct selected ID before it', () => {
     const data = freezeData({
       folders: [],
       folderContents: {
@@ -250,15 +250,13 @@ describe('folder data conversation order', () => {
       },
     });
 
-    const result = reorderConversations(data, ['a', 'a'], 'folder', 'folder', 3);
-
-    expect(result.folderContents.folder.map((item) => item.conversationId)).toEqual([
-      'b',
-      'c',
-      'a',
-      'd',
-    ]);
-    expect(result.folderContents.folder.map((item) => item.sortIndex)).toEqual([0, 1, 2, 3]);
+    const moveAfterC = (ids: string[]) => {
+      const { folderContents } = reorderConversations(data, ids, 'folder', 'folder', 3);
+      expect(folderContents.folder.map((item) => item.sortIndex)).toEqual([0, 1, 2, 3]);
+      return folderContents.folder.map((item) => item.conversationId);
+    };
+    expect(moveAfterC(['a', 'a'])).toEqual(['b', 'c', 'a', 'd']);
+    expect(moveAfterC(['a', 'b'])).toEqual(['c', 'a', 'b', 'd']);
     expect(data.folderContents.folder.map((item) => item.conversationId)).toEqual([
       'a',
       'b',

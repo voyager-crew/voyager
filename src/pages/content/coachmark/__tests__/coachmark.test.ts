@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { isUserEvent } from '@/core/utils/userEvent';
 
@@ -32,11 +32,17 @@ vi.mock('webextension-polyfill', () => ({
   },
 }));
 
-const flush = () => new Promise((r) => setTimeout(r, 0));
+// Include the entrance animation and the repositioning pass at its end.
+const finishAnimation = () => vi.advanceTimersByTimeAsync(260);
 
 beforeEach(() => {
+  vi.useFakeTimers();
   for (const k of Object.keys(store)) delete store[k];
   document.body.innerHTML = '';
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('coachmark seen-state', () => {
@@ -115,109 +121,63 @@ describe('runCoachmarkSequence', () => {
     expect(result).toBe('dismissed');
   });
 
-  it('advances through multiple real coachmarks without a page refresh', async () => {
-    const firstAnchor = document.createElement('div');
-    const secondAnchor = document.createElement('div');
-    document.body.append(firstAnchor, secondAnchor);
+  it.each(['Next', 'outside click then Next'])(
+    'advances a two-step tour with %s',
+    async (action) => {
+      const firstAnchor = document.createElement('div');
+      const secondAnchor = document.createElement('div');
+      const pageButton = document.createElement('button');
+      document.body.append(firstAnchor, secondAnchor, pageButton);
 
-    const tour = runCoachmarkSequence([
-      {
-        id: 'real-first',
-        show: (progress) =>
-          showCoachmark({
-            id: 'real-first',
-            anchor: () => firstAnchor,
-            body: 'first',
-            progress,
-            nextLabel: 'Next',
-            dismissLabel: 'Done',
-          }),
-      },
-      {
-        id: 'real-second',
-        show: (progress) =>
-          showCoachmark({
-            id: 'real-second',
-            anchor: () => secondAnchor,
-            body: 'second',
-            progress,
-            nextLabel: 'Next',
-            dismissLabel: 'Done',
-          }),
-      },
-    ]);
+      const tour = runCoachmarkSequence([
+        {
+          id: 'outside-first',
+          show: (progress) =>
+            showCoachmark({
+              id: 'outside-first',
+              anchor: () => firstAnchor,
+              body: 'first',
+              progress,
+              nextLabel: 'Next',
+              dismissLabel: 'Done',
+            }),
+        },
+        {
+          id: 'outside-second',
+          show: (progress) =>
+            showCoachmark({
+              id: 'outside-second',
+              anchor: () => secondAnchor,
+              body: 'second',
+              progress,
+              nextLabel: 'Next',
+              dismissLabel: 'Done',
+            }),
+        },
+      ]);
 
-    await vi.waitFor(() => {
+      await finishAnimation();
+      expect(document.querySelector('.gv-coach-body')?.textContent).toBe('first');
+      if (action === 'outside click then Next') {
+        pageButton.click();
+        expect(document.querySelector('.gv-coach-body')?.textContent).toBe('first');
+        expect(await hasSeenCoachmark('outside-first')).toBe(false);
+      }
       expect(document.querySelector('.gv-coach-progress')?.textContent).toBe('1/2');
       expect(document.querySelector('.gv-coach-dismiss')?.textContent).toBe('Next');
-    });
-    (document.querySelector('.gv-coach-dismiss') as HTMLElement).click();
-
-    await vi.waitFor(() => {
-      expect(document.querySelector('.gv-coach-progress')?.textContent).toBe('2/2');
-      expect(document.querySelector('.gv-coach-dismiss')?.textContent).toBe('Done');
-    });
-    (document.querySelector('.gv-coach-dismiss') as HTMLElement).click();
-
-    expect(await tour).toBe('confirmed');
-    expect(await hasSeenCoachmark('real-first')).toBe(true);
-    expect(await hasSeenCoachmark('real-second')).toBe(true);
-  });
-
-  it('keeps the current guide open when the page is clicked', async () => {
-    const firstAnchor = document.createElement('div');
-    const secondAnchor = document.createElement('div');
-    const pageButton = document.createElement('button');
-    document.body.append(firstAnchor, secondAnchor, pageButton);
-
-    const tour = runCoachmarkSequence([
-      {
-        id: 'outside-first',
-        show: (progress) =>
-          showCoachmark({
-            id: 'outside-first',
-            anchor: () => firstAnchor,
-            body: 'first',
-            progress,
-            nextLabel: 'Next',
-            dismissLabel: 'Done',
-          }),
-      },
-      {
-        id: 'outside-second',
-        show: (progress) =>
-          showCoachmark({
-            id: 'outside-second',
-            anchor: () => secondAnchor,
-            body: 'second',
-            progress,
-            nextLabel: 'Next',
-            dismissLabel: 'Done',
-          }),
-      },
-    ]);
-
-    await vi.waitFor(() => {
-      expect(document.querySelector('.gv-coach-body')?.textContent).toBe('first');
-    });
-    pageButton.click();
-
-    expect(document.querySelector('.gv-coach-body')?.textContent).toBe('first');
-    expect(document.querySelector('.gv-coach-progress')?.textContent).toBe('1/2');
-    expect(await hasSeenCoachmark('outside-first')).toBe(false);
-
-    (document.querySelector('.gv-coach-dismiss') as HTMLElement).click();
-
-    await vi.waitFor(() => {
+      document.querySelector<HTMLElement>('.gv-coach-dismiss')!.click();
+      await finishAnimation();
       expect(document.querySelector('.gv-coach-body')?.textContent).toBe('second');
       expect(document.querySelector('.gv-coach-progress')?.textContent).toBe('2/2');
-    });
-    (document.querySelector('.gv-coach-dismiss') as HTMLElement).click();
+      expect(document.querySelector('.gv-coach-dismiss')?.textContent).toBe('Done');
+      document.querySelector<HTMLElement>('.gv-coach-dismiss')!.click();
+      await finishAnimation();
 
-    expect(await tour).toBe('confirmed');
-    expect(await hasSeenCoachmark('outside-first')).toBe(true);
-    expect(await hasSeenCoachmark('outside-second')).toBe(true);
-  });
+      expect(await tour).toBe('confirmed');
+      expect(await hasSeenCoachmark('outside-first')).toBe(true);
+      expect(await hasSeenCoachmark('outside-second')).toBe(true);
+    },
+  );
 });
 
 describe('showCoachmark', () => {
@@ -256,15 +216,15 @@ describe('showCoachmark', () => {
       body: 'intro',
       signal: controller.signal,
     });
-    await flush();
+    await finishAnimation();
     expect(document.querySelector('.gv-coach')).not.toBeNull();
 
     controller.abort();
+    await finishAnimation();
     const result = await pending;
 
     expect(result).toBe('skipped');
     expect(await hasSeenCoachmark('abortable')).toBe(false);
-    await new Promise((r) => setTimeout(r, 300));
     expect(document.querySelector('.gv-coach')).toBeNull();
   });
 
@@ -298,8 +258,7 @@ describe('showCoachmark', () => {
       toggle: { label: 'on', initial: false, onChange },
       dismissLabel: 'Done',
     });
-    await flush();
-    await flush();
+    await finishAnimation();
 
     const sw = document.querySelector('.gv-coach-switch') as HTMLElement;
     expect(sw).toBeTruthy();
@@ -309,11 +268,12 @@ describe('showCoachmark', () => {
     expect(sw.getAttribute('aria-checked')).toBe('true');
     expect(document.querySelector('.gv-coach')).toBeTruthy();
 
-    await new Promise((resolve) => setTimeout(resolve, 1050));
+    await vi.advanceTimersByTimeAsync(1050);
     expect(document.querySelector('.gv-coach')).toBeTruthy();
 
     (document.querySelector('.gv-coach-dismiss') as HTMLElement).click();
 
+    await finishAnimation();
     const res = await p;
     expect(res).toBe('enabled');
     expect(await hasSeenCoachmark('enable-me')).toBe(true);
@@ -332,14 +292,14 @@ describe('showCoachmark', () => {
       nextLabel: 'Next',
       dismissLabel: 'Done',
     });
-    await flush();
-    await flush();
+    await finishAnimation();
 
     expect(document.querySelector('.gv-coach-progress')?.textContent).toBe('1/3');
     const action = document.querySelector<HTMLButtonElement>('.gv-coach-dismiss');
     expect(action?.textContent).toBe('Next');
     action?.click();
 
+    await finishAnimation();
     expect(await pending).toBe('confirmed');
   });
 
@@ -351,8 +311,7 @@ describe('showCoachmark', () => {
     document.body.append(anchor, pageButton);
 
     const p = showCoachmark({ id: 'page-stays-live', anchor: () => anchor, body: 'intro' });
-    await flush();
-    await flush();
+    await finishAnimation();
 
     pageButton.click();
 
@@ -361,6 +320,7 @@ describe('showCoachmark', () => {
     expect(await hasSeenCoachmark('page-stays-live')).toBe(false);
 
     (document.querySelector('.gv-coach-close') as HTMLElement).click();
+    await finishAnimation();
     expect(await p).toBe('dismissed');
   });
 
@@ -372,8 +332,7 @@ describe('showCoachmark', () => {
     document.body.append(anchor, sendButton);
 
     const p = showCoachmark({ id: 'script-click', anchor: () => anchor, body: 'intro' });
-    await flush();
-    await flush();
+    await finishAnimation();
 
     vi.mocked(isUserEvent).mockReturnValueOnce(false);
     sendButton.click();
@@ -382,6 +341,7 @@ describe('showCoachmark', () => {
     expect(document.querySelector('.gv-coach')).toBeTruthy();
 
     (document.querySelector('.gv-coach-close') as HTMLElement).click();
+    await finishAnimation();
     expect(await p).toBe('dismissed');
   });
 
@@ -395,10 +355,11 @@ describe('showCoachmark', () => {
       body: 'intro',
       dismissLabel: 'Done',
     });
-    await flush();
+    await finishAnimation();
 
     (document.querySelector('.gv-coach-close') as HTMLElement).click();
 
+    await finishAnimation();
     const res = await p;
     expect(res).toBe('dismissed');
     expect(await hasSeenCoachmark('dismiss-me')).toBe(true);
@@ -419,11 +380,12 @@ describe('showCoachmark', () => {
       },
       body: 'intro',
     });
-    await flush();
+    await finishAnimation();
     expect(document.querySelector('.prev')).toBeTruthy();
     expect(document.querySelector('.gv-coach')).toBeTruthy();
 
     (document.querySelector('.gv-coach-close') as HTMLElement).click();
+    await finishAnimation();
     await p;
     expect(document.querySelector('.prev')).toBeNull();
   });
@@ -450,8 +412,7 @@ describe('showCoachmark', () => {
       body: 'Choose freely',
       dismissLabel: 'Done',
     });
-    await flush();
-    await flush();
+    await finishAnimation();
 
     const row = document.querySelector('.interactive-row');
     expect(row?.classList.contains('gv-coach-reveal-interactive')).toBe(true);
@@ -461,6 +422,7 @@ describe('showCoachmark', () => {
     expect(document.querySelector('.gv-coach')).toBeTruthy();
 
     (document.querySelector('.gv-coach-dismiss') as HTMLElement).click();
+    await finishAnimation();
     expect(await pending).toBe('confirmed');
   });
 
@@ -503,8 +465,7 @@ describe('showCoachmark', () => {
       dismissLabel: 'Done',
       closeLabel: 'Close guide',
     });
-    await flush();
-    await flush();
+    await finishAnimation();
 
     const dialog = document.querySelector<HTMLElement>('.gv-coach');
     const title = document.querySelector<HTMLElement>('.gv-coach-title');
@@ -518,6 +479,7 @@ describe('showCoachmark', () => {
     expect(document.activeElement).toBe(done);
 
     close?.click();
+    await finishAnimation();
     await pending;
     expect(document.activeElement).toBe(anchor);
   });
@@ -535,8 +497,7 @@ describe('showCoachmark', () => {
       dismissLabel: 'Done',
       focusOnOpen: false,
     });
-    await flush();
-    await flush();
+    await finishAnimation();
 
     expect(document.activeElement).toBe(composer);
 
@@ -545,6 +506,7 @@ describe('showCoachmark', () => {
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
     );
 
+    await finishAnimation();
     expect(await pending).toBe('dismissed');
     expect(document.activeElement).toBe(nextFocus);
   });
@@ -554,8 +516,9 @@ describe('showCoachmark', () => {
     document.body.appendChild(anchor);
 
     const p1 = showCoachmark({ id: 'once-only', anchor: () => anchor, body: 'intro' });
-    await flush();
+    await finishAnimation();
     (document.querySelector('.gv-coach-close') as HTMLElement).click();
+    await finishAnimation();
     await p1;
 
     const res2 = await showCoachmark({ id: 'once-only', anchor: () => anchor, body: 'intro' });

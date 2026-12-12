@@ -6,7 +6,7 @@ import { StorageKeys } from '@/core/types/common';
 import { askConfirm } from '@/core/ui/confirm';
 import { PluginScope } from '@/features/plugins/runtime/pluginScope';
 import { confirmDriver } from '@/tests/confirmDriver';
-import { type MemoryStorage, createMemoryStorage, settle } from '@/tests/memoryStorage';
+import { type MemoryStorage, createMemoryStorage } from '@/tests/memoryStorage';
 import { initI18n } from '@/utils/i18n';
 
 import { type SidebarFixture, makeRows, mountSidebarFixture } from './chatgptSidebarFixture';
@@ -82,13 +82,8 @@ let originalStorage: typeof chrome.storage;
 let scope: PluginScope;
 let sidebar: SidebarFixture;
 
-async function nextPass(): Promise<void> {
-  await settle(5);
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-  await settle(20);
-}
-
-const animation = () => new Promise<void>((resolve) => setTimeout(resolve, ANIMATION_MS));
+const nextPass = () => vi.advanceTimersByTimeAsync(16);
+const animation = () => vi.advanceTimersByTimeAsync(ANIMATION_MS);
 
 function bubble(): HTMLElement | null {
   return document.querySelector<HTMLElement>('.gv-coach');
@@ -107,6 +102,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  vi.useFakeTimers();
   memory = createMemoryStorage();
   memory.values.sync.delete(StorageKeys.COACHMARKS_SEEN);
   originalStorage = globalThis.chrome.storage;
@@ -130,6 +126,7 @@ afterEach(async () => {
   globalThis.chrome.storage = originalStorage;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 async function activate(): Promise<void> {

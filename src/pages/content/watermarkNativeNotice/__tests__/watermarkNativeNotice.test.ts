@@ -58,22 +58,12 @@ function mockSyncStorage(state: StorageState): void {
 }
 
 describe('shouldShowWatermarkNativeNotice', () => {
-  it('shows once while Voyager removal is still doing work', () => {
-    expect(shouldShowWatermarkNativeNotice({ alreadyShown: false, removalActive: true })).toBe(
-      true,
-    );
-  });
-
-  it('never repeats after the user has seen it', () => {
-    expect(shouldShowWatermarkNativeNotice({ alreadyShown: true, removalActive: true })).toBe(
-      false,
-    );
-  });
-
-  it('stays silent for users who already turned removal off', () => {
-    expect(shouldShowWatermarkNativeNotice({ alreadyShown: false, removalActive: false })).toBe(
-      false,
-    );
+  it.each([
+    [false, true, true],
+    [true, true, false],
+    [false, false, false],
+  ])('seen=%s and removalActive=%s shows the notice=%s', (alreadyShown, removalActive, visible) => {
+    expect(shouldShowWatermarkNativeNotice({ alreadyShown, removalActive })).toBe(visible);
   });
 });
 
@@ -111,42 +101,24 @@ describe('recordWatermarkPresence', () => {
     vi.clearAllMocks();
   });
 
-  it('increments the stored streak for a clean image', async () => {
-    const state: StorageState = { [StorageKeys.WATERMARK_CLEAN_IMAGE_STREAK]: 1 };
-    mockLocalStorage(state);
+  it.each([
+    [1, 'none', 2, 1],
+    [2, 'reliable', 0, 1],
+    [3, 'none', 3, 0],
+    [0, 'difficult', 0, 0],
+  ] as const)(
+    'moves a streak of %i with %s to %i in %i writes',
+    async (before, presence, after, writes) => {
+      const key = StorageKeys.WATERMARK_CLEAN_IMAGE_STREAK;
+      const state = { [key]: before };
+      mockLocalStorage(state);
 
-    await recordWatermarkPresence('none');
+      await recordWatermarkPresence(presence);
 
-    expect(state[StorageKeys.WATERMARK_CLEAN_IMAGE_STREAK]).toBe(2);
-  });
-
-  it('resets the streak when a watermark is removed', async () => {
-    const state: StorageState = { [StorageKeys.WATERMARK_CLEAN_IMAGE_STREAK]: 2 };
-    mockLocalStorage(state);
-
-    await recordWatermarkPresence('reliable');
-
-    expect(state[StorageKeys.WATERMARK_CLEAN_IMAGE_STREAK]).toBe(0);
-  });
-
-  it('stops writing once the threshold is reached', async () => {
-    const state: StorageState = { [StorageKeys.WATERMARK_CLEAN_IMAGE_STREAK]: 3 };
-    mockLocalStorage(state);
-
-    await recordWatermarkPresence('none');
-
-    expect(chrome.storage.local.set).not.toHaveBeenCalled();
-    expect(state[StorageKeys.WATERMARK_CLEAN_IMAGE_STREAK]).toBe(3);
-  });
-
-  it('skips redundant writes when the value would not change', async () => {
-    const state: StorageState = { [StorageKeys.WATERMARK_CLEAN_IMAGE_STREAK]: 0 };
-    mockLocalStorage(state);
-
-    await recordWatermarkPresence('difficult');
-
-    expect(chrome.storage.local.set).not.toHaveBeenCalled();
-  });
+      expect(state[key]).toBe(after);
+      expect(chrome.storage.local.set).toHaveBeenCalledTimes(writes);
+    },
+  );
 });
 
 describe('startWatermarkNativeNotice', () => {

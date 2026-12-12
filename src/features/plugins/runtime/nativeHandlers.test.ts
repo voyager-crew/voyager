@@ -14,22 +14,14 @@ afterEach(() => {
 });
 
 describe('nativeHandlers registry', () => {
-  it('returns undefined for an unregistered id', () => {
-    expect(getNativeHandler('nope.absent')).toBeUndefined();
-  });
-
-  it('stores and retrieves a registered handler', () => {
-    const handler = { start: vi.fn(), stop: vi.fn() };
-    registerNativeHandler('test.handler', handler);
-    expect(getNativeHandler('test.handler')).toBe(handler);
-  });
-
   it('ignores a duplicate registration — first wins, and the bug is logged', () => {
     const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {});
     try {
-      const a = { start: vi.fn() };
+      const a = { start: vi.fn(), stop: vi.fn() };
       const b = { start: vi.fn() };
+      expect(getNativeHandler('test.dup')).toBeUndefined();
       registerNativeHandler('test.dup', a);
+      expect(getNativeHandler('test.dup')).toBe(a);
       registerNativeHandler('test.dup', b);
       expect(getNativeHandler('test.dup')).toBe(a);
       expect(errorSpy).toHaveBeenCalledWith(

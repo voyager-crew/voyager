@@ -453,6 +453,23 @@ export function definePluginPairMatrix(siteId: string, options: PairMatrixOption
 
     for (const [a, b] of keyPairs) {
       const owners = [a, b].filter(ownsComposerKeys);
+      // Both orders matching the same reference also proves they match each other.
+      if (owners.length <= 1) {
+        const reference = owners[0]?.short ?? 'the host page';
+        const title = `${siteId}: ${a.short} + ${b.short} end Enter, Shift+Enter and Ctrl+Enter as ${reference} alone does`;
+        const skip = skipFor(skips, 'keys-owner', a.short, b.short);
+        if (!skip) {
+          it(title, async () => {
+            const alone = await probeKeys(owners);
+            expect(await probeKeys([a, b]), `${a.short} first`).toEqual(alone);
+            expect(await probeKeys([b, a]), `${b.short} first`).toEqual(alone);
+          });
+          continue;
+        }
+        it.skip(`${title} — TODO: ${skip.todo}`, () => {});
+      }
+
+      // Two owners, or a skipped reference check, still need a direct comparison.
       const orderSkip = skipFor(skips, 'keys-order', a.short, b.short);
       const orderTitle = `${siteId}: ${a.short} + ${b.short} handle Enter, Shift+Enter and Ctrl+Enter the same in both mount orders`;
       if (orderSkip) it.skip(`${orderTitle} — TODO: ${orderSkip.todo}`, () => {});
@@ -462,20 +479,6 @@ export function definePluginPairMatrix(siteId: string, options: PairMatrixOption
           expect(await probeKeys([b, a]), `${b.short} first ends like ${a.short} first`).toEqual(
             ab,
           );
-        });
-
-      // Only an owner decides what a key does: the other plugin, an observer or not
-      // listening at all, must leave the owner's outcome (or the host's) as it was.
-      if (owners.length > 1) continue;
-      const reference = owners[0]?.short ?? 'the host page';
-      const ownerSkip = skipFor(skips, 'keys-owner', a.short, b.short);
-      const ownerTitle = `${siteId}: ${a.short} + ${b.short} end Enter, Shift+Enter and Ctrl+Enter as ${reference} alone does`;
-      if (ownerSkip) it.skip(`${ownerTitle} — TODO: ${ownerSkip.todo}`, () => {});
-      else
-        it(ownerTitle, async () => {
-          const alone = await probeKeys(owners);
-          expect(await probeKeys([a, b]), `${a.short} first`).toEqual(alone);
-          expect(await probeKeys([b, a]), `${b.short} first`).toEqual(alone);
         });
     }
   });

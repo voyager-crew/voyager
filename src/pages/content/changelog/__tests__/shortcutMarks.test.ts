@@ -41,25 +41,29 @@ describe('changelog shortcut markers', () => {
 });
 
 describe('release notes', () => {
-  const notesDir = join(__dirname, '..', 'notes');
-  const files = readdirSync(notesDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .flatMap((dir) =>
-      readdirSync(join(notesDir, dir.name)).map((file) => join(notesDir, dir.name, file)),
-    );
+  it('checks shortcut markers and setting targets in every release note', () => {
+    const notesDir = join(__dirname, '..', 'notes');
+    const files = readdirSync(notesDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .flatMap((dir) => readdirSync(join(notesDir, dir.name)).map((file) => join(dir.name, file)));
+    expect(files.length).toBeGreaterThan(0);
 
-  // The viewer shows a bad marker as plain text; this is where a note with one fails.
-  it.each(files)('%s uses only valid shortcut markers and listed setting targets', (file) => {
-    const parts: string[] = [];
-    mapNoteProse(readFileSync(file, 'utf8'), (text) => {
-      parts.push(text);
-      return text;
+    const failures = files.flatMap((file) => {
+      const parts: string[] = [];
+      mapNoteProse(readFileSync(join(notesDir, file), 'utf8'), (text) => {
+        parts.push(text);
+        return text;
+      });
+      const prose = parts.join('\n');
+      const shortcuts = invalidShortcutSpecs(prose);
+      const switches = unknownSwitchIds(prose);
+      const choices = unknownChoiceMarkers(prose);
+      return shortcuts.length || switches.length || choices.length
+        ? [{ file, shortcuts, switches, choices }]
+        : [];
     });
-    const prose = parts.join('\n');
-
-    expect(invalidShortcutSpecs(prose)).toEqual([]);
-    expect(unknownSwitchIds(prose)).toEqual([]);
-    expect(unknownChoiceMarkers(prose)).toEqual([]);
+    // The JSON reporter abbreviates nested diffs. Keep all paths and markers in the message.
+    expect(failures, JSON.stringify(failures, null, 2)).toHaveLength(0);
   });
 
   it('catches an unlisted switch target and a malformed shortcut', () => {

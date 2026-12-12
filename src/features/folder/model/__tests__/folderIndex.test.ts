@@ -218,7 +218,9 @@ describe('buildFolderIndex', () => {
       const index = buildFolderIndex(data);
       const actual = index.layout(order);
       expect(positions(data, actual.roots)).toEqual(positions(data, expected.roots));
-      expect([...actual.children.keys()]).toEqual([...expected.children.keys()]);
+      expect([...actual.children].map(([key, kids]) => [key, positions(data, kids)])).toEqual(
+        [...expected.children].map(([key, kids]) => [key, positions(data, kids)]),
+      );
       for (const key of parentKeys(data)) {
         if (typeof key !== 'string') continue;
         expect(positions(data, index.children(key, order)), `${order} children of ${key}`).toEqual(
@@ -229,11 +231,12 @@ describe('buildFolderIndex', () => {
   });
 
   it.each(DATASETS)('keeps the first record of each id in %s', (_name, data) => {
+    const index = buildFolderIndex(data);
     const seen = new Set<string>();
     const firsts = data.folders.filter((item) => !seen.has(item.id) && !!seen.add(item.id));
-    expect([...buildFolderIndex(data).folderById.values()]).toEqual(firsts);
-    for (const item of firsts) expect(buildFolderIndex(data).folderById.get(item.id)).toBe(item);
-    expect([...buildFolderIndex(data).cycleRoots]).toEqual([...findCycleRoots(data.folders)]);
+    expect([...index.folderById.values()]).toEqual(firsts);
+    for (const item of firsts) expect(index.folderById.get(item.id)).toBe(item);
+    expect([...index.cycleRoots]).toEqual([...findCycleRoots(data.folders)]);
   });
 
   it.each(DATASETS)('finds the buckets holding each conversation in %s', (_name, data) => {
@@ -274,15 +277,17 @@ describe('buildFolderIndex', () => {
 });
 
 describe('layoutFolders', () => {
-  it.each(DATASETS)('still lays out %s as before', (_name, data) => {
-    for (const order of [undefined, 'created'] as const) {
-      const expected = oldLayoutFolders(data, order);
-      const actual = layoutFolders(data, order);
-      expect(positions(data, actual.roots)).toEqual(positions(data, expected.roots));
-      expect([...actual.children].map(([key, kids]) => [key, positions(data, kids)])).toEqual(
-        [...expected.children].map(([key, kids]) => [key, positions(data, kids)]),
-      );
-    }
+  it('forwards the chosen order for both roots and children', () => {
+    const z = folder('z', null);
+    const a = folder('a', null, { createdAt: 2 });
+    const y = folder('y', 'a');
+    const b = folder('b', 'a', { createdAt: 2 });
+    const data = { folders: [z, a, y, b], folderContents: {} };
+    expect(layoutFolders(data)).toEqual({ roots: [a, z], children: new Map([['a', [b, y]]]) });
+    expect(layoutFolders(data, 'created')).toEqual({
+      roots: [z, a],
+      children: new Map([['a', [y, b]]]),
+    });
   });
 });
 
