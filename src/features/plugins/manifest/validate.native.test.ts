@@ -1,17 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
+import { valid } from './__tests__/validManifest';
 import { validateManifest } from './validate';
 
 const BASE = {
+  ...valid,
   id: 'voyager.native-test',
   name: 'Native',
-  version: '1.0.0',
-  description: 'd',
-  author: 'a',
   category: 'productivity',
-  license: 'MIT',
   engine: '>=1.3.0',
-  tier: 'declarative',
   matches: ['https://chat.deepseek.com/*'],
   contributes: {},
 };
@@ -96,6 +93,23 @@ describe('validateManifest: native ops, requires, format, changelog (D9)', () =>
     expect(issuesOf({ ...BASE, requires: 'formulaCopy' })).toEqual(['requires: must be an object']);
     const none = validateManifest({ ...BASE, requires: {} });
     expect(none.success && none.data.requires).toBeUndefined();
+  });
+
+  it('keeps the device classes a plugin declares, once each and in a fixed order', () => {
+    const kept = validateManifest({
+      ...BASE,
+      requires: { formFactors: ['mobile', 'desktop', 'mobile'] },
+    });
+    expect(kept.success && kept.data.requires).toEqual({ formFactors: ['desktop', 'mobile'] });
+  });
+
+  it('refuses an empty form factor list, an unknown device and a bare string', () => {
+    for (const formFactors of [[], ['tablet'], 'mobile']) {
+      const paths = issuesOf({ ...BASE, requires: { formFactors } }).map(
+        (issue) => issue.split(':')[0],
+      );
+      expect(paths, JSON.stringify(formFactors)).toEqual(['requires.formFactors']);
+    }
   });
 
   it('accepts format 1 only, and a bounded changelog with localized variants', () => {

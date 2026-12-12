@@ -12,19 +12,39 @@ interface Target {
 }
 
 export class Cdp {
+  onFrame?: (jpeg: string) => void;
   private next = 0;
   private waiting = new Map<number, (message: { result?: unknown; error?: unknown }) => void>();
 
   private constructor(private readonly socket: WebSocket) {
+    socket.addEventListener('close', () => {
+      for (const reply of this.waiting.values()) reply({ error: 'Chrome disconnected' });
+      this.waiting.clear();
+    });
     socket.addEventListener('message', (event) => {
       const message = JSON.parse(String(event.data));
+      if (message.method === 'Page.screencastFrame' && this.onFrame) {
+        const { data, sessionId } = message.params;
+        this.onFrame(data);
+        // Frame acknowledgements need no reply, including during shutdown.
+        if (socket.readyState === WebSocket.OPEN)
+          socket.send(
+            JSON.stringify({
+              id: ++this.next,
+              method: 'Page.screencastFrameAck',
+              params: { sessionId },
+              sessionId: message.sessionId,
+            }),
+          );
+        return;
+      }
       this.waiting.get(message.id)?.(message);
       this.waiting.delete(message.id);
     });
   }
 
-  static async connect(): Promise<Cdp> {
-    const { ws } = JSON.parse(readFileSync(SESSION_FILE, 'utf8')) as { ws: string };
+  static async connect(ws?: string): Promise<Cdp> {
+    ws ??= (JSON.parse(readFileSync(SESSION_FILE, 'utf8')) as { ws: string }).ws;
     const socket = new WebSocket(ws);
     await new Promise((resolve, reject) => {
       socket.addEventListener('open', resolve, { once: true });
@@ -38,14 +58,20 @@ export class Cdp {
     params: Record<string, unknown> = {},
     sessionId?: string,
   ): Promise<T> {
+    if (this.socket.readyState !== WebSocket.OPEN)
+      return Promise.reject(new Error('Chrome disconnected'));
     const id = ++this.next;
     this.socket.send(JSON.stringify({ id, method, params, sessionId }));
     return new Promise((resolve, reject) => {
-      this.waiting.set(id, (message) =>
-        message.error
-          ? reject(new Error(`${method}: ${JSON.stringify(message.error)}`))
-          : resolve(message.result as T),
-      );
+      const timer = setTimeout(() => {
+        this.waiting.delete(id);
+        reject(new Error('Timed out: ' + method));
+      }, 20_000);
+      this.waiting.set(id, (message) => {
+        clearTimeout(timer);
+        if (message.error) reject(new Error(`${method}: ${JSON.stringify(message.error)}`));
+        else resolve(message.result as T);
+      });
     });
   }
 
@@ -54,7 +80,12 @@ export class Cdp {
   }
 
   async attach(match: (target: Target) => boolean): Promise<string> {
-    const target = (await this.targets()).find(match);
+    const until = Date.now() + 5_000;
+    let target = (await this.targets()).find(match);
+    while (!target && Date.now() < until) {
+      await Bun.sleep(100);
+      target = (await this.targets()).find(match);
+    }
     if (!target) throw new Error('no matching target');
     const { sessionId } = await this.send<{ sessionId: string }>('Target.attachToTarget', {
       targetId: target.targetId,
@@ -65,7 +96,7 @@ export class Cdp {
 
   /** The replica tab. */
   page(): Promise<string> {
-    return this.attach((t) => t.type === 'page' && t.url.includes('gemini.google.com'));
+    return this.attach((t) => t.type === 'page' && t.url.startsWith('https://gemini.google.com/'));
   }
 
   /** The Voyager panel frame inside the page. */

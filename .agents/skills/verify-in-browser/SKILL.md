@@ -7,7 +7,7 @@ metadata:
 
 # Verify a change in the live browser
 
-Unit fixtures prove the fixture, not today's host DOM. Run the whole loop yourself: build, load, drive the page, capture, show. The person only steps in for what no tool can do (signing in, 2FA, a CAPTCHA); say which one and why.
+A live check exercises today's host DOM. For a fictional fixture or interaction video, use [record-feature-clip](../record-feature-clip/SKILL.md). Run the whole loop yourself: build, load, drive the page, capture, show. The person only steps in for what no tool can do (signing in, 2FA, a CAPTCHA); say which one and why.
 
 Copy this checklist and tick it off:
 
@@ -15,7 +15,7 @@ Copy this checklist and tick it off:
 - [ ] Build loaded: the tab shows a marker or behavior from this change
 - [ ] Workflow driven on each changed site
 - [ ] Crops saved: changed element, light and dark when CSS changed
-- [ ] Evidence shown: paths, or one published page when several crops
+- [ ] Evidence reviewed for privacy and shared within the requested scope
 - [ ] Test residue listed; own tabs closed
 ```
 
@@ -46,8 +46,8 @@ Read the real DOM and computed styles, and compare them with the assumption unde
 
 ## 3. Show the evidence
 
-Capture the changed element with `zoom` and `save_to_disk`, cropped to the part a reviewer needs, in light and dark when CSS changed. Keep conversation content out of shared captures when it is private.
+Crop the changed element to the part a reviewer needs. Capture light and dark when CSS changed. Check for private content, identifiers and credentials before sharing.
 
-One crop: report its path. Several crops or sites: put them in one page with a caption per crop and publish it as an Artifact (or an HTML file when Artifacts are unavailable), and give the link. A page from earlier in the session gets republished to the same link.
+Return the local paths with the site, browser version and tested revision for each capture. Publish evidence only when authorized. Check that reviewers can open each shared attachment.
 
 Report each site at the level you reached (`Loaded`, `Live` in [browser-testing.md](../voyager-contribute/references/browser-testing.md)). A step you could not drive is unverified: say which and why. List anything you left behind (test folders, a stray message) so the person can decide whether to delete it, and close the tabs you opened.

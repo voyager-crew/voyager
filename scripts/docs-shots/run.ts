@@ -7,12 +7,14 @@
  *   bun scripts/docs-shots/run.ts          # headless; Ctrl+C stops both
  *   bun scripts/docs-shots/run.ts --show   # with a window
  *
- * Drive it with scripts/docs-shots/do.ts.
+ * Drive it with scripts/docs-shots/do.ts. For an isolated recording use
+ * `bun run clip output/demo.mp4 [scene.ts]` (no shared session file).
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
+import { parseArgs } from 'node:util';
 
 import { SESSION_FILE } from './session';
 
@@ -42,7 +44,24 @@ if (!existsSync(path.join(EXTENSION, 'manifest.json'))) {
   throw new Error('dist_chrome_dev is missing: build it with `bun run dev:chrome` first');
 }
 
+const {
+  values: { clip, show },
+  positionals,
+} = parseArgs({
+  args: process.argv.slice(2),
+  options: { clip: { type: 'string' }, show: { type: 'boolean' } },
+  allowPositionals: true,
+});
+if (
+  positionals.length > (clip ? 1 : 0) ||
+  (clip !== undefined && (!clip.endsWith('.mp4') || existsSync(clip)))
+) {
+  throw new Error('Choose a new file: bun run clip output/demo.mp4 [scene.ts]');
+}
+if (!clip && existsSync(SESSION_FILE)) throw new Error('An existing rig owns ' + SESSION_FILE);
+const binary = chromeBinary();
 const work = mkdtempSync(path.join(tmpdir(), 'voyager-docs-shots-'));
+process.once('exit', () => rmSync(work, { recursive: true, force: true, maxRetries: 3 }));
 const key = path.join(work, 'key.pem');
 const cert = path.join(work, 'cert.pem');
 execFileSync(
@@ -91,9 +110,8 @@ const server = Bun.serve({
 });
 
 const profile = path.join(work, 'profile');
-const show = process.argv.includes('--show');
 const chrome = spawn(
-  chromeBinary(),
+  binary,
   [
     `--user-data-dir=${profile}`,
     `--load-extension=${EXTENSION}`,
@@ -113,23 +131,56 @@ const chrome = spawn(
   { stdio: 'ignore' },
 );
 
-const portFile = path.join(profile, 'DevToolsActivePort');
-const deadline = Date.now() + 20_000;
-while (!existsSync(portFile) && Date.now() < deadline) await Bun.sleep(100);
-const [port, wsPath] = readFileSync(portFile, 'utf8').trim().split('\n');
-writeFileSync(
-  SESSION_FILE,
-  JSON.stringify({ ws: `ws://127.0.0.1:${port}${wsPath}`, pid: chrome.pid }),
-);
-console.log(`ready: https://${HOST}/app -> 127.0.0.1:${server.port}; session in ${SESSION_FILE}`);
+let launchError: Error | undefined;
+const exited = new Promise<void>((done) => {
+  chrome.once('exit', () => done());
+  chrome.once('error', (error) => {
+    launchError = error;
+    done();
+  });
+});
+const stop = () => chrome.kill();
+process.once('SIGINT', stop);
+process.once('SIGTERM', stop);
 
-const stop = () => {
-  chrome.kill();
+let sharedSession: string | undefined;
+try {
+  const portFile = path.join(profile, 'DevToolsActivePort');
+  const deadline = Date.now() + 20_000;
+  while (!existsSync(portFile)) {
+    if (launchError) throw launchError;
+    if (chrome.exitCode !== null || chrome.signalCode)
+      throw new Error('Chrome exited during startup');
+    if (Date.now() >= deadline) throw new Error('Timed out waiting for Chrome DevTools');
+    await Bun.sleep(100);
+  }
+  const [port, wsPath] = readFileSync(portFile, 'utf8').trim().split('\n');
+  const ws = `ws://127.0.0.1:${port}${wsPath}`;
+  if (clip) {
+    const { recordClip } = await import('./recordClip');
+    await Promise.race([
+      recordClip(ws, work, clip, positionals[0]),
+      exited.then(() => {
+        throw new Error('Chrome exited during recording');
+      }),
+    ]);
+  } else {
+    const session = JSON.stringify({ ws, pid: chrome.pid });
+    writeFileSync(SESSION_FILE, session, { flag: 'wx', mode: 0o600 });
+    sharedSession = session;
+    console.log(
+      `ready: https://${HOST}/app -> 127.0.0.1:${server.port}; session in ${SESSION_FILE}`,
+    );
+    await exited;
+  }
+} finally {
   server.stop(true);
-  rmSync(work, { recursive: true, force: true });
-  rmSync(SESSION_FILE, { force: true });
-  process.exit(0);
-};
-process.on('SIGINT', stop);
-process.on('SIGTERM', stop);
-chrome.on('exit', stop);
+  if (chrome.pid && !chrome.signalCode && chrome.exitCode === null) stop();
+  await exited;
+  if (
+    sharedSession &&
+    existsSync(SESSION_FILE) &&
+    readFileSync(SESSION_FILE, 'utf8') === sharedSession
+  )
+    rmSync(SESSION_FILE);
+}

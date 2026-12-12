@@ -1,0 +1,26 @@
+{
+  "chrome": {
+    "content": 2410000,
+    "background": 2500000,
+    "unpacked": 15230000,
+    "zip": 5530000
+  },
+  "edge": {
+    "content": 2410000,
+    "background": 2500000,
+    "unpacked": 15230000,
+    "zip": 5530000
+  },
+  "firefox": {
+    "content": 2410000,
+    "background": 2500000,
+    "unpacked": 13000000,
+    "zip": 4910000
+  },
+  "safari": {
+    "content": 2430000,
+    "background": 2420000,
+    "unpacked": 17300000,
+    "zip": 6090000
+  }
+}

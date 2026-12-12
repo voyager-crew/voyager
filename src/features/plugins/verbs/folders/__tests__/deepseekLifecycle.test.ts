@@ -26,6 +26,7 @@ import {
   openPage,
   restoreStorage,
 } from './deepseekHarness';
+import { expectNothingLeftAtEveryRead, filedIds } from './lifecycleDriver';
 
 vi.mock('webextension-polyfill', () => ({
   default: {
@@ -37,14 +38,8 @@ vi.mock('webextension-polyfill', () => ({
   },
 }));
 
-type Area = { get: (keys?: unknown) => Promise<Record<string, unknown>> };
-
 let page: Page | null = null;
 
-const filedIds = (data: typeof DATA): string[] =>
-  Object.values(data.folderContents).flatMap((bucket) =>
-    bucket.map((entry) => entry.conversationId),
-  );
 const filed = (open: Page): string[] => filedIds(open.stored());
 
 /** Nothing of the folders is on the page and no folder session is held. */
@@ -54,30 +49,6 @@ function expectGone(): void {
   expect(document.querySelector(PANEL)).toBeNull();
   expect(document.querySelector(`[${FILED_ATTRIBUTE}]`)).toBeNull();
   expect(siteFolderLeases('deepseek')).toBe(0);
-}
-
-/**
- * Counts every storage read from now on; with `hold`, the read numbered
- * `hold` waits until `release()`.
- */
-function watchReads(hold?: number) {
-  let reads = 0;
-  let release: () => void = () => {};
-  const held = new Promise<void>((resolve) => (release = resolve));
-  let reached: () => void = () => {};
-  const atHold = new Promise<void>((resolve) => (reached = resolve));
-  for (const area of [page!.memory.api.local, page!.memory.api.sync] as unknown as Area[]) {
-    const get = area.get.bind(area);
-    area.get = async (keys) => {
-      reads += 1;
-      if (reads === hold) {
-        reached();
-        await held;
-      }
-      return get(keys);
-    };
-  }
-  return { reads: () => reads, atHold, release };
 }
 
 beforeAll(async () => {
@@ -101,35 +72,12 @@ afterEach(async () => {
 
 describe('DeepSeek folders turned off and on', () => {
   it('leaves nothing behind when turned off during any await of its start-up', async () => {
-    // How many reads turning the folders on takes, with nothing held.
-    page = await openPage(installStorage(false, { hideFiledChats: true }));
-    await nextPass();
-    const count = watchReads();
-    await page.setPlugin(true, { hideFiledChats: true });
-    await nextPass();
-    expect(document.querySelector(SECTION)).not.toBeNull();
-    const reads = count.reads();
-    expect(reads).toBeGreaterThan(0);
-    await page.close();
-
-    for (let hold = 1; hold <= reads; hold += 1) {
-      page = await openPage(installStorage(false, { hideFiledChats: true }));
-      await nextPass();
-      const watch = watchReads(hold);
-      await page.setPlugin(true, { hideFiledChats: true });
-      await Promise.race([watch.atHold, nextPass()]);
-      await page.setPlugin(false, { hideFiledChats: true });
-      await settle(5);
-      watch.release();
-      await nextPass();
-
-      // At most the filed row's title was brought up to date before turning off.
-      expect(page.stored().folders, `read ${hold}`).toMatchObject(DATA.folders);
-      expect(filed(page), `read ${hold}`).toEqual(filedIds(DATA));
-      expectGone();
-      await page.close();
-      page = null;
-    }
+    await expectNothingLeftAtEveryRead({
+      open: (settings) => openPage(installStorage(false, settings)),
+      section: SECTION,
+      data: DATA,
+      expectGone,
+    });
   });
 
   it('lands a write still in flight before turning back on, and keeps only the new surfaces', async () => {

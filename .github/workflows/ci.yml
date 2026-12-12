@@ -238,6 +238,7 @@ jobs:
           bun-version: '1.3.12'
       - run: bun install --frozen-lockfile
       - run: bun run build:${{ matrix.browser }}
+      - run: bun run bundle:check ${{ matrix.browser }}
 
   # ── Docs build ────────────────────────────────────────────────────────
   docs-build:
@@ -274,8 +275,34 @@ jobs:
         run: node scripts/check-locale-keys.mjs
 
   # ── PR size label ─────────────────────────────────────────────────────
+  # Keep optional size measurement off the path to required checks. Fetch the
+  # history for stacked PRs, but materialize only the script and diff blobs.
+  pr-diff:
+    name: PR Diff
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      lines: ${{ steps.size.outputs.lines }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          sparse-checkout: /scripts/pr-size.mjs
+          sparse-checkout-cone-mode: false
+      - id: size
+        name: Measure complete PR diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/pr-size.mjs "$BASE_SHA" "$HEAD_SHA"
+
+  # The write job consumes only a number. It never checks out the PR.
   pr-size:
     name: PR Size
+    needs: pr-diff
     # Skip on fork PRs — GITHUB_TOKEN lacks write permission for labels
     if: >-
       github.event_name == 'pull_request' &&
@@ -286,29 +313,41 @@ jobs:
       pull-requests: write
     steps:
       - name: Label PR by changed lines
+        env:
+          REVIEW_LINES: ${{ needs.pr-diff.outputs.lines }}
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           script: |
             const { owner, repo } = context.repo;
-            const pr = context.payload.pull_request.number;
-            const { data: files } = await github.rest.pulls.listFiles({ owner, repo, pull_number: pr, per_page: 100 });
-            const changes = files.reduce((sum, f) => sum + f.changes, 0);
+            const { number: pr, head, base } = context.payload.pull_request;
+            const raw = process.env.REVIEW_LINES;
+            if (!/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw))) {
+              throw new Error('Missing or invalid review line count');
+            }
+            const changes = Number(raw);
+            const { data: current } = await github.rest.pulls.get({ owner, repo, pull_number: pr });
+            if (current.state !== 'open' || current.head.sha !== head.sha || current.base.sha !== base.sha) {
+              core.info('Skipping an outdated PR size result');
+              return;
+            }
             let label;
             if (changes < 50)       label = 'size/S';
             else if (changes < 200) label = 'size/M';
             else if (changes < 500) label = 'size/L';
             else                    label = 'size/XL';
             // Keep the current size untouched to avoid duplicate timeline events.
-            const { data: existing } = await github.rest.issues.listLabelsOnIssue({ owner, repo, issue_number: pr });
+            const existing = await github.paginate(github.rest.issues.listLabelsOnIssue, {
+              owner, repo, issue_number: pr, per_page: 100,
+            });
             for (const l of existing) {
-              if (l.name.startsWith('size/') && l.name !== label) {
+              if (/^size\/(S|M|L|XL)$/.test(l.name) && l.name !== label) {
                 await github.rest.issues.removeLabel({ owner, repo, issue_number: pr, name: l.name });
               }
             }
             if (!existing.some(l => l.name === label)) {
               await github.rest.issues.addLabels({ owner, repo, issue_number: pr, labels: [label] });
             }
-            core.info(`PR #${pr}: ${changes} changed lines → ${label}`);
+            core.info(`PR #${pr}: ${changes} review lines → ${label}`);
 
   # ── Summary (required-check anchor) ───────────────────────────────────
   # Always runs, so branch protection can require this single check even

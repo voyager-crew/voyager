@@ -4,19 +4,93 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
+import { measurePr, parseNumstat } from './pr-size.mjs';
+
 const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
 const gate = readFileSync('.github/workflows/pr-gate.yml', 'utf8');
-const script = ci.match(/^          script: \|\n((?:            .*\n|\n)+)/m)[1];
+const script = ci
+  .slice(ci.indexOf('  pr-size:'))
+  .match(/^          script: \|\n((?:            .*\n|\n)+)/m)[1];
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
-const labelPullRequest = new AsyncFunction('github', 'context', 'core', script);
+const labelPullRequest = new AsyncFunction('github', 'context', 'core', 'process', script);
+
+describe('PR diff measurement', () => {
+  it('counts test-only diffs, binary files and renames with unusual filenames', () => {
+    const tests = '3\t4\t\0src/a.test.ts\0src/__tests__/with\ttab\nand newline.ts\0';
+    expect(parseNumstat(tests + '-\t-\tpicture.png\0')).toEqual({
+      files: 2,
+      testLines: 7,
+      otherLines: 0,
+      reviewLines: 7,
+    });
+    expect(parseNumstat(tests + '2\t0\t\0src/ui.ts\0tests/ui.ts\0').reviewLines).toBe(2);
+    expect(() => parseNumstat('1\t0\t\0src/old.ts\0')).toThrow('Incomplete rename');
+  });
+
+  it('measures past 100 paths against the merge base and separates tests', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'voyager-pr-size-'));
+    const git = (...args) => {
+      const r = spawnSync(
+        'git',
+        [
+          '-c',
+          'user.email=test@example.org',
+          '-c',
+          'user.name=Test',
+          '-c',
+          'commit.gpgsign=false',
+          '-c',
+          'core.hooksPath=/dev/null',
+          ...args,
+        ],
+        {
+          cwd: dir,
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            GIT_DIR: undefined,
+            GIT_WORK_TREE: undefined,
+            GIT_INDEX_FILE: undefined,
+          },
+        },
+      );
+      if (r.status !== 0) throw new Error(r.stderr);
+    };
+    try {
+      git('init', '-q', '-b', 'base');
+      writeFileSync(join(dir, 'format.ts'), 'const x = 1;\n');
+      git('add', '.');
+      git('commit', '-qm', 'shared');
+      git('switch', '-qc', 'topic');
+      for (let i = 0; i < 108; i++) writeFileSync(join(dir, i + '.ts'), i + '\n');
+      writeFileSync(join(dir, 'z.test.ts'), 'line\n'.repeat(500));
+      writeFileSync(join(dir, 'format.ts'), 'const x=1;\n');
+      git('add', '.');
+      git('commit', '-qm', 'change');
+      git('switch', '-q', 'base');
+      writeFileSync(join(dir, 'unrelated.ts'), 'elsewhere\n');
+      git('add', '.');
+      git('commit', '-qm', 'base only');
+      expect(measurePr('base', 'topic', dir)).toMatchObject({
+        otherLines: 108,
+        testLines: 500,
+        reviewLines: 108,
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
 
 describe('PR size labels', () => {
-  function setup(changes, names) {
+  function setup(changes, names, liveHead = 'head') {
     const labels = new Set(names);
     const events = [];
+    const ref = { number: 957, head: { sha: 'head' }, base: { sha: 'base' } };
     const github = {
+      paginate: async (fetch) => (await fetch()).data,
       rest: {
-        pulls: { listFiles: async () => ({ data: [{ changes }] }) },
+        pulls: { get: async () => ({ data: { ...ref, head: { sha: liveHead }, state: 'open' } }) },
         issues: {
           listLabelsOnIssue: async () => ({ data: [...labels].map((name) => ({ name })) }),
           removeLabel: async ({ name }) => {
@@ -34,12 +108,18 @@ describe('PR size labels', () => {
     };
     const context = {
       repo: { owner: 'Nagi-ovo', repo: 'voyager' },
-      payload: { pull_request: { number: 957 } },
+      payload: { pull_request: ref },
     };
     return {
       labels,
       events,
-      run: () => labelPullRequest(github, context, { info: vi.fn() }),
+      run: () =>
+        labelPullRequest(
+          github,
+          context,
+          { info: vi.fn() },
+          { env: { REVIEW_LINES: String(changes) } },
+        ),
     };
   }
 
@@ -58,6 +138,15 @@ describe('PR size labels', () => {
       expect([...state.labels]).toEqual(['intake-approved', label]);
     },
   );
+
+  it('never relabels a newer head or silently accepts a missing measurement', async () => {
+    const old = setup(500, ['size/S'], 'updated');
+    await old.run();
+    expect(old.events).toEqual([]);
+    const missing = setup('', ['size/L']);
+    await expect(missing.run()).rejects.toThrow('review line count');
+    expect(missing.events).toEqual([]);
+  });
 
   it('replaces a changed size once and preserves unrelated labels', async () => {
     const state = setup(500, ['intake-approved', 'size/L']);
