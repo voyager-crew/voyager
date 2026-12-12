@@ -7,6 +7,7 @@ import type { SiteAdapter } from '@/features/plugins/types';
 
 import { provesChatgptComposerRoot } from './chatgptRootProof';
 import { hasPendingComposerUpload } from './sendGuards';
+import { packagedToolComposer } from './siteInputData';
 import { hasSiteContentOwner, nativeSiteComposerRoot } from './siteInputReads';
 
 export interface ComposerSelectors {
@@ -30,6 +31,8 @@ export function resolveComposerOperation<T extends ComposerRead>(
   selectors: ComposerSelectors,
   read: (selectors: ComposerSelectors, requiresProof: boolean) => T,
 ): T {
+  const tool = packagedToolComposer(adapter.id, doc);
+  if (tool) return read(tool, false);
   const contract = getSiteSelectorContract(adapter.id);
   // OFF reads the cached adapter exactly as before, without the new online ownership proofs.
   if (!contract || getSiteSelectorView(adapter.id).semanticSource === 'adapter')

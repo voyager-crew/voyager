@@ -6,6 +6,7 @@ import { findComposer } from '@/core/services/composer/find';
 import { resolveComposerOperation } from '@/core/services/composer/siteComposerOperation';
 import { hasSiteComposerForeignOwner } from '@/core/services/composer/siteInputReads';
 import { isRendered, queryAll } from '@/core/utils/renderedElements';
+import { BUNDLED_SITE_ADAPTERS } from '@/features/plugins/catalog/sites';
 import type { SiteAdapter } from '@/features/plugins/types';
 
 import {
@@ -16,7 +17,7 @@ import {
   catalogRoot,
 } from './catalog';
 
-function composerControls(site: SiteAdapter, doc: Document) {
+function composerControls(site: SiteAdapter, doc: Document, installed: SiteAdapter) {
   const { composer, composerRoot, sendButton } = site.selectors;
   if (!composer) return { field: null, control: null };
   return resolveComposerOperation(
@@ -30,14 +31,17 @@ function composerControls(site: SiteAdapter, doc: Document) {
         requireVisible: false,
       });
       const field =
-        candidate && isRendered(candidate) && !hasSiteComposerForeignOwner(site.id, candidate)
+        candidate &&
+        isRendered(candidate) &&
+        !hasSiteComposerForeignOwner(installed.selectors, candidate)
           ? candidate
           : null;
       const root = field && selectors.composerRoot ? field.closest(selectors.composerRoot) : null;
       const controls =
         root && selectors.sendButton
           ? queryAll<HTMLElement>(root, selectors.sendButton).filter(
-              (button) => isRendered(button) && !hasSiteComposerForeignOwner(site.id, button),
+              (button) =>
+                isRendered(button) && !hasSiteComposerForeignOwner(installed.selectors, button),
             )
           : [];
       return { field, root, control: controls.length === 1 ? controls[0] : null };
@@ -50,6 +54,7 @@ export function createCatalogConversationReader(
   doc: Document = document,
 ): ConversationReader {
   const site = withGuardedPageAdapter(adapter, doc) ?? adapter;
+  const installed = BUNDLED_SITE_ADAPTERS.find((entry) => entry.id === site.id) ?? adapter;
   const identity = () => ({
     siteId: site.id,
     conversationId: catalogConversationId(site, doc.location?.href ?? ''),
@@ -68,10 +73,12 @@ export function createCatalogConversationReader(
       };
     },
     content: ({ host }) => catalogContent(host, site.selectors.thinkingBlock),
-    composer: () => composerControls(site, doc).field,
-    sendButton: () => composerControls(site, doc).control,
+    composer: () => composerControls(site, doc, installed).field,
+    sendButton: () => composerControls(site, doc, installed).control,
     sidebar: () => renderedRoot(doc, site.selectors.sidebar ?? site.folders?.sidebar),
     menu: (trigger) =>
-      trigger.ownerDocument === doc ? readOwnedMenu(trigger, site.folders?.rowMenu) : null,
+      trigger.ownerDocument === doc
+        ? readOwnedMenu(trigger, site.folders?.rowMenu, site.folders?.rows.row)
+        : null,
   };
 }

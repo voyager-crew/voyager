@@ -1,4 +1,6 @@
 {
+  "input.designComposer": ".chat-editor-content > .input-area > textarea.chat-input",
+  "input.designSend": ".chat-editor-action button.send-button:not(.disabled):has(.send-icon)",
   "input.clearance": [
     "form, .text-input-field, input-area-v2, input-container, .input-area, ms-prompt-input-wrapper, chat-message"
   ],

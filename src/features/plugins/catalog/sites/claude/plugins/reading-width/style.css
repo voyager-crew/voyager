@@ -1,26 +1,19 @@
-/* voyager.claude-reading-width - one centered, adjustable reading column.
- * Claude caps each conversation turn at max-w-3xl (768px), which also makes a
- * per-turn .standard-markdown max-width ineffective (the parent wins). We set
- * the adjustable width on the turn containers themselves (user + assistant
- * alike); they are mx-auto, so they stay centered. We also flip the user
- * message from its right-aligned bubble (the items-end container) to
- * left-aligned, matching the assistant, so the whole thread reads as one
- * centered column of equal width. */
-.gv-plugin-claude-readable div[class*='max-w-3xl'] {
+/* Claude sizes the virtual rows, articles and composer from one variable. */
+.gv-plugin-claude-readable [data-autoscroll-container='true'] {
+  --transcript-width: var(--gv-plugin-reading-width, 768px) !important;
+}
+
+/* Older transcripts cap the column and its padded parent independently. */
+.gv-plugin-claude-readable [data-autoscroll-container='true'] div.max-w-3xl {
   max-width: var(--gv-plugin-reading-width, 768px) !important;
 }
 
-/* Claude (September 2026) wraps the turn column in a second cap,
- * max-w-[50.5rem] (808px = 768px plus the column's 20px side padding). Follow
- * it with the same padding allowance, otherwise the inner cap widens but its
- * parent still clamps the column at 808px. Matched structurally, as the parent
- * of the max-w-3xl column, so a rename of the wrapper's own class does not
- * break it; both rules still depend on max-w-3xl. */
-.gv-plugin-claude-readable div:has(> div[class*='max-w-3xl']) {
+.gv-plugin-claude-readable [data-autoscroll-container='true'] div:has(> div.max-w-3xl) {
   max-width: calc(var(--gv-plugin-reading-width, 768px) + 2.5rem) !important;
 }
 
-.gv-plugin-claude-readable div[class*='items-end']:has([data-testid='user-message']) {
+.gv-plugin-claude-readable
+  :is([data-cds='UserMessage'], div.items-end:has([data-testid='user-message'])) {
   align-items: flex-start !important;
 }
 

@@ -8,7 +8,11 @@ export function createGenericExportSite(adapter: ExportPlatformAdapter): ExportS
   if (site.entryPoints.kind !== 'gemini') return site;
   return {
     ...site,
-    entryPoints: { ...site.entryPoints, userSelectors: adapter.getUserSelectors },
+    entryPoints: {
+      ...site.entryPoints,
+      isConversationPage: undefined,
+      userSelectors: adapter.getUserSelectors,
+    },
     history: {
       userSelectors: adapter.getUserSelectors,
       assistantSelectors: adapter.getAssistantSelectors,

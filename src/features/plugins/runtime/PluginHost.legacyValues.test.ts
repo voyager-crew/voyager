@@ -106,8 +106,8 @@ describe('PluginHost: official plugin settings from legacy values', () => {
     const [style] = pluginStyles();
     expect(pluginStyles()).toHaveLength(1);
     expect(style?.getAttribute('data-gv-plugin')).toBe(FONT_ID);
-    expect(style?.textContent).toContain('--gv-chat-font-size: 120%;');
-    expect(style?.textContent).not.toContain('140%');
+    expect(style?.textContent).toContain('--gv-chat-font-size: calc(1rem * 120 / 100);');
+    expect(style?.textContent).not.toContain('1rem * 140');
     host.stop();
   });
 
@@ -116,30 +116,32 @@ describe('PluginHost: official plugin settings from legacy values', () => {
     const legacy = liveLegacy({ [FONT_SWITCH]: true, [StorageKeys.CHAT_FONT_SIZE]: 110 });
     const host = await startHost([fontSize], legacy.legacySettings);
     const [style] = pluginStyles();
-    expect(style?.textContent).toContain('--gv-chat-font-size: 110%;');
+    expect(style?.textContent).toContain('--gv-chat-font-size: calc(1rem * 110 / 100);');
 
     legacy.fire({ [StorageKeys.CHAT_FONT_SIZE]: 130 });
     await flush();
     expect(pluginStyles()).toEqual([style]);
-    expect(style?.textContent).toContain('--gv-chat-font-size: 130%;');
+    expect(style?.textContent).toContain('--gv-chat-font-size: calc(1rem * 130 / 100);');
     expect(mount).toHaveBeenCalledTimes(1);
 
     // A removed or non-numeric value keeps the last number, as the native listener did.
     legacy.fire({ [StorageKeys.CHAT_FONT_SIZE]: undefined });
     legacy.fire({ [StorageKeys.CHAT_FONT_SIZE]: 'huge' });
     await flush();
-    expect(style?.textContent).toContain('--gv-chat-font-size: 130%;');
+    expect(style?.textContent).toContain('--gv-chat-font-size: calc(1rem * 130 / 100);');
     host.stop();
   });
 
   it('clamps an out-of-range stored size when rendering without writing it back', async () => {
     const legacy = liveLegacy({ [FONT_SWITCH]: true, [StorageKeys.CHAT_FONT_SIZE]: 400 });
     const host = await startHost([fontSize], legacy.legacySettings);
-    expect(pluginStyles()[0]?.textContent).toContain('--gv-chat-font-size: 150%;');
+    expect(pluginStyles()[0]?.textContent).toContain(
+      '--gv-chat-font-size: calc(1rem * 150 / 100);',
+    );
 
     legacy.fire({ [StorageKeys.CHAT_FONT_SIZE]: 10 });
     await flush();
-    expect(pluginStyles()[0]?.textContent).toContain('--gv-chat-font-size: 80%;');
+    expect(pluginStyles()[0]?.textContent).toContain('--gv-chat-font-size: calc(1rem * 80 / 100);');
     expect(chrome.storage.sync.set).not.toHaveBeenCalled();
     host.stop();
   });

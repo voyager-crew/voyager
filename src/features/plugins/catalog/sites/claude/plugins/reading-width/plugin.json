@@ -2,9 +2,9 @@
   "$schema": "https://voyager.nagi.fun/plugin.schema.json",
   "id": "voyager.claude-reading-width",
   "name": "Claude · Comfortable Reading Width",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "Widen Claude's conversation to one centered, adjustable column, with user and assistant messages aligned together.",
-  "changelog": "Follows Claude's new outer column cap (max-w-[50.5rem]) so the reading width applies again.",
+  "changelog": "Messages and the composer now share the selected width in Claude’s new layout.",
   "i18n": {
     "zh": {
       "name": "Claude · 舒适阅读宽度",
@@ -16,7 +16,7 @@
           "maxLabel": "更宽"
         }
       },
-      "changelog": "跟进 Claude 新增的外层列宽上限（max-w-[50.5rem]），阅读宽度重新生效。"
+      "changelog": "适配 Claude 新布局，消息和输入框会一起调整到设定宽度。"
     },
     "zh_TW": {
       "name": "Claude · 舒適閱讀寬度",
@@ -28,7 +28,7 @@
           "maxLabel": "更寬"
         }
       },
-      "changelog": "跟進 Claude 新增的外層欄寬上限（max-w-[50.5rem]），閱讀寬度重新生效。"
+      "changelog": "支援 Claude 新版面，訊息與輸入框會一起調整到設定的寬度。"
     },
     "ja": {
       "name": "Claude · 快適な読書幅",
@@ -40,7 +40,7 @@
           "maxLabel": "広く"
         }
       },
-      "changelog": "Claude が追加した外側の列幅上限（max-w-[50.5rem]）に追従し、読書幅が再び効くようにしました。"
+      "changelog": "Claude の新しいレイアウトで、メッセージと入力欄の両方に指定した幅が反映されます。"
     },
     "ko": {
       "name": "Claude · 편안한 읽기 너비",
@@ -52,7 +52,7 @@
           "maxLabel": "넓게"
         }
       },
-      "changelog": "Claude가 추가한 바깥쪽 열 너비 상한(max-w-[50.5rem])을 따라가 읽기 너비가 다시 적용됩니다."
+      "changelog": "Claude의 새 레이아웃에서 메시지와 입력창에 같은 너비가 적용됩니다."
     },
     "fr": {
       "name": "Claude · Largeur de lecture confortable",
@@ -64,7 +64,7 @@
           "maxLabel": "Plus large"
         }
       },
-      "changelog": "Suit la nouvelle limite de largeur externe de Claude (max-w-[50.5rem]) pour que la largeur de lecture s'applique à nouveau."
+      "changelog": "Dans la nouvelle interface de Claude, les messages et le champ de saisie utilisent la largeur choisie."
     },
     "es": {
       "name": "Claude · Ancho de lectura cómodo",
@@ -76,7 +76,7 @@
           "maxLabel": "Más ancho"
         }
       },
-      "changelog": "Sigue el nuevo límite de ancho exterior de Claude (max-w-[50.5rem]) para que el ancho de lectura vuelva a aplicarse."
+      "changelog": "En la nueva interfaz de Claude, los mensajes y el cuadro de texto usan el ancho elegido."
     },
     "pt": {
       "name": "Claude · Largura de leitura confortável",
@@ -88,7 +88,7 @@
           "maxLabel": "Mais largo"
         }
       },
-      "changelog": "Acompanha o novo limite de largura externo do Claude (max-w-[50.5rem]) para que a largura de leitura volte a valer."
+      "changelog": "Na nova interface do Claude, as mensagens e a caixa de texto usam a largura escolhida."
     },
     "ru": {
       "name": "Claude · Удобная ширина чтения",
@@ -100,7 +100,7 @@
           "maxLabel": "Шире"
         }
       },
-      "changelog": "Учитывает новый внешний предел ширины колонки Claude (max-w-[50.5rem]), чтобы ширина чтения снова применялась."
+      "changelog": "В новом интерфейсе Claude выбранная ширина применяется к сообщениям и полю ввода."
     },
     "ar": {
       "name": "Claude · عرض قراءة مريح",
@@ -112,7 +112,7 @@
           "maxLabel": "أوسع"
         }
       },
-      "changelog": "يواكب حدّ عرض العمود الخارجي الجديد في Claude (max-w-[50.5rem]) حتى يعود عرض القراءة إلى العمل."
+      "changelog": "تستخدم الرسائل وحقل الكتابة العرض المحدد في واجهة Claude الجديدة."
     }
   },
   "author": "voyager-official",

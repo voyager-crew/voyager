@@ -7,12 +7,9 @@
  * attributes to `strip`, and the `iconHolder` whose glyph the folder icon
  * replaces. The entry itself is `moveMenuEntry.ts`'s clone.
  *
- * `open: "press"` (Claude): opening the menu changes nothing in the sidebar
- * (Claude's Base UI trigger keeps `aria-expanded="false"`) and the menu is
- * portaled to `body`, so no sidebar pass sees it open. A press or key inside the
- * sidebar starts a short frame-by-frame look for an open menu labelled by a
- * row's trigger instead. A closed menu may stay mounted and be reused for
- * another row, so an entry is kept only while it names that menu's row.
+ * `open: "press"` (Claude): the menu is portaled to `body` and older triggers
+ * never flip aria-expanded. Follow the pressed row only while its trigger
+ * still belongs to the same conversation.
  *
  * `open: "expanded"` (ChatGPT's Radix menu): the row's trigger reads
  * `aria-expanded="true"` while its menu is open, which the sidebar pass sees
@@ -20,7 +17,6 @@
  * menu, a few frames longer while the menu renders after its trigger.
  * `rename` is `rowRename.ts`.
  */
-import { menuLabelIds } from '@/core/conversation/menu';
 import type { ConversationReference } from '@/core/types/folder';
 import type { FoldersRowMenu } from '@/features/plugins/sites/sections/foldersData';
 
@@ -33,31 +29,16 @@ import type { SidebarConversation, SiteMoveMenu, SiteMoveMenuOptions } from './t
 const MENU_WAIT_FRAMES = 20;
 /** Frames to wait for the menu of an expanded trigger, which may render after it. */
 const EXPANDED_MENU_WAIT_FRAMES = 10;
-const OPENING_EVENTS = ['pointerdown', 'keydown', 'contextmenu'] as const;
+const OPENING_EVENTS = ['pointerdown', 'click', 'keydown', 'contextmenu'] as const;
 
 /** What a row menu needs of its site besides the `rowMenu` recipe. */
 export interface RowMenuSite {
-  readonly dom: Pick<SectionDom, 'find' | 'rowOf' | 'title'>;
+  readonly dom: Pick<SectionDom, 'rowOf' | 'rowElement' | 'title'>;
   /** Marks an entry; its value is the bare id of the row it files. */
   readonly entryAttribute: string;
+  readonly rowSelector: string;
   /** The stored folder id of a bare route id. */
   storedId(id: string): string;
-}
-
-interface OpenRowMenu {
-  readonly menu: HTMLElement;
-  readonly trigger: HTMLElement;
-  readonly row: SidebarConversation;
-}
-
-/** A cloned item's keyboard shortcut is the template's, never the entry's. */
-function dropShortcuts(entry: HTMLElement): void {
-  for (const key of entry.querySelectorAll('kbd')) {
-    // Its holder goes too, once nothing is left in it (`buildMenuEntry` dropped the key's text).
-    const holder = key.closest('[aria-hidden="true"]');
-    const empty = holder && holder !== entry && !holder.textContent?.trim();
-    (empty && !holder.querySelector('svg') ? holder : key).remove();
-  }
 }
 
 /**
@@ -117,10 +98,10 @@ abstract class RowMenuEntries implements SiteMoveMenu {
   }
 
   /** Adds the entry to `menu` unless it already holds one for this row; true once it has one. */
-  protected inject({ menu, trigger, row }: OpenRowMenu): boolean {
+  protected inject(menu: HTMLElement, row: SidebarConversation): boolean {
     const { entryAttribute } = this.site;
     for (const stale of menu.querySelectorAll(`[${entryAttribute}]`)) {
-      if (stale.getAttribute(entryAttribute) === row.id) return true;
+      if (this.entries.has(stale) && stale.getAttribute(entryAttribute) === row.id) return true;
       this.drop(stale);
     }
     // A menu its library unmounted took its entry along; only the listener is left to drop.
@@ -132,12 +113,6 @@ abstract class RowMenuEntries implements SiteMoveMenu {
     const anchor = placementOf(this.spec, items);
     if (!template || !anchor) return false;
 
-    const conversation: ConversationReference = {
-      conversationId: this.site.storedId(row.id),
-      title: this.site.dom.title(row) || this.options.untitled(),
-      url: `${this.doc.location.origin}${row.path}`,
-      addedAt: 0,
-    };
     const entry = buildMenuEntry(
       template,
       this.options.label(),
@@ -145,13 +120,30 @@ abstract class RowMenuEntries implements SiteMoveMenu {
       this.spec.strip ?? [],
     );
     entry.setAttribute(entryAttribute, row.id);
-    dropShortcuts(entry);
     if (this.spec.iconHolder) fitIcon(entry, this.spec.iconHolder, this.doc);
     const activate = (): void => {
-      closeMenu(menu);
-      this.closeWait.run(trigger, () =>
-        this.options.onMove({ ...conversation, addedAt: Date.now() }),
+      if (!this.entries.has(entry) || !menu.contains(entry)) return;
+      // The site can replace the trigger while keeping the portal and its entry.
+      const holder = row.link.isConnected
+        ? row.link.closest(this.site.rowSelector)
+        : this.site.dom.rowElement(row.id, this.doc);
+      const owners = [...(holder?.querySelectorAll<HTMLElement>(this.spec.trigger) ?? [])].filter(
+        (button) => menuOf(this.spec, button, this.doc, this.site.rowSelector) === menu,
       );
+      const trigger = owners.length === 1 ? owners[0] : null;
+      const current = trigger && this.site.dom.rowOf(trigger, this.doc);
+      if (!trigger || current?.id !== row.id || !this.options.canFile()) {
+        this.drop(entry);
+        return;
+      }
+      const conversation: ConversationReference = {
+        conversationId: this.site.storedId(current.id),
+        title: this.site.dom.title(current) || this.options.untitled(),
+        url: `${this.doc.location.origin}${current.path}`,
+        addedAt: Date.now(),
+      };
+      closeMenu(menu);
+      this.closeWait.run(trigger, () => this.options.onMove(conversation));
     };
     entry.addEventListener('click', (event) => {
       event.preventDefault();
@@ -172,6 +164,7 @@ class PressRowMenu extends RowMenuEntries {
   private frame: number | null = null;
   private framesLeft = 0;
   private listening = false;
+  private pending: { trigger: HTMLElement; id: string } | null = null;
 
   /** The sidebar is (re)found; listen for presses that may open a row menu. */
   check(sidebar: HTMLElement | null): boolean {
@@ -185,6 +178,7 @@ class PressRowMenu extends RowMenuEntries {
   override dispose(): void {
     if (this.frame !== null) cancelAnimationFrame(this.frame);
     this.frame = null;
+    this.pending = null;
     if (this.listening) {
       for (const type of OPENING_EVENTS) this.doc.removeEventListener(type, this.onPress, true);
       this.listening = false;
@@ -194,43 +188,35 @@ class PressRowMenu extends RowMenuEntries {
 
   private readonly onPress = (event: Event): void => {
     const target = event.target;
-    if (!(target instanceof Node) || !this.site.dom.find(this.doc)?.contains(target)) return;
+    if (!(target instanceof Element)) return;
+    const trigger =
+      target.closest<HTMLElement>(this.spec.trigger) ??
+      (event.type === 'contextmenu'
+        ? target.closest(this.site.rowSelector)?.querySelector<HTMLElement>(this.spec.trigger)
+        : null);
+    if (!trigger) return;
+    const row = this.site.dom.rowOf(trigger, this.doc);
+    if (!row) return;
+    this.pending = { trigger, id: row.id };
     this.framesLeft = MENU_WAIT_FRAMES;
     if (this.frame === null) this.frame = requestAnimationFrame(this.look);
   };
 
   private readonly look = (): void => {
     this.frame = null;
-    let injected = false;
-    if (this.options.canFile()) {
-      for (const open of this.openMenus()) injected = this.inject(open) || injected;
-    }
-    this.framesLeft -= 1;
-    if (!injected && this.framesLeft > 0) this.frame = requestAnimationFrame(this.look);
-  };
-
-  /**
-   * Every open row menu: the menu, the trigger it is labelled by, and the
-   * conversation whose sidebar row holds that trigger. Any other menu (a
-   * Project's, a group's, the account menu) is left out.
-   */
-  private openMenus(): OpenRowMenu[] {
-    const open: OpenRowMenu[] = [];
-    for (const menu of this.doc.querySelectorAll<HTMLElement>(this.spec.menu)) {
-      const ids = menuLabelIds(menu);
-      for (const id of ids) {
-        const trigger = this.doc.getElementById(id);
-        const row = trigger?.matches(this.spec.trigger)
-          ? this.site.dom.rowOf(trigger, this.doc)
-          : null;
-        if (trigger && row) {
-          open.push({ menu, trigger, row });
-          break;
-        }
+    if (!this.pending) return;
+    const { trigger, id } = this.pending;
+    const row = this.site.dom.rowOf(trigger, this.doc);
+    if (row?.id === id) {
+      const menu =
+        this.options.canFile() && menuOf(this.spec, trigger, this.doc, this.site.rowSelector);
+      if ((!menu || !this.inject(menu, row)) && --this.framesLeft > 0) {
+        this.frame = requestAnimationFrame(this.look);
+        return;
       }
     }
-    return open;
-  }
+    this.pending = null;
+  };
 }
 
 /** A row menu whose trigger reads `aria-expanded="true"` while it is open; see the header. */
@@ -260,7 +246,7 @@ class ExpandedRowMenu extends RowMenuEntries {
       return this.waitedFrames <= EXPANDED_MENU_WAIT_FRAMES;
     }
     this.waitingFor = null;
-    this.inject({ menu, trigger, row });
+    this.inject(menu, row);
     return false;
   }
 

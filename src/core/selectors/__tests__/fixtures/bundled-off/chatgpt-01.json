@@ -8,13 +8,23 @@
   ],
   ["profiles/assistantTurn", ["[data-chatgpt-selection-message-id]"]],
   ["profiles/codeBlock", ["[data-markdown-copy=\"code-block\"]"]],
-  ["profiles/composer", ["#prompt-textarea, [data-composer-markdown][contenteditable=\"true\"]"]],
+  [
+    "profiles/composer",
+    [
+      "#prompt-textarea, [data-composer-markdown][contenteditable=\"true\"], form[data-mobile-composer] textarea[data-mobile-composer-prompt]"
+    ]
+  ],
   ["profiles/sidebar", ["nav[aria-label], #stage-slideover-sidebar"]],
   ["profiles/scrollContainer", ["[data-app-action-timeline-scroll]"]],
-  ["profiles/composerRoot", ["form:has(#prompt-textarea, [data-composer-markdown])"]],
+  [
+    "profiles/composerRoot",
+    ["form:has(#prompt-textarea, [data-composer-markdown]), form[data-mobile-composer]"]
+  ],
   [
     "profiles/sendButton",
-    ["form:has(#prompt-textarea, [data-composer-markdown]) button[type=\"submit\"]"]
+    [
+      "form:has(#prompt-textarea, [data-composer-markdown]) button[type=\"submit\"], form[data-mobile-composer] button[type=\"submit\"][data-composer-submit]"
+    ]
   ],
   [
     "profiles/headerActions",

@@ -5,6 +5,11 @@
  */
 import { nativeDomDecorations } from '@/core/services/NativeDomDecorationService';
 
+/** Each feature ships the same rule so either may be disabled first. */
+export const COMPOSER_ANCHOR_CLASS = 'gv-composer-anchor';
+export const COMPOSER_ANCHOR_CSS = `.${COMPOSER_ANCHOR_CLASS} { position: relative !important; }`;
+const originallyClassless = new WeakSet<HTMLElement>();
+
 /** A root with one of these positions already contains the tag without Voyager's class. */
 const POSITIONED = /^(relative|absolute|fixed|sticky)$/;
 
@@ -18,7 +23,11 @@ function clips(style: CSSStyleDeclaration): boolean {
  * The root, or the parent of the outermost ancestor that would clip a tag drawn `clearancePx`
  * above the root: DeepSeek's composer root sits inside a rounded card with `overflow: hidden`.
  */
-export function unclippedAnchor(root: HTMLElement, view: Window, clearancePx: number): HTMLElement {
+export function unclippedAnchor(
+  root: HTMLElement,
+  view: Window,
+  clearancePx: number,
+): HTMLElement | null {
   const tagTop = root.getBoundingClientRect().top - clearancePx;
   let anchor = root;
   for (
@@ -26,13 +35,21 @@ export function unclippedAnchor(root: HTMLElement, view: Window, clearancePx: nu
     node && node !== root.ownerDocument.body;
     node = node.parentElement
   ) {
+    const style = view.getComputedStyle(node);
+    // A display:contents wrapper cannot be the containing block of an absolute badge.
     if (
       node.parentElement &&
-      clips(view.getComputedStyle(node)) &&
-      node.getBoundingClientRect().top > tagTop
+      ((node === anchor && style.display === 'contents') ||
+        (clips(style) && node.getBoundingClientRect().top > tagTop))
     )
       anchor = node.parentElement;
   }
+  // The tag sits above its anchor. Never reposition the page to put it far above the editor.
+  if (
+    anchor === root.ownerDocument.body ||
+    (anchor !== root && anchor.getBoundingClientRect().top < tagTop)
+  )
+    return null;
   return anchor;
 }
 
@@ -56,30 +73,29 @@ export interface AnchorPosition {
 }
 
 /**
- * Makes `anchor` a containing block with `className` (whose page rule sets
- * `position: relative`) while it is statically positioned; a root that already
+ * Makes a static anchor a containing block. A root that already
  * positions itself keeps its own value, so the host's absolutely placed
  * children stay where they were. `owner` records the class as a decoration of
  * a native element, so the page's own content is not taken for Voyager UI.
  */
-export function positionAnchor(
-  anchor: HTMLElement,
-  view: Window,
-  className: string,
-  owner: object | null,
-): AnchorPosition {
-  if (POSITIONED.test(view.getComputedStyle(anchor).position)) {
-    return { reapply: () => {}, release: () => {} };
+export function positionAnchor(anchor: HTMLElement, view: Window, owner: object): AnchorPosition {
+  const className = COMPOSER_ANCHOR_CLASS;
+  if (!nativeDomDecorations.has(anchor, className)) {
+    if (POSITIONED.test(view.getComputedStyle(anchor).position)) {
+      return { reapply: () => {}, release: () => {} };
+    }
+    if (!anchor.hasAttribute('class')) originallyClassless.add(anchor);
   }
-  const hadClass = anchor.hasAttribute('class');
-  if (owner) nativeDomDecorations.acquire(anchor, className, owner);
+  nativeDomDecorations.acquire(anchor, className, owner);
   anchor.classList.add(className);
   return {
     reapply: () => anchor.classList.add(className),
     release: () => {
-      if (owner) nativeDomDecorations.release(anchor, className, owner);
+      nativeDomDecorations.release(anchor, className, owner);
+      if (nativeDomDecorations.has(anchor, className)) return;
       anchor.classList.remove(className);
-      if (!hadClass && anchor.classList.length === 0) anchor.removeAttribute('class');
+      if (originallyClassless.delete(anchor) && anchor.classList.length === 0)
+        anchor.removeAttribute('class');
     },
   };
 }

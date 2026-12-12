@@ -1,3 +1,4 @@
+import { packagedToolComposer } from '@/core/services/composer/siteInputData';
 import type { SiteAdapter } from '@/features/plugins/types';
 
 import { guardedChatgptSemanticSelector } from './chatgptSemantics';
@@ -15,6 +16,10 @@ export function pageSemanticSelector(
   key: string,
   doc: Document | undefined = typeof document === 'undefined' ? undefined : document,
 ): string | undefined {
+  if (doc && isComposerSemanticKey(key)) {
+    const tool = packagedToolComposer(adapter.id, doc);
+    if (tool) return tool[key];
+  }
   const contract = getSiteSelectorContract(adapter.id);
   // Existing catalog semantics outside this migration still belong to the resolved adapter.
   if (!contract || (isSemanticSelectorKey(key) && !contract.keys.includes(key)))

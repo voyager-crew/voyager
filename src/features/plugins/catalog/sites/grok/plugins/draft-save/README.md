@@ -7,8 +7,9 @@ is empty, so anything you already typed is never replaced. The restore does not
 move focus. Sending the message drops its draft.
 
 Drafts are keyed by the conversation id in `/c/<uuid>`, from the adapter's
-`conversationIdPattern`. A page that does not match (the new-chat page) shares
-one new-chat draft. Drafts live in `chrome.storage.local` as `gvDraft:grok:…`,
+`conversationIdPattern`. Only the home page (`/`) uses the new-chat draft.
+Separate tools such as Imagine cannot read or replace it. Drafts live in
+`chrome.storage.local` as `gvDraft:grok:…`,
 at most five per site, and are cleared from the popup's storage page together
 with Gemini drafts. They are not backed up or synced. Grok routes carry no
 account index, so two accounts in one browser share drafts per conversation id.

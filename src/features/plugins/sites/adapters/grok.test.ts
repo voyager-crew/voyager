@@ -41,6 +41,7 @@ describe('Grok content markers', () => {
       '<form id="other-form"><input id="other-input" /></form>' +
       '<form id="composer-form">' +
       '<div data-testid="chat-input">' +
+      '<div contenteditable="true" role="textbox" id="secondary-editor"></div>' +
       '<div class="tiptap ProseMirror query-bar-editor" contenteditable="true" role="textbox" aria-label="Message Grok" id="composer"></div>' +
       '</div>' +
       '<button type="button" data-composer-action="voice" id="voice"></button>' +

@@ -1,7 +1,11 @@
 // @vitest-environment-options {"url":"https://chatgpt.com/c/test"}
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { createChatGptConversationReader } from '@/core/chatgpt/reader';
 import { initializeSiteSelectors } from '@/core/selectors';
+import { withGuardedPageAdapter } from '@/core/selectors/semanticSnapshot';
+import { COMPOSER_ANCHOR_CLASS } from '@/core/services/composer/composerAnchor';
+import { documentAt } from '@/tests/documentAt';
 import { setCachedLanguage } from '@/utils/i18n';
 
 import { requireBundledSiteAdapter } from '../../catalog/sites';
@@ -12,7 +16,7 @@ import {
   moveToDialog,
   PluginScope,
 } from '../catalogConsumerFixture';
-import { badgeLabel, COUNTER_ANCHOR_CLASS } from './badge';
+import { badgeLabel } from './badge';
 import { startComposerBadge } from './composerBadge';
 import { counterBadgePrimitive, type CounterTarget } from './index';
 import { startTurnBadges } from './turnBadges';
@@ -74,6 +78,88 @@ afterEach(async () => {
   document.body.replaceChildren();
 });
 
+it('the bundled counter decoration leaves the native composer readable', () => {
+  const field = composer(true);
+  const reader = createChatGptConversationReader();
+  expect(reader.composer()).toBe(field);
+  start('composer');
+  expect(badges()).toHaveLength(1);
+  expect(reader.composer()).toBe(field);
+  expect(reader.sendButton()).toBe(document.querySelector('button'));
+});
+
+it('keeps a shared composer positioned until its last decoration leaves', async () => {
+  const form = composer(true).closest('form')!;
+  start('composer');
+  const first = scope;
+  scope = new PluginScope();
+  start('composer');
+  expect(getComputedStyle(form).position).toBe('relative');
+  await first.dispose();
+  expect(getComputedStyle(form).position).toBe('relative');
+  expect(badges()).toHaveLength(1);
+  expect(createChatGptConversationReader().composer()).toBe(form.querySelector('textarea'));
+  await scope.dispose();
+  expect(form.hasAttribute('class')).toBe(false);
+});
+
+it('skips boxless wrappers when a signed-out composer clips its counter', () => {
+  document.body.innerHTML = `<main><div id="dock" style="position: relative"><div style="display: contents"><div style="display: contents">
+    <form data-mobile-composer style="overflow: clip"><textarea data-mobile-composer-prompt>Draft</textarea></form>
+  </div></div></div></main>`;
+  start('composer');
+  expect(badges()[0]?.parentElement).toBe(document.getElementById('dock'));
+});
+
+it('leaves a distant page container alone when no local box can hold the badge', async () => {
+  document.body.innerHTML = `<main><div style="display: contents">
+    <form data-mobile-composer style="overflow: clip"><textarea data-mobile-composer-prompt>Draft</textarea></form>
+  </div></main>`;
+  const main = document.querySelector('main')!;
+  main.getBoundingClientRect = () => new DOMRect(0, 0, 390, 840);
+  start('composer');
+  expect(main.classList.contains(COMPOSER_ANCHOR_CLASS)).toBe(false);
+  expect(badges()).toHaveLength(0);
+  // The layout settles and a local containing block becomes available.
+  const dock = main.firstElementChild as HTMLElement;
+  dock.style.display = 'block';
+  dock.append(document.createElement('button'));
+  await vi.advanceTimersByTimeAsync(300);
+  expect(badges()[0]?.parentElement).toBe(dock);
+});
+
+it('re-reads the packaged editor when navigating between Kimi chat and Design', async () => {
+  const route = new URL('https://www.kimi.com/');
+  const doc = documentAt(route);
+  const adapter = withGuardedPageAdapter(requireBundledSiteAdapter('kimi'), doc);
+  const chat =
+    '<div class="chat-editor-content"><div contenteditable="true" class="chat-input-editor" role="textbox">Hello</div></div>';
+  document.body.innerHTML = chat;
+  void counterBadgePrimitive.activate(
+    scope,
+    { target: 'composer', metric: 'chars' },
+    {
+      ...catalogConsumerContext(),
+      doc,
+      adapter,
+      setTargetCounter: (read) => {
+        countTargets = read;
+      },
+    },
+  );
+  expect(badges().map(badgeLabel)).toEqual(['5 chars']);
+  route.pathname = '/design/';
+  document.body.innerHTML =
+    '<div class="chat-editor-content"><div class="input-area"><textarea class="chat-input">Demo</textarea></div></div>';
+  await vi.advanceTimersByTimeAsync(300);
+  expect(countTargets?.()).toBe(1);
+  expect(badges().map(badgeLabel)).toEqual(['4 chars']);
+  route.pathname = '/';
+  document.body.innerHTML = chat;
+  await vi.advanceTimersByTimeAsync(300);
+  expect(badges().map(badgeLabel)).toEqual(['5 chars']);
+});
+
 it('a renamed composer keeps its live badge despite its own anchor decoration', async () => {
   const field = composer();
   await repairComposer();
@@ -124,12 +210,12 @@ it('retired badge decoration cannot certify a forged native anchor', async () =>
   start('composer');
   expect(badges()).toHaveLength(1);
   await scope.dispose();
-  form.classList.add(COUNTER_ANCHOR_CLASS);
+  form.classList.add(COMPOSER_ANCHOR_CLASS);
   scope = new PluginScope();
   start('composer');
   expect(badges()).toHaveLength(0);
   await scope.dispose();
-  form.classList.remove(COUNTER_ANCHOR_CLASS);
+  form.classList.remove(COMPOSER_ANCHOR_CLASS);
   scope = new PluginScope();
   start('composer');
   expect(badges().map(badgeLabel)).toEqual(['5 chars']);
@@ -192,8 +278,7 @@ it.each(['composer', 'assistantTurn'] as const)(
       target === 'composer'
         ? startComposerBadge({
             doc: document,
-            composer: adapter.selectors.composer,
-            composerRoot: adapter.selectors.composerRoot,
+            selectors: adapter.selectors,
             metric: 'chars',
           })
         : startTurnBadges({

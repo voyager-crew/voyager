@@ -8,7 +8,7 @@
     ["nav[aria-label], [data-testid=\"menu-sidebar\"], [data-testid=\"sidebar\"]"]
   ],
   ["profiles/scrollContainer", ["[data-autoscroll-container=\"true\"]"]],
-  ["profiles/composerRoot", ["[data-composer-card-holder] > div"]],
+  ["profiles/composerRoot", ["[data-composer-card-holder] > :is(div, fieldset)"]],
   ["profiles/sendButton", ["[data-testid=\"chat-input-send\"]"]],
   ["profiles/sidePanel", ["iframe[src*=\"claudeusercontent.com\"]"]],
   [

@@ -7,7 +7,9 @@
  * sanitizer.
  */
 import { findComposer, insertIntoComposer, readComposer } from '@/core/services/composer';
+import { hasSiteContentOwner } from '@/core/services/composer/siteInputReads';
 import { setTextFieldValue } from '@/core/services/composer/textField';
+import { BUNDLED_SITE_ADAPTERS } from '@/features/plugins/catalog/sites';
 import type { SiteAdapter } from '@/features/plugins/types';
 
 import { draftKeyFor, siteDraftPrefix } from './draftKey';
@@ -64,11 +66,16 @@ function isTextField(field: HTMLElement): field is HTMLTextAreaElement | HTMLInp
 
 /** Drafts on a catalog site: per site and conversation id, the text exactly as typed. */
 export function catalogDraftPolicy(adapter: SiteAdapter): DraftPolicy {
+  const installed = BUNDLED_SITE_ADAPTERS.find((site) => site.id === adapter.id);
   return {
     eligible: () => true,
     store: { prefix: siteDraftPrefix(adapter.id) },
-    keyFor: (loc) => draftKeyFor(adapter, loc.href),
-    findInput: (doc) => findComposer(adapter, { doc }),
+    keyFor: (loc) => draftKeyFor(adapter, loc),
+    findInput(doc) {
+      // A message editor may reuse the chat input, even when the real composer is hidden.
+      const field = findComposer(adapter, { doc, requireUnique: true });
+      return field && installed && hasSiteContentOwner(installed.selectors, field) ? null : field;
+    },
     readText: readComposer,
     isEmpty: (field) => readComposer(field).trim() === '',
     write(field, text) {

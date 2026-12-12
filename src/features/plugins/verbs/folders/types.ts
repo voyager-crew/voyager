@@ -119,7 +119,6 @@ export interface SiteMoveMenuOptions {
 }
 
 export interface NativeRenameOptions {
-  readonly sidebar: () => HTMLElement | null;
   /** Shows a hidden filed row until the release, so its name field can take focus. */
   readonly reveal: (id: string) => () => void;
   /** False once the plugin is off; the wait stops. */
@@ -128,8 +127,8 @@ export interface NativeRenameOptions {
 
 /** The site's own UI the folders ride on; each is optional. */
 export interface SiteNativeHooks {
-  /** Opens the site's rename for bare id `id`; the title the row showed, or `null`. */
-  rename?(id: string, options: NativeRenameOptions): Promise<string | null>;
+  /** The site's focused title editor, when the rename action succeeded. */
+  rename?(id: string, options: NativeRenameOptions): Promise<HTMLElement | null>;
   /** `null` where the site's menu opens in a way the folders cannot follow. */
   createMoveMenu?(options: SiteMoveMenuOptions): SiteMoveMenu | null;
   /** The sidebar row a press landed on, which a drag onto a folder files. */

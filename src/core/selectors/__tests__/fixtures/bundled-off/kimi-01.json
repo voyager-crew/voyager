@@ -251,6 +251,14 @@
     [".markdown-main-panel, .markdown, .model-response-text"]
   ],
   [
+    "input-packaged.json/input.designComposer",
+    ".chat-editor-content > .input-area > textarea.chat-input"
+  ],
+  [
+    "input-packaged.json/input.designSend",
+    ".chat-editor-action button.send-button:not(.disabled):has(.send-icon)"
+  ],
+  [
     "input-packaged.json/input.clearance",
     [
       "form, .text-input-field, input-area-v2, input-container, .input-area, ms-prompt-input-wrapper, chat-message"

@@ -8,6 +8,7 @@
  * typing) and a reply's count is decoration a screen reader user would hear
  * mid-reply; it never takes focus or pointer input.
  */
+import { COMPOSER_ANCHOR_CSS } from '@/core/services/composer/composerAnchor';
 import { getCachedLocale, getTranslationSync } from '@/utils/i18n';
 import type { TranslationKey } from '@/utils/translations';
 
@@ -23,8 +24,6 @@ declare module '@/utils/translations' {
 export const COUNTER_BADGE_CLASS = 'gv-counter-badge';
 export const COUNTER_BADGE_ATTR = 'data-gv-counter-badge';
 const TEXT_ATTR = 'data-gv-counter-text';
-/** Added to a composer root only while it is statically positioned and holds the badge. */
-export const COUNTER_ANCHOR_CLASS = 'gv-counter-badge-anchor';
 
 const METRIC_LABELS = {
   chars: 'counterBadgeChars',
@@ -66,7 +65,7 @@ html[data-gv-scheme='dark'] .${COUNTER_BADGE_CLASS} {
   --gv-counter-bg: rgb(255 255 255 / 8%);
 }
 body.gv-rtl .${COUNTER_BADGE_CLASS} { direction: rtl; }
-.${COUNTER_ANCHOR_CLASS} { position: relative !important; }
+${COMPOSER_ANCHOR_CSS}
 .gv-counter-badge-composer {
   position: absolute;
   bottom: calc(100% + 4px);

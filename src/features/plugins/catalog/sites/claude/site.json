@@ -9,7 +9,7 @@
     "composer": "[data-testid=\"chat-input\"][contenteditable=\"true\"]",
     "sidebar": "nav[aria-label], [data-testid=\"menu-sidebar\"], [data-testid=\"sidebar\"]",
     "scrollContainer": "[data-autoscroll-container=\"true\"]",
-    "composerRoot": "[data-composer-card-holder] > div",
+    "composerRoot": "[data-composer-card-holder] > :is(div, fieldset)",
     "sendButton": "[data-testid=\"chat-input-send\"]",
     "sidePanel": "iframe[src*=\"claudeusercontent.com\"]"
   },
@@ -55,13 +55,13 @@
       "keepShown": [":has([aria-current=\"page\"])"]
     },
     "rowMenu": {
-      "trigger": "button[aria-haspopup=\"menu\"][id]",
-      "menu": "[role=\"menu\"][data-open][aria-labelledby]",
+      "trigger": "button[aria-haspopup=\"menu\"]",
+      "menu": "[role=\"menu\"][data-open]",
       "item": "[role=\"menuitem\"]",
       "open": "press",
       "template": "[data-testid=\"rename-chat-trigger\"]",
       "after": "lastSubmenu",
-      "strip": ["data-testid", "aria-keyshortcuts"],
+      "strip": ["data-testid", "data-cds-needs-page", "data-counted-menu"],
       "iconHolder": "[data-cds=\"Icon\"]"
     },
     "page": {

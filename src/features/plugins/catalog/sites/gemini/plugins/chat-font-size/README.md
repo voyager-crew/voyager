@@ -6,21 +6,14 @@ Gemini chat font size setting, packaged as an official plugin.
 
 ## How it works
 
-CSS only: `style.css` holds the native module's rules
-(`src/pages/content/chatFontSize`) with the size replaced by the `fontSize`
-setting. The sizes are percentages, so an element nested in another matched
-one (a paragraph inside `message-content`) compounds them, exactly as the
-native module always has. The plugin's stylesheet is its scope: the engine adds
-it while the plugin runs, rewrites it in place when the size changes, and
-removes it on unmount. There are no DOM ops, so the plugin adds no class,
-observer or health tracking to the page. The rules do not depend on the light
-or dark theme.
+The slider sets the text size relative to the page's root font size. Both
+Gemini layouts apply that value to each message and its nested text, so an
+extra wrapper cannot multiply the chosen scale. At 125% on a page with a
+16 px root, body text measures 20 px and code measures 17.5 px. Headings
+keep their own sizes.
 
-Gemini's React interface (rolling out to some accounts, #1113) has its own
-rules, keyed to `section[data-test-id="user-query"|"model-response"]`: the
-paragraphs, list items, table cells and the text spans inside them take the
-size as a share of the root size (`1rem`), because each of those levels sets
-its own size and a percentage would compound. Headings keep Gemini's sizes.
+The plugin host updates the stylesheet when the slider moves and removes it
+when the plugin is off.
 
 ## Delivery and control
 

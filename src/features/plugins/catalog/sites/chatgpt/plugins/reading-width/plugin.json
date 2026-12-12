@@ -2,8 +2,9 @@
   "$schema": "https://voyager.nagi.fun/plugin.schema.json",
   "id": "voyager.chatgpt-reading-width",
   "name": "ChatGPT · Comfortable Reading Width",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "description": "Widen ChatGPT's conversation to one centered, adjustable column — drag the slider to fit your screen.",
+  "changelog": "The thread and composer now use the selected width, including the signed-out composer.",
   "i18n": {
     "zh": {
       "name": "ChatGPT · 舒适阅读宽度",
@@ -17,7 +18,8 @@
         "centerConversation": {
           "label": "对话内容居中"
         }
-      }
+      },
+      "changelog": "对话和输入框按设定宽度显示，未登录时也能调整输入框宽度。"
     },
     "zh_TW": {
       "name": "ChatGPT · 舒適閱讀寬度",
@@ -31,7 +33,8 @@
         "centerConversation": {
           "label": "對話內容置中"
         }
-      }
+      },
+      "changelog": "對話與輸入框會套用設定的寬度，未登入時也能調整輸入框寬度。"
     },
     "ja": {
       "name": "ChatGPT · 快適な読書幅",
@@ -45,7 +48,8 @@
         "centerConversation": {
           "label": "会話内容を中央に配置"
         }
-      }
+      },
+      "changelog": "会話と入力欄に指定した幅が反映されるようになりました。ログアウト中の入力欄にも適用されます。"
     },
     "ko": {
       "name": "ChatGPT · 편안한 읽기 너비",
@@ -59,7 +63,8 @@
         "centerConversation": {
           "label": "대화 내용 가운데 정렬"
         }
-      }
+      },
+      "changelog": "대화와 입력창에 설정한 너비가 적용됩니다. 로그아웃 상태에서도 입력창 너비를 조절할 수 있습니다."
     },
     "fr": {
       "name": "ChatGPT · Largeur de lecture confortable",
@@ -73,7 +78,8 @@
         "centerConversation": {
           "label": "Centrer le contenu de la conversation"
         }
-      }
+      },
+      "changelog": "La conversation et le champ de saisie respectent la largeur choisie, même sans connexion au compte."
     },
     "es": {
       "name": "ChatGPT · Ancho de lectura cómodo",
@@ -87,7 +93,8 @@
         "centerConversation": {
           "label": "Centrar el contenido de la conversación"
         }
-      }
+      },
+      "changelog": "La conversación y el cuadro de texto usan el ancho elegido, incluso sin iniciar sesión."
     },
     "pt": {
       "name": "ChatGPT · Largura de leitura confortável",
@@ -101,7 +108,8 @@
         "centerConversation": {
           "label": "Centralizar o conteúdo da conversa"
         }
-      }
+      },
+      "changelog": "A conversa e a caixa de texto usam a largura escolhida, mesmo sem iniciar sessão."
     },
     "ru": {
       "name": "ChatGPT · Удобная ширина чтения",
@@ -115,7 +123,8 @@
         "centerConversation": {
           "label": "Центрировать содержимое диалога"
         }
-      }
+      },
+      "changelog": "Диалог и поле ввода используют выбранную ширину. Настройка поля ввода работает и без входа в аккаунт."
     },
     "ar": {
       "name": "ChatGPT · عرض قراءة مريح",
@@ -129,7 +138,8 @@
         "centerConversation": {
           "label": "توسيط محتوى المحادثة"
         }
-      }
+      },
+      "changelog": "تطبّق المحادثة وحقل الكتابة العرض المحدد، حتى عند استخدام حقل الكتابة دون تسجيل الدخول."
     }
   },
   "author": "voyager-official",

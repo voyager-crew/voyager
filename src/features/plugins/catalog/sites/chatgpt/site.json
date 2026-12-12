@@ -7,11 +7,11 @@
     "userTurn": "[data-user-message-bubble], [data-message-author-role=\"user\"]:not(:has([data-user-message-bubble]))",
     "assistantTurn": "[data-chatgpt-selection-message-id]",
     "codeBlock": "[data-markdown-copy=\"code-block\"]",
-    "composer": "#prompt-textarea, [data-composer-markdown][contenteditable=\"true\"]",
+    "composer": "#prompt-textarea, [data-composer-markdown][contenteditable=\"true\"], form[data-mobile-composer] textarea[data-mobile-composer-prompt]",
     "sidebar": "nav[aria-label], #stage-slideover-sidebar",
     "scrollContainer": "[data-app-action-timeline-scroll]",
-    "composerRoot": "form:has(#prompt-textarea, [data-composer-markdown])",
-    "sendButton": "form:has(#prompt-textarea, [data-composer-markdown]) button[type=\"submit\"]",
+    "composerRoot": "form:has(#prompt-textarea, [data-composer-markdown]), form[data-mobile-composer]",
+    "sendButton": "form:has(#prompt-textarea, [data-composer-markdown]) button[type=\"submit\"], form[data-mobile-composer] button[type=\"submit\"][data-composer-submit]",
     "headerActions": "[data-app-shell-main-titlebar] > .ms-auto, #conversation-header-actions"
   },
   "theme": {

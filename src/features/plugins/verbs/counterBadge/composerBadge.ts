@@ -17,21 +17,14 @@ import {
 } from '@/core/services/composer/composerAnchor';
 import { onCachedLanguageChange } from '@/utils/i18n';
 
-import {
-  COUNTER_ANCHOR_CLASS,
-  counterLabel,
-  createBadge,
-  isCounterBadge,
-  setBadgeLabel,
-} from './badge';
+import { counterLabel, createBadge, isCounterBadge, setBadgeLabel } from './badge';
 import { type CounterMetric, countText } from './count';
 
 export interface ComposerBadgeOptions {
   readonly doc: Document;
-  readonly composer: string;
-  readonly composerRoot: string | undefined;
+  readonly selectors: Readonly<Record<string, string>>;
   readonly metric: CounterMetric;
-  readonly resolveSelectors?: () => Pick<ComposerBadgeOptions, 'composer' | 'composerRoot'>;
+  readonly revalidate?: boolean;
 }
 
 /** SPA navigation replaces the composer; the badge follows once the page settles. */
@@ -40,7 +33,7 @@ const REBIND_DELAY_MS = 250;
 const BADGE_CLEARANCE_PX = 24;
 
 export function startComposerBadge(options: ComposerBadgeOptions): () => void {
-  const { doc, composer, composerRoot, metric } = options;
+  const { doc, selectors, metric } = options;
   const view = doc.defaultView ?? window;
   const badge = createBadge(doc, 'composer');
   let field: HTMLElement | null = null;
@@ -54,7 +47,7 @@ export function startComposerBadge(options: ComposerBadgeOptions): () => void {
 
   const update = (): void => {
     // Input/observer work crosses a frame boundary; re-prove before reading the retained field.
-    if (options.resolveSelectors) bind();
+    if (options.revalidate) bind();
     count = field ? countText(readComposer(field), metric) : 0;
     // An empty draft has nothing to measure; a standing "0" above every new chat is noise.
     badge.hidden = count === 0;
@@ -79,8 +72,9 @@ export function startComposerBadge(options: ComposerBadgeOptions): () => void {
 
   const fieldObserver = new MutationObserver(scheduleUpdate);
 
-  const bind = (current = options.resolveSelectors?.() ?? { composer, composerRoot }): void => {
-    const next = findComposer(current.composer, { doc, requireVisible: false });
+  const bind = (): void => {
+    // The page can switch editors without remounting the plugin.
+    const next = findComposer(selectors.composer, { doc, requireVisible: false });
     if (next !== field) {
       fieldObserver.disconnect();
       field = next;
@@ -88,19 +82,12 @@ export function startComposerBadge(options: ComposerBadgeOptions): () => void {
       if (field)
         fieldObserver.observe(field, { childList: true, subtree: true, characterData: true });
     }
-    const root = composerRootOf(field, current.composerRoot);
+    const root = composerRootOf(field, selectors.composerRoot);
     const nextAnchor = root && unclippedAnchor(root, view, BADGE_CLEARANCE_PX);
     if (nextAnchor !== anchor) {
       releaseAnchor();
       anchor = nextAnchor;
-      // Only an independently accepted native anchor may keep its own badge decoration.
-      if (anchor)
-        anchorPosition = positionAnchor(
-          anchor,
-          view,
-          COUNTER_ANCHOR_CLASS,
-          options.resolveSelectors ? badge : null,
-        );
+      if (anchor) anchorPosition = positionAnchor(anchor, view, badge);
     }
     if (anchor && badge.parentElement !== anchor) anchor.append(badge);
   };
@@ -108,12 +95,9 @@ export function startComposerBadge(options: ComposerBadgeOptions): () => void {
   const onInput = (event: Event): void => {
     const target = event.target;
     if (!(target instanceof Element)) return;
-    const current = options.resolveSelectors?.() ?? { composer, composerRoot };
-    if (options.resolveSelectors) bind(current);
-    const typed = target.closest<HTMLElement>(current.composer);
-    if (!typed) return;
-    if (typed !== field) bind(current);
-    scheduleUpdate();
+    const typed = target.closest<HTMLElement>(selectors.composer);
+    if (options.revalidate || (typed && typed !== field)) bind();
+    if (typed && typed === field) scheduleUpdate();
   };
 
   const isOwnRecord = (record: MutationRecord): boolean =>
@@ -131,7 +115,7 @@ export function startComposerBadge(options: ComposerBadgeOptions): () => void {
 
   doc.addEventListener('input', onInput, true);
   pageObserver.observe(doc.body, { childList: true, subtree: true });
-  const stopFollowingLanguage = onCachedLanguageChange(options.resolveSelectors ? update : render);
+  const stopFollowingLanguage = onCachedLanguageChange(options.revalidate ? update : render);
   bind();
   update();
 

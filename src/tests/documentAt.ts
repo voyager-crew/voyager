@@ -1,5 +1,5 @@
 /** The jsdom document as if loaded at `url`: only `location` differs, methods stay bound. */
-export function documentAt(url: string): Document {
+export function documentAt(url: string | URL): Document {
   return new Proxy(document, {
     get(target, key) {
       if (key === 'location') return new URL(url);

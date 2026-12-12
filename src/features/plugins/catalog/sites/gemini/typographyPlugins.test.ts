@@ -1,7 +1,7 @@
 /**
  * The packaged Gemini typography plugins (chat font size; chat spacing, which
  * is line height plus paragraph spacing) retain their message selectors,
- * percentage sizing, code scaling and spacing cascade. Their values arrive from the legacy sliders through the value
+ * root-relative sizing, code scaling and spacing cascade. Their values arrive from the legacy sliders through the value
  * bindings; see `runtime/PluginHost.legacyValues.test.ts` for that path.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -100,28 +100,23 @@ beforeEach(async () => {
 });
 
 describe('Gemini typography plugins', () => {
-  it('sizes Gemini user and response text and keeps nested matches as percentages', () => {
+  it('scales a nested Angular message and its code once, regardless of wrapper depth', () => {
     messageFixture();
+    const parent = document.getElementById('nested-parent')!;
+    const nested = document.createElement('div');
+    nested.className = 'markdown markdown-main-panel gv-font-target';
+    nested.append(...parent.childNodes);
+    parent.append(nested);
     for (const size of [80, 100, 123, 150]) {
+      document.head.replaceChildren();
       inject(rendered(fontSize, { fontSize: size }));
       for (const target of document.querySelectorAll('.gv-font-target')) {
-        expect(elementValue(target, 'font-size')).toBe(`${size}%`);
+        expect(elementValue(target, 'font-size')).toBe(`calc(${size / 100}rem)`);
       }
-      // Both matched levels resolve their percentage against their own parent.
-      expect(elementValue(document.getElementById('nested-parent')!, 'font-size')).toBe(`${size}%`);
-      expect(elementValue(document.getElementById('nested-child')!, 'font-size')).toBe(`${size}%`);
+      for (const target of document.querySelectorAll('pre, code')) {
+        expect(elementValue(target, 'font-size')).toBe(`calc(${(size * 0.875) / 100}rem)`);
+      }
     }
-  });
-
-  it('keeps code blocks at 0.875 of the chosen size', () => {
-    const style = document.createElement('style');
-    style.textContent = resolvedRules(rendered(fontSize, { fontSize: 120 }));
-    document.head.append(style);
-    const rules = Array.from(style.sheet?.cssRules ?? []) as CSSStyleRule[];
-    const code = rules.find((rule) => rule.selectorText.includes('model-response code'));
-    // 0.875 × 120 %, as the CSS engine resolves it.
-    expect(code?.style.getPropertyValue('font-size')).toBe('calc(105%)');
-    expect(code?.style.getPropertyPriority('font-size')).toBe('important');
   });
 
   it('applies line height to message and code text and spacing to markdown blocks', () => {
@@ -202,33 +197,18 @@ describe('Gemini typography plugins', () => {
     expect(elementValue(byId('composer-p'), 'line-height')).toBeNull();
   });
 
-  it('lets the spacing line height win over the font size line height whichever mounts first', () => {
-    // Both sheets mark line-height !important, so specificity decides, not
-    // order: every element the font size rules give a line height to gets
-    // one from a spacing selector that is the same selector under `body`.
-    const sheet = (css: string): CSSStyleRule[] => {
-      const style = document.createElement('style');
-      style.textContent = css;
-      document.head.append(style);
-      return Array.from(style.sheet?.cssRules ?? []) as CSSStyleRule[];
-    };
-    const selectorsSetting = (rules: CSSStyleRule[], property: string): Set<string> =>
-      new Set(
-        rules
-          .filter((rule) => rule.style.getPropertyValue(property) !== '')
-          .flatMap((rule) => rule.selectorText.split(',').map((part) => part.trim())),
-      );
-    const fontLineHeights = selectorsSetting(
-      sheet(rendered(fontSize, { fontSize: 100 })),
-      'line-height',
+  it.each([true, false])('keeps spacing in control when font size loads first: %s', (fontFirst) => {
+    const font = rendered(fontSize, { fontSize: 120 });
+    const line = rendered(spacing, { lineHeight: 185, paragraphSpacing: 12 }).replaceAll(
+      'calc(var(--gv-chat-line-height) / 100)',
+      '1.85',
     );
-    const spacingLineHeights = selectorsSetting(
-      sheet(rendered(spacing, { lineHeight: 200, paragraphSpacing: 12 })),
-      'line-height',
-    );
-    expect(fontLineHeights.size).toBeGreaterThan(0);
-    for (const selector of fontLineHeights) {
-      expect(spacingLineHeights, selector).toContain(`body ${selector}`);
-    }
+    for (const css of fontFirst ? [font, line] : [line, font]) inject(css);
+    messageFixture();
+    for (const el of document.querySelectorAll('.gv-font-target, pre, code'))
+      expect(elementValue(el, 'line-height')).toBe('1.85');
+    reactMessageFixture();
+    for (const el of document.querySelectorAll('#user-p, #reply-span, #reply-td, #reply-code-span'))
+      expect(elementValue(el, 'line-height')).toBe('1.85');
   });
 });

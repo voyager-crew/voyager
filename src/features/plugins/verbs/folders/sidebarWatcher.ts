@@ -5,6 +5,8 @@ export type SidebarListener = (sidebar: HTMLElement | null) => void;
 /** Which sidebar to follow, and the attribute changes inside it that matter. */
 export interface WatchedSidebar {
   find(doc: Document): HTMLElement | null;
+  /** The site's title editor may be portaled outside the sidebar. */
+  editor(): HTMLElement | null;
   /**
    * Rows appear (pagination), are renamed in place (text or `href` changes), and
    * the whole sidebar can be remounted; besides those, only these attributes.
@@ -14,8 +16,8 @@ export interface WatchedSidebar {
 
 /**
  * Follows a site's sidebar and calls its listeners at most once per frame after
- * it changes. The page-wide observer only checks whether the sidebar it holds is
- * still connected, so streaming replies cost one property read per batch.
+ * it changes. The page-wide observer only checks connectivity, so streaming
+ * replies do not trigger sidebar scans.
  */
 export class SidebarWatcher {
   private sidebar: HTMLElement | null = null;
@@ -47,7 +49,8 @@ export class SidebarWatcher {
 
   start(): void {
     this.scope.observe(this.doc.body, { childList: true, subtree: true }, () => {
-      if (!this.sidebar?.isConnected) this.schedule();
+      if (!this.sidebar?.isConnected || this.watched.editor()?.isConnected === false)
+        this.schedule();
     });
     this.scope.effect(
       () => () => {

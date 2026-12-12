@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { withGuardedPageAdapter } from '@/core/selectors/semanticSnapshot';
 import { readComposer } from '@/core/services/composer';
 import * as sendKeys from '@/core/services/composer/sendKeys/sendKeyCoordinator';
 import { documentAt } from '@/tests/documentAt';
@@ -40,6 +41,39 @@ const sites = [
       '<div class="chat-editor-content" data-fixture-root><div class="chat-input-editor" contenteditable="true" role="textbox" data-lexical-editor="true">' +
       '<p dir="ltr"><span data-lexical-text="true">draft</span></p></div>' +
       '<div class="send-button-container">Send</div></div>',
+  },
+  {
+    name: 'Kimi Design',
+    adapter: withGuardedPageAdapter(
+      requireBundledSiteAdapter('kimi'),
+      documentAt('https://www.kimi.com/design/'),
+    )!,
+    markup:
+      '<div class="chat-editor-content" data-fixture-root><div class="input-area"><textarea class="chat-input">draft</textarea></div>' +
+      '<div class="chat-editor-action"><button type="button" class="send-button"><svg class="send-icon"></svg></button></div></div>',
+  },
+  {
+    name: 'Grok',
+    adapter: requireBundledSiteAdapter('grok'),
+    markup:
+      '<form data-composer data-fixture-root><div data-testid="chat-input">' +
+      '<div data-query-bar-editor contenteditable="true" role="textbox"><p>draft</p></div></div>' +
+      '<button type="submit" data-testid="chat-submit">Send</button></form>',
+  },
+  {
+    name: 'Claude fieldset',
+    adapter: requireBundledSiteAdapter('claude'),
+    markup:
+      '<form data-composer-card-holder><fieldset data-fixture-root>' +
+      '<div data-testid="chat-input" contenteditable="true"><p>draft</p></div>' +
+      '<button data-testid="chat-input-send" type="submit">Send</button></fieldset></form>',
+  },
+  {
+    name: 'ChatGPT signed out',
+    adapter: requireBundledSiteAdapter('chatgpt'),
+    markup:
+      '<form data-mobile-composer data-fixture-root><textarea data-mobile-composer-prompt>draft</textarea>' +
+      '<button type="submit" data-composer-submit>Send</button></form>',
   },
 ];
 const scopes: PluginScope[] = [];
@@ -407,8 +441,8 @@ describe('sendShortcut', () => {
     });
   });
 
-  it('does not press the Kimi send control while Kimi marks it disabled', () => {
-    const kimi = sites.find((site) => site.name === 'Kimi')!;
+  it.each(['Kimi', 'Kimi Design'])('does not press the %s send control while disabled', (name) => {
+    const kimi = sites.find((site) => site.name === name)!;
     const { field, button, clicks } = fixture(kimi);
     // Kimi's empty composer shows its send control with only a `disabled` class.
     button.classList.add('disabled');

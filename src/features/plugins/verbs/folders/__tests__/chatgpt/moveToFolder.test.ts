@@ -97,6 +97,59 @@ afterEach(async () => {
 });
 
 describe('"Move to folder" in a sidebar row menu', () => {
+  it.each(['trigger', 'row', 'trigger alongside a second menu'])(
+    'follows the remounted %s without keeping a stale title',
+    async (mode) => {
+      const menu = sidebar.openMenu(TARGET.id);
+      await nextPass();
+      const trigger = document.getElementById(menu.getAttribute('aria-labelledby')!)!;
+      const before = mode === 'row' ? sidebar.row(TARGET.id) : trigger;
+      before.replaceWith(before.cloneNode(true));
+      const replacement = document.getElementById(trigger.id)!;
+      if (mode === 'trigger alongside a second menu') {
+        replacement.insertAdjacentHTML(
+          'beforebegin',
+          '<button aria-haspopup="menu" id="other-control" aria-expanded="false"></button>',
+        );
+      }
+      sidebar.rename(TARGET.id, 'Current name');
+      await nextPass();
+      menu.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') replacement.focus();
+      });
+      expect(menu.querySelectorAll(ENTRY)).toHaveLength(1);
+      menu.querySelector<HTMLElement>(ENTRY)!.click();
+      await nextPass();
+      pick('Trips');
+      await settle(20);
+      expect(stored('f2')).toMatchObject([
+        { conversationId: `chatgpt:conv:${TARGET.id}`, title: 'Current name' },
+      ]);
+    },
+  );
+
+  it('ignores a removed entry even if its original menu remains open', async () => {
+    const menu = sidebar.openMenu(TARGET.id);
+    await nextPass();
+    const entry = menu.querySelector<HTMLElement>(ENTRY)!;
+    entry.remove();
+    entry.click();
+    await nextPass();
+    expect(menu.isConnected).toBe(true);
+    expect(document.querySelector(PICKER)).toBeNull();
+  });
+
+  it('rejects the previous action if the row now points to a different chat', async () => {
+    const menu = sidebar.openMenu(TARGET.id);
+    await nextPass();
+    const entry = menu.querySelector<HTMLElement>(ENTRY)!;
+    sidebar.move(TARGET.id, '/c/another');
+    entry.click();
+    await nextPass();
+    expect(document.querySelector(PICKER)).toBeNull();
+    expect(stored('f2')).toEqual([]);
+  });
+
   it('sits after Move to project once, and files the row into the picked folder', async () => {
     const menu = sidebar.openMenu(TARGET.id);
     await nextPass();

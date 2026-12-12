@@ -1,4 +1,5 @@
 import { geminiAccountMutation } from '@/core/gemini/conversationIdentity';
+import { isGeminiConversationRoute } from '@/core/gemini/conversationRoute';
 import { hashString53 } from '@/core/utils/hash';
 import { conversationAccount } from '@/features/conversation/scope';
 
@@ -33,6 +34,9 @@ export function createGeminiExportSite(adapter: ExportPlatformAdapter): ExportSi
     label: adapter.site.label,
     entryPoints: {
       kind: 'gemini',
+      isConversationPage: (_doc, url) =>
+        isGeminiConversationRoute(url) ||
+        /^\/(?:u\/\d+\/)?(?:notebook|share)\/[^/]+/.test(new URL(url).pathname),
       userSelectors: geminiReadyUserSelectors,
       assistantMessageIdFor: page.assistantMessageIdFor,
     },

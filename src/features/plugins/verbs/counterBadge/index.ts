@@ -59,14 +59,15 @@ export const counterBadgePrimitive: Primitive<CounterBadgeParams> = {
 
   activate(scope, params, context) {
     const { doc, adapter } = context;
-    const selector = adapter?.selectors[params.target];
+    if (!adapter) return;
+    const readSelector = () => adapter.selectors[params.target];
+    const selector = readSelector();
     if (!selector) return;
     const checked = hasPageSemanticFixes(
       adapter,
       params.target === 'composer' ? ['composer', 'composerRoot', 'sendButton'] : ['assistantTurn'],
       doc,
     );
-    const readSelector = () => (checked ? adapter!.selectors[params.target] : selector);
     context.setTargetCounter(() => doc.querySelectorAll(readSelector()).length);
 
     // One effect owns styles, observers and badges, so unmount removes them together.
@@ -81,17 +82,9 @@ export const counterBadgePrimitive: Primitive<CounterBadgeParams> = {
           params.target === 'composer'
             ? startComposerBadge({
                 doc,
-                composer: selector,
-                composerRoot: adapter?.selectors.composerRoot,
+                selectors: adapter.selectors,
                 metric: params.metric,
-                ...(checked
-                  ? {
-                      resolveSelectors: () => ({
-                        composer: adapter!.selectors.composer,
-                        composerRoot: adapter!.selectors.composerRoot,
-                      }),
-                    }
-                  : {}),
+                revalidate: checked,
               })
             : startTurnBadges({
                 doc,
