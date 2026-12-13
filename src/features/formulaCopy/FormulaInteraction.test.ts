@@ -136,6 +136,19 @@ describe('Formula copy interaction', () => {
     expect(wrapper.classList.contains('gv-formula-copy-ignored')).toBe(true);
   });
 
+  it('skips inline ancestor searches and descendant scans for streamed text and leaves', async () => {
+    const reply = document.body.appendChild(document.createElement('div'));
+    context.service.initialize();
+    const closest = vi.spyOn(reply, 'closest');
+    const leaf = document.createElement('span');
+    leaf.textContent = 'token';
+    const search = vi.spyOn(leaf, 'querySelector');
+    reply.append(leaf, 'next');
+    await Promise.resolve();
+    expect(closest).not.toHaveBeenCalled();
+    expect(search).not.toHaveBeenCalled();
+  });
+
   it('coalesces same-wrapper arrow refreshes within one mutation batch', async () => {
     const wrapper = document.createElement('span');
     wrapper.className = 'math-inline';

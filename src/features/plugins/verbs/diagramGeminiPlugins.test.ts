@@ -164,8 +164,8 @@ const whenReleased = (reply: Element) => {
 };
 
 beforeEach(() => {
-  // Only the timers: the libraries load and render on real promises.
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  // Advance the shared scan deadline with its timers. Library promises stay real.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
   mermaidLibrary.initialize.mockReset();
   mermaidLibrary.render.mockReset();
   mermaidLibrary.render.mockImplementation(async (_id: string, code: string) => ({

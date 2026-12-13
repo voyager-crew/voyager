@@ -53,6 +53,32 @@ afterEach(async () => {
 });
 
 describe('code block diagram engine', () => {
+  it('shares one trailing scan timer across diagram plugins throughout a stream', async () => {
+    vi.useFakeTimers();
+    const reply = document.querySelector('.reply')!;
+    reply.replaceChildren();
+    const scopes = [newScope(), newScope(), newScope()];
+    for (const scope of scopes) activate(scope, Promise.resolve(true));
+    const timers = vi.spyOn(globalThis, 'setTimeout');
+    try {
+      const text = reply.appendChild(document.createTextNode(''));
+      for (let i = 0; i < 20; i++) {
+        text.appendData('token');
+        await vi.advanceTimersByTimeAsync(25);
+      }
+      expect(timers.mock.calls.filter(([, ms]) => ms === 1000)).toHaveLength(1);
+      reply.innerHTML = '<pre><code class="language-fake">a --> b</code></pre>';
+      await vi.advanceTimersByTimeAsync(999);
+      expect(panels()).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(drawn()).toBe('drawn:a --> b');
+      await Promise.all(scopes.map((scope) => scope.dispose()));
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      timers.mockRestore();
+    }
+  });
+
   it('a plugin takes over a block released before its first draw', async () => {
     const first = newScope();
     activate(first, new Promise<boolean>(() => {}));

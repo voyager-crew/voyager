@@ -113,19 +113,23 @@ export class FormulaInteraction {
           }
         }
 
-        const inlineContainer =
-          record.target instanceof HTMLElement
-            ? record.target.closest<HTMLElement>(inlineSelector(record.target.ownerDocument))
-            : null;
-        if (inlineContainer) {
-          const removedRelevantMath = Array.from(record.removedNodes).some(
-            (node) =>
-              this.containsMathSource(node) ||
-              (node instanceof HTMLElement &&
-                (node.classList.contains(IGNORED_INTERACTION_CLASS) ||
-                  node.querySelector(`.${IGNORED_INTERACTION_CLASS}`) !== null)),
+        // Text replacements cannot change which formulas share an inline wrapper.
+        if (!(record.target instanceof HTMLElement)) continue;
+        let inline: HTMLElement | null = null;
+        for (const node of record.removedNodes) {
+          if (!(node instanceof HTMLElement)) continue;
+          inline ??= record.target.closest<HTMLElement>(
+            inlineSelector(record.target.ownerDocument),
           );
-          if (removedRelevantMath) refreshRoots.add(inlineContainer);
+          if (!inline) break;
+          if (
+            this.containsMathSource(node) ||
+            node.classList.contains(IGNORED_INTERACTION_CLASS) ||
+            (node.childElementCount && node.querySelector(`.${IGNORED_INTERACTION_CLASS}`))
+          ) {
+            refreshRoots.add(inline);
+            break;
+          }
         }
       }
 
@@ -142,8 +146,8 @@ export class FormulaInteraction {
   private containsMathSource(node: Node): boolean {
     if (!(node instanceof HTMLElement || node instanceof DocumentFragment)) return false;
     return (
-      (node instanceof HTMLElement && node.matches('[data-math]')) ||
-      node.querySelector('[data-math]') !== null
+      (node instanceof HTMLElement && node.hasAttribute('data-math')) ||
+      (node.childElementCount > 0 && node.querySelector('[data-math]') !== null)
     );
   }
 

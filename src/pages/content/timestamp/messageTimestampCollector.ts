@@ -1,4 +1,9 @@
-import { GEMINI_REACT_EXCHANGE_OWNER } from '@/core/gemini/turnOwners';
+import {
+  GEMINI_ASSISTANT_TURN_HOSTS,
+  GEMINI_EXCHANGE_OWNER,
+  GEMINI_REACT_EXCHANGE_OWNER,
+  GEMINI_REACT_REPLY_HOST,
+} from '@/core/gemini/turnOwners';
 import { createReactTurnReader, REACT_TURN_ID_ATTRIBUTE } from '@/core/gemini/turnPairs';
 import { extractConversationIdFromUrl } from '@/core/utils/conversationIdentity';
 import type { TimelineMarker } from '@/features/timeline/types';
@@ -12,13 +17,40 @@ import { historyTimestampStore } from './historyTimestamps';
 const routeOf = (url: string): string => url.split('#')[0];
 const SCAN_THROTTLE_MS = 200;
 
-function isTimestampMutation(record: MutationRecord): boolean {
-  const withinLabel = (node: Node): boolean =>
-    (node instanceof Element ? node : node.parentElement)?.closest('.gv-timestamp') != null;
-  if (withinLabel(record.target)) return true;
-  if (record.type !== 'childList') return false;
-  const changed = [...record.addedNodes, ...record.removedNodes];
-  return changed.length > 0 && changed.every(withinLabel);
+function affectsTimestamps(record: MutationRecord): boolean {
+  const target = record.target instanceof Element ? record.target : record.target.parentElement;
+  if (!target) return false;
+  if (record.type === 'attributes') {
+    return (
+      record.attributeName === REACT_TURN_ID_ATTRIBUTE || target.matches(GEMINI_EXCHANGE_OWNER)
+    );
+  }
+  const reply = target.closest(GEMINI_ASSISTANT_TURN_HOSTS);
+  if (reply) {
+    // Tokens don't change the prompt or its time. React can insert or replace
+    // a whole subtree already carrying the id, without an attribute mutation.
+    if (record.type !== 'childList' || !reply.matches(GEMINI_REACT_REPLY_HOST)) return false;
+    for (const nodes of [record.addedNodes, record.removedNodes]) {
+      for (const node of nodes) {
+        if (
+          node instanceof Element &&
+          (node.hasAttribute(REACT_TURN_ID_ATTRIBUTE) ||
+            (node.childElementCount && node.querySelector(`[${REACT_TURN_ID_ATTRIBUTE}]`)))
+        )
+          return true;
+      }
+    }
+    return false;
+  }
+  // Own label insertions must not restart the 800ms first-seen baseline.
+  if (target.closest('.gv-timestamp')) return false;
+  if (record.type !== 'childList') return true;
+  for (const nodes of [record.addedNodes, record.removedNodes]) {
+    for (const node of nodes) {
+      if (!(node instanceof Element && node.classList.contains('gv-timestamp'))) return true;
+    }
+  }
+  return false;
 }
 
 /** One route's DOM discovery; it never owns or rehydrates the page's durable timestamp cache. */
@@ -69,27 +101,24 @@ export class MessageTimestampCollector {
         this.stop();
         return;
       }
-      // Already scheduled to scan within SCAN_THROTTLE_MS: avoid refreshing root and
-      // walking .closest('.gv-timestamp') on every streamed token.
+      // Root discovery reads styles. Leave it to the throttled scan, after
+      // checking the current root and the mutation shape without layout reads.
       if (this.scanTimer !== null) return;
       const root = this.source.root;
-      this.source.refresh();
-      const relevant = records.filter((record) => !isTimestampMutation(record));
-      // Own label insertions must not keep restarting the 800ms first-seen baseline.
       if (
-        relevant.length > 0 &&
-        (root !== this.source.root ||
-          !root?.isConnected ||
-          relevant.some((record) => root.contains(record.target)))
+        !root?.isConnected ||
+        root.hidden ||
+        root.getAttribute('aria-hidden') === 'true' ||
+        records.some((record) => root.contains(record.target) && affectsTimestamps(record))
       )
         this.scheduleScan();
     });
-    // A React reply can get its turn id after it mounts, with no text change to follow (#1113).
+    // Both Angular exchanges and React replies can get their id after mounting.
     this.observer.observe(document.body, {
       childList: true,
       subtree: true,
       characterData: true,
-      attributeFilter: [REACT_TURN_ID_ATTRIBUTE],
+      attributeFilter: [REACT_TURN_ID_ATTRIBUTE, 'id'],
     });
     this.scan();
   }
