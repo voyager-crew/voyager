@@ -129,7 +129,7 @@ jobs:
               const labels = await currentLabels();
               for (const name of names) {
                 if (!labels.has(name)) continue;
-                await github.rest.issues.removeLabelForIssue({
+                await github.rest.issues.removeLabel({
                   owner: context.repo.owner,
                   repo: context.repo.repo,
                   issue_number: pullNumber,
