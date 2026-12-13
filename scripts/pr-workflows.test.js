@@ -191,6 +191,71 @@ describe('PR intake job routing', () => {
   });
 });
 
+describe('PR intake labels', () => {
+  const body = gate.match(/^          script: \|\n((?:            .*\n|\n)+)/m)[1];
+  const run = new AsyncFunction('github', 'context', 'core', body);
+  const repo = { owner: 'voyager-crew', repo: 'voyager' };
+  const pr = {
+    number: 1166,
+    state: 'open',
+    title: 'feat(gemini): hide a selection popup',
+    user: { login: 'contributor', id: 1 },
+    changed_files: 27,
+    additions: 418,
+    deletions: 2,
+  };
+
+  async function check(action, initial) {
+    const labels = new Set(initial);
+    const update = vi.fn();
+    const comment = vi.fn();
+    const github = {
+      paginate: async (fetch) => (await fetch()).data,
+      rest: {
+        pulls: { get: async () => ({ data: pr }), update },
+        repos: {
+          getContent: async () => ({ data: { content: '' } }),
+        },
+        issues: {
+          listLabelsOnIssue: async () => ({ data: [...labels].map((name) => ({ name })) }),
+          addLabels: async ({ labels: added }) => added.forEach((name) => labels.add(name)),
+          removeLabel: async ({ name, issue_number }) => {
+            expect(issue_number).toBe(pr.number);
+            labels.delete(name);
+          },
+          listComments: async () => ({ data: [] }),
+          createComment: comment,
+        },
+      },
+    };
+    const payload = {
+      action,
+      sender: pr.user,
+      pull_request: pr,
+      repository: { default_branch: 'main' },
+    };
+    await run(github, { repo, payload }, { info: vi.fn() });
+    return { labels: [...labels], update, comment };
+  }
+
+  it('keeps a feature with a maintainer override open after a push', async () => {
+    const state = await check('synchronize', ['maintainer-approved']);
+    expect(state.labels).toEqual(['maintainer-approved', 'intake-approved']);
+    expect(state.update).not.toHaveBeenCalled();
+    expect(state.comment).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['edited', ['intake-approved']],
+    ['reopened', ['intake-approved', 'maintainer-approved']],
+  ])('removes stale approvals before closing an ineligible %s PR', async (action, stale) => {
+    const state = await check(action, [...stale, 'size/L']);
+    expect(state.labels).toEqual(['size/L']);
+    expect(state.comment).toHaveBeenCalledOnce();
+    expect(state.update).toHaveBeenCalledWith({ ...repo, pull_number: pr.number, state: 'closed' });
+  });
+});
+
 describe('commit message lint', () => {
   function runHook(message) {
     const dir = mkdtempSync(join(tmpdir(), 'voyager-commit-msg-'));
