@@ -20,7 +20,12 @@ import {
 } from './boundedImageFetch';
 import { isolateMermaidSvgImages, rasterizeMermaidSvgImages } from './mermaidSvgImage';
 import { PDF_PRINT_CONTAINER_ID, createPDFPrintContainer } from './pdfPrintDocument';
-import { PDF_PRINT_BODY_CLASS, PDF_PRINT_STYLES_ID, injectPDFPrintStyles } from './pdfPrintStyles';
+import {
+  PDF_PRINT_BODY_CLASS,
+  PDF_PRINT_STYLES_ID,
+  fitPrintMath,
+  injectPDFPrintStyles,
+} from './pdfPrintStyles';
 import { resolvePDFPrintTitle } from './pdfPrintTitles';
 
 /**
@@ -98,6 +103,7 @@ export class PDFPrintService {
 
     if (safari) {
       this.assertNotAborted(signal);
+      fitPrintMath(container);
       this.forceStyleFlush(container);
       this.triggerPrint();
       this.registerCleanupHandlers();
@@ -108,6 +114,7 @@ export class PDFPrintService {
     await inlineImagesPromise;
     await this.delay(100);
     this.assertNotAborted(signal);
+    fitPrintMath(container);
     this.triggerPrint();
     this.registerCleanupHandlers();
   }

@@ -32,6 +32,38 @@ describe('PDF print document construction', () => {
     expect(container.style.getPropertyPriority('display')).toBe('important');
   });
 
+  it('prints Gemini math as vector paths without importing markup from the image', () => {
+    const glyph =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400000 1080" preserveAspectRatio="xMinYMin slice" onload="bad()"><path fill="white" d="M0 0L1 1" onclick="bad()"/></svg>';
+    const src = 'data:image/svg+xml;utf8,' + encodeURIComponent(glyph);
+    const html =
+      '<span class="katex"><span class="hide-tail">' +
+      '<img class="katex-svg" src="' +
+      src +
+      '">' +
+      '<img class="katex-svg" src="data:image/svg+xml;base64,' +
+      btoa(glyph) +
+      '">' +
+      '<img class="katex-svg" src="data:image/svg+xml,%zz">' +
+      '</span></span><img src="' +
+      src +
+      '">';
+    const container = createPDFPrintContainer(
+      [{ user: '', assistant: '', starred: false, assistantContent: { ...captured, html } }],
+      metadata,
+      DEFAULT_EXPORT_SPEAKER_LABELS,
+    );
+    const paths = container.querySelectorAll('.hide-tail svg path');
+    expect(paths).toHaveLength(2);
+    for (const path of paths) {
+      expect(path.getAttribute('d')).toBe('M0 0L1 1');
+      expect(path.parentElement?.getAttribute('viewBox')).toBe('0 0 400000 1080');
+      expect(path.parentElement?.getAttribute('preserveAspectRatio')).toBe('xMinYMin slice');
+    }
+    expect(container.querySelector('[onload], [onclick], [fill]')).toBeNull();
+    expect(container.querySelectorAll('img')).toHaveLength(2);
+  });
+
   it('prefers captured rich content over changed live elements and plain text', () => {
     const stale = document.createElement('div');
     stale.textContent = 'Changed after capture';
