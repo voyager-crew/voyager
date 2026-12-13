@@ -5,6 +5,7 @@ import type { TimelineAdapter, TimelineTimestampOwner } from './TimelineAdapter'
 import { type TimelineDataSession, createTimelineDataSession } from './TimelineDataSession';
 import { TimelineHierarchyGeometry } from './TimelineHierarchyGeometry';
 import { TimelineMarkerInteractions } from './TimelineMarkerInteractions';
+import { TimelineMountRetry } from './TimelineMountRetry';
 import { TimelineNavigation } from './TimelineNavigation';
 import { TimelineTooltip } from './TimelineTooltip';
 import { TimelineView } from './TimelineView';
@@ -30,8 +31,7 @@ export class TimelineEngine {
   private destroyed = false;
   private mutationObserver: MutationObserver | null = null;
   private intersectionObserver: IntersectionObserver | null = null;
-  private zeroTurnsTimer: number | null = null;
-  private zeroTurnsRetryCount = 0;
+  private readonly mountRetry = new TimelineMountRetry();
   private stopSyncSettings: (() => void) | null = null;
   private readonly state: TimelineDataSession;
   private readonly geometry: TimelineHierarchyGeometry;
@@ -211,7 +211,7 @@ export class TimelineEngine {
     this.mutationObserver?.disconnect();
     this.intersectionObserver?.disconnect();
     if (this.recalcTimer !== null) clearTimeout(this.recalcTimer);
-    if (this.zeroTurnsTimer !== null) clearTimeout(this.zeroTurnsTimer);
+    this.mountRetry.reset();
     this.adapter.turns.stop();
     this.navigation.destroy();
     this.interactions?.destroy();
@@ -314,6 +314,16 @@ export class TimelineEngine {
       }
     }
     const snapshot = this.adapter.turns.read(this.state.markers);
+    const root = this.adapter.turns.root;
+    if (
+      this.adapter.turns.navigation === 'mounted' &&
+      root &&
+      (this.conversationContainer !== root ||
+        !this.navigation.viewport.isConnected ||
+        (this.mountRetry.waiting && snapshot.mountedCount > 0))
+    ) {
+      this.bindViewport(root);
+    }
     this.noteTimeline?.(
       snapshot.mountedCount,
       snapshot.markers.length,
@@ -321,27 +331,18 @@ export class TimelineEngine {
     );
     if (snapshot.mountedCount === 0 && this.adapter.turns.navigation !== 'virtualized') {
       this.timestamps?.update([], []);
-      if (!this.zeroTurnsTimer && this.zeroTurnsRetryCount < 45) {
-        this.zeroTurnsRetryCount++;
-        // Empty-page polling with backoff: 200ms for the first 30 attempts,
-        // then doubling per attempt, capped at 2s; stops after 45 attempts
-        // (MutationObserver still picks up turns whenever the host mounts them).
-        const delay =
-          this.zeroTurnsRetryCount > 30
-            ? Math.min(2000, 200 * 2 ** (this.zeroTurnsRetryCount - 30))
-            : 200;
-        this.zeroTurnsTimer = window.setTimeout(() => {
-          this.zeroTurnsTimer = null;
-          this.recalculateAndRenderMarkers();
-        }, delay);
+      // Poll for the next mount without retaining the previous transcript
+      // through marker elements, the preview panel or intersection targets.
+      if (this.state.markers.length) {
+        this.intersectionObserver?.disconnect();
+        this.view.measureMarkers([]);
+        this.state.replaceMarkers([]);
+        this.onStateChange();
       }
+      this.mountRetry.schedule(this.recalculateAndRenderMarkers);
       return;
     }
-    if (this.zeroTurnsTimer) {
-      clearTimeout(this.zeroTurnsTimer);
-      this.zeroTurnsTimer = null;
-    }
-    this.zeroTurnsRetryCount = 0;
+    this.mountRetry.reset();
 
     const previousMarkers = this.state.markers;
 
@@ -447,15 +448,18 @@ export class TimelineEngine {
     if (!this.adapter.turns.root) return false;
 
     if (!this.adapter.turns.refresh() || !this.adapter.turns.root) return false;
-    this.conversationContainer = this.adapter.turns.root;
-    this.navigation.setViewport(
-      this.adapter.viewport(this.adapter.turns.anchor ?? this.conversationContainer),
-    );
+    this.bindViewport(this.adapter.turns.root);
     if (this.mutationObserver) {
       this.mutationObserver.disconnect();
       this.mutationObserver = this.adapter.turns.observe(this.onTurnsChanged);
     }
 
+    return true;
+  }
+
+  private bindViewport(root: HTMLElement): void {
+    this.conversationContainer = root;
+    this.navigation.setViewport(this.adapter.viewport(this.adapter.turns.anchor ?? root));
     if (this.intersectionObserver && this.navigation.viewport) {
       try {
         this.intersectionObserver.disconnect();
@@ -467,8 +471,6 @@ export class TimelineEngine {
         );
       } catch {}
     }
-
-    return true;
   }
 
   /**

@@ -272,14 +272,16 @@ describe('TimelineState stars in a partially mounted conversation', () => {
     });
     expect(previous.markers[0].starred).toBe(false);
     receive({ [CONVERSATION_ID]: [message(FIRST_ID, 'Saved')] });
-    expect(previous.markers[0].starred).toBe(true);
+    const previousMarker = previous.markers[0];
+    expect(previousMarker.starred).toBe(true);
     previous.destroy();
     const current = await setup([marker(FIRST_ID, 'first prompt')]);
     receive({ [CONVERSATION_ID]: [message(FIRST_ID, 'Saved')] });
     expect(current.markers[0].starred).toBe(true);
     receive({});
     expect(current.markers[0].starred).toBe(false);
-    expect(previous.markers[0].starred).toBe(true);
+    expect(previousMarker.starred).toBe(true);
+    expect(previous.markers).toEqual([]);
   });
   it('discards a pending initial star snapshot after the owner is destroyed', async () => {
     let resolveSnapshot!: (data: StarredMessagesData) => void;

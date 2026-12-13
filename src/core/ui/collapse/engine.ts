@@ -5,6 +5,7 @@
 import { addClass, removeClasses } from './classes';
 
 const SCAN_DEBOUNCE_MS = 120;
+const MAX_SCAN_WAIT_MS = 1_000;
 
 export interface CollapseSite {
   /** Element observed for new and changing blocks. */
@@ -96,13 +97,14 @@ export function createCollapseEngine(
   const decisions = new WeakMap<HTMLElement, boolean>();
   const observed = new Set<HTMLElement>();
   const pending = new Set<HTMLElement>();
-  const pendingMutations: MutationRecord[] = [];
+  const pendingMutations: Pick<MutationRecord, 'target' | 'addedNodes'>[] = [];
   let pendingFullRescan = false;
   const MAX_PENDING_MUTATIONS = 64;
   let defaultCollapsed = site.collapseByDefault ?? false;
   let observer: MutationObserver | null = null;
   let resizeObserver: ResizeObserver | null = null;
   let scanTimer: number | null = null;
+  let scanDeadline = 0;
   let generation = 0;
 
   const setCollapsed = (host: HTMLElement, collapsed: boolean): void => {
@@ -198,38 +200,31 @@ export function createCollapseEngine(
     presentation.updateToggle(host, button);
   };
 
-  const cleanupDisconnectedBlocks = (): void => {
-    // oxlint-disable-next-line unicorn/no-useless-spread -- snapshot: the loop body mutates the collection
-    for (const host of [...observed]) {
-      if (host.isConnected) continue;
-      resizeObserver?.unobserve(host);
-      observed.delete(host);
-    }
-    for (const host of Array.from(managed.keys())) {
-      if (!host.isConnected) removeEnhancement(host);
-    }
+  const untrack = (host: HTMLElement): void => {
+    if (observed.delete(host)) resizeObserver?.unobserve(host);
+    pending.delete(host);
+    if (managed.has(host)) removeEnhancement(host);
   };
 
   const enhance = (host: HTMLElement): void => {
     const read = readSession(site.root());
     if (site.resolveHosts && !read.hosts.includes(host)) {
-      if (managed.has(host)) removeEnhancement(host);
+      untrack(host);
       return;
     }
     apply(measure(host, read));
   };
 
-  const releaseRejectedHosts = (read: CollapseReadSession, ownerRoot: ParentNode): void => {
-    if (!site.resolveHosts) return;
-    for (const host of managed.keys()) {
-      if (
-        ownerRoot instanceof Node &&
-        ownerRoot !== host &&
-        ownerRoot.contains(host) &&
-        !read.hosts.includes(host)
-      )
-        removeEnhancement(host);
-    }
+  const releaseStaleHosts = (read: CollapseReadSession, ownerRoot: ParentNode): void => {
+    // A partial scan can reject only its own descendants. Short blocks may
+    // have a resize subscription even if they never received a button.
+    const accepted = site.resolveHosts ? new Set(read.hosts) : null;
+    const stale = (host: HTMLElement) =>
+      !host.isConnected ||
+      (accepted && ownerRoot !== host && ownerRoot.contains(host) && !accepted.has(host));
+    for (const host of observed) if (stale(host)) untrack(host);
+    // process() can also run before start(), or without ResizeObserver.
+    for (const host of managed.keys()) if (!observed.has(host) && stale(host)) untrack(host);
   };
 
   const process = (root: ParentNode = site.root()): void => {
@@ -237,13 +232,13 @@ export function createCollapseEngine(
     // Batch all layout reads (measure) before DOM writes (apply) to avoid N forced reflows.
     const measurements = read.hosts.map((host) => measure(host, read));
     measurements.forEach(apply);
-    releaseRejectedHosts(read, root);
-    cleanupDisconnectedBlocks();
+    releaseStaleHosts(read, root);
     site.onChange?.();
   };
 
   const flushPending = (): void => {
-    const read = readSession(site.root());
+    const root = site.root();
+    const read = readSession(root);
     if (pendingFullRescan) {
       pendingFullRescan = false;
       pendingMutations.length = 0;
@@ -262,19 +257,24 @@ export function createCollapseEngine(
     // Finish every layout read before adding/removing buttons and classes. This
     // prevents one block's DOM write from forcing the next block's measurement.
     measurements.forEach(apply);
-    releaseRejectedHosts(read, site.root());
-    cleanupDisconnectedBlocks();
+    releaseStaleHosts(read, root);
     site.onChange?.();
   };
 
   const schedulePendingFlush = (): void => {
     const currentGeneration = generation;
-    if (scanTimer !== null) window.clearTimeout(scanTimer);
-    scanTimer = window.setTimeout(() => {
-      if (currentGeneration !== generation) return;
-      scanTimer = null;
-      flushPending();
-    }, SCAN_DEBOUNCE_MS);
+    // Continuous streaming must not postpone releasing removed subtrees forever.
+    const now = performance.now();
+    if (scanTimer === null) scanDeadline = now + MAX_SCAN_WAIT_MS;
+    else window.clearTimeout(scanTimer);
+    scanTimer = window.setTimeout(
+      () => {
+        if (currentGeneration !== generation) return;
+        scanTimer = null;
+        flushPending();
+      },
+      Math.min(SCAN_DEBOUNCE_MS, Math.max(0, scanDeadline - now)),
+    );
   };
 
   const collectContaining = (node: Node, read: CollapseReadSession): void => {
@@ -299,7 +299,9 @@ export function createCollapseEngine(
           pendingFullRescan = true;
           pendingMutations.length = 0;
         } else {
-          pendingMutations.push(...records);
+          // A removal record can own the entire old conversation via removedNodes.
+          for (const { target, addedNodes } of records)
+            pendingMutations.push({ target, addedNodes });
         }
       }
     } else {
@@ -340,6 +342,7 @@ export function createCollapseEngine(
           for (const entry of entries) {
             if (
               entry.target instanceof HTMLElement &&
+              entry.target.isConnected &&
               (site.resolveHosts || entry.target.matches(site.hostSelector))
             ) {
               pending.add(entry.target);

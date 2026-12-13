@@ -5,9 +5,11 @@ import { type CollapseEngine, type CollapseReadSession, createCollapseEngine } f
 let engine: CollapseEngine;
 let mutations: MutationCallback;
 let resize: ResizeObserverCallback;
+const unobserve = vi.fn();
 
 beforeEach(() => {
   vi.useFakeTimers();
+  unobserve.mockClear();
   vi.stubGlobal(
     'MutationObserver',
     class {
@@ -25,7 +27,7 @@ beforeEach(() => {
         resize = callback;
       }
       observe() {}
-      unobserve() {}
+      unobserve = unobserve;
       disconnect() {}
     },
   );
@@ -118,10 +120,11 @@ it('enhancing a newly rejected host retires its old handle while preserving acce
   second.querySelector('pre')!.textContent = 'long second content';
   let accepted = [first, second];
   create(() => session(accepted));
-  engine.process();
+  engine.start();
   accepted = [second];
   engine.enhance(first);
   expect(engine.blocks()).toEqual([second]);
+  expect(unobserve).toHaveBeenCalledWith(first);
   expect(second.querySelector('button')).not.toBeNull();
 });
 
@@ -161,6 +164,8 @@ it('resize measurements retire rejected handles and attach only to the newly acc
   await vi.advanceTimersByTimeAsync(120);
   expect(engine.blocks()).toEqual([second]);
   expect(first.querySelector('footer button')).toBeNull();
+  expect(unobserve).toHaveBeenCalledWith(first);
+  expect(unobserve).not.toHaveBeenCalledWith(second);
   expect(second.querySelector('footer button')).not.toBeNull();
   engine.stop();
   mutations(
@@ -170,4 +175,29 @@ it('resize measurements retire rejected handles and attach only to the newly acc
   await vi.advanceTimersByTimeAsync(120);
   expect(engine.blocks()).toEqual([]);
   expect(second.textContent).toBe('second long content');
+});
+
+it('releases removed blocks during continuous streaming without rescanning every token', async () => {
+  const block = host();
+  block.querySelector('pre')!.textContent = 'long first content';
+  const read = vi.fn((root: ParentNode) => session(Array.from(root.querySelectorAll('article'))));
+  create(read);
+  engine.start();
+  const stream = document.body.appendChild(document.createTextNode(''));
+  block.remove();
+  const observer = {} as MutationObserver;
+  mutations(
+    [{ target: document.body, addedNodes: [], removedNodes: [block] } as unknown as MutationRecord],
+    observer,
+  );
+  for (let index = 0; index < 30; index++) {
+    mutations(
+      [{ target: stream, addedNodes: [], removedNodes: [] } as unknown as MutationRecord],
+      observer,
+    );
+    await vi.advanceTimersByTimeAsync(40);
+  }
+  expect(engine.blocks()).toEqual([]);
+  expect(unobserve).toHaveBeenCalledWith(block);
+  expect(read.mock.calls.length).toBeLessThanOrEqual(2);
 });

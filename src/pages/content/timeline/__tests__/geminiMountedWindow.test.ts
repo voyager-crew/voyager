@@ -24,6 +24,31 @@ function exchange(id: string, question: string, answer: string): string {
    </div>`;
 }
 
+it('releases a detached root even when its replacement has no turns yet', async () => {
+  document.body.innerHTML = `<main>${exchange('aaaaaaaa', 'Old', 'Reply')}</main>`;
+  timeline = new GeminiTimelineTurnSource(false);
+  await timeline.initialize(new AbortController().signal);
+  const old = timeline.root!;
+  const changed = vi.fn();
+  timeline.observe(changed);
+  document.body.append(document.createElement('aside'));
+  await Promise.resolve();
+  expect(changed).not.toHaveBeenCalled();
+  document.body.innerHTML = '<main></main>';
+  await Promise.resolve();
+  expect(changed).toHaveBeenCalledTimes(1);
+  expect(timeline.refresh()).toBe(false);
+  expect(timeline.root).not.toBe(old);
+  expect(timeline.root?.isConnected).toBe(true);
+  changed.mockClear();
+  old.append(document.createElement('div'));
+  await Promise.resolve();
+  expect(changed).not.toHaveBeenCalled();
+  document.querySelector('main')!.innerHTML = exchange('bbbbbbbb', 'New', 'Reply');
+  expect(timeline.refresh()).toBe(true);
+  expect(timeline.anchor?.textContent?.trim()).toBe('New');
+});
+
 it('anchors, counts and observes only the active Gemini thread after a cached main is restored', async () => {
   document.body.innerHTML = `
     <main hidden><infinite-scroller class="chat-history" id="cached">${exchange('aaaaaaaa', 'Cached', 'Old')}</infinite-scroller></main>

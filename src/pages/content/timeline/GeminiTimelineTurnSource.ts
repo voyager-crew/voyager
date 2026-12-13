@@ -88,8 +88,15 @@ export class GeminiTimelineTurnSource implements TimelineTurnSource {
     );
     this.acceptSelection(accepted.selection);
     const { mountedCount } = accepted.plan;
-    if (this.reportHealth && mountedCount) nativeHealthReporter.reportFound('timeline');
-    else if (this.reportHealth)
+    if (this.reportHealth) this.reportPresence(mountedCount);
+    return { mountedCount, markers: this.text.commit(accepted.plan) };
+  }
+
+  // A pending health probe can outlive the whole transcript. Keep its closures
+  // out of read(), whose selector operation captures the previous markers.
+  private reportPresence(mountedCount: number): void {
+    if (mountedCount) nativeHealthReporter.reportFound('timeline');
+    else
       nativeHealthReporter.reportMissing('timeline', {
         route: 'conversation',
         recheck: () =>
@@ -97,7 +104,6 @@ export class GeminiTimelineTurnSource implements TimelineTurnSource {
           !!createGeminiMountedRead().first(readRoot(this.selection), this.selection.selector),
         expected: () => hasRenderedConversationContent(),
       });
-    return { mountedCount, markers: this.text.commit(accepted.plan) };
   }
   refresh(): boolean {
     if (!this.selection) return false;
@@ -105,17 +111,40 @@ export class GeminiTimelineTurnSource implements TimelineTurnSource {
       (view) => this.select(view, true),
       (candidate) => this.acceptsSelection(candidate),
     );
-    if (!createGeminiMountedRead().first(readRoot(selection), selection.selector)) return false;
+    if (!createGeminiMountedRead().first(readRoot(selection), selection.selector)) {
+      // The independent timestamp collector can be waiting for the first turn
+      // in a new main. Retire both the old root and its preview observer now.
+      if (!this.selection.conversation.isConnected || !this.selection.root.isConnected)
+        this.acceptSelection(selection);
+      return false;
+    }
     this.acceptSelection(selection);
     return true;
   }
   observe(callback: MutationCallback): MutationObserver {
     this.observer?.disconnect();
-    const observer = new MutationObserver(callback);
+    const observer = new MutationObserver((records, owner) => {
+      const root = this.root;
+      if (this.observer !== owner || !root) return;
+      if (!root.isConnected || records.some(({ target }) => root.contains(target))) {
+        callback(records, owner);
+      }
+    });
     this.observer = observer;
     this.text.onPreviewChange = () => callback([], observer);
-    if (this.root) this.observer.observe(this.root, { childList: true, subtree: true });
+    this.observeRoot();
     return this.observer;
+  }
+  private observeRoot(): void {
+    const root = this.root;
+    if (!root || !this.observer) return;
+    this.observer.disconnect();
+    this.observer.observe(root, { childList: true, subtree: true });
+    // Gemini can replace main or its shell without a route change. Watch
+    // direct children along that path, not every subtree on the page.
+    for (let parent = root.parentElement; parent; parent = parent.parentElement) {
+      this.observer.observe(parent, { childList: true });
+    }
   }
   stop(): void {
     this.observer?.disconnect();
@@ -204,10 +233,7 @@ export class GeminiTimelineTurnSource implements TimelineTurnSource {
     const changedRoot = this.root !== selection.root;
     this.text.observePreviews(readRoot(selection));
     this.selection = selection;
-    if (changedRoot && this.observer) {
-      this.observer.disconnect();
-      this.observer.observe(selection.root, { childList: true, subtree: true });
-    }
+    if (changedRoot) this.observeRoot();
   }
 
   private waitForTurn(signal: AbortSignal): Promise<TurnSelection | null> {
