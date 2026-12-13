@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { PromptItem } from '@/core/types/sync';
 
 import { getPromptQuery } from '../slashComposerText';
-import { createPromptPlacements } from '../slashPlacements';
+import { createPromptPlacements, syncEditedPromptText } from '../slashPlacements';
 import {
   createContentEditable,
   createTextarea,
@@ -13,6 +13,22 @@ import {
 
 describe('slashPlacements', () => {
   const track = useSlashTestHarness();
+
+  it('still edits and expands prompts in a parked editor after another editor takes focus', () => {
+    const first = createTextarea('/review');
+    const placements = track(
+      createPromptPlacements({ scheme: () => 'light', bindPreview: () => {} }),
+    );
+    placements.place(getPromptQuery(first)!, prompts[1], true);
+    const second = createTextarea('/trans');
+    expect(first.isConnected).toBe(false);
+    placements.place(getPromptQuery(second)!, prompts[0], true);
+    syncEditedPromptText(prompts[1].text, 'Revised review');
+    document.body.append(first);
+    placements.destroy();
+    expect(first.value.trimEnd()).toBe('Revised review');
+    expect(second.value.trimEnd()).toBe(prompts[0].text);
+  });
 
   it('lets the overlay own the complete prompt-only selection area', () => {
     const input = createContentEditable('/trans');

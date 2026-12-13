@@ -25,6 +25,26 @@ vi.mock('webextension-polyfill', async () =>
 
 const FIRST: GeminiTurn = { prompt: 'Plan a trip to Kyoto', serverId: 'aaaaaaaaaaaaaaaa' };
 
+describe('Gemini transcript replacement on the same route', () => {
+  useTimelinePage('/app/a');
+
+  it('moves the rail off a detached main and keeps observing the replacement', async () => {
+    const page = new GeminiPage([FIRST]);
+    await startTimelineOnPage();
+    await settle(1000);
+    expect(dotLabels()).toEqual([FIRST.prompt]);
+    page.render([]);
+    await settle(500);
+    expect(dotLabels()).toEqual([]);
+    page.append({ prompt: 'New chat', serverId: 'bbbbbbbbbbbbbbbb' });
+    await settle(500);
+    expect(dotLabels()).toEqual(['New chat']);
+    page.render([FIRST]);
+    await settle(500);
+    expect(dotLabels()).toEqual([FIRST.prompt]);
+  });
+});
+
 // Tests stub app CSS imports, so load the stylesheets the view injects to compute visibility.
 function installTimelineStyles(): void {
   const style = document.createElement('style');
@@ -66,6 +86,24 @@ describe.each(['dots', 'compact', 'ruler'] as const)('timeline on Gemini home (%
     await settle(2000);
 
     expect(dotLabels()).toEqual([FIRST.prompt]);
+    expect(shown(SURFACE.bar)).toBe(true);
+  });
+
+  it('drops the old markers while the transcript is empty and accepts a fresh mount', async () => {
+    ext().seed('sync', { geminiTimelineStyle: style });
+    const page = new GeminiPage([FIRST]);
+    await startTimelineOnPage();
+    await settle(1000);
+    expect(dotLabels()).toEqual([FIRST.prompt]);
+
+    page.viewport.replaceChildren();
+    await settle(500);
+    expect(dotLabels()).toEqual([]);
+    expect(shown(SURFACE.bar)).toBe(false);
+
+    page.append({ prompt: 'Replacement', serverId: 'bbbbbbbbbbbbbbbb' });
+    await settle(500);
+    expect(dotLabels()).toEqual(['Replacement']);
     expect(shown(SURFACE.bar)).toBe(true);
   });
 });

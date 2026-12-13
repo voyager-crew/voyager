@@ -192,6 +192,7 @@ describe('slashMarkers', () => {
 
   it('repositions the marker when the editor grows without emitting an input event', () => {
     const originalDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'ResizeObserver');
+    const observed = new Set<Element>();
     let resizeCallback: ResizeObserverCallback = () => {
       throw new Error('ResizeObserver callback was not registered');
     };
@@ -201,8 +202,12 @@ describe('slashMarkers', () => {
         constructor(callback: ResizeObserverCallback) {
           resizeCallback = callback;
         }
-        observe(): void {}
-        disconnect(): void {}
+        observe(input: Element): void {
+          observed.add(input);
+        }
+        disconnect(): void {
+          observed.clear();
+        }
       },
     });
 
@@ -223,6 +228,9 @@ describe('slashMarkers', () => {
       const marker = document.querySelector<HTMLElement>('.gv-pm-slash-textarea-token')!;
       expect(marker.style.left).toBe('52px');
       expect(marker.style.top).toBe('140px');
+      expect(observed.has(input)).toBe(true);
+      layer.clear();
+      expect(observed.size).toBe(0);
     } finally {
       if (originalDescriptor) {
         Object.defineProperty(globalThis, 'ResizeObserver', originalDescriptor);

@@ -164,5 +164,8 @@ export class MessageTimestampCollector {
     this.scanTimer = null;
     this.source.stop();
     this.timestamps.destroy();
+    this.sourceMarkers = [];
+    this.markers = [];
+    this.reactKeys.clear();
   }
 }

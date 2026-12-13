@@ -139,6 +139,7 @@ export function createMarkerLayer({
   }
 
   function clear(input: HTMLElement | null = tracked): void {
+    resizeObserver?.disconnect();
     container.replaceChildren();
     container.classList.remove(LAYER_VISIBLE_CLASS);
     delete container.dataset.gvInputKind;
@@ -185,7 +186,6 @@ export function createMarkerLayer({
     },
     clear,
     destroy: () => {
-      resizeObserver?.disconnect();
       clear();
       container.remove();
     },

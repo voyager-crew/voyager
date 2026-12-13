@@ -305,9 +305,12 @@ it('a destroyed timeline does not backfill from a late Library read', async () =
     await waiting;
     return get();
   });
-  mount();
+  const mounted = mount();
   const initializing = state.init();
   state.destroy();
+  expect(state.markers).toHaveLength(0);
+  expect(state.markerMap.size).toBe(0);
+  expect(mounted).toHaveLength(1);
   release();
   await initializing;
   expect(await store.getForConversation(conversationId)).toEqual([star()]);

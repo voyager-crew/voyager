@@ -10,8 +10,8 @@ export class TimelineStarText {
   private markers: readonly TimelineMarker[] = [];
   private messages: readonly StarredMessage[] = [];
   private revision = 0;
-  /** Star instances whose turn text did not match, so recalculation does not re-read styles. */
-  private readonly attempts = new Map<string, { element: HTMLElement; inputs: string }>();
+  /** Failed matches belong to a particular mount. Never pin its DOM after a remount. */
+  private attempts = new WeakMap<HTMLElement, string>();
   private pending = false;
   private stopped = false;
   private readonly route = location.href.split('#')[0];
@@ -66,7 +66,7 @@ export class TimelineStarText {
     this.stopped = true;
     this.markers = [];
     this.messages = [];
-    this.attempts.clear();
+    this.attempts = new WeakMap();
   }
 
   private backfill(): void {
@@ -87,14 +87,19 @@ export class TimelineStarText {
       );
       if (!marker) return [];
       // A newer or re-previewed star is a different decision input and must retry.
-      const inputs = JSON.stringify([message.content, message.starredAt, marker.element.outerHTML]);
-      const attempt = this.attempts.get(message.turnId);
-      if (attempt?.element === marker.element && attempt.inputs === inputs) return [];
+      const inputs = JSON.stringify([
+        message.turnId,
+        message.content,
+        message.starredAt,
+        marker.element.outerHTML,
+      ]);
+      if (this.attempts.get(marker.element) === inputs) return [];
       const text = getBackfillStarText(message, userTurnText(marker.element, this.policy.url));
       if (text === undefined) {
-        this.attempts.set(message.turnId, { element: marker.element, inputs });
+        this.attempts.set(marker.element, inputs);
         return [];
       }
+      this.attempts.delete(marker.element);
       return [{ turnId: message.turnId, text }];
     });
     if (!entries.length) return;

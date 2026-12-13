@@ -66,6 +66,7 @@ export class TimelineState implements TimelineDataSession {
     await Promise.all([hierarchyRead, this.readStars()]);
   }
   replaceMarkers(markers: TimelineMarker[]): void {
+    if (this.destroyed) return;
     this.markers = markers;
     this.markerMap.clear();
     for (const marker of markers) this.markerMap.set(marker.id, marker);
@@ -91,6 +92,9 @@ export class TimelineState implements TimelineDataSession {
   }
   destroy(): void {
     this.destroyed = true;
+    this.markers = [];
+    this.markerMap.clear();
+    this.ownTurnIds.clear();
     this.starText.destroy();
     this.hierarchy.destroy();
     if (this.onChromeStorageChanged)
