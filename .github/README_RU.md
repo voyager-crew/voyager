@@ -226,7 +226,7 @@ bun run build:all      # Chrome + Firefox + Safari
 
 - **[ChatGPT Conversation Timeline](https://github.com/Reborn14/chatgpt-conversation-timeline)** - Оригинальное расширение, вдохновившее этот проект.
 
-- **[gemini-watermark-remover](https://github.com/journey-ad/gemini-watermark-remover) / [GeminiWatermarkTool](https://github.com/allenk/GeminiWatermarkTool)** - Image Refinement адаптирован на основе этих проектов. Сохраненные сторонние MIT-уведомления находятся в [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
+- **[gemini-watermark-remover](https://github.com/journey-ad/gemini-watermark-remover) / [GeminiWatermarkTool](https://github.com/allenk/GeminiWatermarkTool)** - В предыдущих версиях Voyager функция Image Refinement была основана на этих проектах. Сохраненные сторонние MIT-уведомления находятся в [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
 - **[Gemini Helper](https://greasyfork.org/scripts/558318-gemini-helper)** - Логика фиксации модели по умолчанию включает идеи взаимодействия, адаптированные из Gemini Helper, с сохранённой атрибуцией на уровне исходного кода.
 

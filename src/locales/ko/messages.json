@@ -1533,38 +1533,6 @@
     "message": "Google 계정으로 로그인",
     "description": "Sign in with Google button"
   },
-  "nanobananaOptions": {
-    "message": "Image Refinement 옵션",
-    "description": "Image Refinement options section label"
-  },
-  "nanobananaDownloadLabel": {
-    "message": "다운로드 시 워터마크 제거",
-    "description": "Toggle: strip the Gemini watermark from images saved via the download button (lightweight, recommended)"
-  },
-  "nanobananaDownloadHint": {
-    "message": "다운로드 버튼을 누르면 저장되는 파일에서 워터마크가 제거됩니다.",
-    "description": "Hint for the download-time watermark removal toggle"
-  },
-  "nanobananaPreviewLabel": {
-    "message": "미리보기에서 워터마크 제거",
-    "description": "Toggle: also strip the watermark from images shown in the chat (heavier, may flash while processing)"
-  },
-  "nanobananaPreviewHint": {
-    "message": "화면에 표시되는 이미지도 함께 처리합니다. 처리 속도는 더 느려지며, 처리 중 이미지가 잠깐 깜박일 수 있습니다.",
-    "description": "Hint for the preview-time watermark removal toggle"
-  },
-  "nanobananaBadgeRecommended": {
-    "message": "권장",
-    "description": "Inline badge highlighting the recommended (download-time) watermark removal option"
-  },
-  "nanobananaBadgeUnstable": {
-    "message": "불안정",
-    "description": "Inline badge warning that the preview-time watermark removal option is unstable"
-  },
-  "nanobananaDownloadTooltip": {
-    "message": "워터마크 없는 이미지 다운로드",
-    "description": "Download button tooltip"
-  },
   "deepResearchDownload": {
     "message": "생각 내용 다운로드",
     "description": "Deep Research download button text"
@@ -1908,34 +1876,6 @@
   "syncedSuccess": {
     "message": "성공적으로 동기화되었습니다!",
     "description": "Synced success message"
-  },
-  "downloadingOriginal": {
-    "message": "원본 이미지 다운로드 중",
-    "description": "Status when downloading original image"
-  },
-  "downloadingOriginalLarge": {
-    "message": "원본 이미지 다운로드 중 (대용량 파일)",
-    "description": "Status when downloading large original image"
-  },
-  "downloadLargeWarning": {
-    "message": "대용량 파일 경고",
-    "description": "Warning shown for large downloads"
-  },
-  "downloadProcessing": {
-    "message": "워터마크 처리 중",
-    "description": "Status when processing watermark removal"
-  },
-  "downloadSuccess": {
-    "message": "다운로드 중...",
-    "description": "Status when download starts"
-  },
-  "downloadError": {
-    "message": "실패",
-    "description": "Status prefix when download fails"
-  },
-  "googleImageCorrupted": {
-    "message": "Google에서 반환한 원본 이미지가 손상되었습니다(Voyager로 인한 문제가 아닙니다). 다운로드한 이미지가 흐리거나 일부 내용이 누락될 수 있습니다",
-    "description": "Google 다운로드 이미지가 미리보기와 일치하지 않을 때 표시되는 경고"
   },
   "gemsHide": {
     "message": "Gem 숨기기",
@@ -2293,45 +2233,9 @@
     "message": "비",
     "description": "Visual effect rain option"
   },
-  "watermarkNotice_title": {
-    "message": "이제 Gemini에서 표시 워터마크를 숨길 수 있습니다",
-    "description": "Title of the notice about Gemini's native media watermark switch"
-  },
-  "watermarkNotice_body": {
-    "message": "Gemini에 표시 워터마크를 숨기는 공식 설정이 추가되었습니다. 계정에 Media watermark가 있다면 Off로 설정해 Gemini의 기본 기능을 사용하고 Voyager의 워터마크 제거는 끄는 것이 좋습니다. Gemini의 공식 기능이 더 안정적이며 Voyager의 다른 기능에는 영향을 주지 않습니다.",
-    "description": "Body text explaining Gemini's native watermark switch"
-  },
-  "watermarkNotice_detected": {
-    "message": "최근 이미지에는 표시 워터마크가 없습니다",
-    "description": "Shown when Voyager has observed several watermark-free images in a row"
-  },
-  "watermarkNotice_path": {
-    "message": "설정 → Media watermark → Off",
-    "description": "Breadcrumb of where Gemini's media-watermark switch lives"
-  },
-  "watermarkNotice_caveat": {
-    "message": "Media watermark가 보이지 않나요? 아직 순차적으로 제공 중이므로 Voyager의 워터마크 제거를 계속 사용할 수 있습니다. 어느 쪽을 사용해도 SynthID와 C2PA 메타데이터는 남습니다.",
-    "description": "Caveats about SynthID, gradual rollout and account restrictions"
-  },
-  "watermarkNotice_disableCta": {
-    "message": "Off로 설정함, Voyager 제거 끄기",
-    "description": "Primary button: disable Voyager's watermark removal"
-  },
-  "watermarkNotice_keepCta": {
-    "message": "설정 없음, Voyager 계속 사용",
-    "description": "Secondary button: keep Voyager's watermark removal on"
-  },
-  "watermarkNotice_done": {
-    "message": "Voyager 워터마크 제거를 껐습니다. 다른 기능은 그대로 사용할 수 있습니다.",
-    "description": "Confirmation shown after Voyager's watermark removal is disabled"
-  },
-  "watermarkNotice_error": {
+  "settingsUpdateFailed": {
     "message": "설정을 업데이트하지 못했습니다. 다시 시도하세요.",
-    "description": "Error shown when Voyager cannot disable watermark removal"
-  },
-  "watermarkNotice_imageAlt": {
-    "message": "Media watermark가 Off로 설정된 Gemini 설정 화면",
-    "description": "Alt text for the annotated Gemini settings screenshot"
+    "description": "Shown when a change to a setting could not be saved"
   },
   "changelog_title": {
     "message": "Voyager · 새로운 기능",

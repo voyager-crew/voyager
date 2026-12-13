@@ -21,7 +21,6 @@
 - **💾 [對話匯出](https://voyager.nagi.fun/zh_TW/guide/export)**：將對話匯出為 JSON、Markdown、PDF 或圖片，且包含圖片內容。
 - **🧜‍♀️ [Mermaid 圖表渲染](https://voyager.nagi.fun/zh_TW/guide/mermaid)**：自動渲染流程圖、時序圖與其他 Mermaid 圖表。
 - **📝 [Markdown 渲染修復](https://voyager.nagi.fun/zh_TW/guide/markdown-fix)**：自動修復因 Gemini 插入的 HTML 元素而損壞的粗體語法。
-- **🍌 [Image Refinement](https://voyager.nagi.fun/zh_TW/guide/nanobanana)**：為 Gemini 生成的圖片進行無損去除浮水印。
 - **🔬 [Deep Research](https://voyager.nagi.fun/zh_TW/guide/deep-research)**：從 Deep Research 對話中擷取思考過程與研究連結。
 - **🛠️ 效率工具**：
   - **[引用回覆](https://voyager.nagi.fun/zh_TW/guide/quote-reply)**：選取文字即可帶著上下文回覆。

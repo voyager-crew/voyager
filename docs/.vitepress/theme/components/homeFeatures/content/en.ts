@@ -127,11 +127,6 @@ export const en: HomeFeaturesContent = {
         },
         { icon: 'cloud', name: 'Cloud sync', detail: 'Google Drive, or iCloud in Safari' },
         { icon: 'list-x', name: 'Batch delete', detail: 'Select chats and delete them at once' },
-        {
-          icon: 'image',
-          name: 'Watermark removal',
-          detail: 'Restore Nano Banana images losslessly',
-        },
       ],
     },
     {

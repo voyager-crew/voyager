@@ -38,7 +38,7 @@ export function usePluginAccess(
   // Why a local plugin's enable was refused: re-imported meanwhile, or not stored.
   const [enableRefusal, setEnableRefusal] = useState<{
     id: string;
-    key: 'localPluginChangedBeforeEnable' | 'watermarkNotice_error';
+    key: 'localPluginChangedBeforeEnable' | 'settingsUpdateFailed';
   } | null>(null);
   const [missingPermissionIds, setMissingPermissionIds] = useState<Set<string>>(new Set());
   // A site revoked from the site access card, or granted elsewhere, rechecks the rows below.
@@ -131,7 +131,7 @@ export function usePluginAccess(
         setEnableRefusal({ id: plugin.id, key: 'localPluginChangedBeforeEnable' });
       // The generic "Couldn't update the setting. Try again." message.
       else if (outcome === 'write_failed')
-        setEnableRefusal({ id: plugin.id, key: 'watermarkNotice_error' });
+        setEnableRefusal({ id: plugin.id, key: 'settingsUpdateFailed' });
     },
     [activeUrl, askElsewhere, onActivePage, onEnabledChange, pageGrantedIds],
   );

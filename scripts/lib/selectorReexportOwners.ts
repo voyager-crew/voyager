@@ -101,8 +101,6 @@ const NATIVE_SITE_READERS: Readonly<Record<string, string>> = {
   'src/pages/content/highlight/dom.ts': 'gemini',
   'src/pages/content/timeline/TimelineTurns.ts': 'gemini',
   'src/pages/content/usageStatus/usageParsing.ts': 'gemini',
-  'src/pages/content/watermarkRemover/imageHealth.ts': 'gemini',
-  'src/pages/content/watermarkRemover/previewRuntime.ts': 'gemini',
 };
 
 export function selectorReexportOwner(

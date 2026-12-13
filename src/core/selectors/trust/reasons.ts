@@ -4,8 +4,6 @@ export const FORMULA_SOURCE =
   'Copied/exported formula source follows native MathML/KaTeX grammar; arbitrary text cannot prove source identity.';
 export const GEM_OWNERSHIP =
   'Native Gem URL/row/source evidence or exclusion supplies independent Gem ownership proof.';
-export const GENERATED_IMAGE_SOURCE =
-  'Image source/download ownership follows native provenance protocol; an arbitrary image or control proves no generated source.';
 export const GENERATED_UI_FRAME =
   'Exported generated UI follows fixed response/source framing; arbitrary wrappers cannot prove frame provenance.';
 export const GUIDE_OVERLAY_FLOOR =

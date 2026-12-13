@@ -36,8 +36,6 @@ export type OwnedFeatureId =
   | 'canvasCopy'
   | 'deepResearchExport'
   | 'conversationExport'
-  | 'watermarkDownload'
-  | 'watermarkPreview'
   | 'gemsSidebar'
   | 'contextSync'
   | 'userLatex'
@@ -87,8 +85,6 @@ export const OFFICIAL_PLUGIN_IDS = {
   geminiMarkdownFix: 'voyager.gemini-markdown-fix',
   geminiMessageTimestamps: 'voyager.gemini-message-timestamps',
   geminiCanvasCopy: 'voyager.gemini-canvas-copy',
-  geminiWatermarkDownload: 'voyager.gemini-watermark-download',
-  geminiWatermarkPreview: 'voyager.gemini-watermark-preview',
   geminiDeepResearchExport: 'voyager.gemini-deep-research-export',
   geminiExport: 'voyager.gemini-export',
   geminiSidebarWidth: 'voyager.gemini-sidebar-width',
@@ -175,20 +171,6 @@ export const FEATURE_OWNERS: readonly OwnedFeature[] = [
     feature: 'folders',
     officialPluginId: OFFICIAL_PLUGIN_IDS.aistudioFolders,
     handlers: ['folders'],
-    healthTracking: false,
-  },
-  {
-    site: 'gemini',
-    feature: 'watermarkDownload',
-    officialPluginId: OFFICIAL_PLUGIN_IDS.geminiWatermarkDownload,
-    handlers: [],
-    healthTracking: false,
-  },
-  {
-    site: 'gemini',
-    feature: 'watermarkPreview',
-    officialPluginId: OFFICIAL_PLUGIN_IDS.geminiWatermarkPreview,
-    handlers: [],
     healthTracking: false,
   },
   {
@@ -517,9 +499,12 @@ export const FEATURE_OWNERS: readonly OwnedFeature[] = [
  * Ids only this build may supply. Remote catalogs can never replace, delist or
  * impersonate them. This set never shrinks when an owner entry above is retired.
  */
-export const PACKAGED_OFFICIAL_PLUGIN_IDS: ReadonlySet<string> = new Set(
-  Object.values(OFFICIAL_PLUGIN_IDS),
-);
+export const PACKAGED_OFFICIAL_PLUGIN_IDS: ReadonlySet<string> = new Set([
+  ...Object.values(OFFICIAL_PLUGIN_IDS),
+  // Retired builtins stay reserved so a catalog cannot reclaim their IDs.
+  'voyager.gemini-watermark-download',
+  'voyager.gemini-watermark-preview',
+]);
 
 export function isPackagedOfficialPluginId(id: string): boolean {
   return PACKAGED_OFFICIAL_PLUGIN_IDS.has(id);

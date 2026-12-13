@@ -96,7 +96,6 @@ export const zh: HomeFeaturesContent = {
         { icon: 'microscope', name: 'Deep Research 导出', detail: '连同思考过程和引用链接' },
         { icon: 'cloud', name: '云同步', detail: 'Google Drive；Safari 走 iCloud' },
         { icon: 'list-x', name: '批量删除', detail: '勾选多条对话一次删掉' },
-        { icon: 'image', name: '去水印', detail: 'Nano Banana 生图无损还原' },
       ],
     },
     {

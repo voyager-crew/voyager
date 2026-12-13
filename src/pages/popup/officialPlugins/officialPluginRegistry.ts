@@ -82,11 +82,6 @@ export interface OfficialPluginEntry {
     | { readonly setting: TranslationKey; readonly card: TranslationKey }
     | { readonly note: TranslationKey }
   );
-  /** The switch's sync write when one key is not enough, read against what the popup shows. */
-  readonly enableWrite?: (
-    enabled: boolean,
-    shown: LegacySettingSnapshot,
-  ) => Readonly<Record<string, unknown>>;
   /** One slider per number setting of the manifest, keyed by setting. */
   readonly sliders?: Readonly<Record<string, OfficialPluginSlider>>;
 }

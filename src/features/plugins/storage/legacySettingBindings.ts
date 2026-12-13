@@ -17,7 +17,6 @@ import { logger } from '@/core/services/LoggerService';
 import { StorageKeys } from '@/core/types/common';
 import { readInitialAIStudioSidebarWidth } from '@/core/utils/aistudioSidebarWidthValues';
 import { isExtensionContextInvalidatedError } from '@/core/utils/extensionContext';
-import { WATERMARK_STORAGE_KEYS } from '@/core/utils/watermarkSettings';
 
 import { resolvePluginSettings } from '../runtime/resolvePluginSettings';
 import { OFFICIAL_PLUGIN_IDS } from '../sites/featureOwners';
@@ -63,7 +62,6 @@ export function legacyBindingKeys(): readonly string[] {
     ...new Set([
       ...Object.values(LEGACY_ENABLE_BINDINGS).map((entry) => entry.key),
       ...legacyValueKeys(),
-      ...WATERMARK_STORAGE_KEYS,
       StorageKeys.FOLDER_ENABLED,
       StorageKeys.PROMPT_CUSTOM_WEBSITES,
     ]),

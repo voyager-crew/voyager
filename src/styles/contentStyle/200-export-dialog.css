@@ -19,7 +19,7 @@
   animation: gv-fade-in 0.16s ease-out;
 }
 
-/* Shared with the changelog modal (220) and the watermark notice (390). */
+/* Shared with the changelog modal (220). */
 @keyframes gv-fade-in {
   from {
     opacity: 0;

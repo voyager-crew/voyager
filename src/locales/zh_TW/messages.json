@@ -1501,38 +1501,6 @@
     "message": "使用 Google 登入",
     "description": "使用 Google 登入按鈕"
   },
-  "nanobananaOptions": {
-    "message": "Image Refinement 選項",
-    "description": "Image Refinement options section label"
-  },
-  "nanobananaDownloadLabel": {
-    "message": "下載時移除浮水印",
-    "description": "下載圖片時自動移除浮水印（輕量，建議開啟）"
-  },
-  "nanobananaDownloadHint": {
-    "message": "按下下載按鈕時，儲存的檔案會自動移除浮水印。",
-    "description": "下載時移除浮水印開關說明"
-  },
-  "nanobananaPreviewLabel": {
-    "message": "預覽時移除浮水印",
-    "description": "對話中預覽圖也移除浮水印（開銷較大，處理時圖片可能會閃一下）"
-  },
-  "nanobananaPreviewHint": {
-    "message": "同時處理頁面上預覽的圖片。速度較慢，處理過程中圖片可能會短暫閃一下。",
-    "description": "預覽時移除浮水印開關說明"
-  },
-  "nanobananaBadgeRecommended": {
-    "message": "推薦",
-    "description": "下載時移除浮水印開關旁的推薦標籤"
-  },
-  "nanobananaBadgeUnstable": {
-    "message": "不穩定",
-    "description": "預覽時移除浮水印開關旁的不穩定標籤"
-  },
-  "nanobananaDownloadTooltip": {
-    "message": "下載無浮水印圖片",
-    "description": "Download button tooltip"
-  },
   "deepResearchDownload": {
     "message": "下載 Thinking 內容",
     "description": "Deep Research download button text"
@@ -1909,34 +1877,6 @@
     "message": "自定義",
     "description": "自定義資料夾顏色名稱"
   },
-  "downloadingOriginal": {
-    "message": "正在下載原始圖片",
-    "description": "下載原始圖片時的狀態"
-  },
-  "downloadingOriginalLarge": {
-    "message": "正在下載原始圖片（大檔案）",
-    "description": "下載較大原始圖片時的狀態"
-  },
-  "downloadLargeWarning": {
-    "message": "大檔案警告",
-    "description": "大檔案下載提示"
-  },
-  "downloadProcessing": {
-    "message": "正在處理浮水印中",
-    "description": "處理浮水印時的狀態"
-  },
-  "downloadSuccess": {
-    "message": "正在下載",
-    "description": "開始下載時的狀態"
-  },
-  "downloadError": {
-    "message": "失敗",
-    "description": "下載失敗時的狀態前置"
-  },
-  "googleImageCorrupted": {
-    "message": "Google 傳回的原圖已損壞（並非 Voyager 導致）；下載結果可能模糊或缺少內容",
-    "description": "Google 下載原圖與預覽不一致時顯示的警告"
-  },
   "gemsHide": {
     "message": "隱藏 Gems",
     "description": "隱藏 Gems 列表區域的提示"
@@ -2293,45 +2233,9 @@
     "message": "雨滴",
     "description": "Visual effect rain option"
   },
-  "watermarkNotice_title": {
-    "message": "Gemini 現在可以關閉可見浮水印",
-    "description": "Title of the notice about Gemini's native media watermark switch"
-  },
-  "watermarkNotice_body": {
-    "message": "Gemini 已提供官方的可見浮水印開關。如果帳號中有 Media watermark，建議設為 Off，改用 Gemini 官方功能，並關閉 Voyager 去浮水印。官方方案更穩定，Voyager 的其他功能不受影響。",
-    "description": "Body text explaining Gemini's native watermark switch"
-  },
-  "watermarkNotice_detected": {
-    "message": "最近生成的圖片已沒有可見浮水印",
-    "description": "Shown when Voyager has observed several watermark-free images in a row"
-  },
-  "watermarkNotice_path": {
-    "message": "設定 → Media watermark → Off",
-    "description": "Breadcrumb of where Gemini's media-watermark switch lives"
-  },
-  "watermarkNotice_caveat": {
-    "message": "找不到 Media watermark？這項功能仍在逐步開放，可以繼續使用 Voyager 去浮水印。無論使用哪種方式，SynthID 和 C2PA 中繼資料都會保留。",
-    "description": "Caveats about SynthID, gradual rollout and account restrictions"
-  },
-  "watermarkNotice_disableCta": {
-    "message": "已設為 Off，關閉 Voyager 去浮水印",
-    "description": "Primary button: disable Voyager's watermark removal"
-  },
-  "watermarkNotice_keepCta": {
-    "message": "沒有這個選項，繼續用 Voyager",
-    "description": "Secondary button: keep Voyager's watermark removal on"
-  },
-  "watermarkNotice_done": {
-    "message": "Voyager 去浮水印已關閉，其他功能不受影響。",
-    "description": "Confirmation shown after Voyager's watermark removal is disabled"
-  },
-  "watermarkNotice_error": {
+  "settingsUpdateFailed": {
     "message": "無法更新設定，請再試一次。",
-    "description": "Error shown when Voyager cannot disable watermark removal"
-  },
-  "watermarkNotice_imageAlt": {
-    "message": "Gemini 設定中 Media watermark 選為 Off",
-    "description": "Alt text for the annotated Gemini settings screenshot"
+    "description": "Shown when a change to a setting could not be saved"
   },
   "changelog_title": {
     "message": "Voyager · 更新內容",

@@ -72,7 +72,7 @@ Voyager 会继续沿用原有的 App 与扩展 bundle identifier，因此 macOS 
 
 > 💡 Safari 版本现已直接签名分发——不再需要 Xcode 转换！
 >
-> ✅ **Safari 正式支持**：自 v1.6.0 起，水印去除、图片导出、Google Drive / iCloud 同步、回复完成通知与 Sparkle 自动更新均已支持。
+> ✅ **Safari 正式支持**：自 v1.6.0 起，图片导出、Google Drive / iCloud 同步、回复完成通知与 Sparkle 自动更新均已支持。
 
 ---
 

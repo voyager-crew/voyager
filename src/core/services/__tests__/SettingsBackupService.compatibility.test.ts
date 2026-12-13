@@ -7,7 +7,6 @@ import { StorageKeys } from '@/core/types/common';
 import { DEFAULT_HIGHLIGHT_COLOR_PALETTE } from '@/core/types/highlight';
 import { keyboardShortcutFromEvent } from '@/core/types/keyboardShortcut';
 import { resolveVisualEffect } from '@/core/utils/visualEffectValues';
-import { WATERMARK_STORAGE_KEYS } from '@/core/utils/watermarkSettings';
 import {
   LEGACY_ENABLE_BINDINGS,
   resolveEffectiveEnabled,
@@ -46,7 +45,7 @@ function storageWith(state: Record<string, unknown>) {
 
 // Execute the tagged reader/writer, defaults and policies, never a copied reconstruction.
 function releasedModule(path: string, imports: Record<string, unknown>): unknown {
-  const source = execFileSync('git', ['show', `v2.2.1:src/core/services/${path}.ts`], {
+  const source = execFileSync('git', ['show', `v2.2.1:src/core/${path}.ts`], {
     encoding: 'utf8',
   });
   const { outputText } = ts.transpileModule(source, {
@@ -64,23 +63,41 @@ function releasedModule(path: string, imports: Record<string, unknown>): unknown
   return module.exports;
 }
 
-const releasedDefaults = releasedModule('settingsBackupDefaults', {
+const releasedDefaults = releasedModule('services/settingsBackupDefaults', {
   '@/core/types/common': { StorageKeys },
   '@/core/types/highlight': { DEFAULT_HIGHLIGHT_COLOR_PALETTE },
 }) as typeof import('../settingsBackupDefaults');
-const releasedPolicies = releasedModule('settingsBackupPolicies', {
+const releasedPolicies = releasedModule('services/settingsBackupPolicies', {
   '@/core/types/common': { StorageKeys },
 });
-const released = releasedModule('SettingsBackupService', {
+const released = releasedModule('services/SettingsBackupService', {
   '@/core/types/common': { StorageKeys },
   '@/core/utils/version': { EXTENSION_VERSION: '2.2.1' },
-  '@/core/utils/watermarkSettings': { WATERMARK_STORAGE_KEYS },
+  '@/core/utils/watermarkSettings': releasedModule('utils/watermarkSettings', {}),
   '@/features/plugins/storage/legacySettingBindings': { LEGACY_ENABLE_BINDINGS },
   './settingsBackupDefaults': releasedDefaults,
   './settingsBackupPolicies': releasedPolicies,
 }) as typeof import('../SettingsBackupService');
 
 describe('v2.2.1 settings file compatibility', () => {
+  it.each([
+    { [StorageKeys.WATERMARK_REMOVER_ENABLED]: true },
+    {
+      [StorageKeys.WATERMARK_DOWNLOAD_ENABLED]: true,
+      [StorageKeys.WATERMARK_PREVIEW_ENABLED]: false,
+    },
+  ])(
+    'keeps retired image preferences alongside other settings from a released backup (%o)',
+    async (preferences) => {
+      const saved = { ...preferences, [StorageKeys.LANGUAGE]: 'fr' };
+      const { data } = await released.exportBackupableSyncSettings(storageWith(saved));
+      const target = {};
+      await restoreBackupableSyncSettings(data, storageWith(target));
+      const exported = await exportBackupableSyncSettings(storageWith(target));
+      expect(exported.data).toMatchObject(saved);
+    },
+  );
+
   it('restores the actual released full-default export as the previous Drive version', async () => {
     const source = 'gemini-voyager-settings.json';
     const previous = await released.exportBackupableSyncSettings(

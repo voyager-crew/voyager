@@ -153,11 +153,6 @@ export const fr: HomeFeaturesContent = {
           name: 'Suppression par lot',
           detail: 'Cochez des conversations, supprimez-les d’un coup',
         },
-        {
-          icon: 'image',
-          name: 'Suppression du filigrane',
-          detail: 'Images Nano Banana restaurées sans perte',
-        },
       ],
     },
     {

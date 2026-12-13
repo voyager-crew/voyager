@@ -3,13 +3,11 @@
  * card. Their shape and presentation rules live in `officialPluginRegistry.ts`.
  */
 import { StorageKeys } from '@/core/types/common';
-import { resolveWatermarkSettings } from '@/core/utils/watermarkSettings';
 import {
   AISTUDIO_LOCAL_BRIDGE_PLUGIN_ID,
   GEMINI_LOCAL_BRIDGE_PLUGIN_ID,
 } from '@/features/plugins/builtin/googleAiLocalBridge/manifests';
 import { OFFICIAL_PLUGIN_IDS } from '@/features/plugins/sites/featureOwners';
-import type { LegacySettingSnapshot } from '@/features/plugins/storage/legacySettingBindings';
 
 import type { OfficialPluginEntry } from './officialPluginRegistry';
 import { sidebarWidthForDisplay } from './sidebarWidthDisplay';
@@ -28,21 +26,6 @@ const NEEDS_FOLDERS: NonNullable<OfficialPluginEntry['requires']> = {
   setting: 'enableFolderFeature',
   card: 'folderOptions',
 };
-
-/**
- * Both watermark switches are written together and the legacy key cleared, as
- * the NanoBanana card did: a missing split key falls back to the legacy one.
- */
-function watermarkWrite(kind: 'download' | 'preview') {
-  return (enabled: boolean, shown: LegacySettingSnapshot) => {
-    const next = { ...resolveWatermarkSettings(shown), [kind]: enabled };
-    return {
-      [StorageKeys.WATERMARK_DOWNLOAD_ENABLED]: next.download,
-      [StorageKeys.WATERMARK_PREVIEW_ENABLED]: next.preview,
-      [StorageKeys.WATERMARK_REMOVER_ENABLED]: null,
-    };
-  };
-}
 
 /** Array order is the display order within each topic card. */
 export const OFFICIAL_PLUGIN_ENTRIES: readonly OfficialPluginEntry[] = [
@@ -356,24 +339,6 @@ export const OFFICIAL_PLUGIN_ENTRIES: readonly OfficialPluginEntry[] = [
     topic: 'pluginsExport',
     searchKeys: [],
     searchAliases: ['deep research export pdf markdown thinking report 深度研究 导出 思考'],
-  },
-  {
-    id: OFFICIAL_PLUGIN_IDS.geminiWatermarkDownload,
-    topic: 'pluginsExport',
-    formerSectionTitle: 'nanobananaOptions',
-    searchKeys: ['nanobananaDownloadLabel', 'nanobananaDownloadHint', 'nanobananaBadgeRecommended'],
-    searchAliases: ['watermark image banana picture photo download 水印 图片 去水印 下载'],
-    enableWrite: watermarkWrite('download'),
-  },
-  {
-    id: OFFICIAL_PLUGIN_IDS.geminiWatermarkPreview,
-    topic: 'pluginsExport',
-    formerSectionTitle: 'nanobananaOptions',
-    searchKeys: ['nanobananaPreviewLabel', 'nanobananaPreviewHint', 'nanobananaBadgeUnstable'],
-    searchAliases: ['watermark image banana picture photo preview 水印 图片 预览'],
-    // The card marked it unstable.
-    experimental: true,
-    enableWrite: watermarkWrite('preview'),
   },
   {
     id: OFFICIAL_PLUGIN_IDS.geminiCtrlEnterSend,

@@ -96,7 +96,6 @@ export const zhTW: HomeFeaturesContent = {
         { icon: 'microscope', name: 'Deep Research 匯出', detail: '連同思考過程和引用連結' },
         { icon: 'cloud', name: '雲端同步', detail: 'Google Drive；Safari 用 iCloud' },
         { icon: 'list-x', name: '批次刪除', detail: '勾選多個對話，一次刪掉' },
-        { icon: 'image', name: '去除浮水印', detail: 'Nano Banana 生成的圖片無損還原' },
       ],
     },
     {

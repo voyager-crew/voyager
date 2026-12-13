@@ -1,7 +1,7 @@
 /**
  * Whether a packaged plugin runs on this device, for the few start paths that
  * serve a plugin's feature outside `PluginHost` (Folder-as-Project, a
- * feature's coachmark or notice, the watermark fetch interceptor). They follow
+ * feature's coachmark or notice). They follow
  * the plugin's own `requires.formFactors`, so adding `"mobile"` to its
  * manifest turns them on together with the plugin.
  */

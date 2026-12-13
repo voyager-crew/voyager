@@ -50,7 +50,6 @@ const locale: LocaleSpecificConfig<DefaultTheme.Config> & { label: string; link?
           { text: 'Экспорт Deep Research', link: '/ru/guide/deep-research' },
           { text: 'Mermaid диаграммы', link: '/ru/guide/mermaid' },
           { text: 'Исправление рендеринга Markdown', link: '/ru/guide/markdown-fix' },
-          { text: 'NanoBanana', link: '/ru/guide/nanobanana' },
           { text: 'Авто-скрытие боковой панели', link: '/ru/guide/sidebar-auto-hide' },
           { text: 'Предотвращение автопрокрутки', link: '/ru/guide/prevent-auto-scroll' },
           { text: 'Сворачивание ввода', link: '/ru/guide/input-collapse' },

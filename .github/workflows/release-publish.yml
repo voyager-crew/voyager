@@ -189,8 +189,8 @@ jobs:
             Download and open \`voyager-${TAG}.dmg\`, then follow the prompts to install the app.
           - ⚠️ **旧版升级 (Legacy upgrade)**: 如果仍安装着 \`Gemini Voyager.app\`，请先完成一次 [Safari 迁移步骤](https://voyager.nagi.fun/guide/safari-migration)，避免两个 App 并存。
             If \`Gemini Voyager.app\` is still installed, follow the one-time [Safari migration guide](https://voyager.nagi.fun/en/guide/safari-migration) first so the two apps do not conflict.
-          - 🖼️ **图片能力 (Images)**: Image Refinement 水印去除、全尺寸图片下载与聊天导出中的图片提取均已支持。
-            Image Refinement watermark removal, full-size image downloads, and image extraction in conversation exports are supported.
+          - 🖼️ 导出聊天记录时可一并**提取图片**。
+            You can **include images** when exporting a conversation.
           - ☁️ **原生云同步 (Native cloud sync)**: Google Drive 与 iCloud 同步均已接入 Safari 原生层。
             Google Drive and iCloud sync are integrated through Safari's native layer.
           - 🔔 **系统通知 (Notifications)**: Gemini 回复完成后可发送 macOS 通知，并直达对应对话。

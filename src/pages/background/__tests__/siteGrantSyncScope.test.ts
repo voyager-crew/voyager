@@ -79,7 +79,7 @@ describe('a grant the background sees joins cloud sync', () => {
     const siteAccess = createSiteAccessRegistration();
     const permissionAdded = siteAccess.permissionAdded;
     siteAccess.permissionAdded = (origins) => (handled = permissionAdded(origins));
-    registerBackgroundSettingListeners({ siteAccess, mainWorld: {} as never });
+    registerBackgroundSettingListeners(siteAccess);
     onAdded = vi.mocked(chrome.permissions.onAdded.addListener).mock.calls[0][0];
   });
   afterEach(() => {

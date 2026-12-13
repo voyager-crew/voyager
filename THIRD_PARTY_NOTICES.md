@@ -1,26 +1,13 @@
 # Third-Party Notices
 
-Voyager is licensed as a whole under `GPL-3.0`. Some files and assets in
-`src/pages/content/watermarkRemover/` are adapted from third-party projects under
-the MIT License:
+Voyager is licensed as a whole under `GPL-3.0`. Earlier releases included
+Image Refinement code and assets adapted from these MIT-licensed projects.
 
 - `journey-ad/gemini-watermark-remover`
 - `GargantuaX/gemini-watermark-remover`
 - `allenk/GeminiWatermarkTool`
 
-This applies in particular to the watermark-removal implementation and related
-assets, including:
-
-- `src/pages/content/watermarkRemover/alphaMap.ts`
-- `src/pages/content/watermarkRemover/blendModes.ts`
-- `src/pages/content/watermarkRemover/index.ts`
-- `src/pages/content/watermarkRemover/watermarkEngine.ts`
-- `src/pages/content/watermarkRemover/assets/bg_48.png`
-- `src/pages/content/watermarkRemover/assets/bg_96.png`
-- `src/pages/content/watermarkRemover/assets/bg_36_20260520.png`
-- `src/pages/content/watermarkRemover/assets/bg_96_20260520.png`
-
-Source repositories:
+The original source repositories are listed below.
 
 - https://github.com/journey-ad/gemini-watermark-remover
 - https://github.com/GargantuaX/gemini-watermark-remover

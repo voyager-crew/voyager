@@ -11,7 +11,6 @@ export const featureScenes: Record<string, Component> = {
   microscope: defineAsyncComponent(() => import('./DeepResearch.vue')),
   cloud: defineAsyncComponent(() => import('./CloudSync.vue')),
   'list-x': defineAsyncComponent(() => import('./BatchDelete.vue')),
-  image: defineAsyncComponent(() => import('./Watermark.vue')),
   quote: defineAsyncComponent(() => import('./QuoteReply.vue')),
   'corner-down-left': defineAsyncComponent(() => import('./SendBehavior.vue')),
   star: defineAsyncComponent(() => import('./DefaultModel.vue')),

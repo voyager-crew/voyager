@@ -50,16 +50,6 @@ export const NATIVE_HANDLER_BINDINGS: Readonly<Record<string, NativeHandler>> = 
       activate: m.activateAIStudioBatchDelete,
     })),
   ),
-  'voyager.gemini-watermark-download': lazyNativeHandler(() =>
-    import('./watermarkRemover/pluginHandler').then((m) => ({
-      activate: m.activateGeminiWatermarkDownload,
-    })),
-  ),
-  'voyager.gemini-watermark-preview': lazyNativeHandler(() =>
-    import('./watermarkRemover/pluginHandler').then((m) => ({
-      activate: m.activateGeminiWatermarkPreview,
-    })),
-  ),
   'voyager.gemini-context-sync': lazyNativeHandler(() =>
     import('./contextSync/pluginHandler').then((m) => ({ activate: m.activateGeminiContextSync })),
   ),

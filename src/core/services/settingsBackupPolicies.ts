@@ -484,12 +484,12 @@ export const NON_SETTINGS_BACKUP_POLICIES = {
   [StorageKeys.WATERMARK_NATIVE_NOTICE_SHOWN]: {
     storage: 'local',
     disposition: 'device-local',
-    reason: 'One-time notice receipt; restoring it would re-suppress the notice elsewhere.',
+    reason: 'Retired image notice receipt, kept only on its original device.',
   },
   [StorageKeys.WATERMARK_CLEAN_IMAGE_STREAK]: {
     storage: 'local',
     disposition: 'device-local',
-    reason: 'Rolling observation counter rebuilt from the images seen on this device.',
+    reason: 'The retired image counter belonged to this device only.',
   },
   [StorageKeys.BRIDGE_PAIRING]: {
     storage: 'local',

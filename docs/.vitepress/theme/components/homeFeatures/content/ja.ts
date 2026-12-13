@@ -127,7 +127,6 @@ export const ja: HomeFeaturesContent = {
         },
         { icon: 'cloud', name: 'クラウド同期', detail: 'Google ドライブ、Safari では iCloud' },
         { icon: 'list-x', name: '一括削除', detail: '選んだ会話をまとめて削除' },
-        { icon: 'image', name: '透かし除去', detail: 'Nano Banana の生成画像をロスレスで復元' },
       ],
     },
     {

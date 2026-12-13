@@ -47,7 +47,6 @@ const locale: LocaleSpecificConfig<DefaultTheme.Config> & { label: string; link?
           { text: 'Deep Research', link: '/ja/guide/deep-research' },
           { text: 'Mermaid', link: '/ja/guide/mermaid' },
           { text: 'Markdown レンダリングの修正', link: '/ja/guide/markdown-fix' },
-          { text: 'NanoBanana', link: '/ja/guide/nanobanana' },
           { text: 'サイドバー自動非表示', link: '/ja/guide/sidebar-auto-hide' },
           { text: '自動スクロール防止', link: '/ja/guide/prevent-auto-scroll' },
           { text: '入力欄の自動非表示', link: '/ja/guide/input-collapse' },

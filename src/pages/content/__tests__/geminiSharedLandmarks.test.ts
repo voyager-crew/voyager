@@ -6,6 +6,7 @@ import { findGeminiDraftInput } from '@/core/gemini/composer/draft';
 import { findGeminiChatInput } from '@/core/gemini/composer/inputs';
 import { findOwnedGeminiMainInputs } from '@/core/gemini/composer/ownedInput';
 import { findGeminiSendButton } from '@/core/gemini/composer/send';
+import { generatedImageOwner } from '@/core/gemini/content/generatedImageOwner';
 import { mountRealGeminiSidebar } from '@/core/gemini/sidebar/__tests__/realSidebarFixture';
 import { isOriginalGeminiTranscriptElement } from '@/core/gemini/turnOwnership';
 
@@ -17,7 +18,6 @@ import { extractAllCanvasDocs } from '../export/canvasDocExtractor';
 import { readGemsList } from '../gemsSidebar/selectorQueries';
 import { getSidebarWidthActionButtons } from '../sidebarWidth/buttonTargets';
 import { resolveGeminiUsageRoot } from '../usageStatus/usageDom';
-import { findGeneratedPreviewForButton } from '../watermarkRemover/generatedImageTargets';
 import { installGeminiSelectorPatch } from './geminiOnlineSelectorFixture';
 
 let stop: (() => void) | undefined;
@@ -207,15 +207,14 @@ it('a generated image loses its native download because a form wraps the whole a
   );
   const card = reply.querySelector('.repaired-card')!;
   const button = reply.querySelector<HTMLButtonElement>('#kept-download')!;
-  const image = reply.querySelector('img');
   stop = await installGeminiSelectorPatch({ 'generatedImage.container': ['.repaired-card'] });
-  expect(findGeneratedPreviewForButton(button)).toBe(image);
+  expect(generatedImageOwner(button)).toBe(card);
   const preview = document.createElement('form');
   card.before(preview);
   preview.append(card);
-  expect(findGeneratedPreviewForButton(button)).toBeNull();
+  expect(generatedImageOwner(button)).toBeNull();
   preview.before(card);
-  expect(findGeneratedPreviewForButton(button)).toBe(image);
+  expect(generatedImageOwner(button)).toBe(card);
 });
 
 it('a repaired Gems list empties because a dialog wraps sidebar and chat', async () => {

@@ -73,12 +73,6 @@ export const NATIVE_FEATURES = {
         await import('./defaultModel/starCleanupPageService')
       ).startDefaultModelStarCleanupPageService(),
   },
-  /** Read-only image health and the permanent MAIN bridge outlive either removal switch. */
-  watermarkImageHealth: {
-    id: 'watermark-image-health',
-    position: CleanupPositions.StopWatermarkRemover,
-    start: async () => (await import('./watermarkRemover')).startWatermarkImageHealth(),
-  },
   nativeHealth: {
     id: 'native-health',
     position: CleanupPositions.CleanupNativeHealth,

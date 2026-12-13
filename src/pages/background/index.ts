@@ -18,7 +18,10 @@ import { startDevAutoReload } from './devAutoReload';
 import { guardDriveWithoutSignIn } from './driveDeviceGuard';
 import { createForkMessagesOwner } from './forkMessages';
 import { createGeneratedUiCapture } from './generatedUiCapture';
-import { createMainWorldRegistration } from './mainWorldRegistration';
+import {
+  removeRetiredFetchInterceptor,
+  syncResponseCompleteObserverRegistration,
+} from './mainWorldRegistration';
 import { createNotificationEnablement } from './notificationEnablement';
 import { handlePluginRuntimeMessage } from './pluginRuntimeMessages';
 import { startQueueOwners } from './queueOwners';
@@ -32,7 +35,6 @@ import { startScriptedCreations } from './scriptedCreations';
 import { createSiteAccessRegistration } from './siteAccessRegistration';
 import { createStarredMessagesHandler } from './starredMessages';
 import { registerUpdateRefreshPrompt } from './updateRefreshPrompt';
-import { registerWatermarkDefaultMigrationOnInstall } from './watermarkDefaultMigration';
 
 const responseNotifications = createResponseNotifications();
 const notificationEnablement =
@@ -44,7 +46,6 @@ void notificationEnablement?.reconcile().catch(() => {
 });
 const remoteAnnouncementService = startRemoteAnnouncementBackgroundService();
 registerWelcomePageOnInstall();
-registerWatermarkDefaultMigrationOnInstall();
 registerUpdateRefreshPrompt();
 if (import.meta.env.VOYAGER_DEV_AUTO_RELOAD) startDevAutoReload();
 // Remote plugin catalog: the only network writer. Content scripts and the popup
@@ -68,7 +69,6 @@ if (getVoyagerBuildTarget() === 'safari') {
 responseNotifications.registerClickListener();
 
 const siteAccess = createSiteAccessRegistration();
-const mainWorld = createMainWorldRegistration();
 const generatedUiCapture = createGeneratedUiCapture(siteAccess);
 const deepResearchFigureFrames = createDeepResearchFigureFrames();
 deepResearchFigureFrames.start();
@@ -84,13 +84,10 @@ void siteAccess.refreshPluginSiteDomains().then(() => {
   void siteAccess.syncPromptNudgeIcon();
 });
 
-// Initial fetch interceptor registration
-void mainWorld.registerFetchInterceptor();
+void removeRetiredFetchInterceptor();
+void syncResponseCompleteObserverRegistration();
 
-// Initial response completion observer registration
-void mainWorld.syncResponseCompleteObserverRegistration();
-
-registerBackgroundSettingListeners({ siteAccess, mainWorld });
+registerBackgroundSettingListeners(siteAccess);
 
 const starStore = createStarStore(chrome.storage.local);
 const handleStarredMessage = createStarredMessagesHandler(starStore);

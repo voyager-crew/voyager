@@ -47,7 +47,6 @@ const locale: LocaleSpecificConfig<DefaultTheme.Config> & { label: string; link?
           { text: 'Deep Research 導出', link: '/zh_TW/guide/deep-research' },
           { text: 'Mermaid 圖表', link: '/zh_TW/guide/mermaid' },
           { text: 'Markdown 渲染修復', link: '/zh_TW/guide/markdown-fix' },
-          { text: 'NanoBanana', link: '/zh_TW/guide/nanobanana' },
           { text: '側邊欄自動收起', link: '/zh_TW/guide/sidebar-auto-hide' },
           { text: '防自動跳轉', link: '/zh_TW/guide/prevent-auto-scroll' },
           { text: '輸入框摺疊', link: '/zh_TW/guide/input-collapse' },

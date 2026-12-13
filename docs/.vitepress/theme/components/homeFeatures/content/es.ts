@@ -149,11 +149,6 @@ export const es: HomeFeaturesContent = {
           name: 'Eliminación por lote',
           detail: 'Marca varios chats y bórralos de una vez',
         },
-        {
-          icon: 'image',
-          name: 'Quitar marca de agua',
-          detail: 'Imágenes de Nano Banana restauradas sin pérdida',
-        },
       ],
     },
     {

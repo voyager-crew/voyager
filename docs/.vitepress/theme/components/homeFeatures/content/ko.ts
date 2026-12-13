@@ -114,7 +114,6 @@ export const ko: HomeFeaturesContent = {
         { icon: 'microscope', name: 'Deep Research 내보내기', detail: '사고 과정과 출처 링크까지' },
         { icon: 'cloud', name: '클라우드 동기화', detail: 'Google Drive, Safari에서는 iCloud' },
         { icon: 'list-x', name: '일괄 삭제', detail: '여러 대화를 골라 한 번에 삭제' },
-        { icon: 'image', name: '워터마크 제거', detail: 'Nano Banana 이미지를 손실 없이 복원' },
       ],
     },
     {

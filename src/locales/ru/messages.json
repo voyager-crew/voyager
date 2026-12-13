@@ -1533,38 +1533,6 @@
     "message": "Войти через Google",
     "description": "Sign in with Google button"
   },
-  "nanobananaOptions": {
-    "message": "Настройки Image Refinement",
-    "description": "Image Refinement options section label"
-  },
-  "nanobananaDownloadLabel": {
-    "message": "Удалять водяной знак при скачивании",
-    "description": "Toggle: strip the Gemini watermark from images saved via the download button (lightweight, recommended)"
-  },
-  "nanobananaDownloadHint": {
-    "message": "При нажатии кнопки скачивания сохранённый файл выходит без водяного знака.",
-    "description": "Hint for the download-time watermark removal toggle"
-  },
-  "nanobananaPreviewLabel": {
-    "message": "Удалять водяной знак в превью",
-    "description": "Toggle: also strip the watermark from images shown in the chat (heavier, may flash while processing)"
-  },
-  "nanobananaPreviewHint": {
-    "message": "Также обрабатывает изображения, показанные на экране. Работает медленнее; во время обработки картинка может на мгновение мигнуть.",
-    "description": "Hint for the preview-time watermark removal toggle"
-  },
-  "nanobananaBadgeRecommended": {
-    "message": "Рекомендуется",
-    "description": "Inline badge highlighting the recommended (download-time) watermark removal option"
-  },
-  "nanobananaBadgeUnstable": {
-    "message": "Нестабильно",
-    "description": "Inline badge warning that the preview-time watermark removal option is unstable"
-  },
-  "nanobananaDownloadTooltip": {
-    "message": "Скачать изображение без водяного знака",
-    "description": "Download button tooltip"
-  },
   "deepResearchDownload": {
     "message": "Скачать содержимое мыслей",
     "description": "Deep Research download button text"
@@ -1908,34 +1876,6 @@
   "syncedSuccess": {
     "message": "Синхронизировано успешно!",
     "description": "Synced success message"
-  },
-  "downloadingOriginal": {
-    "message": "Скачивание оригинального изображения",
-    "description": "Status when downloading original image"
-  },
-  "downloadingOriginalLarge": {
-    "message": "Скачивание оригинального изображения (большой файл)",
-    "description": "Status when downloading large original image"
-  },
-  "downloadLargeWarning": {
-    "message": "Предупреждение о большом файле",
-    "description": "Warning shown for large downloads"
-  },
-  "downloadProcessing": {
-    "message": "Обработка водяного знака",
-    "description": "Status when processing watermark removal"
-  },
-  "downloadSuccess": {
-    "message": "Скачивание...",
-    "description": "Status when download starts"
-  },
-  "downloadError": {
-    "message": "Ошибка",
-    "description": "Status prefix when download fails"
-  },
-  "googleImageCorrupted": {
-    "message": "Исходное изображение, полученное от Google, повреждено (это не вызвано Voyager); скачанный файл может быть размытым или неполным.",
-    "description": "Предупреждение, если загруженное изображение Google не соответствует предпросмотру"
   },
   "gemsHide": {
     "message": "Скрыть Gems",
@@ -2293,45 +2233,9 @@
     "message": "Дождь",
     "description": "Visual effect rain option"
   },
-  "watermarkNotice_title": {
-    "message": "Теперь Gemini может скрывать видимый водяной знак",
-    "description": "Title of the notice about Gemini's native media watermark switch"
-  },
-  "watermarkNotice_body": {
-    "message": "В Gemini появилась официальная настройка для скрытия видимого водяного знака. Если в вашем аккаунте есть Media watermark, установите её в Off, используйте встроенную функцию Gemini и отключите удаление водяных знаков в Voyager. Официальная функция надёжнее и не влияет на остальные возможности Voyager.",
-    "description": "Body text explaining Gemini's native watermark switch"
-  },
-  "watermarkNotice_detected": {
-    "message": "На последних изображениях нет видимого водяного знака",
-    "description": "Shown when Voyager has observed several watermark-free images in a row"
-  },
-  "watermarkNotice_path": {
-    "message": "Настройки → Media watermark → Off",
-    "description": "Breadcrumb of where Gemini's media-watermark switch lives"
-  },
-  "watermarkNotice_caveat": {
-    "message": "Не видите Media watermark? Функция всё ещё развёртывается, поэтому можно продолжить использовать удаление водяных знаков в Voyager. SynthID и метаданные C2PA сохраняются в любом случае.",
-    "description": "Caveats about SynthID, gradual rollout and account restrictions"
-  },
-  "watermarkNotice_disableCta": {
-    "message": "Уже Off, отключить удаление в Voyager",
-    "description": "Primary button: disable Voyager's watermark removal"
-  },
-  "watermarkNotice_keepCta": {
-    "message": "Настройки нет, продолжить с Voyager",
-    "description": "Secondary button: keep Voyager's watermark removal on"
-  },
-  "watermarkNotice_done": {
-    "message": "Удаление водяных знаков в Voyager отключено. Остальные функции продолжают работать.",
-    "description": "Confirmation shown after Voyager's watermark removal is disabled"
-  },
-  "watermarkNotice_error": {
+  "settingsUpdateFailed": {
     "message": "Не удалось обновить настройку. Попробуйте ещё раз.",
-    "description": "Error shown when Voyager cannot disable watermark removal"
-  },
-  "watermarkNotice_imageAlt": {
-    "message": "Настройки Gemini с Media watermark в положении Off",
-    "description": "Alt text for the annotated Gemini settings screenshot"
+    "description": "Shown when a change to a setting could not be saved"
   },
   "changelog_title": {
     "message": "Voyager · Что нового",

@@ -182,18 +182,12 @@ describe.each([
     backgroundWork = [];
     const siteAccess = createSiteAccessRegistration();
     registerBackgroundSettingListeners({
-      siteAccess: {
-        ...siteAccess,
-        permissionAdded: (origins) => {
-          const work = siteAccess.permissionAdded(origins);
-          backgroundWork.push(work);
-          return work;
-        },
+      ...siteAccess,
+      permissionAdded: (origins) => {
+        const work = siteAccess.permissionAdded(origins);
+        backgroundWork.push(work);
+        return work;
       },
-      mainWorld: {
-        registerFetchInterceptor: vi.fn(),
-        syncResponseCompleteObserverRegistration: vi.fn(),
-      } as unknown as Parameters<typeof registerBackgroundSettingListeners>[0]['mainWorld'],
     });
     sync[StorageKeys.PROMPT_CUSTOM_WEBSITES] = [...stored];
     // A port cannot be granted on its own: the entry runs on the whole host's grant.

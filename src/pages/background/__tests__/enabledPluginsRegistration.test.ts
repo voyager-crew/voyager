@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StorageKeys } from '@/core/types/common';
 
-import type { createMainWorldRegistration } from '../mainWorldRegistration';
 import { registerBackgroundSettingListeners } from '../registrationSettings';
 import { createSiteAccessRegistration } from '../siteAccessRegistration';
 
@@ -61,13 +60,7 @@ const pluginPages = () => registered.get(PLUGIN_SCRIPT)?.matches ?? [];
 /** The background as it starts: registrations from storage, then its listeners. */
 async function startBackground() {
   const siteAccess = createSiteAccessRegistration();
-  registerBackgroundSettingListeners({
-    siteAccess,
-    mainWorld: {
-      registerFetchInterceptor: vi.fn(async () => {}),
-      syncResponseCompleteObserverRegistration: vi.fn(async () => {}),
-    } as unknown as ReturnType<typeof createMainWorldRegistration>,
-  });
+  registerBackgroundSettingListeners(siteAccess);
   await siteAccess.syncPlugins();
   return siteAccess;
 }

@@ -127,11 +127,6 @@ export const ar: HomeFeaturesContent = {
         },
         { icon: 'cloud', name: 'المزامنة السحابية', detail: 'Google Drive، أو iCloud في Safari' },
         { icon: 'list-x', name: 'الحذف الجماعي', detail: 'حدّد عدة محادثات واحذفها دفعة واحدة' },
-        {
-          icon: 'image',
-          name: 'إزالة العلامة المائية',
-          detail: 'استعادة صور Nano Banana دون فقدان الجودة',
-        },
       ],
     },
     {

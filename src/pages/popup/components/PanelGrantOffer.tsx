@@ -23,7 +23,7 @@ const RESULT_TEXT: Partial<Record<PluginToggleOutcome, TranslationKey>> = {
   denied: 'pluginPermissionDenied',
   unsupported: 'pluginUnsupportedPlatform',
   changed: 'localPluginChangedBeforeEnable',
-  write_failed: 'watermarkNotice_error',
+  write_failed: 'settingsUpdateFailed',
 };
 
 function siteLabel(pageUrl: string): string {

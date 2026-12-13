@@ -1,6 +1,5 @@
 import {
   GEM_OWNERSHIP,
-  GENERATED_IMAGE_SOURCE,
   GENERATED_UI_FRAME,
   GUIDE_OVERLAY_FLOOR,
   IMAGE_EXPORT_ATTRIBUTION,
@@ -31,23 +30,14 @@ export const GEMINI_TRUST_2 = {
     tier: 'A',
     why: 'Supplies stored Gem titles; independent native title evidence must agree.',
   },
-  'generatedImage.button': { tier: 'A', why: GENERATED_IMAGE_SOURCE },
   'generatedImage.container': {
     tier: 'A',
     why: 'One Googleusercontent image and its native generated-download control must belong to the proved assistant turn.',
   },
-  'generatedImage.dialog': { tier: 'A', why: GENERATED_IMAGE_SOURCE },
-  'generatedImage.dialogImage': { tier: 'A', why: GENERATED_IMAGE_SOURCE },
-  'generatedImage.downloadDataButton': { tier: 'A', why: GENERATED_IMAGE_SOURCE },
-  'generatedImage.downloadHost': { tier: 'A', why: GENERATED_IMAGE_SOURCE },
-  'generatedImage.downloadHostButton': { tier: 'A', why: GENERATED_IMAGE_SOURCE },
   'generatedImage.downloadIcon': {
     tier: 'A',
-    why: 'Drives host image download; independent native button ownership proves the icon.',
+    why: 'Older clients verify the native download button before using this icon.',
   },
-  'generatedImage.downloadOwner': { tier: 'A', why: GENERATED_IMAGE_SOURCE },
-  'generatedImage.image': { tier: 'A', why: GENERATED_IMAGE_SOURCE },
-  'generatedImage.previewSource': { tier: 'A', why: GENERATED_IMAGE_SOURCE },
   'generatedUi.attachment': { tier: 'A', why: GENERATED_UI_FRAME },
   'generatedUi.container': { tier: 'A' },
   'generatedUi.frames': {

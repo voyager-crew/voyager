@@ -3,8 +3,6 @@ export enum CleanupPositions {
   RemoveErrorEventListener,
   RemovePageHideListener,
   RemovePingMessageListener,
-  /** Synchronously retire image health and the bridge before any delayed engine continuation. */
-  StopWatermarkRemover,
   DestroyFolderManagerInstance,
   DestroyPromptManagerInstance,
   DestroySlashPromptFeatureInstance,
@@ -41,7 +39,6 @@ export enum CleanupPositions {
   /** Before the renderers it starts: no late start may mount once teardown began. */
   CleanupRendererStartup,
   CleanupDefaultModel,
-  CleanupWatermarkNativeNotice,
   CleanupGemsHider,
   /** Abort pending and shown Gemini timeline guides before retiring their rail. */
   CleanupTimelineCoachmarks,

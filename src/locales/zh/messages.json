@@ -1533,38 +1533,6 @@
     "message": "使用 Google 登录",
     "description": "使用 Google 登录按钮"
   },
-  "nanobananaOptions": {
-    "message": "Image Refinement 选项",
-    "description": "Image Refinement options section label"
-  },
-  "nanobananaDownloadLabel": {
-    "message": "下载时去除水印",
-    "description": "下载图片时自动去除水印（轻量，推荐）"
-  },
-  "nanobananaDownloadHint": {
-    "message": "点击下载按钮时，保存的文件已自动去除水印。",
-    "description": "下载时去水印开关说明"
-  },
-  "nanobananaPreviewLabel": {
-    "message": "预览时去除水印",
-    "description": "对话中预览图也去除水印（开销较大，处理时图片可能会闪一下）"
-  },
-  "nanobananaPreviewHint": {
-    "message": "同时处理页面上预览的图片。速度更慢，处理过程中图片可能会短暂闪一下。",
-    "description": "预览时去水印开关说明"
-  },
-  "nanobananaBadgeRecommended": {
-    "message": "推荐",
-    "description": "下载时去水印开关旁的推荐标签"
-  },
-  "nanobananaBadgeUnstable": {
-    "message": "不稳定",
-    "description": "预览时去水印开关旁的不稳定标签"
-  },
-  "nanobananaDownloadTooltip": {
-    "message": "下载无水印图片",
-    "description": "Download button tooltip"
-  },
   "deepResearchDownload": {
     "message": "下载 Thinking 内容",
     "description": "Deep Research download button text"
@@ -1908,34 +1876,6 @@
   "syncedSuccess": {
     "message": "同步成功！",
     "description": "同步成功消息"
-  },
-  "downloadingOriginal": {
-    "message": "正在下载原始图片",
-    "description": "下载原始图片时的状态"
-  },
-  "downloadingOriginalLarge": {
-    "message": "正在下载原始图片（大文件）",
-    "description": "下载较大原始图片时的状态"
-  },
-  "downloadLargeWarning": {
-    "message": "大文件警告",
-    "description": "大文件下载提示"
-  },
-  "downloadProcessing": {
-    "message": "正在处理水印中",
-    "description": "处理水印时的状态"
-  },
-  "downloadSuccess": {
-    "message": "正在下载",
-    "description": "开始下载时的状态"
-  },
-  "downloadError": {
-    "message": "失败",
-    "description": "下载失败时的状态前缀"
-  },
-  "googleImageCorrupted": {
-    "message": "Google 返回的原图已损坏（并非 Voyager 导致）；下载结果可能模糊或内容缺失",
-    "description": "Google 下载原图与预览不一致时显示的警告"
   },
   "gemsHide": {
     "message": "隐藏 Gems",
@@ -2293,45 +2233,9 @@
     "message": "雨滴",
     "description": "Visual effect rain option"
   },
-  "watermarkNotice_title": {
-    "message": "Gemini 现在可以关闭可见水印",
-    "description": "Title of the notice about Gemini's native media watermark switch"
-  },
-  "watermarkNotice_body": {
-    "message": "Gemini 已提供官方的可见水印开关。如果你的账号有 Media watermark，建议设为 Off，改用 Gemini 官方功能，并关闭 Voyager 去水印。官方方案更稳定，Voyager 的其他功能不受影响。",
-    "description": "Body text explaining Gemini's native watermark switch"
-  },
-  "watermarkNotice_detected": {
-    "message": "最近生成的图片已无可见水印",
-    "description": "Shown when Voyager has observed several watermark-free images in a row"
-  },
-  "watermarkNotice_path": {
-    "message": "设置 → Media watermark → Off",
-    "description": "Breadcrumb of where Gemini's media-watermark switch lives"
-  },
-  "watermarkNotice_caveat": {
-    "message": "找不到 Media watermark？这个功能仍在逐步开放，你可以继续使用 Voyager 去水印。无论使用哪种方式，SynthID 和 C2PA 元数据都会保留。",
-    "description": "Caveats about SynthID, gradual rollout and account restrictions"
-  },
-  "watermarkNotice_disableCta": {
-    "message": "已设为 Off，关闭 Voyager 去水印",
-    "description": "Primary button: disable Voyager's watermark removal"
-  },
-  "watermarkNotice_keepCta": {
-    "message": "没有这个选项，继续用 Voyager",
-    "description": "Secondary button: keep Voyager's watermark removal on"
-  },
-  "watermarkNotice_done": {
-    "message": "Voyager 去水印已关闭，其他功能不受影响。",
-    "description": "Confirmation shown after Voyager's watermark removal is disabled"
-  },
-  "watermarkNotice_error": {
+  "settingsUpdateFailed": {
     "message": "未能更新设置，请重试。",
-    "description": "Error shown when Voyager cannot disable watermark removal"
-  },
-  "watermarkNotice_imageAlt": {
-    "message": "Gemini 设置中 Media watermark 选为 Off",
-    "description": "Alt text for the annotated Gemini settings screenshot"
+    "description": "Shown when a change to a setting could not be saved"
   },
   "changelog_title": {
     "message": "Voyager · 更新内容",
