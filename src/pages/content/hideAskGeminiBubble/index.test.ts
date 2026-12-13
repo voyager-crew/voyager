@@ -79,6 +79,23 @@ afterEach(async () => {
 });
 
 describe('the packaged Ask Gemini bubble plugin', () => {
+  it('keeps a standalone menu rule for Firefox versions without :has()', async () => {
+    const { host } = startHost(async () => ({ [KEY]: true }));
+    await host.start();
+    await vi.waitFor(() => expect(mounted()).toBe(true));
+    const style = document.querySelector<HTMLStyleElement>(`style[data-gv-plugin="${ID}"]`);
+    // One unsupported selector invalidates the entire comma-separated rule.
+    const rules = Array.from(style?.sheet?.cssRules ?? []);
+    expect(
+      rules.some(
+        (rule) =>
+          rule instanceof CSSStyleRule &&
+          rule.selectorText === 'highlight-to-ask-menu' &&
+          rule.style.getPropertyValue('display') === 'none',
+      ),
+    ).toBe(true);
+  });
+
   it('hides the selection menu and its overlay chrome, and restores them when the switch turns off', async () => {
     const { host, fire } = startHost(async () => ({ [KEY]: true }));
     await host.start();

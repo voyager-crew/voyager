@@ -9,7 +9,11 @@
  * runs and removes it on unmount, so turning the switch off restores the menu
  * without a reload.
  */
-highlight-to-ask-menu,
+/* Firefox 115 through 120 drops the entire selector list if any selector uses :has(). */
+highlight-to-ask-menu {
+  display: none !important;
+}
+
 .cdk-overlay-pane:has(> highlight-to-ask-menu:only-child),
 .cdk-overlay-connected-position-bounding-box:has(
   > .cdk-overlay-pane:only-child > highlight-to-ask-menu:only-child
