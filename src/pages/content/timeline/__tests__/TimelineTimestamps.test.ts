@@ -140,7 +140,7 @@ describe('TimelineTimestamps', () => {
     });
     owners.add(owner);
     await owner.init();
-    return { owner, aliases, onIdentityChange };
+    return { owner, aliases, onIdentityChange, markers };
   }
 
   function seed(conversationId: string, timestamps: Record<string, number>): void {
@@ -154,6 +154,41 @@ describe('TimelineTimestamps', () => {
     historyRevision = 1;
     historyTurns = [{ turnId: SERVER_TURN_ID, userText: 'hello', timestampMs: SERVER_TIME }];
   }
+
+  it('uses only the prompt’s own React reply key, keeping the positional rail id intact', async () => {
+    seed('gemini:conv:test', {
+      [SERVER_TURN_ID]: STORED_TIME,
+      'rt-other': STORED_TIME + 1000,
+      'u-0': STORED_TIME + 2000,
+    });
+    const { owner, markers } = await createOwner();
+    expect(owner.formatTooltipTimestamp('u-0')).toBeNull();
+    document.body.innerHTML = `
+      <div data-chat-scrollport><article>
+        <section data-test-id="user-query">hello</section>
+        <section data-test-id="model-response"><div data-model-response-turn-id="other"></div></section>
+        <section data-test-id="user-query">hello</section>
+        <section data-test-id="model-response"><div data-model-response-turn-id="r_1111111111111111"></div></section>
+      </article></div>`;
+    const prompts = document.querySelectorAll<HTMLElement>('[data-test-id="user-query"]');
+    markers[0] = { ...markers[0], id: 'u-0', element: prompts[0] };
+    markers.push({ ...markers[0], id: 'u-1', element: prompts[1] });
+    expect(owner.formatTooltipTimestamp('u-0')).toBe('2024-01-01 00:00:02');
+    expect(owner.formatTooltipTimestamp('u-1')).toBe('2024-01-01 00:00:01');
+    captureHistory();
+    expect(owner.formatTooltipTimestamp('u-1')).toBe(
+      new TimestampService().formatAbsoluteTime(SERVER_TIME),
+    );
+    prompts[0].nextElementSibling!.innerHTML = '';
+    prompts[1].nextElementSibling!.insertAdjacentHTML(
+      'beforeend',
+      '<div data-model-response-turn-id="another"></div>',
+    );
+    expect(owner.formatTooltipTimestamp('u-0')).toBeNull();
+    expect(owner.formatTooltipTimestamp('u-1')).toBeNull();
+    expect(markers.map(({ id }) => id)).toEqual(['u-0', 'u-1']);
+    expect(TimestampService.prototype.recordTimestamp).not.toHaveBeenCalled();
+  });
 
   it('reads local timestamps for rail tooltips without owning labels or recording turns', async () => {
     seed('gemini:conv:test', { [SERVER_TURN_ID]: STORED_TIME });

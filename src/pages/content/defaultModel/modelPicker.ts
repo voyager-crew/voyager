@@ -383,13 +383,13 @@ export class ModelPicker {
     ).value;
   }
 
-  /** The React menu a trigger's aria-expanded change opened (#1113, unverified). */
-  public resolveExpandedMenu(target: Node): HTMLElement | null {
-    return readModelPicker(
-      this.readView(),
-      (dom) => dom.resolveExpandedMenu(target),
-      (menu) => menu !== null,
-    ).value;
+  /** Only the bundled React trigger and its own opener may claim portaled menus. */
+  public openReactMenus(): HTMLElement[] {
+    const dom = new ModelPickerDom(getBundledGeminiSelectorView());
+    const menu = dom.findReactMenu();
+    if (!menu) return [];
+    const submenu = dom.findReactThinkingSubmenu();
+    return submenu ? [menu, submenu] : [menu];
   }
 
   public getModeSwitchMenuPanel(): HTMLElement | null {

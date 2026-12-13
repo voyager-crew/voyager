@@ -19,6 +19,68 @@ import {
 describe('Thinking-level stars on the React interface (#1113, unverified submenu)', () => {
   const { startStars, mockSyncGet } = setupModelLockerTests();
 
+  it('waits for the controlled portal even when another menu is already open', async () => {
+    const trigger = mountReactComposer();
+    await startStars();
+    const { menu } = openModelMenu(trigger);
+    const portal = menu.parentElement!;
+    portal.remove();
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div role="menu" id="other"><div role="menuitemradio">Share</div></div>',
+    );
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(starOf(document.getElementById('other')!)).toBeNull();
+
+    document.body.append(portal);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(menu.querySelectorAll('.gv-default-star-btn')).toHaveLength(3);
+  });
+
+  it('handles late controls and replaced rows while the menu stays expanded', async () => {
+    const trigger = mountReactComposer();
+    await startStars();
+    document.body.insertAdjacentHTML('beforeend', '<div role="menu"></div>');
+    const { menu } = openModelMenu(trigger, { controls: false });
+    const contents = menu.innerHTML;
+    await vi.advanceTimersByTimeAsync(200);
+    expect(starOf(menu)).toBeNull();
+    trigger.setAttribute('aria-controls', menu.id);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(menu.querySelectorAll('.gv-default-star-btn')).toHaveLength(3);
+    menu.innerHTML = contents;
+    await vi.advanceTimersByTimeAsync(200);
+    expect(menu.querySelectorAll('.gv-default-star-btn')).toHaveLength(3);
+    const model = menu.querySelector<HTMLElement>('[role="menuitemradio"]')!;
+    model.innerHTML = '<div data-base-ui-tooltip-trigger>New model</div>';
+    await vi.advanceTimersByTimeAsync(200);
+    expect(menu.querySelectorAll('.gv-default-star-btn')).toHaveLength(3);
+    starOf(model)?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(toastDriver.messages()).toContain('defaultModelSet:New model');
+  });
+
+  it('stars already open menus without forwarding presses to the native rows', async () => {
+    const { menu, row } = openModelMenu(mountReactComposer());
+    const { rows } = openThinkingSubmenu(row);
+    await startStars();
+    await vi.advanceTimersByTimeAsync(200);
+    const model = menu.querySelector<HTMLElement>('[role="menuitemradio"]')!;
+    const nativePress = vi.fn();
+    model.addEventListener('pointerdown', nativePress);
+    model.addEventListener('click', nativePress);
+    expect(starOf(rows.High)?.hasAttribute('data-gv-react-star')).toBe(true);
+    const button = starOf(model)!;
+    expect(button.hasAttribute('data-gv-react-star')).toBe(true);
+    expect(button.type).toBe('button');
+    button.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    button.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(nativePress).not.toHaveBeenCalled();
+    expect(isStarred(model)).toBe(true);
+    expect(toastDriver.messages()).toContain('defaultModelSet:Neon');
+  });
+
   async function openBoth(options?: Parameters<typeof openThinkingSubmenu>[2]) {
     const trigger = mountReactComposer();
     await startStars();

@@ -16,13 +16,13 @@ export function timelineTooltipContent(
   const marker = sources.markerMap.get(id);
   let text = (dot.getAttribute('aria-label') || '').trim();
   if (id && sources.isStarred(id)) text = `★ ${text}`;
-  const timestamp = sources.formatTimestamp(id);
+  const timestamp = id ? (sources.formatTimestamp(id) ?? null) : null;
   if (timestamp) text = timestamp + '\n' + text;
   return {
     text,
     summary: marker?.summary ?? dot.getAttribute('aria-label') ?? '',
     assistantSummary: marker?.assistantSummary ?? '',
     starred: sources.isStarred(id),
-    timestamp: id ? (sources.formatTimestamp(id) ?? null) : null,
+    timestamp,
   };
 }

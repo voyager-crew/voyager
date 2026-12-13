@@ -13,6 +13,7 @@ import { GeminiTimelineTurnSource } from '../timeline/GeminiTimelineTurnSource';
 import { MessageTimestamps } from './MessageTimestamps';
 import type { TimestampService } from './TimestampService';
 import { historyTimestampStore } from './historyTimestamps';
+import type { ReactSendTime } from './reactSendTime';
 
 const routeOf = (url: string): string => url.split('#')[0];
 const SCAN_THROTTLE_MS = 200;
@@ -67,7 +68,11 @@ export class MessageTimestampCollector {
   private scanTimer: number | null = null;
   private readonly timestamps: MessageTimestamps;
 
-  constructor(service: TimestampService, previousUrl: string | null) {
+  constructor(
+    service: TimestampService,
+    previousUrl: string | null,
+    private readonly sends: ReactSendTime,
+  ) {
     const nativeCid = extractConversationIdFromUrl(this.url);
     this.timestamps = new MessageTimestamps(
       {
@@ -148,7 +153,10 @@ export class MessageTimestampCollector {
     this.markers = this.sourceMarkers.map((marker, index) =>
       this.keyForTimestamps(marker, index, readReplies),
     );
-    this.timestamps.update(previous, this.markers);
+    const latest = this.markers.at(-1);
+    const sentAt =
+      latest && this.reactKeys.has(latest.id) ? this.sends.take(this.markers) : undefined;
+    this.timestamps.update(previous, this.markers, sentAt);
   }
 
   /**

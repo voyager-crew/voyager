@@ -45,8 +45,38 @@
   /* Let clicks pass to button */
 }
 
-/* Ensure parent menu item has relative positioning */
-[role='menuitemradio'],
-[role='menuitem'] {
-  position: relative;
+/* Keep the star inside a full-width flex row even on Firefox 115 ESR. */
+.gv-default-star-btn[data-gv-react-star] {
+  flex: none;
+  margin: 0;
+  margin-inline-start: -24px;
+  width: 24px;
+  height: 24px;
+  opacity: 1;
+}
+
+/* Base UI can clip a normal flex sibling behind its full-width tooltip trigger.
+   Reserve the trailing edge only while our button is actually in this row. */
+@supports selector(:has(*)) {
+  :is([role='menuitemradio'], [role='menuitem']):has(> .gv-default-star-btn[data-gv-react-star]) {
+    position: relative;
+    box-sizing: border-box;
+    padding-inline-end: 36px;
+  }
+
+  .gv-default-star-btn[data-gv-react-star] {
+    position: absolute;
+    inset-inline-end: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    margin-inline-start: 0;
+  }
+}
+
+.gv-default-star-btn[data-gv-react-star]:not(.is-default) {
+  color: inherit;
+}
+
+.gv-default-star-btn[data-gv-react-star]:hover {
+  background-color: color-mix(in srgb, currentColor 12%, transparent);
 }

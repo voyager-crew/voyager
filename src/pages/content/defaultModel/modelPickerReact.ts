@@ -1,12 +1,9 @@
 /**
  * The model menu on Gemini's React interface (#1113), found by ARIA alone.
  *
- * UNVERIFIED against the real React DOM: the reporter's picks show only the
- * trigger (`[data-test-id="bard-mode-menu-button"][aria-haspopup="menu"]`,
- * shared with the Angular page, in the form that holds the Lexical prompt
- * input). The open menu's markup is not known, so this path assumes only what
- * a WAI-ARIA menu button promises: while the trigger is expanded, its menu is
- * a `[role="menu"]`, named by the trigger's `aria-controls` or, failing that,
+ * The reporter's open menu is a Base UI portal. While the trigger beside
+ * the Lexical prompt input is expanded, its menu is a `[role="menu"]`,
+ * named by the trigger's `aria-controls` or, if that attribute is absent,
  * the only open menu on the page. Base UI portals it to the body, so nothing
  * here relies on it sitting near the trigger. Anything else missing makes the
  * path find nothing, and the Angular path is never consulted through it: a
@@ -36,9 +33,15 @@ export function findReactModelMenu(
     return null;
   }
   const isReact = (menu: HTMLElement | null): menu is HTMLElement =>
-    Boolean(menu?.isConnected && !menu.closest(angularContainers) && !menu.contains(trigger));
+    Boolean(
+      menu?.isConnected &&
+      !menu.closest('[hidden], [aria-hidden="true"]') &&
+      !menu.closest(angularContainers) &&
+      !menu.contains(trigger),
+    );
   const controlsId = trigger.getAttribute('aria-controls');
   const controlled = controlsId ? document.getElementById(controlsId) : null;
+  if (controlsId && !controlled) return null;
   if (controlled) {
     const menu = controlled.matches(MENU)
       ? controlled
