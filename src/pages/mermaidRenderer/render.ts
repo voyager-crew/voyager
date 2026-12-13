@@ -4,7 +4,9 @@ import { installMermaidImageFallback } from './imageFallback';
 import type { MermaidRenderRequest, MermaidRenderResult } from './protocol';
 import { MERMAID_FONT_FAMILY, sanitizeMermaidSvg } from './sanitize';
 
-const MERMAID_LIGHT_THEME_DIRECTIVE = '%%{init: {"theme":"default"}}%%';
+// Mermaid 9 folds the newline before a directive into a trailing subgraph "end".
+// A comment keeps the tokens separate and the export theme after any source directives.
+const MERMAID_LIGHT_THEME_DIRECTIVE = '%% Light export\n%%{init: {"theme":"default"}}%%';
 
 /** Runs only in the extension renderer document, never against the host DOM or its fonts. */
 export async function renderMermaidDocument(
