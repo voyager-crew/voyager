@@ -86,8 +86,8 @@ const drawn = (reply: Element) =>
 const rescan = (periods = 1) => vi.advanceTimersByTimeAsync(periods * 1_000);
 
 beforeEach(() => {
-  // Only the timers: the library loads and renders on real promises.
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  // Advance the shared scan deadline with its timers. Library promises stay real.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
   library.initialize.mockReset();
   library.render.mockReset();
   library.render.mockResolvedValue({ svg: '<svg><text>Diagram</text></svg>' });

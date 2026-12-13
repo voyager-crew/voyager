@@ -110,6 +110,32 @@ describe('independent message timestamp page service', () => {
     expect(document.querySelector('.gemini-timeline-bar')).toBeNull();
   });
 
+  it('follows a replacement main when Gemini keeps the previous main hidden', async () => {
+    seedTime();
+    const old = new GeminiPage([{ prompt: 'Old turn', serverId: FIRST }]);
+    start();
+    await api.whenMessageTimestampsReady();
+    await settle(801);
+    old.main.hidden = true;
+    const current = new GeminiPage([{ prompt: 'Old turn', serverId: FIRST }]);
+    await settle(201);
+    expect(old.main.querySelector('.gv-timestamp')).toBeNull();
+    expect(current.main.querySelector('.gv-timestamp')).not.toBeNull();
+  });
+
+  it('captures a late Angular exchange id even when only the reply streams afterwards', async () => {
+    const page = new GeminiPage([{ prompt: 'Old turn', serverId: FIRST }]);
+    start();
+    await api.whenMessageTimestampsReady();
+    await settle(801);
+    page.append({ prompt: 'New turn', response: 'Start' });
+    await settle(201);
+    page.viewport.lastElementChild!.id = SECOND;
+    page.response('New turn').append(' token');
+    await settle(201);
+    expect(saved()?.conversations['gemini:conv:a' + suffix]?.[`s-${SECOND}`]).toBeDefined();
+  });
+
   it('own history-label rendering does not restart the first-seen baseline', async () => {
     const page = new GeminiPage([{ prompt: 'Old turn', serverId: FIRST }]);
     start();
@@ -292,6 +318,34 @@ describe('independent message timestamp page service', () => {
     await settle(801);
     page.append({ prompt: 'New turn', serverId: SECOND });
     await settle(201);
+    expect(saved()?.conversations['gemini:conv:a' + suffix]?.[`s-${SECOND}`]).toBeDefined();
+  });
+
+  it('does not measure prompts again for streaming replies or unrelated page edits', async () => {
+    const page = new GeminiPage([{ prompt: 'Old turn', response: 'Reply', serverId: FIRST }]);
+    const sidebar = document.body.appendChild(document.createElement('aside'));
+    const reply = page.response('Old turn');
+    const { GeminiTimelineTurnSource } = await import('../../timeline/GeminiTimelineTurnSource');
+    const refresh = vi.spyOn(GeminiTimelineTurnSource.prototype, 'refresh');
+    start();
+    await api.whenMessageTimestampsReady();
+    await settle(801);
+    const measure = vi.spyOn(page.bubble('Old turn'), 'getBoundingClientRect');
+    refresh.mockClear();
+
+    for (let tick = 0; tick < 20; tick++) {
+      sidebar.textContent = String(tick);
+      reply.firstChild!.textContent += ' token';
+      reply.append(document.createElement('span'));
+      await settle(50);
+    }
+    await settle(201);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(measure).not.toHaveBeenCalled();
+
+    page.append({ prompt: 'New turn', serverId: SECOND });
+    await settle(201);
+    expect(refresh).toHaveBeenCalledTimes(1);
     expect(saved()?.conversations['gemini:conv:a' + suffix]?.[`s-${SECOND}`]).toBeDefined();
   });
 

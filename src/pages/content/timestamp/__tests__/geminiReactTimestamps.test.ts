@@ -272,24 +272,28 @@ describe('message timestamps on the Gemini React frontend', () => {
     expect(document.querySelector('.gv-timestamp')).toBeNull();
   });
 
-  it('records a new prompt once its reply id arrives on a still page', async () => {
-    const list = mountConversation(exchange('Earlier prompt', 'turn-a'));
-    const suffix = mountAccount();
-    await startTimestamps();
-    await settle(801);
-    list.insertAdjacentHTML('beforeend', exchange('Pending prompt', null));
-    await settle(201);
-    expect(saved(suffix)).toBeUndefined();
+  it.each(['attribute', 'subtree'])(
+    'records a new prompt when a reply id arrives by %s',
+    async (mode) => {
+      const list = mountConversation(exchange('Earlier prompt', 'turn-a'));
+      const suffix = mountAccount();
+      await startTimestamps();
+      await settle(801);
+      list.insertAdjacentHTML('beforeend', exchange('Pending prompt', null));
+      await settle(201);
+      expect(saved(suffix)).toBeUndefined();
 
-    const reply = promptSection('Pending prompt').nextElementSibling!.firstElementChild!;
-    reply.setAttribute('data-model-response-turn-id', 'turn-b');
-    await settle(201);
+      const reply = promptSection('Pending prompt').nextElementSibling!.firstElementChild!;
+      if (mode === 'attribute') reply.setAttribute('data-model-response-turn-id', 'turn-b');
+      else reply.innerHTML = '<div><span data-model-response-turn-id="turn-b">Answer</span></div>';
+      await settle(201);
 
-    expect(saved(suffix)?.['rt-turn-b']).toBe(Date.now() - 1);
-    expect(promptSection('Pending prompt').previousElementSibling?.textContent).toContain(
-      '2026-09-05',
-    );
-  });
+      expect(saved(suffix)?.['rt-turn-b']).toBe(Date.now() - 1);
+      expect(promptSection('Pending prompt').previousElementSibling?.textContent).toContain(
+        '2026-09-05',
+      );
+    },
+  );
 
   it('pairs each prompt with the reply after it when one article holds the whole chat', () => {
     mountConversation(

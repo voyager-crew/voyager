@@ -34,7 +34,7 @@ import { type Scheme, getScheme } from '@/pages/content/platformTheme/scheme';
 
 import type { Dispose, PluginScope } from '../runtime/pluginScope';
 import { startDiagramDraw } from './codeBlockDiagramDraw';
-import { getSharedDiagramObserverHub } from './codeBlockDiagramObservers';
+import { RESCAN_DELAY_MS, getSharedDiagramObserverHub } from './codeBlockDiagramObservers';
 import { querySafe, readCodeBlock } from './codeBlockDiagramRead';
 import { HIDDEN_ATTR, PAGE_CSS, PANEL_CLASS, SHADOW_CSS } from './codeBlockDiagramStyles';
 import {
@@ -92,8 +92,6 @@ export interface CodeBlockDiagram {
   exportHtml?(target: HTMLElement): string | null;
 }
 
-/** Gemini's pacing: streaming replies settle before a diagram is drawn. */
-const RESCAN_DELAY_MS = 1_000;
 const DEFAULT_CODE_BLOCK = 'pre';
 /** The activation that draws a block, `<kind>:<id>`; any other activation leaves it alone. */
 const OWNER_ATTR = DIAGRAM_OWNER_ATTR;
@@ -447,8 +445,7 @@ export function activateCodeBlockDiagram(
   scope.effect(
     () =>
       hub.subscribe({
-        onContent: scheduleScan,
-        onOwnerFreed: scheduleScan,
+        onContent: scan,
         onScheme: () => {
           // Before the first draw there is nothing to redo; that draw reads the scheme.
           if (!ready || scope.isDisposed) return;
