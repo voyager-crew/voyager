@@ -31,10 +31,19 @@ export function injectPDFPrintStyles(fontSize?: number): void {
           position: fixed !important;
           top: 0 !important;
           left: -200vw !important;
-          width: 100vw !important;
+          visibility: hidden !important;
+          /* Measure against A4 minus the two page margins, even in a narrow tab. */
+          width: calc(210mm - 4cm) !important;
           pointer-events: none !important;
         }
       }
+
+      /* Use the same math metrics off screen and on paper. */
+      body.${PDF_PRINT_BODY_CLASS} #${PDF_PRINT_CONTAINER_ID} .gv-print-document {
+        font-size: ${basePt}pt;
+      }
+
+      ${buildKatexExportStyles(`body.${PDF_PRINT_BODY_CLASS} #${PDF_PRINT_CONTAINER_ID}`, true)}
 
       /* Show print container when printing */
       @media print {
@@ -62,14 +71,13 @@ export function injectPDFPrintStyles(fontSize?: number): void {
 
         body.${PDF_PRINT_BODY_CLASS} {
           background: #fff !important;
+          margin: 0 !important;
         }
 
         /* Gemini immersive-mode print CSS may force descendants to display:none */
         body.${PDF_PRINT_BODY_CLASS} #${PDF_PRINT_CONTAINER_ID} * {
           display: revert !important;
         }
-
-        ${buildKatexExportStyles(`body.${PDF_PRINT_BODY_CLASS} #${PDF_PRINT_CONTAINER_ID}`, true)}
 
         /* Preserve KaTeX layout primitives after the global display override above.
            Without these, sub/sup scripts (e.g. x_1) may become misaligned in PDF print. */
@@ -130,6 +138,7 @@ export function injectPDFPrintStyles(fontSize?: number): void {
 
         body.${PDF_PRINT_BODY_CLASS} #${PDF_PRINT_CONTAINER_ID} .gv-print-turn-text .katex {
           line-height: 1.2 !important;
+          zoom: var(--gv-print-math-scale, 1) !important;
         }
 
         /* Keep key layouts after the global descendant display override above */
@@ -156,7 +165,6 @@ export function injectPDFPrintStyles(fontSize?: number): void {
         /* Document container */
         .gv-print-document {
           font-family: Georgia, 'Times New Roman', serif;
-          font-size: ${basePt}pt;
           line-height: 1.6;
           color: #000;
           background: #fff;
@@ -256,6 +264,7 @@ export function injectPDFPrintStyles(fontSize?: number): void {
           padding-left: 1em;
           border-left: 3px solid #e5e7eb;
           color: #1a1a1a;
+          overflow-wrap: anywhere;
         }
 
         /* Constrain images to avoid oversized visuals */
@@ -337,11 +346,23 @@ export function injectPDFPrintStyles(fontSize?: number): void {
           page-break-inside: avoid;
         }
 
-        .gv-print-turn-text .math-block {
-          display: block;
+        body.${PDF_PRINT_BODY_CLASS} #${PDF_PRINT_CONTAINER_ID} .gv-print-turn-text .math-block {
+          display: block !important;
           margin: 1em 0;
           text-align: center;
-          overflow-x: auto;
+          overflow: visible !important;
+        }
+
+        /* KaTeX provides safe line breaks between .base spans. Keep each
+           span intact, but allow the enclosing equation to use those breaks. */
+        body.${PDF_PRINT_BODY_CLASS} #${PDF_PRINT_CONTAINER_ID} .gv-print-turn-text .katex-display > .katex,
+        body.${PDF_PRINT_BODY_CLASS} #${PDF_PRINT_CONTAINER_ID} .gv-print-turn-text .katex-html {
+          white-space: normal !important;
+          overflow: visible !important;
+        }
+
+        body.${PDF_PRINT_BODY_CLASS} #${PDF_PRINT_CONTAINER_ID} .katex svg path {
+          fill: currentColor !important;
         }
 
         .gv-print-turn-text .math-inline {
@@ -390,4 +411,26 @@ export function injectPDFPrintStyles(fontSize?: number): void {
     `;
 
   document.head.appendChild(style);
+}
+
+/** A matrix or aligned environment may consist of one indivisible KaTeX base.
+ * Scale only when even wrapping between bases cannot fit it on the page. */
+export function fitPrintMath(container: HTMLElement): void {
+  const sizes = new Map<HTMLElement, number>();
+  for (const turn of container.querySelectorAll<HTMLElement>('.gv-print-turn-text')) {
+    const bases = turn.querySelectorAll<HTMLElement>('.katex-html > .base');
+    if (!bases.length) continue;
+    // Reserve the turn's 1em padding and 3px border.
+    const available = turn.clientWidth - parseFloat(getComputedStyle(turn).fontSize) - 3;
+    if (!(available > 0)) continue;
+    for (const base of bases) {
+      const width = base.getBoundingClientRect().width;
+      if (width <= available) continue;
+      const formula = base.closest<HTMLElement>('.katex');
+      if (formula) sizes.set(formula, Math.min(sizes.get(formula) ?? 1, available / width));
+    }
+  }
+  // Batch writes after measuring every turn to avoid forced reflows.
+  for (const [formula, scale] of sizes)
+    formula.style.setProperty('--gv-print-math-scale', String(scale));
 }

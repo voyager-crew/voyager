@@ -28,7 +28,46 @@ export function createPDFPrintContainer(
         ${renderFooter(metadata)}
       </div>
     `;
+  inlineMathGlyphs(container);
   return container;
+}
+
+// Gemini stores radicals, tall delimiters and accents as tiny SVG images.
+// Keep their geometry in the print DOM, independent of image loading and the
+// page theme. Only reconstruct KaTeX paths, never import page-provided markup.
+function inlineMathGlyphs(container: HTMLElement): void {
+  const ns = 'http://www.w3.org/2000/svg';
+  for (const img of container.querySelectorAll<HTMLImageElement>('.katex img.katex-svg')) {
+    const src = img.getAttribute('src') ?? '';
+    const header = /^data:image\/svg\+xml(?:;[^,]*)?,/i.exec(src)?.[0];
+    if (!header) continue;
+    try {
+      const data = decodeURIComponent(src.slice(header.length));
+      const xml = /;base64,/i.test(header) ? atob(data) : data;
+      if (/<!DOCTYPE/i.test(xml)) continue;
+      const source = new DOMParser().parseFromString(xml, 'image/svg+xml').documentElement;
+      if (source.localName !== 'svg' || !source.hasAttribute('viewBox')) continue;
+      const paths = Array.from(source.children);
+      if (
+        !paths.length ||
+        paths.some((path) => path.localName !== 'path' || !path.getAttribute('d'))
+      )
+        continue;
+      const svg = document.createElementNS(ns, 'svg');
+      for (const attr of ['viewBox', 'preserveAspectRatio', 'width', 'height']) {
+        const value = source.getAttribute(attr);
+        if (value) svg.setAttribute(attr, value);
+      }
+      for (const path of paths) {
+        const glyph = document.createElementNS(ns, 'path');
+        glyph.setAttribute('d', path.getAttribute('d')!);
+        svg.append(glyph);
+      }
+      img.replaceWith(svg);
+    } catch {
+      // A malformed data URL should leave the original image in place.
+    }
+  }
 }
 
 /**
