@@ -1869,6 +1869,14 @@
     "message": "إخفاء الهالة الزرقاء المتدرجة شعاعياً خلف مربع إدخال محادثة Gemini",
     "description": "Input halo hider feature hint"
   },
+  "hideAskGeminiBubble": {
+    "message": "إخفاء قائمة «Ask Gemini» الأصلية",
+    "description": "Hide native Ask Gemini selection popup toggle label"
+  },
+  "hideAskGeminiBubbleHint": {
+    "message": "يخفي القائمة العائمة التي يظهرها Gemini عند تحديد النص. يبقى شريط التمييز في Voyager كما هو.",
+    "description": "Hide native Ask Gemini selection popup hint"
+  },
   "contextSync": {
     "message": "مزامنة السياق",
     "description": "Context Sync title"

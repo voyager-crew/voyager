@@ -81,6 +81,7 @@ export async function startGeminiPage(deps: GeminiPageStartupDeps): Promise<void
 
   await settle(inputs.startInputCollapse());
   admission.admit('gemini', 'hideInputHalo');
+  admission.admit('gemini', 'hideAskGeminiBubble');
   admission.admit('gemini', 'vimInput');
   await delay(LIGHT_FEATURE_INIT_DELAY);
 

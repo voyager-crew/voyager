@@ -1,0 +1,22 @@
+/* voyager.gemini-hide-ask-gemini-bubble
+ * Gemini's text-selection menu is the custom element highlight-to-ask-menu.
+ * The tag is the same in every locale, so the rule does not match button text
+ * ("Ask Gemini" / "问问 Gemini"). Angular CDK paints the floating border and
+ * shadow on the overlay pane and its connected-position box; those wrappers
+ * hide only when the menu is their sole direct child, so a sibling control in
+ * the same pane stays visible. Voyager's toolbar is .gv-selection-toolbar and
+ * is not inside this menu. The engine adds this sheet only while the plugin
+ * runs and removes it on unmount, so turning the switch off restores the menu
+ * without a reload.
+ */
+/* Firefox 115 through 120 drops the entire selector list if any selector uses :has(). */
+highlight-to-ask-menu {
+  display: none !important;
+}
+
+.cdk-overlay-pane:has(> highlight-to-ask-menu:only-child),
+.cdk-overlay-connected-position-bounding-box:has(
+  > .cdk-overlay-pane:only-child > highlight-to-ask-menu:only-child
+) {
+  display: none !important;
+}

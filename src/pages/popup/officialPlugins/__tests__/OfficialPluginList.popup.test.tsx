@@ -93,6 +93,7 @@ describe('the official plugin list in the popup', () => {
           OFFICIAL_PLUGIN_IDS.geminiChatLineHeight,
           OFFICIAL_PLUGIN_IDS.geminiEditInputWidth,
           OFFICIAL_PLUGIN_IDS.geminiHideInputHalo,
+          OFFICIAL_PLUGIN_IDS.geminiHideAskGeminiBubble,
           OFFICIAL_PLUGIN_IDS.visualEffects,
           OFFICIAL_PLUGIN_IDS.geminiPalette,
         ],
@@ -294,6 +295,7 @@ describe('the official plugin list in the popup', () => {
       en.generalOptions,
       [
         OFFICIAL_PLUGIN_IDS.geminiHideInputHalo,
+        OFFICIAL_PLUGIN_IDS.geminiHideAskGeminiBubble,
         OFFICIAL_PLUGIN_IDS.geminiCodeCollapse,
         OFFICIAL_PLUGIN_IDS.geminiUserLatex,
         OFFICIAL_PLUGIN_IDS.geminiMermaid,

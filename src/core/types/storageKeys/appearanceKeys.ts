@@ -84,6 +84,10 @@ export const APPEARANCE_STORAGE_KEYS = {
   // (chat-window::before + .nl-canvas blobs). Default false (halo visible).
   INPUT_HALO_HIDDEN: 'gvInputHaloHidden',
 
+  // Hide Gemini's native text-selection menu (`highlight-to-ask-menu`).
+  // Default false (the menu stays visible).
+  HIDE_ASK_GEMINI_BUBBLE: 'gvHideAskGeminiBubble',
+
   // Snow effect (legacy, kept for backward compat migration)
   GV_SNOW_EFFECT: 'gvSnowEffect',
 

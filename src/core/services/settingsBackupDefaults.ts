@@ -96,6 +96,7 @@ export const BACKUPABLE_SYNC_SETTINGS_DEFAULTS = {
   [StorageKeys.GV_FOLDER_TREE_INDENT]: -8,
   [StorageKeys.GV_FOLDER_ITEM_FONT_SIZE]: 13,
   [StorageKeys.INPUT_HALO_HIDDEN]: false,
+  [StorageKeys.HIDE_ASK_GEMINI_BUBBLE]: false,
   [StorageKeys.GV_SNOW_EFFECT]: false,
   [StorageKeys.GV_VISUAL_EFFECT]: 'off',
   [StorageKeys.FORK_ENABLED]: false,

@@ -1869,6 +1869,14 @@
     "message": "Скрывает синий радиально-градиентный ореол за полем ввода чата Gemini",
     "description": "Input halo hider feature hint"
   },
+  "hideAskGeminiBubble": {
+    "message": "Скрыть всплывающее меню «Ask Gemini»",
+    "description": "Hide native Ask Gemini selection popup toggle label"
+  },
+  "hideAskGeminiBubbleHint": {
+    "message": "Скрывает плавающее меню, которое Gemini показывает при выделении текста. Панель выделения Voyager остаётся.",
+    "description": "Hide native Ask Gemini selection popup hint"
+  },
   "contextSync": {
     "message": "Синхронизация контекста",
     "description": "Context Sync title"

@@ -58,6 +58,7 @@ const OWNED_FEATURE_SETTINGS: Readonly<Record<OwnedFeatureId, string>> = {
   formulaCopy: 'Formula copy',
   vimInput: 'Input Vim mode',
   hideInputHalo: 'Hide input box halo',
+  hideAskGeminiBubble: 'Hide native Ask Gemini selection popup',
   chatFontSize: 'Chat font size',
   chatLineHeight: 'Chat spacing',
   chatWidth: 'Chat width',

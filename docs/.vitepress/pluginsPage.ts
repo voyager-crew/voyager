@@ -99,6 +99,7 @@ const FEATURE_ORDER = [
   'wrap-code',
   'copy-thinking',
   'hide-input-halo',
+  'hide-ask-gemini-bubble',
   'visual-effects',
   'markdown-fix',
   'cjk-render-fix',

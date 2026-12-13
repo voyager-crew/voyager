@@ -1,0 +1,65 @@
+{
+  "$schema": "https://voyager.nagi.fun/plugin.schema.json",
+  "id": "voyager.gemini-hide-ask-gemini-bubble",
+  "name": "Gemini · Hide native \"Ask Gemini\" selection popup",
+  "version": "1.0.0",
+  "description": "Hide the floating menu Gemini shows when you select text. Selection, copy, and Voyager's highlight toolbar stay.",
+  "changelog": "First release: hide Gemini's native text-selection menu without touching Voyager's toolbar.",
+  "i18n": {
+    "zh": {
+      "name": "Gemini · 隐藏原生「问问 Gemini」划词气泡",
+      "description": "划选文字时隐藏 Gemini 自带的「问问 Gemini」悬浮菜单。划词、复制和 Voyager 自己的高亮工具条不受影响。",
+      "changelog": "首个版本：隐藏 Gemini 划词后弹出的原生菜单，不影响 Voyager 的工具条。"
+    },
+    "zh_TW": {
+      "name": "Gemini · 隱藏原生「問問 Gemini」劃詞氣泡",
+      "description": "劃選文字時隱藏 Gemini 自帶的「問問 Gemini」懸浮選單。劃詞、複製和 Voyager 自己的螢光筆工具列不受影響。",
+      "changelog": "首個版本：隱藏 Gemini 劃詞後彈出的原生選單，不影響 Voyager 的工具列。"
+    },
+    "ja": {
+      "name": "Gemini · ネイティブの「Ask Gemini」選択ポップアップを隠す",
+      "description": "テキスト選択時に表示される Gemini のフローティングメニューを隠します。選択、コピー、Voyager のハイライトツールバーはそのままです。",
+      "changelog": "初版：Gemini のテキスト選択メニューを隠し、Voyager のツールバーは残します。"
+    },
+    "ko": {
+      "name": "Gemini · 기본 「Ask Gemini」 선택 팝업 숨기기",
+      "description": "텍스트를 선택할 때 나타나는 Gemini의 떠 있는 메뉴를 숨깁니다. 선택, 복사, Voyager 하이라이트 도구 모음은 그대로입니다.",
+      "changelog": "첫 릴리스: Gemini의 텍스트 선택 메뉴를 숨기고 Voyager 도구 모음은 유지합니다."
+    },
+    "fr": {
+      "name": "Gemini · Masquer le menu natif « Ask Gemini »",
+      "description": "Masque le menu flottant que Gemini affiche quand vous sélectionnez du texte. La sélection, la copie et la barre Voyager restent.",
+      "changelog": "Première version : masque le menu de sélection natif de Gemini sans toucher à la barre Voyager."
+    },
+    "es": {
+      "name": "Gemini · Ocultar el menú nativo «Ask Gemini»",
+      "description": "Oculta el menú flotante que Gemini muestra al seleccionar texto. La selección, la copia y la barra de Voyager siguen.",
+      "changelog": "Primera versión: oculta el menú de selección nativo de Gemini sin tocar la barra de Voyager."
+    },
+    "pt": {
+      "name": "Gemini · Ocultar o menu nativo «Ask Gemini»",
+      "description": "Oculta o menu flutuante que o Gemini mostra ao selecionar texto. A seleção, a cópia e a barra do Voyager permanecem.",
+      "changelog": "Primeira versão: oculta o menu de seleção nativo do Gemini sem mexer na barra do Voyager."
+    },
+    "ru": {
+      "name": "Gemini · Скрыть всплывающее меню «Ask Gemini»",
+      "description": "Скрывает плавающее меню, которое Gemini показывает при выделении текста. Выделение, копирование и панель Voyager остаются.",
+      "changelog": "Первая версия: скрывает нативное меню выделения Gemini, не трогая панель Voyager."
+    },
+    "ar": {
+      "name": "Gemini · إخفاء قائمة «Ask Gemini» الأصلية",
+      "description": "يخفي القائمة العائمة التي يظهرها Gemini عند تحديد النص. يبقى التحديد والنسخ وشريط Voyager كما هما.",
+      "changelog": "الإصدار الأول: يخفي قائمة التحديد الأصلية في Gemini دون المساس بشريط Voyager."
+    }
+  },
+  "author": "voyager-official",
+  "category": "readability",
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/voyager-crew/voyager/tree/main/src/features/plugins/catalog/sites/gemini/plugins/hide-ask-gemini-bubble",
+  "engine": ">=1.8.0",
+  "tier": "declarative",
+  "matches": ["https://gemini.google.com/*"],
+  "contributes": {
+    "styles": [{ "file": "style.css" }]
+  }
+}

@@ -1869,6 +1869,14 @@
     "message": "Gemini のチャット入力欄の背後にある青いラジアルグラデーションの光暈を非表示にします",
     "description": "Input halo hider feature hint"
   },
+  "hideAskGeminiBubble": {
+    "message": "ネイティブの「Ask Gemini」選択ポップアップを隠す",
+    "description": "Hide native Ask Gemini selection popup toggle label"
+  },
+  "hideAskGeminiBubbleHint": {
+    "message": "テキスト選択時に表示される Gemini のフローティングメニューを隠します。Voyager のハイライトツールバーはそのままです。",
+    "description": "Hide native Ask Gemini selection popup hint"
+  },
   "contextSync": {
     "message": "コンテキスト同期",
     "description": "Context Sync title"

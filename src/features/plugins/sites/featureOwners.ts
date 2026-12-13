@@ -21,6 +21,7 @@ export type OwnedFeatureId =
   | 'formulaCopy'
   | 'vimInput'
   | 'hideInputHalo'
+  | 'hideAskGeminiBubble'
   | 'chatFontSize'
   /** Line height and paragraph spacing: one switch, one plugin. */
   | 'chatLineHeight'
@@ -76,6 +77,7 @@ export const OFFICIAL_PLUGIN_IDS = {
   aistudioFormulaCopy: 'voyager.aistudio-formula-copy',
   geminiVimInput: 'voyager.gemini-vim-input',
   geminiHideInputHalo: 'voyager.gemini-hide-input-halo',
+  geminiHideAskGeminiBubble: 'voyager.gemini-hide-ask-gemini-bubble',
   geminiChatFontSize: 'voyager.gemini-chat-font-size',
   geminiChatLineHeight: 'voyager.gemini-chat-line-height',
   geminiChatWidth: 'voyager.gemini-chat-width',
@@ -264,6 +266,13 @@ export const FEATURE_OWNERS: readonly OwnedFeature[] = [
     site: 'gemini',
     feature: 'hideInputHalo',
     officialPluginId: OFFICIAL_PLUGIN_IDS.geminiHideInputHalo,
+    handlers: [],
+    healthTracking: false,
+  },
+  {
+    site: 'gemini',
+    feature: 'hideAskGeminiBubble',
+    officialPluginId: OFFICIAL_PLUGIN_IDS.geminiHideAskGeminiBubble,
     handlers: [],
     healthTracking: false,
   },
