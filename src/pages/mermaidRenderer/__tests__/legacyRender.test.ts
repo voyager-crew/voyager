@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { modelOutputSamples } from '@/pages/content/mermaid/__tests__/modelOutputSamples';
+import { normalizeMermaidCode } from '@/pages/content/mermaid/source';
+
 import { renderMermaidDocument } from '../render';
 
 // Match the Firefox build alias while exercising the same document renderer.
@@ -23,6 +26,28 @@ afterEach(() => {
 });
 
 describe('Firefox Mermaid 9 renderer document', () => {
+  it.each(modelOutputSamples)('keeps a light export for dark model output %#', async (source) => {
+    const result = await renderMermaidDocument({
+      id: 'mermaid-model-output',
+      code: normalizeMermaidCode(source),
+      theme: 'dark',
+      lightExport: true,
+    });
+    expect(result.errorMessage).toBeNull();
+    const exported = result.lightExportSvg ?? '';
+    expect(exported).toContain('<svg');
+    const labels = (svg: string) => {
+      const template = document.createElement('template');
+      template.innerHTML = svg;
+      return Array.from(template.content.querySelectorAll('text'), (node) => node.textContent);
+    };
+    expect(labels(exported)).toEqual(labels(result.svg));
+    if (source.startsWith('graph ')) {
+      expect(exported).toMatch(/fill:\s*#ececff/i);
+      expect(result.svg).not.toMatch(/fill:\s*#ececff/i);
+    }
+  });
+
   it.each(['light', 'dark'] as const)(
     'returns sanitized SVG and a light export in %s',
     async (theme) => {
