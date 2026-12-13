@@ -1,7 +1,9 @@
 import { whenHistoryTimestampsReady } from '@/core/gemini/historyReadiness';
+import { GEMINI_REACT_EXCHANGE_OWNER } from '@/core/gemini/turnOwners';
 import { extractConversationIdFromUrl } from '@/core/utils/conversationIdentity';
 import type { TimelineMarker } from '@/features/timeline/types';
 
+import { getLegacyTurnIndex, readReactTurnKey } from '../fork/turnId';
 import { historyTimestampStore, subscribeHistoryTimestamps } from '../timestamp/historyTimestamps';
 import {
   formatMessageTimestamp,
@@ -53,10 +55,15 @@ export class TimelineTimestamps {
     if (this.lifetime.signal.aborted || this.url.split('#')[0] !== location.href.split('#')[0])
       return null;
     const marker = this.context.getMarkers().find((item) => item.id === id);
+    // React rail ids are window positions. Labels and history use the paired reply instead.
+    const key = marker?.element.closest(GEMINI_REACT_EXCHANGE_OWNER)
+      ? readReactTurnKey(marker.element)
+      : id;
+    if (!key || getLegacyTurnIndex(key) !== null) return null;
     return formatMessageTimestamp(
       this.url,
-      id,
-      marker ? this.context.getTurnAliases(id) : [id],
+      key,
+      marker ? this.context.getTurnAliases(key) : [key],
       marker ? this.context.getTurnText(marker.element) : '',
     );
   }

@@ -243,18 +243,6 @@ export class ModelPickerDom {
     return react?.contains(item) ? react : null;
   }
 
-  /** The React menu a trigger's aria-expanded change opened, when that trigger is the picker's. */
-  public resolveExpandedMenu(target: Node): HTMLElement | null {
-    const trigger = firstPickerMatch(
-      document,
-      getBundledGeminiSelectorView(),
-      'modelPicker.trigger',
-    );
-    if (target === trigger) return this.findReactMenu();
-    // The React menu's thinking row opened its submenu.
-    return target === this.findReactThinkingRow() ? this.findReactThinkingSubmenu() : null;
-  }
-
   public getModeSwitchMenuPanel(): HTMLElement | null {
     const legacy = firstPickerMatch(document, this.view, 'modelPicker.legacyPanels');
     if (legacy) return legacy;
@@ -452,6 +440,9 @@ export class ModelPickerDom {
   }
 
   public starAnchor(item: HTMLElement, kind: 'model' | 'thinking') {
+    // Keep React's native tooltip trigger intact and put our button next to it.
+    const reactMenu = kind === 'model' ? this.findReactMenu() : this.findReactThinkingSubmenu();
+    if (reactMenu?.contains(item)) return { container: item, title: null, react: true };
     const containerKey =
       kind === 'model' ? 'modelPicker.modelTitleContainer' : 'modelPicker.thinkingTitleContainer';
     const container = resolvePlacementOperation(

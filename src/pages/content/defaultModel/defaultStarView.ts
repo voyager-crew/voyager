@@ -91,7 +91,7 @@ export class DefaultStarView {
   public updateStarState(item: HTMLElement, isDefault: boolean, kind: 'model' | 'thinking') {
     const btn = item.querySelector('.gv-default-star-btn') as HTMLElement | null;
     if (!btn) return;
-    this.bindStarOwnerHover(item, btn);
+    if (!btn.hasAttribute('data-gv-react-star')) this.bindStarOwnerHover(item, btn);
     if (!btn.hasAttribute('data-event-bound')) {
       btn.setAttribute('data-event-bound', 'true');
       btn.addEventListener('mousedown', (e) => e.stopPropagation());
@@ -117,6 +117,7 @@ export class DefaultStarView {
     onClick: (button: HTMLButtonElement) => Promise<void>,
   ): HTMLButtonElement {
     const btn = document.createElement('button');
+    btn.type = 'button';
     btn.className = 'gv-default-star-btn';
     btn.dataset.gvDefaultKind = kind;
     this.stars.add(btn);
@@ -135,10 +136,15 @@ export class DefaultStarView {
   public appendStar(
     item: HTMLElement,
     btn: HTMLElement,
-    anchor: { container: HTMLElement | null; title: HTMLElement | null },
+    anchor: { container: HTMLElement | null; title: HTMLElement | null; react?: boolean },
     guarded = false,
   ): void {
     const { container, title } = anchor;
+    if (anchor.react) {
+      btn.dataset.gvReactStar = '';
+      btn.addEventListener('pointerdown', (event) => event.stopPropagation());
+      btn.addEventListener('pointerup', (event) => event.stopPropagation());
+    }
     if (!container || !title) {
       (container ?? item).appendChild(btn);
       return;

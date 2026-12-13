@@ -15,6 +15,7 @@ const MENU_RENDER_DELAY_MS = 50;
 
 export class DefaultStars {
   private observer: MutationObserver | null = null;
+  private reactMenuTimer: number | null = null;
   private pendingMenuPanelInjections = new WeakSet<HTMLElement>();
   private menuPanelInjectAttempts = new WeakMap<HTMLElement, number>();
   private started = false;
@@ -46,6 +47,7 @@ export class DefaultStars {
     this.observer = null;
     for (const id of this.timers) window.clearTimeout(id);
     this.timers.clear();
+    this.reactMenuTimer = null;
     this.view.stop();
     this.pendingMenuPanelInjections = new WeakSet<HTMLElement>();
     this.menuPanelInjectAttempts = new WeakMap<HTMLElement, number>();
@@ -57,11 +59,25 @@ export class DefaultStars {
     this.observer = new MutationObserver((mutations) => {
       for (const mutation of mutations) {
         if (mutation.type === 'attributes') {
-          this.handleTriggerExpanded(mutation.target);
+          if (
+            mutation.target instanceof HTMLElement &&
+            mutation.target.matches('[aria-haspopup="menu"][aria-expanded="true"]')
+          )
+            this.scheduleReactMenus();
           continue;
         }
         for (const node of Array.from(mutation.addedNodes)) {
           if (!(node instanceof HTMLElement)) continue;
+          if (
+            this.reactMenuTimer === null &&
+            (node.matches('[data-base-ui-portal], [data-base-ui-positioner], [role="menu"]') ||
+              (node.matches(
+                '[role="menuitemradio"], [role="menuitem"], [role="group"], [data-base-ui-tooltip-trigger]',
+              ) &&
+                node.closest('[role="menu"]')))
+          ) {
+            this.scheduleReactMenus();
+          }
           const menuPanel = this.picker.resolveAddedMenu(node);
 
           if (menuPanel) {
@@ -77,19 +93,21 @@ export class DefaultStars {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['aria-expanded'],
+      attributeFilter: ['aria-expanded', 'aria-controls'],
     });
+    this.scheduleReactMenus();
   }
 
-  /** The React picker trigger opened its menu: star it once it has rendered. */
-  private handleTriggerExpanded(target: Node): void {
-    if (!(target instanceof HTMLElement) || target.getAttribute('aria-expanded') !== 'true') return;
+  /** React can mount the portal, link the trigger and replace rows in separate commits. */
+  private scheduleReactMenus(): void {
+    if (this.reactMenuTimer !== null) return;
     const timer = window.setTimeout(() => {
       this.timers.delete(timer);
+      this.reactMenuTimer = null;
       if (!this.started) return;
-      const menu = this.picker.resolveExpandedMenu(target);
-      if (menu) this.scheduleMenuPanelInjection(menu);
+      for (const menu of this.picker.openReactMenus()) this.scheduleMenuPanelInjection(menu);
     }, MENU_RENDER_DELAY_MS);
+    this.reactMenuTimer = timer;
     this.timers.add(timer);
   }
 

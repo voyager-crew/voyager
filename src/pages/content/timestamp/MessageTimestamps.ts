@@ -87,6 +87,7 @@ export class MessageTimestamps {
   private timestampTrackingReady = false;
   private timestampStartupTimer: number | null = null;
   private readonly seenTurnIds = new Set<string>();
+  private readonly unkeyedAtStartup = new WeakSet<HTMLElement>();
   private pendingDraftTimestampSourceConversationId: string | null;
 
   constructor(
@@ -131,7 +132,11 @@ export class MessageTimestamps {
     this.render();
   }
 
-  update(previousMarkers: readonly TimelineMarker[], nextMarkers: readonly TimelineMarker[]): void {
+  update(
+    previousMarkers: readonly TimelineMarker[],
+    nextMarkers: readonly TimelineMarker[],
+    sentAt?: number,
+  ): void {
     if (!this.isCurrent) return;
     if (nextMarkers.length === 0) {
       this.updateTimestampTracking([]);
@@ -143,7 +148,7 @@ export class MessageTimestamps {
     }
     const markerIds = nextMarkers.map((marker) => marker.id);
     this.maybeAdoptDraftRouteTimestamps(markerIds);
-    this.updateTimestampTracking(markerIds);
+    this.updateTimestampTracking(nextMarkers, sentAt);
     // History writes update TimestampService memory synchronously, so this pass renders them.
     this.applyHistoryTimestamps();
     this.render();
@@ -265,19 +270,30 @@ export class MessageTimestamps {
     });
   }
 
-  private updateTimestampTracking(markerIds: string[]): void {
+  private updateTimestampTracking(markers: readonly TimelineMarker[], sentAt?: number): void {
+    const submitted = sentAt === undefined ? undefined : markers.at(-1);
     if (!this.timestampTrackingReady) {
-      markerIds.forEach((markerId) => this.seenTurnIds.add(markerId));
-      const shouldResetDelay = markerIds.length > 0 || this.seenTurnIds.size > 0;
+      for (const marker of markers) {
+        this.seenTurnIds.add(marker.id);
+        // A late reply id alone cannot turn an existing React prompt into a new send.
+        if (
+          getLegacyTurnIndex(marker.id) !== null &&
+          marker.element.closest(GEMINI_REACT_EXCHANGE_OWNER)
+        )
+          this.unkeyedAtStartup.add(marker.element);
+      }
+      if (submitted) this.recordTimestampForTurn(submitted.id, sentAt);
+      const shouldResetDelay = markers.length > 0 || this.seenTurnIds.size > 0;
       this.scheduleTimestampTrackingReady(shouldResetDelay);
       return;
     }
 
-    markerIds.forEach((markerId) => {
-      if (this.seenTurnIds.has(markerId)) return;
-      this.seenTurnIds.add(markerId);
-      this.recordTimestampForTurn(markerId);
-    });
+    for (const marker of markers) {
+      if (this.seenTurnIds.has(marker.id)) continue;
+      this.seenTurnIds.add(marker.id);
+      if (marker !== submitted && this.unkeyedAtStartup.has(marker.element)) continue;
+      this.recordTimestampForTurn(marker.id, marker === submitted ? sentAt : undefined);
+    }
   }
 
   private scheduleTimestampTrackingReady(resetDelay: boolean): void {
@@ -296,7 +312,7 @@ export class MessageTimestamps {
     }, this.initialTimestampSnapshotDelay);
   }
 
-  private recordTimestampForTurn(turnId: string): void {
+  private recordTimestampForTurn(turnId: string, sentAt?: number): void {
     // Only record while the message-timestamps feature is enabled; existing
     // stored timestamps are kept untouched (backward compatibility).
     if (!this.isCurrent || !this.enabledValue) return;
@@ -306,7 +322,16 @@ export class MessageTimestamps {
     if (!this.timestampService) return;
     if (this.timestampService.getTimestamp(timestampConversationId, turnId) !== null) return;
 
-    this.timestampService.recordTimestamp(timestampConversationId, turnId).catch(() => {});
+    const write =
+      sentAt === undefined
+        ? this.timestampService.recordTimestamp(timestampConversationId, turnId)
+        : this.timestampService.recordTimestamp(
+            timestampConversationId,
+            turnId,
+            sentAt,
+            'first-seen',
+          );
+    write.catch(() => {});
   }
 
   private didHistoryTimestampMarkerInputsChange(

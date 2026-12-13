@@ -74,13 +74,18 @@ export class TimestampService {
     while (this.pending) await this.pending;
   }
 
-  recordTimestamp(conversationId: string, turnId: TurnId, timestamp?: number): Promise<void> {
+  recordTimestamp(
+    conversationId: string,
+    turnId: TurnId,
+    timestamp?: number,
+    source: 'first-seen' | 'history' = timestamp === undefined ? 'first-seen' : 'history',
+  ): Promise<void> {
     return this.stage({
       kind: 'record',
       conversationId,
       turnId,
       timestamp: timestamp ?? Date.now(),
-      source: timestamp === undefined ? 'first-seen' : 'history',
+      source,
     });
   }
 
