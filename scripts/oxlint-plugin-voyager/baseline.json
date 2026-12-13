@@ -45,8 +45,7 @@
       "src/pages/content/prompt/__tests__/sentPromptChipsStartup.test.ts": 1,
       "src/pages/content/prompt/__tests__/slashPromptSend.test.ts": 6,
       "src/pages/content/researchPack/__tests__/researchPack.test.ts": 2,
-      "src/pages/content/researchPack/__tests__/templates.test.ts": 1,
-      "src/pages/content/watermarkRemover/__tests__/fetchInterceptor.test.ts": 8
+      "src/pages/content/researchPack/__tests__/templates.test.ts": 1
     },
     "voyager/no-per-test-timeout": {
       "scripts/dev-build-lock.test.ts": 2,
@@ -79,7 +78,6 @@
       "src/pages/content/timeline/rulerTimelineCoachmark.ts": 1,
       "src/pages/content/usageStatus/usageCoachmark.ts": 1,
       "src/pages/content/visualEffects/sakura.worker.ts": 1,
-      "src/pages/content/watermarkNativeNotice/index.ts": 1,
       "src/pages/content/wavedrom/renderer.ts": 2
     },
     "voyager/no-unforgeable-global-stub": {},

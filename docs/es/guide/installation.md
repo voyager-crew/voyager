@@ -72,7 +72,7 @@ Voyager conserva los identificadores de paquete de la aplicación y de la extens
 
 > 💡 La versión de Safari ahora está firmada directamente para distribución — ¡no necesitas conversión con Xcode!
 >
-> ✅ **Compatibilidad oficial con Safari**: desde la v1.6.0 se admiten la eliminación de marcas de agua, la exportación de imágenes, la sincronización con Google Drive/iCloud, las notificaciones de respuesta y las actualizaciones de Sparkle.
+> ✅ **Compatibilidad oficial con Safari**: desde la v1.6.0 se admiten la exportación de imágenes, la sincronización con Google Drive/iCloud, las notificaciones de respuesta y las actualizaciones de Sparkle.
 
 ---
 

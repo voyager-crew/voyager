@@ -72,7 +72,7 @@ Voyager는 기존 앱과 확장 프로그램의 번들 식별자를 그대로 �
 
 > 💡 Safari 빌드가 직접 서명 배포를 지원합니다 — Xcode 변환이 필요 없습니다!
 >
-> ✅ **Safari 공식 지원**: v1.6.0부터 워터마크 제거, 이미지 내보내기, Google Drive/iCloud 동기화, 응답 완료 알림, Sparkle 자동 업데이트를 지원합니다.
+> ✅ **Safari 공식 지원**: v1.6.0부터 이미지 내보내기, Google Drive/iCloud 동기화, 응답 완료 알림, Sparkle 자동 업데이트를 지원합니다.
 
 ---
 

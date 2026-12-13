@@ -153,11 +153,6 @@ export const pt: HomeFeaturesContent = {
           name: 'Eliminação em lote',
           detail: 'Selecione várias conversas e elimine-as de uma vez',
         },
-        {
-          icon: 'image',
-          name: "Remoção de marca d'água",
-          detail: 'Imagens do Nano Banana restauradas sem perdas',
-        },
       ],
     },
     {

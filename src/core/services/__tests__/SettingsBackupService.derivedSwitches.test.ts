@@ -122,13 +122,6 @@ describe('settings backups preserve derived switches', () => {
   it('does not change any derived feature state after a settings export and restore', async () => {
     const variants = (key: string, values: readonly unknown[]): Record<string, unknown>[] =>
       values.map((value) => (value === undefined ? {} : { [key]: value }));
-    const watermarkInputs = (sibling: string) =>
-      variants(StorageKeys.WATERMARK_REMOVER_ENABLED, [undefined, false, true]).flatMap((legacy) =>
-        variants(sibling, [undefined, false, true]).map((split) => ({
-          ...legacy,
-          ...split,
-        })),
-      );
     const inputs: Record<string, Record<string, unknown>[]> = {
       [StorageKeys.AISTUDIO_SIDEBAR_WIDTH_ENABLED]: variants(StorageKeys.FOLDER_ENABLED, [
         undefined,
@@ -166,12 +159,6 @@ describe('settings backups preserve derived switches', () => {
         true,
       ]),
       [StorageKeys.SAFARI_ENTER_FIX]: [{}],
-      [StorageKeys.WATERMARK_DOWNLOAD_ENABLED]: watermarkInputs(
-        StorageKeys.WATERMARK_PREVIEW_ENABLED,
-      ),
-      [StorageKeys.WATERMARK_PREVIEW_ENABLED]: watermarkInputs(
-        StorageKeys.WATERMARK_DOWNLOAD_ENABLED,
-      ),
     };
     const derivedBindings = Object.values(LEGACY_ENABLE_BINDINGS).filter((entry) => entry.derive);
     const safari = vi.spyOn(browser, 'isSafari');

@@ -15,8 +15,7 @@
  * RPCs are not lost.
  *
  * The fetch wrapper deliberately returns the original promise. Making it an
- * async wrapper breaks Angular's zone.js change detection (see
- * public/fetchInterceptor.js).
+ * async wrapper breaks Angular's zone.js change detection.
  *
  * Every history request also posts a small `request` start/end message, whatever
  * the capture state: export preloading waits on it instead of guessing from time

@@ -50,7 +50,7 @@ export const COVERAGE_REFUSAL_MESSAGES: Readonly<Record<CoverageRefusal, Transla
   failed: 'permissionRequestFailed',
   unsupported: 'pluginUnsupportedPlatform',
   denied: 'permissionDenied',
-  unsaved: 'watermarkNotice_error',
+  unsaved: 'settingsUpdateFailed',
 };
 
 /** A refusal, or the request handed to a page that can ask (`askElsewhere`), which reports for itself. */

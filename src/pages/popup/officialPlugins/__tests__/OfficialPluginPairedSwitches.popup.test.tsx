@@ -24,7 +24,7 @@ vi.mock('webextension-polyfill', async () => ({
   default: (await import('./popupHarness')).extensionApi,
 }));
 
-/** Rows whose switch reads or writes more than its own key: watermark removal and batch delete. */
+/** Batch delete requires the folder surface. */
 describe('official plugin rows tied to other settings', () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -57,54 +57,6 @@ describe('official plugin rows tied to other settings', () => {
   const click = async (id: string) => {
     await act(async () => toggle(id).click());
   };
-
-  describe('watermark removal', () => {
-    const download = OFFICIAL_PLUGIN_IDS.geminiWatermarkDownload;
-    const preview = OFFICIAL_PLUGIN_IDS.geminiWatermarkPreview;
-    const written = (downloadOn: boolean, previewOn: boolean) => ({
-      [StorageKeys.WATERMARK_DOWNLOAD_ENABLED]: downloadOn,
-      [StorageKeys.WATERMARK_PREVIEW_ENABLED]: previewOn,
-      [StorageKeys.WATERMARK_REMOVER_ENABLED]: null,
-    });
-
-    it('either switch writes both split keys and clears the old shared one', async () => {
-      await mount();
-      await click(download);
-      expect(extensionApi.storage.sync.set).toHaveBeenLastCalledWith(written(true, false));
-      // The second write keeps the first one's choice, even before storage echoes it.
-      await click(preview);
-      expect(extensionApi.storage.sync.set).toHaveBeenLastCalledWith(written(true, true));
-      expect(extensionApi.storage.sync.set).toHaveBeenCalledTimes(2);
-      expect([toggle(download).checked, toggle(preview).checked]).toEqual([true, true]);
-    });
-
-    it('the old shared switch shows both on, and turning one off keeps the other on', async () => {
-      sync[StorageKeys.WATERMARK_REMOVER_ENABLED] = true;
-      await mount();
-      expect([toggle(download).checked, toggle(preview).checked]).toEqual([true, true]);
-      await click(download);
-      expect(extensionApi.storage.sync.set).toHaveBeenCalledExactlyOnceWith(written(false, true));
-      expect([toggle(download).checked, toggle(preview).checked]).toEqual([false, true]);
-    });
-
-    it('a stored split key wins over the old one, and its unstored sibling reads on', async () => {
-      sync[StorageKeys.WATERMARK_REMOVER_ENABLED] = false;
-      sync[StorageKeys.WATERMARK_PREVIEW_ENABLED] = false;
-      await mount();
-      expect([toggle(download).checked, toggle(preview).checked]).toEqual([true, false]);
-      await click(preview);
-      expect(extensionApi.storage.sync.set).toHaveBeenCalledExactlyOnceWith(written(true, true));
-    });
-
-    it('lists the old card title once, as two rows, with preview still marked unstable', async () => {
-      await mount();
-      expect(
-        [...container.querySelectorAll('h3')].map((heading) => heading.textContent),
-      ).not.toContain(en.nanobananaOptions);
-      expect(row(preview)!.querySelector(`[title="${en.experimentalLabel}"]`)).not.toBeNull();
-      expect(row(download)!.querySelector(`[title="${en.experimentalLabel}"]`)).toBeNull();
-    });
-  });
 
   describe.each([
     ['Gemini', undefined, OFFICIAL_PLUGIN_IDS.geminiBatchDelete],

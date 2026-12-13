@@ -65,7 +65,10 @@ describe('release artifacts', () => {
     )?.[0];
 
     expect(safariDetails).toBeDefined();
-    expect(safariDetails).toContain('image extraction in conversation exports are supported');
+    expect(safariDetails?.replaceAll('**', '')).toContain(
+      'include images when exporting a conversation',
+    );
+    expect(safariDetails).not.toMatch(/watermark removal|Image Refinement|水印去除/i);
     expect(safariDetails).toContain('voyager.nagi.fun/guide/safari-migration');
     expect(safariDetails).not.toContain(
       'Image extraction in chat exports remains limited by Safari',

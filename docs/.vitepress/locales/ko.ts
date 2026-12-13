@@ -47,7 +47,6 @@ const locale: LocaleSpecificConfig<DefaultTheme.Config> & { label: string; link?
           { text: 'Deep Research 내보내기', link: '/ko/guide/deep-research' },
           { text: 'Mermaid 다이어그램 렌더링', link: '/ko/guide/mermaid' },
           { text: 'Markdown 렌더링 수정', link: '/ko/guide/markdown-fix' },
-          { text: 'NanoBanana (워터마크 제거)', link: '/ko/guide/nanobanana' },
           { text: '사이드바 자동 숨김', link: '/ko/guide/sidebar-auto-hide' },
           { text: '자동 스크롤 방지', link: '/ko/guide/prevent-auto-scroll' },
           { text: '입력창 접기', link: '/ko/guide/input-collapse' },

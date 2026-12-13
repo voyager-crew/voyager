@@ -145,11 +145,6 @@ export const ru: HomeFeaturesContent = {
           detail: 'Google Drive, а в Safari — iCloud',
         },
         { icon: 'list-x', name: 'Пакетное удаление', detail: 'Отметьте чаты и удалите разом' },
-        {
-          icon: 'image',
-          name: 'Удаление водяного знака',
-          detail: 'Картинки Nano Banana без потери качества',
-        },
       ],
     },
     {

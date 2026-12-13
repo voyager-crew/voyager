@@ -5,7 +5,6 @@
  * modules used to start. Every await goes through `settle`/`adopt`, so nothing
  * after a boundary runs once the page retired.
  */
-import { CleanupPositions } from '@/core/types/cleanupPositions';
 import type { CleanupManager } from '@/core/utils/cleanupManager';
 import type { OfficialAdmissionController } from '@/features/plugins/runtime/officialAdmission';
 
@@ -25,7 +24,6 @@ import { PageRetiredError, type PageSteps } from './pageInitSteps';
 import { createPostChangelogFlow } from './postChangelogFlow';
 import type { GeminiRendererStartup } from './rendererStartup';
 import type { SelectionStartup } from './selectionStartup';
-import { startWatermarkNativeNotice } from './watermarkNativeNotice';
 
 export interface GeminiPageStartupDeps extends PageSteps {
   readonly admission: OfficialAdmissionController;
@@ -94,7 +92,6 @@ export async function startGeminiPage(deps: GeminiPageStartupDeps): Promise<void
   await delay(LIGHT_FEATURE_INIT_DELAY);
 
   // Independent content helpers can initialize in the same idle slice.
-  await settle(builtins.startWatermarkRemover());
   await settle(builtins.startDeepResearchExport());
   await settle(builtins.startContextSync());
   // Gemini moved Gems into the More menu, so the old sidebar hider no longer has a target.
@@ -126,16 +123,8 @@ export async function startGeminiPage(deps: GeminiPageStartupDeps): Promise<void
 
   await settle(builtins.startForkAndResearchPack());
 
-  // Release-time interruptions are intentionally sequential: changelog,
-  // native-watermark notice, then any eligible feature coachmarks.
   const postChangelogFlow = createPostChangelogFlow({
     hasOpenChangelog: () => Boolean(document.querySelector('.gv-changelog-overlay')),
-    startWatermarkNotice: (onSettled) => {
-      cleanupManager.registerCleanupFunction(
-        startWatermarkNativeNotice({ onSettled }),
-        CleanupPositions.CleanupWatermarkNativeNotice,
-      );
-    },
     startCoachmarks: deps.showOnboardingCoachmarks,
   });
   void startChangelog({ onClosed: postChangelogFlow.start }).then(postChangelogFlow.start);

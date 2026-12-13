@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { StorageKeys } from '@/core/types/common';
-import { resolveWatermarkSettings } from '@/core/utils/watermarkSettings';
 
 import {
   BACKUPABLE_SYNC_SETTINGS_DEFAULTS,
@@ -247,7 +246,7 @@ describe('SettingsBackupService', () => {
 
     const payload = await exportBackupableSyncSettings(storageArea);
 
-    expect(resolveWatermarkSettings(payload.data)).toEqual({ download: true, preview: true });
+    expect(payload.data[StorageKeys.WATERMARK_REMOVER_ENABLED]).toBe(true);
   });
 
   it.each(['merge', 'overwrite'] as const)(
@@ -275,7 +274,10 @@ describe('SettingsBackupService', () => {
       };
       await restoreBackupableSyncSettings(payload.data, savedDevice, mode);
 
-      expect(resolveWatermarkSettings(state)).toEqual({ download: true, preview: true });
+      expect(state).toMatchObject({
+        [StorageKeys.WATERMARK_DOWNLOAD_ENABLED]: true,
+        [StorageKeys.WATERMARK_PREVIEW_ENABLED]: true,
+      });
       expect(state).not.toHaveProperty(StorageKeys.CHAT_WIDTH);
     },
   );
@@ -301,7 +303,10 @@ describe('SettingsBackupService', () => {
       storageArea,
     );
 
-    expect(resolveWatermarkSettings(state)).toEqual({ download: false, preview: false });
+    expect(state).toMatchObject({
+      [StorageKeys.WATERMARK_DOWNLOAD_ENABLED]: false,
+      [StorageKeys.WATERMARK_PREVIEW_ENABLED]: false,
+    });
   });
 
   it('restores only whitelisted settings keys', async () => {

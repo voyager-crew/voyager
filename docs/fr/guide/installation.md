@@ -72,7 +72,7 @@ Voyager conserve les identifiants existants de l'application et de l'extension, 
 
 > 💡 La version Safari est désormais directement signée pour la distribution — pas besoin de conversion Xcode !
 >
-> ✅ **Prise en charge officielle de Safari** : depuis la v1.6.0, la suppression du filigrane, l'exportation d'images, la synchronisation Google Drive/iCloud, les notifications de fin de réponse et les mises à jour Sparkle sont pris en charge.
+> ✅ **Prise en charge officielle de Safari** : depuis la v1.6.0, l'exportation d'images, la synchronisation Google Drive/iCloud, les notifications de fin de réponse et les mises à jour Sparkle sont pris en charge.
 
 ---
 

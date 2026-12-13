@@ -173,10 +173,6 @@ Render Mermaid diagram code blocks inline in conversations. Supports flowcharts,
 
 Gemini sometimes inserts HTML elements such as citations inside text, which breaks Markdown bold syntax (`**text**`). Voyager repairs these broken bold tags automatically.
 
-### Image Refinement (Watermark Removal)
-
-Lossless watermark removal from Gemini-generated images, preserving full image quality.
-
 ### Sidebar Auto-hide
 
 The sidebar automatically collapses when your mouse leaves it and expands when you move back. Turn on **Fully hide sidebar** to hide the collapsed rail as well.

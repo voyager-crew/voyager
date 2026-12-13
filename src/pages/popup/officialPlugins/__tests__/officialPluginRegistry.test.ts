@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { BACKUPABLE_SYNC_SETTINGS_DEFAULTS } from '@/core/services/SettingsBackupService';
+import { StorageKeys } from '@/core/types/common';
 import {
   OFFICIAL_PLUGIN_IDS,
   isPackagedOfficialPluginId,
@@ -40,6 +41,23 @@ async function packagedManifests() {
 }
 
 describe('the official plugin list registry', () => {
+  it('reserves retired image plugin IDs without loading them or binding their old settings', async () => {
+    const manifests = await packagedManifests();
+    for (const id of ['voyager.gemini-watermark-download', 'voyager.gemini-watermark-preview']) {
+      expect(isPackagedOfficialPluginId(id)).toBe(true);
+      expect(manifests.has(id)).toBe(false);
+      expect(legacyBindingFor(id)).toBeNull();
+      expect(OFFICIAL_PLUGIN_ENTRIES.some((entry) => entry.id === id)).toBe(false);
+    }
+    for (const key of [
+      StorageKeys.WATERMARK_REMOVER_ENABLED,
+      StorageKeys.WATERMARK_DOWNLOAD_ENABLED,
+      StorageKeys.WATERMARK_PREVIEW_ENABLED,
+    ]) {
+      expect(POPUP_LEGACY_SNAPSHOT_KEYS).not.toContain(key);
+    }
+  });
+
   it('lists each packaged official plugin at most once, in a topic card', () => {
     const ids = OFFICIAL_PLUGIN_ENTRIES.map((entry) => entry.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -138,11 +156,7 @@ describe('the official plugin list registry', () => {
   it('follows every key a switch flip writes, so its undo can put each one back', () => {
     const followed = new Set(POPUP_LEGACY_SNAPSHOT_KEYS);
     const written = OFFICIAL_PLUGIN_ENTRIES.filter(isLegacyEntry).flatMap((entry) =>
-      [true, false].flatMap((enabled) =>
-        Object.keys(
-          entry.enableWrite ? entry.enableWrite(enabled, {}) : legacyEnableWrite(entry.id, enabled),
-        ),
-      ),
+      [true, false].flatMap((enabled) => Object.keys(legacyEnableWrite(entry.id, enabled))),
     );
     expect(written.filter((key) => !followed.has(key))).toEqual([]);
   });

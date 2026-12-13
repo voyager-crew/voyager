@@ -72,7 +72,7 @@ O Voyager mantém os identificadores de bundle do app e da extensão existentes,
 
 > 💡 A versão do Safari está agora diretamente assinada para distribuição — não é necessária conversão com Xcode!
 >
-> ✅ **Suporte oficial ao Safari**: desde a v1.6.0, há suporte para remoção de marca d'água, exportação de imagens, sincronização com Google Drive/iCloud, notificações de resposta e atualizações pelo Sparkle.
+> ✅ **Suporte oficial ao Safari**: desde a v1.6.0, há suporte para exportação de imagens, sincronização com Google Drive/iCloud, notificações de resposta e atualizações pelo Sparkle.
 
 ---
 

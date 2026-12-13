@@ -1533,38 +1533,6 @@
     "message": "Google でサインイン",
     "description": "Sign in with Google button"
   },
-  "nanobananaOptions": {
-    "message": "Image Refinement オプション",
-    "description": "Image Refinement options section label"
-  },
-  "nanobananaDownloadLabel": {
-    "message": "ダウンロード時に透かしを除去",
-    "description": "Toggle: strip the Gemini watermark from images saved via the download button (lightweight, recommended)"
-  },
-  "nanobananaDownloadHint": {
-    "message": "ダウンロードボタンを押すと、保存されるファイルから透かしが除去されます。",
-    "description": "Hint for the download-time watermark removal toggle"
-  },
-  "nanobananaPreviewLabel": {
-    "message": "プレビュー時に透かしを除去",
-    "description": "Toggle: also strip the watermark from images shown in the chat (heavier, may flash while processing)"
-  },
-  "nanobananaPreviewHint": {
-    "message": "画面に表示される画像も処理します。動作はやや重く、処理中に画像が一瞬ちらつくことがあります。",
-    "description": "Hint for the preview-time watermark removal toggle"
-  },
-  "nanobananaBadgeRecommended": {
-    "message": "推奨",
-    "description": "Inline badge highlighting the recommended (download-time) watermark removal option"
-  },
-  "nanobananaBadgeUnstable": {
-    "message": "不安定",
-    "description": "Inline badge warning that the preview-time watermark removal option is unstable"
-  },
-  "nanobananaDownloadTooltip": {
-    "message": "透かしなし画像をダウンロード",
-    "description": "Download button tooltip"
-  },
   "deepResearchDownload": {
     "message": "思考内容をダウンロード",
     "description": "Deep Research download button text"
@@ -1900,34 +1868,6 @@
   "syncedSuccess": {
     "message": "同期に成功しました！",
     "description": "Synced success message"
-  },
-  "downloadingOriginal": {
-    "message": "元画像をダウンロード中",
-    "description": "Status when downloading original image"
-  },
-  "downloadingOriginalLarge": {
-    "message": "元画像をダウンロード中（大きいファイル）",
-    "description": "Status when downloading large original image"
-  },
-  "downloadLargeWarning": {
-    "message": "大容量ファイル警告",
-    "description": "Warning shown for large downloads"
-  },
-  "downloadProcessing": {
-    "message": "透かしを処理中",
-    "description": "Status when processing watermark removal"
-  },
-  "downloadSuccess": {
-    "message": "ダウンロード中...",
-    "description": "Status when download starts"
-  },
-  "downloadError": {
-    "message": "失敗",
-    "description": "Status prefix when download fails"
-  },
-  "googleImageCorrupted": {
-    "message": "Google から返された元画像が破損しています（Voyager が原因ではありません）。ダウンロード画像がぼやけているか、一部欠けている可能性があります",
-    "description": "Google のダウンロード画像がプレビューと一致しない場合の警告"
   },
   "gemsHide": {
     "message": "Gems を非表示",
@@ -2285,45 +2225,9 @@
     "message": "雨",
     "description": "Visual effect rain option"
   },
-  "watermarkNotice_title": {
-    "message": "Geminiで表示上の透かしを消せるようになりました",
-    "description": "Title of the notice about Gemini's native media watermark switch"
-  },
-  "watermarkNotice_body": {
-    "message": "Geminiに表示上の透かしを消す公式設定が追加されました。アカウントに「Media watermark」がある場合は「Off」にしてGemini公式の機能を使い、Voyagerの透かし除去をオフにすることをおすすめします。Gemini公式の機能のほうが安定しており、Voyagerのほかの機能には影響しません。",
-    "description": "Body text explaining Gemini's native watermark switch"
-  },
-  "watermarkNotice_detected": {
-    "message": "最近の画像には表示上の透かしがありません",
-    "description": "Shown when Voyager has observed several watermark-free images in a row"
-  },
-  "watermarkNotice_path": {
-    "message": "設定 → Media watermark → Off",
-    "description": "Breadcrumb of where Gemini's media-watermark switch lives"
-  },
-  "watermarkNotice_caveat": {
-    "message": "「Media watermark」が見つからない場合は、まだ提供されていないためVoyagerの透かし除去を引き続き使えます。どちらを使ってもSynthIDとC2PAメタデータは残ります。",
-    "description": "Caveats about SynthID, gradual rollout and account restrictions"
-  },
-  "watermarkNotice_disableCta": {
-    "message": "Offに設定済み、Voyagerの透かし除去をオフ",
-    "description": "Primary button: disable Voyager's watermark removal"
-  },
-  "watermarkNotice_keepCta": {
-    "message": "設定がないためVoyagerを使い続ける",
-    "description": "Secondary button: keep Voyager's watermark removal on"
-  },
-  "watermarkNotice_done": {
-    "message": "Voyagerの透かし除去をオフにしました。ほかの機能はそのまま使えます。",
-    "description": "Confirmation shown after Voyager's watermark removal is disabled"
-  },
-  "watermarkNotice_error": {
+  "settingsUpdateFailed": {
     "message": "設定を更新できませんでした。もう一度お試しください。",
-    "description": "Error shown when Voyager cannot disable watermark removal"
-  },
-  "watermarkNotice_imageAlt": {
-    "message": "Media watermark を Off に設定した Gemini の設定画面",
-    "description": "Alt text for the annotated Gemini settings screenshot"
+    "description": "Shown when a change to a setting could not be saved"
   },
   "changelog_title": {
     "message": "Voyager · 新機能",

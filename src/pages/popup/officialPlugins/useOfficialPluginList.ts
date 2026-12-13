@@ -113,20 +113,9 @@ export function useOfficialPluginList({
     [available, listed],
   );
   const { writePreference } = preferences;
-  // Every listed plugin is legacy-bound (the registry contract test holds it), so its switch
-  // is its old sync key and its plugin-state entry is never written.
-  const enablePayload = useCallback(
-    (pluginId: string, enabled: boolean): Record<string, unknown> => {
-      const write = listed.find((plugin) => plugin.manifest.id === pluginId)?.entry.enableWrite;
-      return {
-        ...(write ? write(enabled, preferences.legacy) : legacyEnableWrite(pluginId, enabled)),
-      };
-    },
-    [listed, preferences.legacy],
-  );
   const setEnabled = useCallback(
-    (pluginId: string, enabled: boolean) => writePreference(enablePayload(pluginId, enabled)),
-    [writePreference, enablePayload],
+    (pluginId: string, enabled: boolean) => writePreference(legacyEnableWrite(pluginId, enabled)),
+    [writePreference],
   );
   /**
    * Flip a switch and keep what it replaced: every key the flip writes, as the
@@ -135,14 +124,14 @@ export function useOfficialPluginList({
    */
   const flipEnabled = useCallback(
     (pluginId: string, enabled: boolean): OfficialPluginFlipWrite => {
-      const written = enablePayload(pluginId, enabled);
+      const written = legacyEnableWrite(pluginId, enabled);
       const replaced = Object.fromEntries(
         Object.keys(written).map((key) => [key, preferences.legacy[key]]),
       );
       writePreference(written);
       return { written, restore: () => writePreference(replaced) };
     },
-    [writePreference, enablePayload, preferences.legacy],
+    [writePreference, preferences.legacy],
   );
   const shownLegacy = preferences.legacy;
   // A boolean writes when flipped, a slider when released (OfficialPluginSliders).

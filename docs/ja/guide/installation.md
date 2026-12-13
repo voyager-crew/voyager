@@ -72,7 +72,7 @@ Voyager は既存のアプリと拡張機能のバンドル ID を引き継い�
 
 > 💡 Safari ビルドが直接署名配布に対応しました。Xcode 変換は不要です！
 >
-> ✅ **Safari 正式サポート**：v1.6.0 以降、ウォーターマーク除去、画像エクスポート、Google Drive / iCloud 同期、応答完了通知、Sparkle 自動更新に対応しています。
+> ✅ **Safari 正式サポート**：v1.6.0 以降、画像エクスポート、Google Drive / iCloud 同期、応答完了通知、Sparkle 自動更新に対応しています。
 
 ---
 

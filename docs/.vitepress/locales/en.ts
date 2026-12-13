@@ -48,7 +48,6 @@ const locale: LocaleSpecificConfig<DefaultTheme.Config> & { label: string; link?
           { text: 'Deep Research Export', link: '/en/guide/deep-research' },
           { text: 'Mermaid Diagram Rendering', link: '/en/guide/mermaid' },
           { text: 'Markdown Rendering Fix', link: '/en/guide/markdown-fix' },
-          { text: 'Image Refinement (Watermark Removal)', link: '/en/guide/nanobanana' },
           { text: 'Sidebar Auto-hide', link: '/en/guide/sidebar-auto-hide' },
           { text: 'Prevent Auto Scroll', link: '/en/guide/prevent-auto-scroll' },
           { text: 'Input Collapse', link: '/en/guide/input-collapse' },

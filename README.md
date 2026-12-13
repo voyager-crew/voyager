@@ -108,7 +108,7 @@ On every site, and on any other site you add, `localhost` included:
 - **[Prompt library](https://voyager.nagi.fun/en/guide/prompts)**: one library that follows you, here inside [DeepSeek Harness](https://voyager.nagi.fun/en/guide/deepseek-harness).
 - **[Cloud sync](https://voyager.nagi.fun/en/guide/cloud-sync)**: folders and prompts through Google Drive, or iCloud on Safari.
 
-Gemini also gets [Deep Research export](https://voyager.nagi.fun/en/guide/deep-research), [watermark-free images](https://voyager.nagi.fun/en/guide/nanobanana), [forks](https://voyager.nagi.fun/en/guide/fork), [context sync](https://voyager.nagi.fun/en/guide/context-sync), a [default model](https://voyager.nagi.fun/en/guide/default-model) and a [Markdown fix](https://voyager.nagi.fun/en/guide/markdown-fix). The full table, with every plugin, is on the [plugins page](https://voyager.nagi.fun/en/guide/plugins).
+Gemini also gets [Deep Research export](https://voyager.nagi.fun/en/guide/deep-research), [forks](https://voyager.nagi.fun/en/guide/fork), [context sync](https://voyager.nagi.fun/en/guide/context-sync), a [default model](https://voyager.nagi.fun/en/guide/default-model) and a [Markdown fix](https://voyager.nagi.fun/en/guide/markdown-fix). The full table, with every plugin, is on the [plugins page](https://voyager.nagi.fun/en/guide/plugins).
 
 > During the February 18 Gemini incident, when some users could no longer open their past chats, Voyager users still had them in their folders.
 
@@ -286,7 +286,7 @@ Special thanks to all contributors for their contributions to Voyager ❤️
 
 - **[ChatGPT Conversation Timeline](https://github.com/Reborn14/chatgpt-conversation-timeline)** - The original timeline navigation extension for ChatGPT that inspired this project.
 
-- **[gemini-watermark-remover](https://github.com/journey-ad/gemini-watermark-remover) / [GeminiWatermarkTool](https://github.com/allenk/GeminiWatermarkTool)** - Image Refinement is adapted from these projects. Third-party MIT notices are retained in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+- **[gemini-watermark-remover](https://github.com/journey-ad/gemini-watermark-remover) / [GeminiWatermarkTool](https://github.com/allenk/GeminiWatermarkTool)** - Earlier versions of Voyager used these projects for Image Refinement. Third-party MIT notices are retained in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
 
 - **[Gemini Helper](https://greasyfork.org/scripts/558318-gemini-helper)** - The default-model locking logic includes interaction ideas adapted from Gemini Helper, credited in its source.
 
@@ -313,7 +313,7 @@ If your project is inspired by Voyager, forked from it, or built on top of it, s
 ## License
 
 Voyager is licensed under **GPL-3.0**.
-Third-party MIT notices for Image Refinement-related code and assets are retained in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+Third-party MIT notices for code and assets in earlier releases are retained in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
 
 Gemini is a trademark of Google LLC. Claude is a trademark of Anthropic, PBC. ChatGPT is a trademark of OpenAI, Inc. Kimi is a trademark of Moonshot AI. Voyager is an independent project and is not affiliated with, endorsed by, or sponsored by any of these companies.
 

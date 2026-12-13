@@ -149,7 +149,7 @@ export const CONTENT_SITE_KNOWLEDGE_EXCEPTIONS: readonly SiteKnowledgeException[
     file: 'src/pages/content/geminiBuiltinStartup.ts',
     kind: 'platform-branch',
     values: {
-      gemini: 16,
+      gemini: 14,
     },
     reason: 'existing Gemini builtin-feature admission at native start points.',
   },
@@ -308,13 +308,5 @@ export const CONTENT_SITE_KNOWLEDGE_EXCEPTIONS: readonly SiteKnowledgeException[
       gemini: 1,
     },
     reason: 'native Gemini timeline uses its existing settings prefix.',
-  },
-  {
-    file: 'src/pages/content/watermarkRemover/generatedImageTargets.ts',
-    kind: 'platform-branch',
-    values: {
-      gemini: 1,
-    },
-    reason: 'Gemini native generated-image target proof.',
   },
 ];

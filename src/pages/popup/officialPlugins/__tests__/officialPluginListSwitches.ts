@@ -144,19 +144,6 @@ export const MOVED_SWITCHES = [
     key: StorageKeys.BATCH_DELETE_ENABLED,
     missing: true,
   },
-  // Each writes both split keys and clears the legacy one; see their own tests.
-  {
-    id: OFFICIAL_PLUGIN_IDS.geminiWatermarkDownload,
-    key: StorageKeys.WATERMARK_DOWNLOAD_ENABLED,
-    missing: false,
-    pairedWrite: true,
-  },
-  {
-    id: OFFICIAL_PLUGIN_IDS.geminiWatermarkPreview,
-    key: StorageKeys.WATERMARK_PREVIEW_ENABLED,
-    missing: false,
-    pairedWrite: true,
-  },
   // Its switch runs a permission flow instead of a write; see its own tests.
   {
     id: OFFICIAL_PLUGIN_IDS.geminiResponseNotification,
@@ -169,7 +156,6 @@ export const MOVED_SWITCHES = [
   key: string;
   missing: boolean;
   control?: boolean;
-  pairedWrite?: boolean;
 }[];
 
 /** The switches each old card used to hold; none may render twice. */
@@ -201,8 +187,6 @@ export const RETIRED_SWITCH_IDS = [
   'highlight-timeline-markers-enabled',
   'response-complete-notification',
   'timeline-enabled',
-  'watermark-download',
-  'watermark-preview',
 ];
 
 /** The old layout cards' sliders and switches, labelled by their card title. */

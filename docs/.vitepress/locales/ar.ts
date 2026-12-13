@@ -48,7 +48,6 @@ const locale: LocaleSpecificConfig<DefaultTheme.Config> & { label: string; link?
           { text: 'تصدير البحث العميق', link: '/ar/guide/deep-research' },
           { text: 'رسوم بيانية Mermaid', link: '/ar/guide/mermaid' },
           { text: 'إصلاح عرض Markdown', link: '/ar/guide/markdown-fix' },
-          { text: 'NanoBanana', link: '/ar/guide/nanobanana' },
           { text: 'إخفاء الشريط الجانبي تلقائياً', link: '/ar/guide/sidebar-auto-hide' },
           { text: 'منع التمرير التلقائي', link: '/ar/guide/prevent-auto-scroll' },
           { text: 'طي الإدخال', link: '/ar/guide/input-collapse' },

@@ -114,9 +114,7 @@ const SITE_MODULES: Readonly<Record<string, string>> = {
   'src/pages/content/sidebarAutoHide/controller.ts': 'gemini',
   'src/pages/content/sidebarWidth/buttonTargets.ts': 'gemini',
   'src/pages/content/usageStatus/usageDom.ts': 'gemini',
-  'src/pages/content/watermarkRemover/downloadButton.ts': 'gemini',
   'src/core/gemini/content/generatedImageOwner.ts': 'gemini',
-  'src/pages/content/watermarkRemover/generatedImageTargets.ts': 'gemini',
 };
 
 export function selectorImportOwner(file: string, site: string, binding?: string): boolean {

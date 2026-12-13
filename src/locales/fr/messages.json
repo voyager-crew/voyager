@@ -1533,38 +1533,6 @@
     "message": "Connexion Google",
     "description": "Sign in with Google button"
   },
-  "nanobananaOptions": {
-    "message": "Options Image Refinement",
-    "description": "Image Refinement options section label"
-  },
-  "nanobananaDownloadLabel": {
-    "message": "Retirer le filigrane au téléchargement",
-    "description": "Toggle: strip the Gemini watermark from images saved via the download button (lightweight, recommended)"
-  },
-  "nanobananaDownloadHint": {
-    "message": "Quand vous cliquez sur le bouton de téléchargement, le fichier enregistré n'a pas de filigrane.",
-    "description": "Hint for the download-time watermark removal toggle"
-  },
-  "nanobananaPreviewLabel": {
-    "message": "Retirer le filigrane dans l'aperçu",
-    "description": "Toggle: also strip the watermark from images shown in the chat (heavier, may flash while processing)"
-  },
-  "nanobananaPreviewHint": {
-    "message": "Traite aussi les images affichées à l'écran. Plus lent ; l'image peut clignoter brièvement pendant le traitement.",
-    "description": "Hint for the preview-time watermark removal toggle"
-  },
-  "nanobananaBadgeRecommended": {
-    "message": "Recommandé",
-    "description": "Inline badge highlighting the recommended (download-time) watermark removal option"
-  },
-  "nanobananaBadgeUnstable": {
-    "message": "Instable",
-    "description": "Inline badge warning that the preview-time watermark removal option is unstable"
-  },
-  "nanobananaDownloadTooltip": {
-    "message": "Télécharger l'image sans filigrane",
-    "description": "Download button tooltip"
-  },
   "deepResearchDownload": {
     "message": "Télécharger la réflexion",
     "description": "Deep Research download button text"
@@ -1900,34 +1868,6 @@
   "syncedSuccess": {
     "message": "Synchronisé avec succès !",
     "description": "Synced success message"
-  },
-  "downloadingOriginal": {
-    "message": "Téléchargement de l'image originale",
-    "description": "Status when downloading original image"
-  },
-  "downloadingOriginalLarge": {
-    "message": "Téléchargement de l'image originale (fichier volumineux)",
-    "description": "Status when downloading large original image"
-  },
-  "downloadLargeWarning": {
-    "message": "Avertissement fichier volumineux",
-    "description": "Warning shown for large downloads"
-  },
-  "downloadProcessing": {
-    "message": "Traitement du filigrane",
-    "description": "Status when processing watermark removal"
-  },
-  "downloadSuccess": {
-    "message": "Téléchargement...",
-    "description": "Status when download starts"
-  },
-  "downloadError": {
-    "message": "Échec",
-    "description": "Status prefix when download fails"
-  },
-  "googleImageCorrupted": {
-    "message": "L’image originale renvoyée par Google est endommagée (ce n’est pas dû à Voyager) ; le fichier téléchargé peut être flou ou incomplet.",
-    "description": "Avertissement affiché lorsque l’image téléchargée par Google ne correspond pas à l’aperçu"
   },
   "gemsHide": {
     "message": "Masquer les Gems",
@@ -2285,45 +2225,9 @@
     "message": "Pluie",
     "description": "Visual effect rain option"
   },
-  "watermarkNotice_title": {
-    "message": "Gemini peut maintenant masquer le filigrane visible",
-    "description": "Title of the notice about Gemini's native media watermark switch"
-  },
-  "watermarkNotice_body": {
-    "message": "Gemini propose maintenant un réglage officiel pour masquer le filigrane visible. Si votre compte dispose de Media watermark, réglez-le sur Off, utilisez l'option intégrée de Gemini, puis désactivez la suppression des filigranes de Voyager. L'option officielle est plus fiable et n'affecte pas les autres fonctions de Voyager.",
-    "description": "Body text explaining Gemini's native watermark switch"
-  },
-  "watermarkNotice_detected": {
-    "message": "Vos images récentes n'ont plus de filigrane visible",
-    "description": "Shown when Voyager has observed several watermark-free images in a row"
-  },
-  "watermarkNotice_path": {
-    "message": "Paramètres → Media watermark → Off",
-    "description": "Breadcrumb of where Gemini's media-watermark switch lives"
-  },
-  "watermarkNotice_caveat": {
-    "message": "Vous ne trouvez pas Media watermark ? Son déploiement est toujours en cours, vous pouvez donc continuer à utiliser la suppression des filigranes de Voyager. SynthID et les métadonnées C2PA restent présents dans les deux cas.",
-    "description": "Caveats about SynthID, gradual rollout and account restrictions"
-  },
-  "watermarkNotice_disableCta": {
-    "message": "Réglé sur Off, désactiver Voyager",
-    "description": "Primary button: disable Voyager's watermark removal"
-  },
-  "watermarkNotice_keepCta": {
-    "message": "Réglage absent, continuer avec Voyager",
-    "description": "Secondary button: keep Voyager's watermark removal on"
-  },
-  "watermarkNotice_done": {
-    "message": "La suppression des filigranes de Voyager est désactivée. Les autres fonctions restent actives.",
-    "description": "Confirmation shown after Voyager's watermark removal is disabled"
-  },
-  "watermarkNotice_error": {
+  "settingsUpdateFailed": {
     "message": "Impossible de mettre à jour le réglage. Réessayez.",
-    "description": "Error shown when Voyager cannot disable watermark removal"
-  },
-  "watermarkNotice_imageAlt": {
-    "message": "Paramètres Gemini avec Media watermark réglé sur Off",
-    "description": "Alt text for the annotated Gemini settings screenshot"
+    "description": "Shown when a change to a setting could not be saved"
   },
   "changelog_title": {
     "message": "Voyager · Nouveautés",

@@ -1,17 +1,15 @@
 import { StorageKeys } from '@/core/types/common';
-import { WATERMARK_STORAGE_KEYS } from '@/core/utils/watermarkSettings';
 
 import { disableRetiredTabTitleUpdateSetting } from './backgroundSettings';
-import type { createMainWorldRegistration } from './mainWorldRegistration';
+import { syncResponseCompleteObserverRegistration } from './mainWorldRegistration';
 import type { createSiteAccessRegistration } from './siteAccessRegistration';
 
 const CUSTOM_WEBSITE_KEY = 'gvPromptCustomWebsites';
 
 // Called synchronously at startup, after the initial registration work has been queued.
-export function registerBackgroundSettingListeners(owners: {
-  siteAccess: ReturnType<typeof createSiteAccessRegistration>;
-  mainWorld: ReturnType<typeof createMainWorldRegistration>;
-}): void {
+export function registerBackgroundSettingListeners(
+  siteAccess: ReturnType<typeof createSiteAccessRegistration>,
+): void {
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== 'sync') return;
 
@@ -27,16 +25,9 @@ export function registerBackgroundSettingListeners(owners: {
       const domains = Array.isArray(newValue) ? newValue : [];
       // The plugins too: Prompt Manager's catalog plugin is on wherever the list
       // covers its host. One after the other, so both never inject one open tab.
-      void owners.siteAccess.syncCustom(domains).finally(() => owners.siteAccess.syncPlugins());
+      void siteAccess.syncCustom(domains).finally(() => siteAccess.syncPlugins());
       // Enabling/disabling a site flips whether it should still show the nudge dot.
-      void owners.siteAccess.syncPromptNudgeIcon();
-    }
-
-    // Re-register fetch interceptor when any watermark-related key changes.
-    // (Only the download flag actually affects registration, but we also watch
-    // the legacy key so a one-time migration write triggers re-registration.)
-    if (WATERMARK_STORAGE_KEYS.some((key) => Object.prototype.hasOwnProperty.call(changes, key))) {
-      void owners.mainWorld.registerFetchInterceptor(true);
+      void siteAccess.syncPromptNudgeIcon();
     }
 
     if (
@@ -45,7 +36,7 @@ export function registerBackgroundSettingListeners(owners: {
         StorageKeys.RESPONSE_COMPLETE_NOTIFICATION_ENABLED,
       )
     ) {
-      void owners.mainWorld.syncResponseCompleteObserverRegistration();
+      void syncResponseCompleteObserverRegistration();
     }
   });
 
@@ -54,14 +45,14 @@ export function registerBackgroundSettingListeners(owners: {
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== 'local') return;
     if (Object.prototype.hasOwnProperty.call(changes, StorageKeys.PLUGINS_STATE)) {
-      void owners.siteAccess.syncPlugins();
+      void siteAccess.syncPlugins();
     }
   });
 
   chrome.permissions.onAdded.addListener(({ origins }) => {
-    void owners.siteAccess.permissionAdded(origins);
+    void siteAccess.permissionAdded(origins);
   });
   chrome.permissions.onRemoved.addListener(() => {
-    owners.siteAccess.permissionRemoved();
+    siteAccess.permissionRemoved();
   });
 }

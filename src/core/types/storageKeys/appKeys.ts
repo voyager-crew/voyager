@@ -9,10 +9,7 @@ export const APP_STORAGE_KEYS = {
   FORMULA_COPY_FORMAT: 'gvFormulaCopyFormat',
   // Default on (`!== false`): a selection copy rewrites formulas as LaTeX.
   FORMULA_COPY_SELECTION_LATEX: 'gvFormulaCopySelectionLatex',
-  // Legacy single-toggle key. Kept for migration: when neither
-  // WATERMARK_DOWNLOAD_ENABLED nor WATERMARK_PREVIEW_ENABLED is present, this
-  // value (defaulting to true) is used to derive both flags so existing users
-  // keep their behavior. New writes go to the two split keys below.
+  // Retired Image Refinement preferences. Retain the original keys for backup compatibility.
   WATERMARK_REMOVER_ENABLED: 'geminiWatermarkRemoverEnabled',
   WATERMARK_DOWNLOAD_ENABLED: 'gvWatermarkDownloadEnabled',
   WATERMARK_PREVIEW_ENABLED: 'gvWatermarkPreviewEnabled',
@@ -62,12 +59,8 @@ export const APP_STORAGE_KEYS = {
   EDGE_FINAL_VERSION_NOTICE_SHOWN: 'gvEdgeFinalVersionNoticeShown',
   EDGE_CONTINUED_SUPPORT_NOTICE_FIRST_SEEN_AT: 'gvEdgeContinuedSupportNoticeFirstSeenAt',
   EDGE_CONTINUED_SUPPORT_NOTICE_SHOWN: 'gvEdgeContinuedSupportNoticeShown',
-  // One-time notice announcing Gemini's own "Media watermark" switch, which
-  // makes Voyager's watermark removal redundant for accounts that have it.
+  // Legacy local-only bookkeeping remains excluded from settings backups.
   WATERMARK_NATIVE_NOTICE_SHOWN: 'gvWatermarkNativeNoticeShown',
-  // Consecutive Gemini images observed with no visible watermark signal. Once
-  // this crosses the threshold the notice may surface on its own, independent
-  // of Google's staged rollout.
   WATERMARK_CLEAN_IMAGE_STREAK: 'gvWatermarkCleanImageStreak',
 
   // Popup section order

@@ -30,10 +30,8 @@
 		B60723E92FB752BD00F3A4FD /* contentStyle.css in Resources */ = {isa = PBXBuildFile; fileRef = B60723DC2FB752BD00F3A4FD /* contentStyle.css */; };
 		B60723EA2FB752BD00F3A4FD /* fonts in Resources */ = {isa = PBXBuildFile; fileRef = B60723DD2FB752BD00F3A4FD /* fonts */; };
 		B60723EB2FB752BD00F3A4FD /* assets in Resources */ = {isa = PBXBuildFile; fileRef = B60723DE2FB752BD00F3A4FD /* assets */; };
-		B60723EC2FB752BD00F3A4FD /* fetchInterceptor.js in Resources */ = {isa = PBXBuildFile; fileRef = B60723DF2FB752BD00F3A4FD /* fetchInterceptor.js */; };
 		B60723ED2FB752BD00F3A4FD /* icon-128.png in Resources */ = {isa = PBXBuildFile; fileRef = B60723E02FB752BD00F3A4FD /* icon-128.png */; };
 		B60A20002FB752BD00F3A4FD /* changelog-activity-view.png in Resources */ = {isa = PBXBuildFile; fileRef = B60A10002FB752BD00F3A4FD /* changelog-activity-view.png */; };
-		B60A20012FB752BD00F3A4FD /* watermark-native-steps.png in Resources */ = {isa = PBXBuildFile; fileRef = B60A10012FB752BD00F3A4FD /* watermark-native-steps.png */; };
 		B60A20022FB752BD00F3A4FD /* mascot-logo.png in Resources */ = {isa = PBXBuildFile; fileRef = B60A10022FB752BD00F3A4FD /* mascot-logo.png */; };
 		B60723EE2FB752BD00F3A4FD /* icon-32.png in Resources */ = {isa = PBXBuildFile; fileRef = B60723E12FB752BD00F3A4FD /* icon-32.png */; };
 		B60723EF2FB752BD00F3A4FD /* src in Resources */ = {isa = PBXBuildFile; fileRef = B60723E22FB752BD00F3A4FD /* src */; };
@@ -120,10 +118,8 @@
 		B60723DC2FB752BD00F3A4FD /* contentStyle.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; name = contentStyle.css; path = ../../dist_safari/contentStyle.css; sourceTree = "<group>"; };
 		B60723DD2FB752BD00F3A4FD /* fonts */ = {isa = PBXFileReference; lastKnownFileType = folder; name = fonts; path = ../../dist_safari/fonts; sourceTree = "<group>"; };
 		B60723DE2FB752BD00F3A4FD /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; name = assets; path = ../../dist_safari/assets; sourceTree = "<group>"; };
-		B60723DF2FB752BD00F3A4FD /* fetchInterceptor.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = fetchInterceptor.js; path = ../../dist_safari/fetchInterceptor.js; sourceTree = "<group>"; };
 		B60723E02FB752BD00F3A4FD /* icon-128.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = "icon-128.png"; path = "../../dist_safari/icon-128.png"; sourceTree = "<group>"; };
 		B60A10002FB752BD00F3A4FD /* changelog-activity-view.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = "changelog-activity-view.png"; path = "../../dist_safari/changelog-activity-view.png"; sourceTree = "<group>"; };
-		B60A10012FB752BD00F3A4FD /* watermark-native-steps.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = "watermark-native-steps.png"; path = "../../dist_safari/watermark-native-steps.png"; sourceTree = "<group>"; };
 		B60A10022FB752BD00F3A4FD /* mascot-logo.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = "mascot-logo.png"; path = "../../dist_safari/mascot-logo.png"; sourceTree = "<group>"; };
 		B60723E12FB752BD00F3A4FD /* icon-32.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = "icon-32.png"; path = "../../dist_safari/icon-32.png"; sourceTree = "<group>"; };
 		B60723E22FB752BD00F3A4FD /* src */ = {isa = PBXFileReference; lastKnownFileType = folder; name = src; path = ../../dist_safari/src; sourceTree = "<group>"; };
@@ -264,10 +260,8 @@
 				B60723DC2FB752BD00F3A4FD /* contentStyle.css */,
 				B60723DD2FB752BD00F3A4FD /* fonts */,
 				B60723DE2FB752BD00F3A4FD /* assets */,
-				B60723DF2FB752BD00F3A4FD /* fetchInterceptor.js */,
 				B60723E02FB752BD00F3A4FD /* icon-128.png */,
 				B60A10002FB752BD00F3A4FD /* changelog-activity-view.png */,
-				B60A10012FB752BD00F3A4FD /* watermark-native-steps.png */,
 				B60A10022FB752BD00F3A4FD /* mascot-logo.png */,
 				B60723E12FB752BD00F3A4FD /* icon-32.png */,
 				B60723E22FB752BD00F3A4FD /* src */,
@@ -431,7 +425,6 @@
 				B60723EB2FB752BD00F3A4FD /* assets in Resources */,
 				B60723ED2FB752BD00F3A4FD /* icon-128.png in Resources */,
 				B60A20002FB752BD00F3A4FD /* changelog-activity-view.png in Resources */,
-				B60A20012FB752BD00F3A4FD /* watermark-native-steps.png in Resources */,
 				B60A20022FB752BD00F3A4FD /* mascot-logo.png in Resources */,
 				B60723EE2FB752BD00F3A4FD /* icon-32.png in Resources */,
 				B60723E42FB752BD00F3A4FD /* katex-config.js in Resources */,
@@ -439,7 +432,6 @@
 				B60723E32FB752BD00F3A4FD /* icon-128-template.png in Resources */,
 				B60723E72FB752BD00F3A4FD /* prevent-auto-scroll.js in Resources */,
 				B60723EA2FB752BD00F3A4FD /* fonts in Resources */,
-				B60723EC2FB752BD00F3A4FD /* fetchInterceptor.js in Resources */,
 				B60723F02FB752BD00F3A4FD /* claude-usage-observer.js in Resources */,
 				C7A1E0032FB8000000F3A4FD /* chatgpt-account-observer.js in Resources */,
 				C7A1E0052FB8000000F3A4FD /* chatgpt-bridge-data-observer.js in Resources */,
