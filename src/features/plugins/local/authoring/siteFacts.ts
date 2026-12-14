@@ -68,6 +68,7 @@ const OWNED_FEATURE_SETTINGS: Readonly<Record<OwnedFeatureId, string>> = {
   batchDelete: 'Batch delete',
   sidebarAutoHide: 'Auto-hide sidebar',
   sidebarFullHide: 'Fully hide sidebar',
+  sidebarSwipe: 'Swipe to toggle sidebar',
   markdownFix: 'Markdown rendering fix',
   messageTimestamps: 'Message timestamps',
   canvasCopy: 'Canvas copy as Markdown',

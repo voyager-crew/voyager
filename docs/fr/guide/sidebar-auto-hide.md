@@ -17,3 +17,9 @@ Nous proposons une fonctionnalité de **Masquage automatique de la barre latéra
 3. Pour masquer aussi la barre réduite, activez **Barre latérale** → **Masquer complètement la barre latérale** (il fonctionne aussi seul).
 
 _Remarque : Cette fonctionnalité ne prend actuellement en charge que Google Gemini._
+
+### Balayer pour ouvrir ou fermer la barre latérale
+
+**Barre latérale** → **Balayer pour ouvrir ou fermer la barre latérale**
+
+Dans Gemini, balayez avec deux doigts vers la droite pour ouvrir la barre latérale et vers la gauche pour la fermer. Les tableaux et les blocs de code conservent le défilement horizontal.

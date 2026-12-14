@@ -78,6 +78,7 @@ const FEATURE_ORDER = [
   'sidebar-width',
   'sidebar-auto-hide',
   'sidebar-full-hide',
+  'sidebar-swipe',
   'reading-typography',
   'input-vim',
   'input-collapse',
@@ -168,6 +169,7 @@ const GUIDE_PAGES: Readonly<Record<string, string>> = {
   'visual-effects': 'settings',
   'sidebar-width': 'sidebar',
   'sidebar-full-hide': 'sidebar-auto-hide',
+  'sidebar-swipe': 'sidebar-auto-hide',
 };
 
 interface PluginsLocale {

@@ -188,6 +188,12 @@ export const OFFICIAL_PLUGIN_ENTRIES: readonly OfficialPluginEntry[] = [
     searchKeys: ['sidebarFullHide', 'sidebarFullHideHint'],
   },
   {
+    id: OFFICIAL_PLUGIN_IDS.geminiSidebarSwipe,
+    topic: 'pluginsSidebar',
+    searchKeys: [],
+    searchAliases: ['trackpad touchpad swipe gesture 触控板 触摸板 双指 手势 滑动'],
+  },
+  {
     id: OFFICIAL_PLUGIN_IDS.geminiGemsSidebar,
     topic: 'pluginsSidebar',
     formerSectionTitle: 'gemsSidebarCount',

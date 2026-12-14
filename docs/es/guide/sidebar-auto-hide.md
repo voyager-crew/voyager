@@ -17,3 +17,9 @@ Ofrecemos la función de **Ocultar barra lateral automáticamente**. Cuando est�
 3. Para ocultar también la franja contraída, activa **Barra lateral** → **Ocultar por completo la barra lateral** (también funciona por sí sola).
 
 _Nota: Esta función actualmente solo es compatible con Google Gemini._
+
+### Deslizar para abrir y cerrar la barra lateral
+
+**Barra lateral** → **Deslizar para abrir y cerrar la barra lateral**
+
+En Gemini, desliza dos dedos hacia la derecha para abrir la barra lateral y hacia la izquierda para cerrarla. Las tablas y los bloques de código conservan el desplazamiento horizontal.

@@ -30,6 +30,11 @@ const FEATURES = [
     id: OFFICIAL_PLUGIN_IDS.geminiSidebarFullHide,
     key: StorageKeys.GV_SIDEBAR_FULL_HIDE,
   },
+  {
+    name: 'swipe sidebar',
+    id: OFFICIAL_PLUGIN_IDS.geminiSidebarSwipe,
+    key: StorageKeys.GV_SIDEBAR_SWIPE,
+  },
 ] as const;
 const [width, auto, full] = FEATURES;
 let harness: LifecycleHarness;

@@ -13,6 +13,7 @@ const APPEARANCE_IDS = [
   OFFICIAL_PLUGIN_IDS.geminiSidebarWidth,
   OFFICIAL_PLUGIN_IDS.geminiSidebarAutoHide,
   OFFICIAL_PLUGIN_IDS.geminiSidebarFullHide,
+  OFFICIAL_PLUGIN_IDS.geminiSidebarSwipe,
 ];
 
 describe('Gemini chat appearance start points', () => {

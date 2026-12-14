@@ -90,6 +90,7 @@ const PRESENTATION: Readonly<Record<string, RowPresentation>> = {
   'sidebar-width': row(PanelLeft, 'pluginsSidebar'),
   'sidebar-auto-hide': row(PanelLeftDashed, 'pluginsSidebar'),
   'sidebar-full-hide': row(PanelLeftClose, 'pluginsSidebar'),
+  'sidebar-swipe': row(MoveHorizontal, 'pluginsSidebar'),
   'gems-sidebar': row(Gem, 'pluginsSidebar'),
   folders: row(Folder, 'pluginsSidebar'),
   timeline: row(Milestone, 'pluginsTimeline'),

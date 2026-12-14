@@ -87,6 +87,11 @@ export const NATIVE_HANDLER_BINDINGS: Readonly<Record<string, NativeHandler>> = 
       activate: m.activateGeminiSidebarFullHide,
     })),
   ),
+  'voyager.gemini-sidebar-swipe': lazyNativeHandler(() =>
+    import('./sidebarSwipe/pluginHandler').then((m) => ({
+      activate: m.activateGeminiSidebarSwipe,
+    })),
+  ),
   'voyager.gemini-timeline': lazyNativeHandler(
     () =>
       import('./timeline/pluginHandler').then((m) => ({

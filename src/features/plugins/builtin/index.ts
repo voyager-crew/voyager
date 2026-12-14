@@ -36,6 +36,7 @@ import { GEMINI_RESPONSE_NOTIFICATION_MANIFEST } from './geminiResponseNotificat
 import { GEMINI_SAFARI_ENTER_FIX_MANIFEST } from './geminiSafariEnterFixManifest';
 import { GEMINI_SIDEBAR_AUTO_HIDE_MANIFEST } from './geminiSidebarAutoHideManifest';
 import { GEMINI_SIDEBAR_FULL_HIDE_MANIFEST } from './geminiSidebarFullHideManifest';
+import { GEMINI_SIDEBAR_SWIPE_MANIFEST } from './geminiSidebarSwipeManifest';
 import { GEMINI_SIDEBAR_WIDTH_MANIFEST } from './geminiSidebarWidthManifest';
 import { GEMINI_TIMELINE_MANIFEST } from './geminiTimelineManifest';
 import { GEMINI_USAGE_STATUS_MANIFEST } from './geminiUsageStatusManifest';
@@ -335,6 +336,7 @@ export const BUILTIN_PLUGINS: readonly PluginManifest[] = [
   AISTUDIO_SIDEBAR_WIDTH_MANIFEST,
   GEMINI_SIDEBAR_AUTO_HIDE_MANIFEST,
   GEMINI_SIDEBAR_FULL_HIDE_MANIFEST,
+  GEMINI_SIDEBAR_SWIPE_MANIFEST,
   GEMINI_MARKDOWN_FIX_MANIFEST,
   GEMINI_MESSAGE_TIMESTAMPS_MANIFEST,
   GEMINI_EXPORT_MANIFEST,

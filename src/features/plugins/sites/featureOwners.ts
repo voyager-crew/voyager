@@ -31,6 +31,7 @@ export type OwnedFeatureId =
   | 'aistudioSidebarWidth'
   | 'sidebarAutoHide'
   | 'sidebarFullHide'
+  | 'sidebarSwipe'
   | 'markdownFix'
   | 'messageTimestamps'
   | 'canvasCopy'
@@ -91,6 +92,7 @@ export const OFFICIAL_PLUGIN_IDS = {
   aistudioSidebarWidth: 'voyager.aistudio-sidebar-width',
   geminiSidebarAutoHide: 'voyager.gemini-sidebar-auto-hide',
   geminiSidebarFullHide: 'voyager.gemini-sidebar-full-hide',
+  geminiSidebarSwipe: 'voyager.gemini-sidebar-swipe',
   geminiUserLatex: 'voyager.gemini-user-latex',
   geminiCodeCollapse: 'voyager.gemini-code-collapse',
   geminiWaveDrom: 'voyager.gemini-wavedrom',
@@ -314,6 +316,13 @@ export const FEATURE_OWNERS: readonly OwnedFeature[] = [
     site: 'gemini',
     feature: 'sidebarFullHide',
     officialPluginId: OFFICIAL_PLUGIN_IDS.geminiSidebarFullHide,
+    handlers: [],
+    healthTracking: false,
+  },
+  {
+    site: 'gemini',
+    feature: 'sidebarSwipe',
+    officialPluginId: OFFICIAL_PLUGIN_IDS.geminiSidebarSwipe,
     handlers: [],
     healthTracking: false,
   },

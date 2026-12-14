@@ -86,6 +86,7 @@ export const BACKUPABLE_SYNC_SETTINGS_DEFAULTS = {
   [StorageKeys.GV_FOLDER_FILTER_USER_ONLY]: false,
   [StorageKeys.GV_SIDEBAR_AUTO_HIDE]: false,
   [StorageKeys.GV_SIDEBAR_FULL_HIDE]: false,
+  [StorageKeys.GV_SIDEBAR_SWIPE]: false,
   [StorageKeys.GV_GEMS_SIDEBAR_ENABLED]: true,
   [StorageKeys.GV_GEMS_SIDEBAR_COUNT]: 3,
   [StorageKeys.USAGE_STATUS_ENABLED]: false,
