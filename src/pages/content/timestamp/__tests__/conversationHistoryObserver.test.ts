@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const observerScript = readFileSync(
-  resolve(process.cwd(), 'public/conversation-history-observer.js'),
+  resolve(process.cwd(), 'public/gemini-network-observer.js'),
   'utf-8',
 );
 const manifest = JSON.parse(readFileSync(resolve(process.cwd(), 'manifest.json'), 'utf-8')) as {
@@ -112,7 +112,7 @@ describe('conversation history observer', () => {
 
   it('ships the observer as a web-accessible page-world resource', () => {
     const resources = manifest.web_accessible_resources?.flatMap((entry) => entry.resources ?? []);
-    expect(resources).toContain('conversation-history-observer.js');
+    expect(resources).toContain('gemini-network-observer.js');
   });
 
   it('returns the original fetch promise and captures once when enabled', async () => {

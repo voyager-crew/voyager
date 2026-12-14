@@ -1,7 +1,7 @@
 /** Firefox 115 lacks reliable manifest MAIN-world support, so retain its DOM fallback. */
 export function injectObserverFallback(buildTarget: string): void {
   if (buildTarget !== 'firefox') return;
-  for (const src of ['usage-observer.js', 'conversation-history-observer.js']) {
+  for (const src of ['usage-observer.js', 'gemini-network-observer.js']) {
     try {
       const script = document.createElement('script');
       script.src = chrome.runtime.getURL(src);

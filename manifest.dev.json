@@ -22,7 +22,7 @@
         "claude-usage-observer.js",
         "response-complete-observer.js",
         "usage-observer.js",
-        "conversation-history-observer.js",
+        "gemini-network-observer.js",
         "prevent-auto-scroll.js",
         "assets/*.js",
         "assets/katex*.css",

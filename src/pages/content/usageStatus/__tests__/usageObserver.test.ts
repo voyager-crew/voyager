@@ -11,9 +11,14 @@ type UsageWindow = Window &
     WIZ_global_data?: Record<string, string>;
   };
 
+const networkScript = readFileSync(
+  resolve(process.cwd(), 'public/gemini-network-observer.js'),
+  'utf-8',
+);
+
 function installObserver(): void {
   // oxlint-disable-next-line no-eval -- evaluating the observer under test is what this suite exercises
-  (0, eval)(observerScript);
+  (0, eval)(observerScript + '\n' + networkScript);
 }
 
 function dispatchReplay(sourcePath: string): void {
@@ -68,6 +73,9 @@ describe('usage-observer bridge', () => {
   let postMessageSpy: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
+    window.dispatchEvent(new Event('beforeunload'));
+    delete (window as Window & { __gvHistoryObserverInstalled?: boolean })
+      .__gvHistoryObserverInstalled;
     vi.restoreAllMocks();
     window.history.replaceState({}, '', '/app');
 

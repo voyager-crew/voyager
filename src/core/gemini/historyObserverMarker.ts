@@ -8,7 +8,7 @@ import { isGeminiConversationRoute } from './conversationRoute';
  * `current`.
  *
  * Keep HISTORY_OBSERVER_SCHEMA equal to SCHEMA in
- * public/conversation-history-observer.js.
+ * public/gemini-network-observer.js.
  */
 export const HISTORY_OBSERVER_ATTR = 'data-gv-history-observer';
 export const HISTORY_OBSERVER_SCHEMA = '3';

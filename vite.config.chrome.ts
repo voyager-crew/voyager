@@ -120,7 +120,7 @@ const chromeMainWorldObservers = [
   },
   {
     matches: ['https://gemini.google.com/*', 'https://business.gemini.google/*'],
-    js: ['public/conversation-history-observer.js'],
+    js: ['public/gemini-network-observer.js'],
     run_at: 'document_start' as const,
     world: 'MAIN' as const,
   },
