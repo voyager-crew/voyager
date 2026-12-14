@@ -1,6 +1,6 @@
 /**
  * Gemini's history-page requests (`hNvQHb`), as announced by the MAIN-world
- * `public/conversation-history-observer.js` with `request` start/end messages.
+ * `public/gemini-network-observer.js` with `request` start/end messages.
  *
  * Gemini fetches an older page as soon as the topmost turn scrolls into view and
  * sends nothing once the conversation's first turn is loaded. The export preload

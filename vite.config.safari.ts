@@ -50,7 +50,7 @@ const safariMainWorldScripts = [
   },
   {
     matches: ['https://gemini.google.com/*', 'https://business.gemini.google/*'],
-    js: ['public/conversation-history-observer.js'],
+    js: ['public/gemini-network-observer.js'],
   },
   {
     matches: ['https://gemini.google.com/*', 'https://business.gemini.google/*'],

@@ -17,3 +17,9 @@ Oferecemos a funcionalidade de **Ocultar barra lateral automaticamente**. Quando
 3. Para ocultar também a faixa recolhida, ative **Barra lateral** → **Ocultar completamente a barra lateral** (esta opção também funciona sozinha).
 
 _Nota: Esta funcionalidade suporta atualmente apenas o Google Gemini._
+
+### Deslizar para abrir e fechar a barra lateral
+
+**Barra lateral** → **Deslizar para abrir e fechar a barra lateral**
+
+No Gemini, deslize dois dedos para a direita para abrir a barra lateral e para a esquerda para fechá-la. As tabelas e os blocos de código mantêm a rolagem horizontal.

@@ -17,3 +17,9 @@ We provide a **Sidebar Auto-hide** feature. When enabled, the sidebar automatica
 3. To hide the collapsed rail as well, turn on **Sidebar** → **Fully hide sidebar** (it works on its own, too).
 
 _Note: This feature currently only supports Google Gemini._
+
+### Swipe to toggle sidebar
+
+**Sidebar** → **Swipe to toggle sidebar**
+
+Swipe right with two fingers to open the Gemini sidebar and left to close it. Code blocks and tables keep their horizontal scrolling.

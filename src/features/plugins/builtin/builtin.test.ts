@@ -326,6 +326,7 @@ describe('BUILTIN_PLUGINS', () => {
     ['context sync', 'voyager.gemini-context-sync'],
     ['auto-hide sidebar', 'voyager.gemini-sidebar-auto-hide'],
     ['fully hide sidebar', 'voyager.gemini-sidebar-full-hide'],
+    ['swipe sidebar', 'voyager.gemini-sidebar-swipe'],
     ['research pack', 'voyager.gemini-research-pack'],
     ['default model', 'voyager.gemini-default-model'],
     ['fork', 'voyager.gemini-fork'],

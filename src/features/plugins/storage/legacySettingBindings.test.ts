@@ -194,6 +194,7 @@ describe('legacy enable bindings', () => {
         OFFICIAL_PLUGIN_IDS.geminiSidebarWidth,
         OFFICIAL_PLUGIN_IDS.geminiSidebarAutoHide,
         OFFICIAL_PLUGIN_IDS.geminiSidebarFullHide,
+        OFFICIAL_PLUGIN_IDS.geminiSidebarSwipe,
       ])
         expect(legacyBindingFor(id)?.read(stored)).toBe(appearance);
       for (const id of [LATEX, COLLAPSE, ...DIAGRAMS])

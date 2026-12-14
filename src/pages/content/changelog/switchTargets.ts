@@ -14,6 +14,7 @@
  * site reads this list at build time.
  */
 import { GEMINI_QUOTE_REPLY_MANIFEST } from '../../../features/plugins/builtin/geminiQuoteReplyManifest';
+import { GEMINI_SIDEBAR_SWIPE_MANIFEST } from '../../../features/plugins/builtin/geminiSidebarSwipeManifest';
 import { GEMINI_USAGE_STATUS_MANIFEST } from '../../../features/plugins/builtin/geminiUsageStatusManifest';
 import type { PluginManifest, SettingField } from '../../../features/plugins/types';
 
@@ -26,6 +27,7 @@ export interface SwitchTarget {
 
 export const CHANGELOG_SWITCH_TARGETS: Readonly<Record<string, SwitchTarget>> = {
   [GEMINI_QUOTE_REPLY_MANIFEST.id]: { manifest: GEMINI_QUOTE_REPLY_MANIFEST },
+  [GEMINI_SIDEBAR_SWIPE_MANIFEST.id]: { manifest: GEMINI_SIDEBAR_SWIPE_MANIFEST },
   [GEMINI_USAGE_STATUS_MANIFEST.id]: {
     manifest: GEMINI_USAGE_STATUS_MANIFEST,
     choices: ['display'],

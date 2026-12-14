@@ -17,7 +17,7 @@ import { timestampAccount } from './messageTimestampIdentity';
  *
  * Gemini's conversation-load RPC (`hNvQHb` batchexecute) carries a
  * `[seconds, nanos]` server timestamp for every turn. The MAIN-world
- * `public/conversation-history-observer.js` captures those responses and
+ * `public/gemini-network-observer.js` captures those responses and
  * bridges them here via window.postMessage; this module parses them and the
  * TimelineManager matches the parsed turns to its markers so tooltips and
  * inline timestamps show when a message was actually sent — even for
@@ -39,7 +39,7 @@ import { timestampAccount } from './messageTimestampIdentity';
  */
 
 // Bridge to the MAIN-world conversation-history-observer (document_start).
-// Must match the `source` strings in public/conversation-history-observer.js.
+// Must match the `source` strings in public/gemini-network-observer.js.
 export const OBS_SRC = 'gv-history-observer';
 const OBS_CMD = 'gv-history-observer-cmd';
 

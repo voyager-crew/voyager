@@ -21,7 +21,7 @@ export const CONTENT_SITE_KNOWLEDGE_EXCEPTIONS: readonly SiteKnowledgeException[
     file: 'src/pages/content/appearanceStartup.ts',
     kind: 'platform-branch',
     values: {
-      gemini: 7,
+      gemini: 1,
     },
     reason: 'existing Gemini appearance-feature admission.',
   },

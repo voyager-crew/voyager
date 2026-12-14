@@ -39,7 +39,7 @@
 		C7A1E0032FB8000000F3A4FD /* chatgpt-account-observer.js in Resources */ = {isa = PBXBuildFile; fileRef = C7A1E0042FB8000000F3A4FD /* chatgpt-account-observer.js */; };
 		C7A1E0052FB8000000F3A4FD /* chatgpt-bridge-data-observer.js in Resources */ = {isa = PBXBuildFile; fileRef = C7A1E0062FB8000000F3A4FD /* chatgpt-bridge-data-observer.js */; };
 		C7A1E0012FB8000000F3A4FD /* chatgpt-pro-usage-observer.js in Resources */ = {isa = PBXBuildFile; fileRef = C7A1E0022FB8000000F3A4FD /* chatgpt-pro-usage-observer.js */; };
-		B60723F12FB752BD00F3A4FD /* conversation-history-observer.js in Resources */ = {isa = PBXBuildFile; fileRef = B60723F62FB752BD00F3A4FD /* conversation-history-observer.js */; };
+		B60723F12FB752BD00F3A4FD /* gemini-network-observer.js in Resources */ = {isa = PBXBuildFile; fileRef = B60723F62FB752BD00F3A4FD /* gemini-network-observer.js */; };
 		B60723F22FB752BD00F3A4FD /* fable-verified-badge.png in Resources */ = {isa = PBXBuildFile; fileRef = B60723F72FB752BD00F3A4FD /* fable-verified-badge.png */; };
 		B60723F32FB752BD00F3A4FD /* response-complete-observer.js in Resources */ = {isa = PBXBuildFile; fileRef = B60723F82FB752BD00F3A4FD /* response-complete-observer.js */; };
 		B60723F42FB752BD00F3A4FD /* usage-observer.js in Resources */ = {isa = PBXBuildFile; fileRef = B60723F92FB752BD00F3A4FD /* usage-observer.js */; };
@@ -127,7 +127,7 @@
 		C7A1E0042FB8000000F3A4FD /* chatgpt-account-observer.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "chatgpt-account-observer.js"; path = "../../dist_safari/chatgpt-account-observer.js"; sourceTree = "<group>"; };
 		C7A1E0062FB8000000F3A4FD /* chatgpt-bridge-data-observer.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "chatgpt-bridge-data-observer.js"; path = "../../dist_safari/chatgpt-bridge-data-observer.js"; sourceTree = "<group>"; };
 		C7A1E0022FB8000000F3A4FD /* chatgpt-pro-usage-observer.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "chatgpt-pro-usage-observer.js"; path = "../../dist_safari/chatgpt-pro-usage-observer.js"; sourceTree = "<group>"; };
-		B60723F62FB752BD00F3A4FD /* conversation-history-observer.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "conversation-history-observer.js"; path = "../../dist_safari/conversation-history-observer.js"; sourceTree = "<group>"; };
+		B60723F62FB752BD00F3A4FD /* gemini-network-observer.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "gemini-network-observer.js"; path = "../../dist_safari/gemini-network-observer.js"; sourceTree = "<group>"; };
 		B60723F72FB752BD00F3A4FD /* fable-verified-badge.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = "fable-verified-badge.png"; path = "../../dist_safari/fable-verified-badge.png"; sourceTree = "<group>"; };
 		B60723F82FB752BD00F3A4FD /* response-complete-observer.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "response-complete-observer.js"; path = "../../dist_safari/response-complete-observer.js"; sourceTree = "<group>"; };
 		B60723F92FB752BD00F3A4FD /* usage-observer.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "usage-observer.js"; path = "../../dist_safari/usage-observer.js"; sourceTree = "<group>"; };
@@ -269,7 +269,7 @@
 				C7A1E0042FB8000000F3A4FD /* chatgpt-account-observer.js */,
 				C7A1E0062FB8000000F3A4FD /* chatgpt-bridge-data-observer.js */,
 				C7A1E0022FB8000000F3A4FD /* chatgpt-pro-usage-observer.js */,
-				B60723F62FB752BD00F3A4FD /* conversation-history-observer.js */,
+				B60723F62FB752BD00F3A4FD /* gemini-network-observer.js */,
 				B60723F72FB752BD00F3A4FD /* fable-verified-badge.png */,
 				B60723F82FB752BD00F3A4FD /* response-complete-observer.js */,
 				B60723F92FB752BD00F3A4FD /* usage-observer.js */,
@@ -436,7 +436,7 @@
 				C7A1E0032FB8000000F3A4FD /* chatgpt-account-observer.js in Resources */,
 				C7A1E0052FB8000000F3A4FD /* chatgpt-bridge-data-observer.js in Resources */,
 				C7A1E0012FB8000000F3A4FD /* chatgpt-pro-usage-observer.js in Resources */,
-				B60723F12FB752BD00F3A4FD /* conversation-history-observer.js in Resources */,
+				B60723F12FB752BD00F3A4FD /* gemini-network-observer.js in Resources */,
 				B60723F22FB752BD00F3A4FD /* fable-verified-badge.png in Resources */,
 				B60723F32FB752BD00F3A4FD /* response-complete-observer.js in Resources */,
 				B60723F42FB752BD00F3A4FD /* usage-observer.js in Resources */,
@@ -660,7 +660,7 @@
 				CLOUDKIT_CONTAINER_ENVIRONMENT = Development;
 				CODE_SIGN_STYLE = Automatic;
 				CODE_SIGN_ENTITLEMENTS = Extension/Extension.entitlements;
-				CURRENT_PROJECT_VERSION = 2.4.1;
+				CURRENT_PROJECT_VERSION = 2.4.2;
 				DEVELOPMENT_TEAM = PJM828YBFJ;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -676,7 +676,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 10.15;
-				MARKETING_VERSION = 2.4.1;
+				MARKETING_VERSION = 2.4.2;
 				OTHER_LDFLAGS = (
 					"-framework",
 					SafariServices,
@@ -698,7 +698,7 @@
 				CLOUDKIT_CONTAINER_ENVIRONMENT = Production;
 				CODE_SIGN_STYLE = Automatic;
 				CODE_SIGN_ENTITLEMENTS = Extension/Extension.entitlements;
-				CURRENT_PROJECT_VERSION = 2.4.1;
+				CURRENT_PROJECT_VERSION = 2.4.2;
 				DEVELOPMENT_TEAM = PJM828YBFJ;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -714,7 +714,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 10.15;
-				MARKETING_VERSION = 2.4.1;
+				MARKETING_VERSION = 2.4.2;
 				OTHER_LDFLAGS = (
 					"-framework",
 					SafariServices,
@@ -739,7 +739,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 2.4.1;
+				CURRENT_PROJECT_VERSION = 2.4.2;
 				DEVELOPMENT_TEAM = PJM828YBFJ;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -755,7 +755,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 2.4.1;
+				MARKETING_VERSION = 2.4.2;
 				OTHER_LDFLAGS = (
 					"-framework",
 					SafariServices,
@@ -782,7 +782,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 2.4.1;
+				CURRENT_PROJECT_VERSION = 2.4.2;
 				DEVELOPMENT_TEAM = PJM828YBFJ;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -798,7 +798,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 2.4.1;
+				MARKETING_VERSION = 2.4.2;
 				OTHER_LDFLAGS = (
 					"-framework",
 					SafariServices,

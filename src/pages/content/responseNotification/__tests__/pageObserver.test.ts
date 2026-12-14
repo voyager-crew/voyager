@@ -7,9 +7,14 @@ const observerScript = readFileSync(scriptPath, 'utf-8');
 const SOURCE = 'gemini-voyager-response-complete-observer';
 const NativeXMLHttpRequest = window.XMLHttpRequest;
 
+const networkScript = readFileSync(
+  resolve(process.cwd(), 'public/gemini-network-observer.js'),
+  'utf-8',
+);
+
 function installObserver(): void {
   // oxlint-disable-next-line no-eval -- evaluating the observer under test is what this suite exercises
-  (0, eval)(observerScript);
+  (0, eval)(observerScript + '\n' + networkScript);
 }
 
 function createResponseWithCloneSpy(): Response & { cloneSpy: ReturnType<typeof vi.fn> } {
@@ -38,6 +43,9 @@ describe('response-complete-observer page script', () => {
   let postMessageSpy: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
+    window.dispatchEvent(new Event('beforeunload'));
+    delete (window as Window & { __gvHistoryObserverInstalled?: boolean })
+      .__gvHistoryObserverInstalled;
     vi.restoreAllMocks();
     delete (window as Window & { __gvResponseCompleteObserverInstalled?: boolean })
       .__gvResponseCompleteObserverInstalled;

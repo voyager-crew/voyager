@@ -16,7 +16,7 @@ import {
 } from '../historyRpcStats';
 
 const observerScript = readFileSync(
-  resolve(process.cwd(), 'public/conversation-history-observer.js'),
+  resolve(process.cwd(), 'public/gemini-network-observer.js'),
   'utf-8',
 );
 const NativeXMLHttpRequest = window.XMLHttpRequest;
@@ -110,7 +110,7 @@ describe('history observer rpc totals', () => {
     );
     const clone = vi.fn();
     fetchMock.mockResolvedValueOnce({ clone });
-    await window.fetch('/StreamGenerate');
+    await window.fetch('/unrelated');
     expect(clone).not.toHaveBeenCalled();
   });
 

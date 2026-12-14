@@ -53,6 +53,11 @@ export const MOVED_SWITCHES = [
     missing: false,
   },
   {
+    id: OFFICIAL_PLUGIN_IDS.geminiSidebarSwipe,
+    key: StorageKeys.GV_SIDEBAR_SWIPE,
+    missing: false,
+  },
+  {
     id: OFFICIAL_PLUGIN_IDS.geminiCodeCollapse,
     key: StorageKeys.CODE_BLOCK_COLLAPSE_ENABLED,
     missing: true,

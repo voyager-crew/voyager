@@ -79,7 +79,7 @@ describe('usage observer loader history configuration', () => {
       .filter((src) => src.includes('-observer.js'));
     expect(injectedSources).toEqual([
       'chrome-extension://test-extension-id/usage-observer.js',
-      'chrome-extension://test-extension-id/conversation-history-observer.js',
+      'chrome-extension://test-extension-id/gemini-network-observer.js',
     ]);
   });
 });

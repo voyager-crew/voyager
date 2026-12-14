@@ -74,6 +74,11 @@ const STAGE3_PLUGINS: readonly Stage3Plugin[] = [
     switchKey: StorageKeys.GV_SIDEBAR_FULL_HIDE,
   },
   {
+    kind: 'swipe sidebar',
+    id: OFFICIAL_PLUGIN_IDS.geminiSidebarSwipe,
+    switchKey: StorageKeys.GV_SIDEBAR_SWIPE,
+  },
+  {
     kind: 'chat font size',
     id: OFFICIAL_PLUGIN_IDS.geminiChatFontSize,
     switchKey: StorageKeys.CHAT_FONT_SIZE_ENABLED,

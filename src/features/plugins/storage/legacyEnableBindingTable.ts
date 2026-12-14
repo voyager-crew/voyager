@@ -143,6 +143,11 @@ export const LEGACY_ENABLE_BINDINGS: Readonly<Record<string, LegacyEnableBinding
     StorageKeys.GV_SIDEBAR_FULL_HIDE,
     onOnlyIfTrue,
   ),
+  [OFFICIAL_PLUGIN_IDS.geminiSidebarSwipe]: binding(
+    OFFICIAL_PLUGIN_IDS.geminiSidebarSwipe,
+    StorageKeys.GV_SIDEBAR_SWIPE,
+    onOnlyIfTrue,
+  ),
   [OFFICIAL_PLUGIN_IDS.geminiTimeline]: binding(
     OFFICIAL_PLUGIN_IDS.geminiTimeline,
     StorageKeys.GV_TIMELINE_ENABLED,

@@ -9,6 +9,10 @@ const owners = { autoHide: 0, fullHide: 0 };
 // Coachmark leases outlive plugin activations and are released only by their callers.
 let keepExpandedLocks = 0;
 
+export function isSidebarPinnedOpen(): boolean {
+  return keepExpandedLocks > 0;
+}
+
 export function acquireSidebarHide(feature: SidebarHideFeature): Dispose {
   controller ??= createSidebarHideController(() => keepExpandedLocks > 0);
   const current = controller;
