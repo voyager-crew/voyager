@@ -49,6 +49,22 @@ describe('shared Gemini network observer', () => {
     resetPage();
   });
 
+  it('installs immediately when WebKit has not created the document root yet', () => {
+    const root = document.documentElement;
+    root.removeAttribute('data-gv-history-observer');
+    const before = window.fetch;
+    const early = vi.spyOn(document, 'documentElement', 'get').mockReturnValue(null!);
+    try {
+      install(OBSERVERS[2]);
+    } finally {
+      early.mockRestore();
+    }
+    expect(window.fetch).not.toBe(before);
+    expect(root.hasAttribute('data-gv-history-observer')).toBe(false);
+    document.dispatchEvent(new Event('DOMContentLoaded'));
+    expect(root.getAttribute('data-gv-history-observer')).toBe('3');
+  });
+
   it('keeps the page XMLHttpRequest constants and instanceof checks working', () => {
     OBSERVERS.forEach(install);
     expect(window.XMLHttpRequest).not.toBe(NativeXMLHttpRequest);

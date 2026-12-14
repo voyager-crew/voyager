@@ -7,9 +7,13 @@
 
   // A page surviving an extension update may still be running an older observer.
   // Keep this in sync with core/gemini/historyObserverMarker.ts.
-  try {
-    document.documentElement.setAttribute('data-gv-history-observer', '3');
-  } catch (e) {}
+  function markInstalled() {
+    document.documentElement?.setAttribute('data-gv-history-observer', '3');
+  }
+  // WebKit may start the script before <html> exists. Only the diagnostic
+  // marker can wait. The hooks must precede the page's first fetch.
+  if (document.documentElement) markInstalled();
+  else document.addEventListener('DOMContentLoaded', markInstalled, { once: true });
 
   var HISTORY_SOURCE = 'gv-history-observer';
   var CMD = 'gv-history-observer-cmd';
