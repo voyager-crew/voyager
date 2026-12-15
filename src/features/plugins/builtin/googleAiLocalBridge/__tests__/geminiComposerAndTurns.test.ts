@@ -2,6 +2,7 @@
 // @vitest-environment-options { "url": "https://gemini.google.com/app" }
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import * as userEvent from '@/core/utils/userEvent';
 import { installGeminiSelectorPatch } from '@/pages/content/__tests__/geminiOnlineSelectorFixture';
 
 import { encodeBase64, sha256OfBytes } from '../shared/blobRelay';
@@ -483,5 +484,64 @@ describe('Gemini bridge ops: composer, turns, and files.download', () => {
         userTurnKey: 'deadbeef01:user',
       },
     });
+  });
+
+  it('composer.send ignores trusted beforeinput fired synchronously by document.execCommand (Firefox)', async () => {
+    const page = mountGeminiPage({ route: '/app' });
+    const origExecCommand = document.execCommand;
+    const isUserEventSpy = vi.spyOn(userEvent, 'isUserEvent');
+    document.execCommand = vi.fn((command: string, _showUi?: boolean, value?: string) => {
+      if (command === 'insertText' && typeof value === 'string') {
+        isUserEventSpy.mockReturnValueOnce(true);
+        page.editor.dispatchEvent(
+          new InputEvent('beforeinput', {
+            bubbles: true,
+            inputType: 'insertText',
+            data: value,
+          }),
+        );
+        page.editor.textContent = value;
+        page.editor.classList.remove('ql-blank');
+        page.sendBtn.disabled = false;
+        page.editor.dispatchEvent(
+          new InputEvent('input', { bubbles: true, inputType: 'insertText', data: value }),
+        );
+        return true;
+      }
+      return false;
+    }) as typeof document.execCommand;
+
+    try {
+      bridge = createGeminiHarness();
+      bridge.start('composer.send', { text: 'Firefox execCommand prompt' });
+      await untilSettled(() => Boolean(bridge.outcome()));
+      expect(bridge.outcome()).toEqual({
+        ok: true,
+        data: expect.objectContaining({ conversationId: expect.any(String) }),
+      });
+    } finally {
+      isUserEventSpy.mockRestore();
+      document.execCommand = origExecCommand;
+    }
+  });
+
+  it('composer.send ignores Gemini SSR .initial-input-area-container textarea skeleton', async () => {
+    const page = mountGeminiPage({ route: '/app' });
+    // Prepend Gemini's SSR skeleton before the live composer (matches real /app DOM order)
+    const skeleton = document.createElement('div');
+    skeleton.className = 'initial-input-area-container';
+    skeleton.innerHTML =
+      '<div class="initial-input-area"><div class="text-input-field"><textarea class="gds-body-l"></textarea></div></div>';
+    document.body.prepend(skeleton);
+
+    bridge = createGeminiHarness();
+    bridge.start('composer.send', { text: 'Live composer prompt' });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { conversationId: expect.any(String) },
+    });
+    expect(skeleton.querySelector('textarea')?.value).toBe('');
+    expect(page.editor.textContent).toBe('');
   });
 });

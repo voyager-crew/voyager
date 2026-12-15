@@ -10,6 +10,8 @@ import type {
   ModelSelectResult,
   ModelSelection,
 } from '@/features/bridge/protocol';
+import { isSafePickerTrigger } from '@/pages/content/defaultModel/modelPickerSafety';
+import { expandInputCollapseIfNeeded } from '@/pages/content/inputCollapse';
 
 import { isRendered, normalizeForCompare, pressEscape, queryAll } from '../../shared/domUtils';
 import { budgetRemaining } from '../../shared/opContext';
@@ -47,11 +49,20 @@ function findPickerTrigger(): HTMLButtonElement | null {
   const selectors = [
     ...getGeminiSelectorView().profiles['modelPicker.trigger'],
     'bard-mode-switcher button',
+    'button[aria-label*="mode picker" i]',
   ];
   for (const selector of selectors) {
     for (const el of queryAll<HTMLElement>(document, selector)) {
       const btn = el.closest('button') ?? el;
-      if (btn instanceof HTMLButtonElement && isRendered(btn)) return btn;
+      if (
+        btn instanceof HTMLButtonElement &&
+        isRendered(btn) &&
+        (isSafePickerTrigger(btn) ||
+          btn.closest('bard-mode-switcher') !== null ||
+          /mode picker/i.test(btn.getAttribute('aria-label') ?? ''))
+      ) {
+        return btn;
+      }
     }
   }
   return null;
@@ -248,8 +259,13 @@ export async function runGeminiModelSelect(
     }
   }
 
-  const trigger = findPickerTrigger();
-  if (!trigger) return ctx.fail('selector-missing', 'Gemini model picker button was not found.');
+  expandInputCollapseIfNeeded();
+  const trigger = await ctx.waitFor(() => findPickerTrigger(), {
+    timeoutMs: budgetRemaining(ctx, MENU_TIMEOUT_MS),
+  });
+  if (!trigger) {
+    return ctx.fail('selector-missing', 'Gemini model picker button was not found.');
+  }
 
   const readMenu = createGeminiOverlayMenuReader();
   let liveTrigger = await ensureMenuOpen(ctx, trigger, readMenu);

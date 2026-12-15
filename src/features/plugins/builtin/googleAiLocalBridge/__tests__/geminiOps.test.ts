@@ -473,4 +473,35 @@ describe('Gemini bridge ops: conversation.ready, model, tools, projects', () => 
       },
     });
   });
+
+  it('model.select ignores unrelated Settings mat-mdc-menu-trigger and waits for bard-mode-switcher hydration', async () => {
+    const page = mountGeminiPage({ activeModel: '4 Carbon' });
+    const switcher = page.modelTrigger.parentElement!;
+    const realTrigger = page.modelTrigger;
+    // Remove real trigger until async hydration completes
+    realTrigger.remove();
+
+    // Add Gemini's unrelated "Settings and help" menu trigger that matches generic mat-mdc-menu-trigger
+    const settingsBtn = document.createElement('button');
+    settingsBtn.className = 'mat-mdc-menu-trigger';
+    settingsBtn.setAttribute('aria-haspopup', 'menu');
+    settingsBtn.setAttribute('aria-label', 'Settings and help');
+    settingsBtn.textContent = 'Settings and help';
+    document.body.prepend(settingsBtn);
+
+    setTimeout(() => {
+      switcher.appendChild(realTrigger);
+    }, 350);
+
+    bridge = createGeminiHarness();
+    bridge.start('model.select', { target: { mode: 'chat', model: '4 Neon' } });
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        changed: true,
+        observed: { modelId: 'bard-mode-option-4-neon', modelLabel: '4 Neon' },
+      },
+    });
+  });
 });

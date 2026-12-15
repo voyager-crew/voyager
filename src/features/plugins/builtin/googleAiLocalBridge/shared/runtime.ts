@@ -178,8 +178,18 @@ export function createGoogleAiBridgeRuntime(
   let documentListenersInstalled = false;
   let running: RunningOp | null = null;
   let lastUserInputAt = Number.NEGATIVE_INFINITY;
+  let ownEditDepth = 0;
   const outcomes = new Map<string, BridgeOpOutcome>();
   const cancelled = new Set<string>();
+
+  const withOwnEdit = <T>(fn: () => T): T => {
+    ownEditDepth += 1;
+    try {
+      return fn();
+    } finally {
+      ownEditDepth -= 1;
+    }
+  };
 
   const activity: ComposerActivity = {
     hadRecentUserInput: (ms) => now() - lastUserInputAt < ms,
@@ -240,6 +250,7 @@ export function createGoogleAiBridgeRuntime(
       siteLabel: config.siteLabel,
       subscribe: config.subscribe,
       sameRoute: config.sameRoute,
+      withOwnEdit,
       onProgress: (progress) =>
         void deliver(
           { type: 'gv.bridge.op.progress', taskId: task.taskId, docNonce: getDocNonce(), progress },
@@ -285,7 +296,7 @@ export function createGoogleAiBridgeRuntime(
   };
 
   const noteUserInput = (event: Event): void => {
-    if (!isUserEvent(event) || !(event.target instanceof Element)) return;
+    if (ownEditDepth > 0 || !isUserEvent(event) || !(event.target instanceof Element)) return;
     if (config.isComposerInput?.(event.target, adapter)) {
       lastUserInputAt = now();
     }
