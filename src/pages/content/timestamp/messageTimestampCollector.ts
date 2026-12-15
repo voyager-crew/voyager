@@ -1,5 +1,6 @@
 import {
   GEMINI_ASSISTANT_TURN_HOSTS,
+  GEMINI_USER_TURN_HOSTS,
   GEMINI_EXCHANGE_OWNER,
   GEMINI_REACT_EXCHANGE_OWNER,
   GEMINI_REACT_REPLY_HOST,
@@ -10,6 +11,7 @@ import type { TimelineMarker } from '@/features/timeline/types';
 
 import { getLegacyTurnIndex, makeStableTurnId, readReactTurnKey } from '../fork/turnId';
 import { GeminiTimelineTurnSource } from '../timeline/GeminiTimelineTurnSource';
+import { addsSiblingMain, visibilityAttributes } from '../timeline/turnMutations';
 import { MessageTimestamps } from './MessageTimestamps';
 import type { TimestampService } from './TimestampService';
 import { historyTimestampStore } from './historyTimestamps';
@@ -23,7 +25,8 @@ function affectsTimestamps(record: MutationRecord): boolean {
   if (!target) return false;
   if (record.type === 'attributes') {
     return (
-      record.attributeName === REACT_TURN_ID_ATTRIBUTE || target.matches(GEMINI_EXCHANGE_OWNER)
+      record.attributeName === REACT_TURN_ID_ATTRIBUTE ||
+      (record.attributeName === 'id' && target.matches(GEMINI_EXCHANGE_OWNER))
     );
   }
   const reply = target.closest(GEMINI_ASSISTANT_TURN_HOSTS);
@@ -64,6 +67,8 @@ export class MessageTimestampCollector {
   private markers: TimelineMarker[] = [];
   /** Ids `readReactTurnKey` gave turns that the source could only number. */
   private reactKeys = new Set<string>();
+  private needsBaseline = true;
+  private readonly baseline = new WeakSet<Element>();
   private observer: MutationObserver | null = null;
   private scanTimer: number | null = null;
   private readonly timestamps: MessageTimestamps;
@@ -85,9 +90,14 @@ export class MessageTimestampCollector {
           const aliases = historyTimestampStore.getTurnIdAliases(nativeCid, id);
           return aliases.length > 0 ? aliases : [id];
         },
-        // A React turn takes the current time only as the newest prompt: one that loads above it
-        // was sent earlier, and history may have no matching id to correct it.
-        mayRecordFirstSeen: (id) => !this.reactKeys.has(id) || this.markers.at(-1)?.id === id,
+        // Earlier history and already mounted (possibly hidden) prompts are
+        // not new sends. A confirmed submission can still supply its own time.
+        mayRecordFirstSeen: (id) => {
+          const latest = this.markers.at(-1);
+          if (latest?.id !== id) return false;
+          const host = latest.element.closest(GEMINI_USER_TURN_HOSTS);
+          return !host || !this.baseline.has(host);
+        },
       },
       service,
       // The page service mounts a collector only while the setting is on.
@@ -114,7 +124,12 @@ export class MessageTimestampCollector {
         !root?.isConnected ||
         root.hidden ||
         root.getAttribute('aria-hidden') === 'true' ||
-        records.some((record) => root.contains(record.target) && affectsTimestamps(record))
+        records.some(
+          (record) =>
+            this.source.changesPromptVisibility(record) ||
+            (root.contains(record.target) && affectsTimestamps(record)) ||
+            addsSiblingMain(record, root),
+        )
       )
         this.scheduleScan();
     });
@@ -123,7 +138,8 @@ export class MessageTimestampCollector {
       childList: true,
       subtree: true,
       characterData: true,
-      attributeFilter: [REACT_TURN_ID_ATTRIBUTE, 'id'],
+      attributeFilter: [REACT_TURN_ID_ATTRIBUTE, 'id', ...visibilityAttributes],
+      attributeOldValue: true,
     });
     this.scan();
   }
@@ -143,19 +159,30 @@ export class MessageTimestampCollector {
 
   private scan(): void {
     if (!this.isCurrent) return;
+    const root = this.source.root;
     this.source.refresh();
     const previous = this.markers;
     this.sourceMarkers = this.source.root?.isConnected
       ? this.source.read(this.sourceMarkers).markers
       : [];
+    // The replacement main may arrive empty. Only its first populated
+    // snapshot can establish which prompts were already there.
+    if (root !== this.source.root || !this.sourceMarkers.length) this.needsBaseline = true;
+    if (this.needsBaseline && this.sourceMarkers.length) {
+      this.needsBaseline = false;
+      this.source.root
+        ?.querySelectorAll(GEMINI_USER_TURN_HOSTS)
+        .forEach((host) => this.baseline.add(host));
+    }
     this.reactKeys = new Set();
     const readReplies = createReactTurnReader();
     this.markers = this.sourceMarkers.map((marker, index) =>
       this.keyForTimestamps(marker, index, readReplies),
     );
     const latest = this.markers.at(-1);
-    const sentAt =
-      latest && this.reactKeys.has(latest.id) ? this.sends.take(this.markers) : undefined;
+    const sentAt = latest?.element.closest(GEMINI_REACT_EXCHANGE_OWNER)
+      ? this.sends.take(this.markers, this.reactKeys.has(latest.id))
+      : undefined;
     this.timestamps.update(previous, this.markers, sentAt);
   }
 
