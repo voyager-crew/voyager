@@ -305,3 +305,30 @@ describe('Saved Library full prompt text', () => {
     expect((await store.getForConversation('chat'))[0]!.text).toBe(item.text);
   });
 });
+
+it('does not apply an outstanding empty-text repair to a new star or a different account', async () => {
+  const item = { ...star('one', '', 5), account: 'a', text: '' };
+  const { store } = setup({ [neutral]: data(item) });
+  await store.backfill('chat', [
+    { turnId: 'one', text: 'wrong account', account: 'b', starredAt: 5 },
+    { turnId: 'one', text: 'older star', account: 'a', starredAt: 3 },
+    { turnId: 'one', text: 'missing proof' },
+  ]);
+  expect(await store.getForConversation('chat')).toEqual([item]);
+});
+
+it('requires account and exact star time when a legacy projection dropped the empty text', async () => {
+  const scoped = { ...star('one', '', 5), account: 'a' };
+  const unscoped = star('two', '', 6);
+  const { store } = setup({ [legacy]: data(scoped, unscoped) });
+  await store.backfill('chat', [
+    { turnId: 'one', account: 'a', text: 'No star time' },
+    { turnId: 'two', starredAt: 6, text: 'No account' },
+  ]);
+  expect(await store.getForConversation('chat')).toEqual([scoped, unscoped]);
+  await store.backfill('chat', [{ turnId: 'one', account: 'a', starredAt: 5, text: 'Recovered' }]);
+  expect(await store.getForConversation('chat')).toEqual([
+    { ...scoped, text: 'Recovered', content: 'Recovered' },
+    unscoped,
+  ]);
+});

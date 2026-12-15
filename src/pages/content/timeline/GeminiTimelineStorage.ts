@@ -16,7 +16,7 @@ import type { TimelineStoragePolicy } from '@/features/timeline/TimelineStorageP
 import { timelineSettingsPrefix } from '@/features/timeline/timelineSettings';
 import type { TimelineMarker } from '@/features/timeline/types';
 
-import { getLegacyTurnIndex } from '../fork/turnId';
+import { getLegacyTurnIndex, readServerTurnId } from '../fork/turnId';
 import {
   type HistoryTimestampStore,
   historyTimestampStore as sharedHistoryTimestampStore,
@@ -49,6 +49,8 @@ export function createGeminiTimelineStoragePolicy(
     settingsPrefix: timelineSettingsPrefix('gemini'),
     stars: {
       matchLegacyConversations: true,
+      canRepairEmptyText: (marker) =>
+        !!nativeConversationId && readServerTurnId(marker.element) === marker.id,
       resolveAccount: async () => (await resolveAccountScope())?.accountKey,
       showsConversation,
     },

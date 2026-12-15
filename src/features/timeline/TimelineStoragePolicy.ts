@@ -8,6 +8,8 @@ export interface TimelineStoragePolicy {
   readonly url: string;
   readonly settingsPrefix: string;
   readonly stars: {
+    /** An empty preview cannot verify a match. Require the native turn identity. */
+    readonly canRepairEmptyText?: (marker: TimelineMarker) => boolean;
     readonly matchLegacyConversations: boolean;
     readonly resolveAccount: () => Promise<string | undefined>;
     /** Whether the page still shows this conversation; once it leaves, only its own turns star. */

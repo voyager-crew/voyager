@@ -1,5 +1,5 @@
 import type { StarSyncSources } from '@/core/stars/starSyncPayload';
-import type { StarredMessage } from '@/core/stars/starTypes';
+import type { StarTextBackfill, StarredMessage } from '@/core/stars/starTypes';
 import type { SyncAccountScope } from '@/core/types/sync';
 import { FOLDER_PLATFORM_IDS } from '@/features/folder/platforms';
 import type { StarStore } from '@/features/savedLibrary/starStore';
@@ -10,7 +10,7 @@ type StarredMessageRequest =
   | { type: 'gv.starred.add'; payload: StarredMessage }
   | {
       type: 'gv.starred.backfillTexts';
-      payload: { conversationId: string; entries: Array<{ turnId: string; text: string }> };
+      payload: { conversationId: string; entries: StarTextBackfill[] };
     }
   | {
       type: 'gv.starred.remove' | 'gv.starred.isStarred';
