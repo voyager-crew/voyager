@@ -73,7 +73,7 @@ export class TimelineStarText {
     if (this.pending || !this.current) return;
     const entries = this.messages.flatMap((message) => {
       // Only a star still missing its text needs the styled read of its turn.
-      if (message.text !== undefined) return [];
+      if (message.text !== undefined && message.text !== '') return [];
       const canonical = this.policy.resolveStoredTurnId(message.turnId);
       if (!canonical) return [];
       // A shared canonical id only says two turns look alike; text belongs to the stored occurrence or its verified alias.
@@ -86,10 +86,20 @@ export class TimelineStarText {
             this.policy.getStoredTurnIdAliases(item.id).includes(message.turnId)),
       );
       if (!marker) return [];
+      if (
+        (message.text === '' ||
+          (!message.content.trim() && this.policy.stars.canRepairEmptyText)) &&
+        (!message.account ||
+          message.conversationId !== this.policy.conversationId ||
+          message.turnId !== marker.id ||
+          !this.policy.stars.canRepairEmptyText?.(marker))
+      )
+        return [];
       // A newer or re-previewed star is a different decision input and must retry.
       const inputs = JSON.stringify([
         message.turnId,
         message.content,
+        message.account,
         message.starredAt,
         marker.element.outerHTML,
       ]);
@@ -100,12 +110,23 @@ export class TimelineStarText {
         return [];
       }
       this.attempts.delete(marker.element);
-      return [{ turnId: message.turnId, text }];
+      return [
+        { turnId: message.turnId, text, starredAt: message.starredAt, account: message.account },
+      ];
     });
     if (!entries.length) return;
     const revision = this.revision;
     this.pending = true;
-    void StarredMessagesService.backfillStarredTexts(this.policy.conversationId, entries)
+    const write = async () => {
+      const account = entries.some((entry) => entry.account)
+        ? await this.policy.stars.resolveAccount()
+        : undefined;
+      if (!this.current || revision !== this.revision) return;
+      const owned = entries.filter((entry) => !entry.account || entry.account === account);
+      if (owned.length)
+        await StarredMessagesService.backfillStarredTexts(this.policy.conversationId, owned);
+    };
+    void write()
       .catch((error: unknown) => {
         if (this.current) console.warn('[Timeline] Failed to backfill starred text:', error);
       })

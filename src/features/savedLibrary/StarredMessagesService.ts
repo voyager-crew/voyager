@@ -1,6 +1,6 @@
 import { decodeStarredSnapshot, normalizeStarredMessages } from '@/core/stars/starData';
 import type { StarSyncSources } from '@/core/stars/starSyncPayload';
-import type { StarredMessage, StarredMessagesData } from '@/core/stars/starTypes';
+import type { StarTextBackfill, StarredMessage, StarredMessagesData } from '@/core/stars/starTypes';
 /**
  * Service for managing starred messages across all conversations
  * Uses message passing to background script to prevent race conditions
@@ -77,7 +77,7 @@ export class StarredMessagesService {
 
   static async backfillStarredTexts(
     conversationId: string,
-    entries: Array<{ turnId: string; text: string }>,
+    entries: StarTextBackfill[],
   ): Promise<void> {
     await this.sendMessage('gv.starred.backfillTexts', { conversationId, entries });
   }
