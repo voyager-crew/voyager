@@ -137,11 +137,31 @@ describe('TimelineView rendering', () => {
     ]);
   });
 
-  it('uses the same dense center cluster for ruler ticks', () => {
-    const { view } = setup([marker(0), marker(1)]);
+  it('centres clickable ruler ticks with more room than the compact index', () => {
+    const { view } = setup();
     view.timelineStyle = 'ruler';
     view.applyTimelineStyle();
-    expect(dots().map((dot) => dot.style.top)).toEqual(['calc(50% - 4px)', 'calc(50% + 4px)']);
+    expect(dots().map((dot) => dot.style.top)).toEqual([
+      'calc(50% - 12px)',
+      'calc(50% + 0px)',
+      'calc(50% + 12px)',
+    ]);
+  });
+
+  it('fits all ruler ticks on a short rail without overlapping neighbouring buttons', () => {
+    const { view, bar } = setup(Array.from({ length: 25 }, (_, i) => marker(i)));
+    view.timelineStyle = 'ruler';
+    view.applyTimelineStyle();
+    Object.defineProperty(bar, 'clientHeight', { value: 120 });
+    Object.defineProperty(view.ui.track!, 'clientHeight', { value: 120 });
+    view.render();
+    // After 12px padding on each end, 25 markers share 96px in 24 equal steps.
+    expect(dots()[0].style.top).toBe('calc(50% - 48px)');
+    expect(dots().at(-1)?.style.top).toBe('calc(50% + 48px)');
+    expect(view.ui.trackContent!.style.getPropertyValue('--gv-timeline-ruler-gap')).toBe('4px');
+    view.timelineStyle = 'dots';
+    view.applyTimelineStyle();
+    expect(view.ui.trackContent!.style.getPropertyValue('--gv-timeline-ruler-gap')).toBe('');
   });
 
   it('moves the longest ruler tick continuously with the scroll focus', () => {
@@ -276,8 +296,8 @@ describe('TimelineView rendering', () => {
 
       view.timelineStyle = 'ruler';
       view.applyTimelineStyle();
-      // Halfway between the first two dense ticks, at -8px and 0px from the middle.
-      expect(tick()!.style.top).toBe('calc(50% - 4px)');
+      // Halfway between the first two ruler ticks, at -12px and 0px from the middle.
+      expect(tick()!.style.top).toBe('calc(50% - 6px)');
 
       tick()!.click();
       expect(activate).toHaveBeenCalledExactlyOnceWith('note');
