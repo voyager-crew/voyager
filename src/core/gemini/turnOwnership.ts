@@ -1,7 +1,7 @@
 import { hasVoyagerOwner, VOYAGER_OWNER_CANDIDATES } from './composer/voyagerOwner';
-import { GEMINI_NON_ANSWER_PANELS } from './content/packaged';
+import { GEMINI_NON_ANSWER_PANELS, GEMINI_PACKAGED_CONTENT } from './content/packaged';
 import { hasGeminiBoundaryConflict } from './domBoundary';
-import { GEMINI_EXCHANGE_OWNER } from './turnOwners';
+import { GEMINI_EXCHANGE_OWNER, GEMINI_USER_TURN_HOSTS } from './turnOwners';
 
 const EDITORS =
   'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="combobox"]';
@@ -27,5 +27,14 @@ export function isGeminiTranscriptTurn(element: HTMLElement): boolean {
   return (
     !element.closest(EXCLUSIONS) ||
     (!element.closest(GEMINI_NON_ANSWER_PANELS) && isOriginalGeminiTranscriptElement(element))
+  );
+}
+
+// Gemini pairs these displayed lines with a separate screen-reader copy.
+// The exception only concerns the line itself, never a hidden ancestor.
+export function isGeminiPromptLine(node: Element): boolean {
+  return (
+    node.matches(GEMINI_PACKAGED_CONTENT['export.userLinesFallback']) &&
+    !!node.closest(GEMINI_USER_TURN_HOSTS)
   );
 }

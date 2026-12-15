@@ -74,6 +74,31 @@ describe('timeline dot tooltip', () => {
     expect(tooltip().classList.contains('visible')).toBe(false);
   });
 
+  it('updates a streaming final tooltip without measuring every prompt', async () => {
+    ext().seed('sync', { geminiTimelineStyle: 'ruler' });
+    const page = new GeminiPage(TURNS);
+    await startTimelineOnPage();
+    hover(dotFor(TURNS[2].prompt));
+    await settle(400);
+    const measure = vi.spyOn(page.bubble(TURNS[0].prompt), 'getBoundingClientRect');
+    const reply = page.response(TURNS[2].prompt);
+    reply.firstChild!.nodeValue = 'Here is a graph.';
+    await settle(230);
+    expect(tooltip().textContent).toContain('Here is a graph.');
+    reply.textContent = 'New text node';
+    await settle(230);
+    expect(tooltip().textContent).toContain('New text node');
+    reply.firstChild!.nodeValue = 'a'.repeat(810);
+    await settle(230);
+    reply.firstChild!.nodeValue += ' more';
+    await settle(230);
+    expect(measure).not.toHaveBeenCalled();
+    page.append({ prompt: 'Next', serverId: 'dddddddddddddddd' });
+    await settle(230);
+    expect(measure).toHaveBeenCalled();
+    expect(dotFor('Next')).toBeDefined();
+  });
+
   it('the ruler style shows the prompt and Gemini’s response right away', async () => {
     ext().seed('sync', { geminiTimelineStyle: 'ruler' });
     new GeminiPage(TURNS);
