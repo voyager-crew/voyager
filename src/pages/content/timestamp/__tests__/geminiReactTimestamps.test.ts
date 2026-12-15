@@ -116,6 +116,56 @@ describe('message timestamps on the Gemini React frontend', () => {
     expect(saved(suffix)).toEqual({ 's-aaaaaaaaaaaaaaaa': SERVER_TIME });
   });
 
+  it.each(['remount', 'direct replacement', 'next draft', 'prefix', 'slow reply'])(
+    'keeps a confirmed draft send through %s while waiting for the reply key',
+    async (mode) => {
+      history.replaceState({}, '', '/app');
+      mountConversation(chatArticle());
+      const suffix = mountAccount();
+      await settle(501);
+      await startTimestamps();
+      const sent = Date.now();
+      const prompt = mode === 'prefix' ? 'You said: check this' : 'First prompt';
+      const input = document.querySelector<HTMLElement>('[data-lexical-editor]')!;
+      submitPrompt(prompt, mode !== 'direct replacement');
+      if (mode === 'direct replacement') input.replaceWith(input.cloneNode(false));
+      if (mode === 'remount') input.replaceWith(input.cloneNode(true));
+      history.pushState({}, '', '/app/a');
+      exchangeList().insertAdjacentHTML('beforeend', turn(prompt, null, null, true));
+      await settle(460);
+      if (mode === 'next draft') input.textContent = 'Another draft';
+      await settle(mode === 'slow reply' ? 31000 : 1200);
+      expect(saved(suffix)).toBeUndefined();
+      promptSection(prompt).nextElementSibling!.firstElementChild!.setAttribute(
+        'data-model-response-turn-id',
+        'turn-a',
+      );
+      await settle(301);
+      expect(saved(suffix)).toEqual({ 'rt-turn-a': sent });
+    },
+  );
+
+  it.each(['missing', 'nonempty', 'ambiguous'])(
+    'rejects a %s replacement editor as proof of sending',
+    async (mode) => {
+      history.replaceState({}, '', '/app');
+      mountConversation(chatArticle());
+      mountAccount();
+      await settle(501);
+      await startTimestamps();
+      const input = document.querySelector<HTMLElement>('[data-lexical-editor]')!;
+      submitPrompt('Unsent', false);
+      if (mode === 'missing') input.remove();
+      else if (mode === 'ambiguous')
+        input.replaceWith(input.cloneNode(false), input.cloneNode(false));
+      else input.replaceWith(input.cloneNode(true));
+      history.pushState({}, '', '/app/a');
+      exchangeList().insertAdjacentHTML('beforeend', turn('Unsent', 'turn-a'));
+      await settle(1400);
+      expect(ext.read('local', StorageKeys.GV_MESSAGE_TIMESTAMPS)).toBeUndefined();
+    },
+  );
+
   it('timestamps a matching send during startup without dating the preceding history', async () => {
     mountConversation(chatArticle(turn('Old prompt', 'turn-a')));
     const suffix = mountAccount();
