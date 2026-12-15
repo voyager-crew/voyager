@@ -275,7 +275,7 @@ export function openTemplateFill(options: TemplateFillOptions): TemplateFillHand
   window.addEventListener('pointerdown', onOutsidePointerDown, true);
   window.addEventListener('keydown', onKeyDown, true);
 
-  document.body.appendChild(surface);
+  (anchor.closest('.gv-pm-panel')?.parentElement ?? document.body).appendChild(surface);
   positionAgainst(surface, anchor);
   slots[0]?.focus();
 

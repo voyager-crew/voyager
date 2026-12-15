@@ -12,6 +12,7 @@ import { createRuntimePromptLibraryClient } from '@/features/prompt/library/prom
 import { initI18n, onCachedLanguageChange } from '@/utils/i18n';
 
 import { announceSurfaceOpened, onOtherSurfaceOpened } from '../floatingSurfaces';
+import { followChatGptImageEditor } from './chatgptImageEditor';
 import { createPromptEditForm } from './promptEditForm';
 import { createLanguageSelect, createPromptI18n } from './promptI18n';
 import { createPromptLibraryState, readPromptLibrary } from './promptLibraryState';
@@ -214,7 +215,7 @@ export async function startPromptManager(
       isOpen: () => open,
       t: i18n.t,
       setNotice,
-      insert: site.insert,
+      insert: (text) => imageEditor?.insert(text) ?? site.insert(text),
       getQuery: () => searchInput.value || '',
       getTheme: () => panel.getAttribute('data-gv-theme') || '',
       onEdit: form.startEdit,
@@ -389,6 +390,7 @@ export async function startPromptManager(
       if (open) closePanel();
       else openPanel();
     };
+    const imageEditor = followChatGptImageEditor(trigger.element, panel, closePanel);
     trigger.enable(togglePanel, () => open || togglePanel());
 
     // Handle window resize - constrain trigger and reposition panel. The trigger
@@ -408,12 +410,8 @@ export async function startPromptManager(
       saved.handlePointerDown(target);
       if (target.closest(`#${ID.panel}`)) return;
       if (target.closest(`#${ID.trigger}`)) return;
-      // The hover-preview tooltip lives on document.body so users can
-      // interact with it (scroll long prompts, select text). Without this
-      // exclusion, clicking its scrollbar would be treated as an outside
-      // click and close the whole panel.
+      // Preview and template controls live beside the panel.
       if (target.closest('.gv-pm-tooltip')) return;
-      // The fill surface also lives on document.body and owns its own dismissal.
       if (target.closest('.gv-pm-fill')) return;
       closePanel();
     };
@@ -529,6 +527,7 @@ export async function startPromptManager(
           window.removeEventListener('pointerdown', onWindowPointerDown, { capture: true });
           stopSurfaceWatch();
           window.removeEventListener('keydown', onWindowKeyDown);
+          imageEditor?.destroy();
           placement.destroy();
           listView.destroy();
           saved.destroy();
