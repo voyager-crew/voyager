@@ -164,6 +164,80 @@ describe('prompt row press', () => {
     expect(writeText).not.toHaveBeenCalled();
   });
 
+  it.each(['dialog', 'div'])(
+    'keeps prompts in the ChatGPT image editor (%s) and restores the same ball on exit',
+    async (tag) => {
+      setPageUrl('https://chatgpt.com/');
+      try {
+        vi.mocked(chrome.storage.sync.get).mockImplementation(
+          storageGet({ [StorageKeys.PROMPT_INSERT_ON_CLICK]: true }),
+        );
+        const draft = mountVisibleTextarea();
+        draft.id = 'prompt-textarea';
+        draft.value = 'unfinished';
+        const panel = await openManager([prompt('a', 'Light', 'Add soft light')]);
+        const ball = document.getElementById('gv-pm-trigger')!;
+        const satellites = document.createElement('div');
+        satellites.className = 'gv-ps-entry';
+        ball.after(satellites);
+        const editor = document.createElement(tag);
+        if (tag === 'dialog') editor.setAttribute('open', '');
+        else editor.setAttribute('role', 'dialog');
+        const field = document.createElement('textarea');
+        editor.append(document.createElement('canvas'), field);
+        document.body.append(editor);
+        await vi.waitFor(() => expect(ball.parentElement).toBe(editor));
+        expect(panel.parentElement).toBe(editor);
+        expect(ball.nextElementSibling).toBe(satellites);
+        ball.click();
+        pressFirstRow(panel);
+        expect(field.value).toBe('Add soft light');
+        editor.append(document.createElement('textarea'));
+        pressFirstRow(panel);
+        expect(writeText).toHaveBeenCalledWith('Add soft light');
+        expect(field.value).toBe('Add soft light');
+        expect(draft.value).toBe('unfinished');
+        const escape = () =>
+          new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true });
+        expect(field.dispatchEvent(escape())).toBe(false);
+        expect(panel.classList.contains('gv-hidden')).toBe(true);
+        expect(field.dispatchEvent(escape())).toBe(true);
+        ball.click();
+        editor.remove();
+        await vi.waitFor(() => expect(ball.parentElement).toBe(document.body));
+        expect(panel.parentElement).toBe(document.body);
+        expect(ball.nextElementSibling).toBe(satellites);
+        expect(panel.classList.contains('gv-hidden')).toBe(true);
+        expect(document.querySelectorAll('#gv-pm-trigger')).toHaveLength(1);
+      } finally {
+        resetPageUrl();
+      }
+    },
+  );
+
+  it('follows a late ChatGPT editor image, including template controls, until the dialog closes', async () => {
+    setPageUrl('https://chatgpt.com/');
+    try {
+      document.body.innerHTML = '<dialog open><img><textarea></textarea></dialog>';
+      const dialog = document.querySelector('dialog')!;
+      const image = dialog.querySelector('img')!;
+      image.getBoundingClientRect = () => new DOMRect(0, 0, 32, 32);
+      const panel = await openManager([prompt('a', 'Light', 'Add {{light}}')]);
+      expect(panel.parentElement).toBe(document.body);
+      image.getBoundingClientRect = () => new DOMRect(0, 0, 480, 320);
+      image.dispatchEvent(new Event('load'));
+      expect(panel.parentElement).toBe(dialog);
+      document.getElementById('gv-pm-trigger')!.click();
+      pressFirstRow(panel);
+      expect(dialog.querySelector('.gv-pm-fill')).not.toBeNull();
+      dialog.removeAttribute('open');
+      await vi.waitFor(() => expect(panel.parentElement).toBe(document.body));
+      expect(document.querySelector('.gv-pm-fill')).toBeNull();
+    } finally {
+      resetPageUrl();
+    }
+  });
+
   it('copies the body when insert-on-click is on but the page has no composer', async () => {
     vi.mocked(chrome.storage.sync.get).mockImplementation(
       storageGet({ [StorageKeys.LANGUAGE]: 'en', [StorageKeys.PROMPT_INSERT_ON_CLICK]: true }),
