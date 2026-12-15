@@ -9,6 +9,7 @@ import { USER_LATEX_ORIGINAL_ATTRIBUTE } from '@/core/utils/userLatexSource';
 import type { TimelineMarker } from '@/features/timeline/types';
 
 import { readServerTurnId } from '../fork/turnId';
+import { normalizeTurnText } from './normalizeTurnText';
 import {
   planTimelineTurnIds,
   type TimelineTurnIdAssignment,
@@ -24,16 +25,16 @@ export interface TimelineTurnPlan {
   readonly mountedCount: number;
   readonly markers: TimelineMarker[];
   readonly ids: readonly TimelineTurnIdAssignment[];
+  readonly lastReply?: HTMLElement;
 }
 
-/** Accessibility prefixes injected by Gemini's DOM that should be stripped from previews effectively globally. */
-// Anchored to the start, so it only strips leading invisible characters and can
-// never split an emoji sequence in the label body.
-const TURN_LABEL_PREFIXES =
-  // oxlint-disable-next-line no-misleading-character-class
-  /^[\u200B\u200C\u200D\u200E\u200F\uFEFF]*(?:you said|you wrote|user message|your prompt|you asked)[:\s]*/i;
-const PREVIEW_SKIP =
-  '[class*="visually-hidden" i], [hidden], [aria-hidden="true" i], .gv-fork-btn, .gv-fork-indicator-group';
+const PREVIEW_ARTIFACTS =
+  '[class*="visually-hidden" i], [hidden], .gv-fork-btn, .gv-fork-indicator-group';
+const ARIA_HIDDEN = '[aria-hidden="true" i]';
+const PREVIEW_SKIP = `${PREVIEW_ARTIFACTS}, ${ARIA_HIDDEN}`;
+// Gemini supplies a screen-reader copy and marks the displayed prompt lines
+// aria-hidden. Keep the exclusion on their ancestors, controls and replies.
+const USER_PREVIEW_SKIP = `${PREVIEW_ARTIFACTS}, ${ARIA_HIDDEN}:not(${GEMINI_PACKAGED_CONTENT['export.userLinesFallback']})`;
 const ASSISTANT_PREVIEW_CONTENT_SELECTOR =
   GEMINI_PACKAGED_CONTENT['content.timelinePreview'].join(',');
 const ASSISTANT_PREVIEW_SKIP_SELECTOR = `${GEMINI_NON_ANSWER_PANELS}, ${PREVIEW_SKIP}, button, [role="button"]:not(mark.gv-highlight-mark)`;
@@ -76,18 +77,43 @@ export class TimelineTurns {
   private previews = new WeakMap<Node, TextSnapshot | null>();
   private previewRoot: HTMLElement | null = null;
   private previewObserver: MutationObserver | null = null;
-  onPreviewChange?: () => void;
+  private lastReply?: WeakRef<HTMLElement>;
+  onPreviewChange?: (lastReplyOnly: boolean) => void;
+
+  onlyLastReplyTextChanged(records: MutationRecord[]): boolean {
+    const reply = this.lastReply?.deref();
+    return (
+      !!reply &&
+      records.every(
+        (record) =>
+          record.type === 'childList' &&
+          reply.contains(record.target) &&
+          Array.from(record.addedNodes).every((node) => node.nodeType === Node.TEXT_NODE) &&
+          Array.from(record.removedNodes).every((node) => node.nodeType === Node.TEXT_NODE),
+      )
+    );
+  }
+
+  // Only the final answer can stream without moving a subsequent prompt.
+  lastReplyText(): string | undefined {
+    const reply = this.lastReply?.deref();
+    if (reply?.isConnected && this.previewRoot?.contains(reply))
+      return this.readPreview(reply, 'assistant');
+    return undefined;
+  }
 
   // The engine drains its own observer when it edits search highlights. Keep
   // one independent queue per live transcript so synchronous reads see edits.
   observePreviews(root: HTMLElement | null): void {
     if (this.previewRoot === root) return;
     this.previewRoot = root;
+    this.lastReply = undefined;
     this.previewObserver?.disconnect();
     this.previews = new WeakMap();
     this.previewObserver = root
       ? new MutationObserver((records) => {
-          if (this.invalidatePreviews(records)) this.onPreviewChange?.();
+          const affected = this.invalidatePreviews(records);
+          if (affected) this.onPreviewChange?.(affected === 'last');
         })
       : null;
     if (root)
@@ -109,8 +135,9 @@ export class TimelineTurns {
       });
   }
 
-  private invalidatePreviews(records: MutationRecord[]): boolean {
-    let changed = false;
+  private invalidatePreviews(records: MutationRecord[]): 'all' | 'last' | undefined {
+    let changed: 'all' | 'last' | undefined;
+    const last = this.lastReply?.deref();
     for (const record of records) {
       if (
         record.attributeName === 'style' &&
@@ -126,7 +153,10 @@ export class TimelineTurns {
         }
       }
       // Child-list changes already reach the engine through its wider observer.
-      if (affected && record.type !== 'childList') changed = true;
+      if (affected && record.type !== 'childList') {
+        if (last?.contains(record.target) && last !== record.target) changed ??= 'last';
+        else changed = 'all';
+      }
       // A detached host can be edited off-screen and reinserted unchanged.
       if (!affected && record.removedNodes.length) {
         this.previews = new WeakMap();
@@ -197,10 +227,11 @@ export class TimelineTurns {
         starred: false,
       };
     });
-    return { mountedCount, markers, ids };
+    return { mountedCount, markers, ids, lastReply: replies.get(turns[turns.length - 1].element) };
   }
 
   commit(plan: TimelineTurnPlan): TimelineMarker[] {
+    this.lastReply = plan.lastReply ? new WeakRef(plan.lastReply) : undefined;
     plan.ids.forEach(({ element, index, id, writeDom }) => {
       if (writeDom) {
         try {
@@ -210,10 +241,6 @@ export class TimelineTurns {
       this.turnIdByIndex.set(index, id);
     });
     return plan.markers;
-  }
-
-  private normalizeText(text: string): string {
-    return text.replace(/\s+/g, ' ').trim().replace(TURN_LABEL_PREFIXES, '');
   }
 
   getTurnTextCached(element: HTMLElement | null): string {
@@ -226,7 +253,7 @@ export class TimelineTurns {
     const cached = live ? this.previews.get(element) : undefined;
     if (cached?.role === role) return cached.summary;
     const summary =
-      element.matches(PREVIEW_SKIP) || hiddenByStyle(element)
+      element.matches(role === 'user' ? USER_PREVIEW_SKIP : PREVIEW_SKIP) || hiddenByStyle(element)
         ? ''
         : role === 'user'
           ? this.extractTurnText(element)
@@ -237,7 +264,7 @@ export class TimelineTurns {
 
   private extractTurnText(element: HTMLElement): string {
     let alt = '';
-    const text = messageText(element, PREVIEW_SKIP, {
+    const text = messageText(element, USER_PREVIEW_SKIP, {
       skip: hiddenByStyle,
       replace(node) {
         if (!alt && node.localName === 'img') alt = node.getAttribute('alt') ?? '';
@@ -245,12 +272,12 @@ export class TimelineTurns {
       },
     });
     // An image-only prompt has no text. Use its first visible label.
-    return this.normalizeText(text) || this.normalizeText(alt);
+    return normalizeTurnText(text) || normalizeTurnText(alt);
   }
 
   private extractAssistantText(element: HTMLElement): string {
     try {
-      return this.normalizeText(
+      return normalizeTurnText(
         messageText(answerContent(element), ASSISTANT_PREVIEW_SKIP_SELECTOR, {
           skip: hiddenByStyle,
           limit: ASSISTANT_PREVIEW_CHAR_BUDGET,

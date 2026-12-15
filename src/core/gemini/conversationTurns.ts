@@ -1,5 +1,5 @@
 import { filterTopLevel } from '@/core/utils/array';
-import { renderedCheck, isRenderedNode } from '@/core/utils/renderedElements';
+import { renderedCheck, isRenderedNode, isDisplayedNode } from '@/core/utils/renderedElements';
 
 import { resolveGeminiConversationRoot } from './content/conversation';
 import { acceptsGeminiContentCollection } from './content/reads';
@@ -20,7 +20,7 @@ import {
   readGeminiTurnMatches,
 } from './turnIntegrity';
 import { GEMINI_TURN_HOSTS, GEMINI_USER_TURN_HOSTS } from './turnOwners';
-import { isGeminiTranscriptTurn } from './turnOwnership';
+import { isGeminiPromptLine, isGeminiTranscriptTurn } from './turnOwnership';
 import { indexGeminiReplies } from './turnPairs';
 
 export interface GeminiConversationTurns {
@@ -35,9 +35,17 @@ export interface GeminiConversationTurns {
 
 /** Visibility caches expire at the end of a synchronous mounted-window read.
  * No message content, composer or account information is needed for discovery. */
-export function createGeminiMountedRead() {
-  const visible = renderedCheck(isRenderedNode);
-  const accepts = (node: HTMLElement) => visible(node) && isGeminiTranscriptTurn(node);
+export function createGeminiMountedRead(allowPromptLine = false, checkNode = isRenderedNode) {
+  const visible = renderedCheck(checkNode);
+  const accepts = (node: HTMLElement) =>
+    (visible(node) ||
+      (allowPromptLine &&
+        node.getAttribute('aria-hidden') === 'true' &&
+        isGeminiPromptLine(node) &&
+        isDisplayedNode(node) &&
+        !!node.parentElement &&
+        visible(node.parentElement))) &&
+    isGeminiTranscriptTurn(node);
   const first = (root: HTMLElement, selector: string) => {
     const candidate = root.querySelector<HTMLElement>(selector);
     if (!candidate || accepts(candidate)) return candidate;
