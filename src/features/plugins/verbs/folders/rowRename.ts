@@ -74,7 +74,12 @@ export function createRowRename(
         ) &&
         !item.hasAttribute(site.entryAttribute) &&
         isRendered(item) &&
-        labels.includes(extractMenuItemVisibleText(item).toLowerCase()),
+        labels.includes(
+          extractMenuItemVisibleText(item)
+            .replace(/(?:…|\.\.\.)$/, '')
+            .trimEnd()
+            .toLowerCase(),
+        ),
     );
     return matches.length === 1 ? matches[0] : null;
   };
