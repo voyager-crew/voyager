@@ -1,0 +1,11 @@
+{
+  "answerOutlineTitle": {
+    "message": "Sommaire"
+  },
+  "answerOutlineCount": {
+    "message": "{count} sections"
+  },
+  "answerOutlineUnavailable": {
+    "message": "Cette section n’est plus disponible."
+  }
+}

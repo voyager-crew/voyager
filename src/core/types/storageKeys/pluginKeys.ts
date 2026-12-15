@@ -83,6 +83,7 @@ export const PLUGIN_STORAGE_KEYS = {
 
   // Site check on Gemini and AI Studio (chrome.storage.sync, backed up, default off): the
   // switch of their packaged `voyager.*-site-check` plugins. Other sites use gvPluginsState.
+  GEMINI_ANSWER_OUTLINE_ENABLED: 'gvGeminiAnswerOutlineEnabled',
   SITE_CHECK_ENABLED: 'gvSiteCheckEnabled',
 
   // Voyager palette on Gemini and AI Studio (chrome.storage.sync, backed up): the switch

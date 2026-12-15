@@ -1,0 +1,11 @@
+{
+  "answerOutlineTitle": {
+    "message": "المحتويات"
+  },
+  "answerOutlineCount": {
+    "message": "عدد الأقسام: {count}"
+  },
+  "answerOutlineUnavailable": {
+    "message": "هذا القسم لم يعد متاحًا."
+  }
+}

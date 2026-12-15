@@ -63,7 +63,8 @@ export type OwnedFeatureId =
   /** Diagnostics with no native predecessor: off until switched on. */
   | 'siteCheck'
   /** Recolours Voyager's own UI; no native predecessor, off until switched on. */
-  | 'palette';
+  | 'palette'
+  | 'answerOutline';
 
 /** The packaged official plugin ids, by feature. */
 export const OFFICIAL_PLUGIN_IDS = {
@@ -94,6 +95,7 @@ export const OFFICIAL_PLUGIN_IDS = {
   geminiSidebarFullHide: 'voyager.gemini-sidebar-full-hide',
   geminiSidebarSwipe: 'voyager.gemini-sidebar-swipe',
   geminiUserLatex: 'voyager.gemini-user-latex',
+  geminiAnswerOutline: 'voyager.gemini-answer-outline',
   geminiCodeCollapse: 'voyager.gemini-code-collapse',
   geminiWaveDrom: 'voyager.gemini-wavedrom',
   geminiECharts: 'voyager.gemini-echarts',
@@ -367,6 +369,13 @@ export const FEATURE_OWNERS: readonly OwnedFeature[] = [
     feature: 'userLatex',
     officialPluginId: OFFICIAL_PLUGIN_IDS.geminiUserLatex,
     handlers: ['userLatex'],
+    healthTracking: false,
+  },
+  {
+    site: 'gemini',
+    feature: 'answerOutline',
+    officialPluginId: OFFICIAL_PLUGIN_IDS.geminiAnswerOutline,
+    handlers: ['answerOutline'],
     healthTracking: false,
   },
   {

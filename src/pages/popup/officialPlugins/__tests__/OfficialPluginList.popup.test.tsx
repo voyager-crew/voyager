@@ -120,6 +120,7 @@ describe('the official plugin list in the popup', () => {
       {
         title: en.pluginTopicContent,
         rows: [
+          OFFICIAL_PLUGIN_IDS.geminiAnswerOutline,
           OFFICIAL_PLUGIN_IDS.geminiCodeCollapse,
           OFFICIAL_PLUGIN_IDS.geminiUserLatex,
           OFFICIAL_PLUGIN_IDS.geminiFormulaCopy,

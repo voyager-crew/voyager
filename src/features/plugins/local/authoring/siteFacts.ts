@@ -95,6 +95,7 @@ const OWNED_FEATURE_SETTINGS: Readonly<Record<OwnedFeatureId, string>> = {
   folders: 'Folders',
   siteCheck: 'Site check',
   palette: 'Voyager palette',
+  answerOutline: 'Answer outline',
 };
 
 type SharedRuntimePolicy = 'onePerPage' | 'perElement' | 'sharedDrafts';

@@ -340,6 +340,11 @@ export const LEGACY_ENABLE_BINDINGS: Readonly<Record<string, LegacyEnableBinding
     onUnlessFalse,
   ),
   // New with the plugin, so there is no older reading: off unless switched on.
+  [OFFICIAL_PLUGIN_IDS.geminiAnswerOutline]: binding(
+    OFFICIAL_PLUGIN_IDS.geminiAnswerOutline,
+    StorageKeys.GEMINI_ANSWER_OUTLINE_ENABLED,
+    onOnlyIfTrue,
+  ),
   [OFFICIAL_PLUGIN_IDS.geminiSiteCheck]: binding(
     OFFICIAL_PLUGIN_IDS.geminiSiteCheck,
     StorageKeys.SITE_CHECK_ENABLED,

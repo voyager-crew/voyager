@@ -1,0 +1,13 @@
+{
+  "sinceEngine": "next",
+  "params": {
+    "content": {
+      "type": "selector",
+      "required": false
+    },
+    "actions": {
+      "type": "selector",
+      "required": false
+    }
+  }
+}

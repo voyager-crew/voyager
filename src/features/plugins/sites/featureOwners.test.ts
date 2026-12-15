@@ -43,6 +43,7 @@ describe('feature owners', () => {
   it('opens the renderer primitives on Gemini', () => {
     expect(pluginOwnedHandlers('gemini')).toEqual(
       new Set([
+        'answerOutline',
         'formulaCopy',
         'vimInput',
         'userLatex',

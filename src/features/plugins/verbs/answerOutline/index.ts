@@ -1,0 +1,304 @@
+import { watchRouteChanges } from '@/core/runtime/routeWatcher';
+import { detectAccountContextFromDocument } from '@/core/services/AccountIsolationService';
+import { createToaster } from '@/core/ui/toast/toaster';
+import { onCachedLanguageChange } from '@/utils/i18n';
+
+import type { Primitive } from '../types';
+import { contract } from './contract';
+import css from './outline.css?inline';
+import { type OutlineEntry, parseAnswerOutline, visible } from './parse';
+import { createOutlineView, outlineText } from './view';
+
+interface Params {
+  content?: string;
+  actions?: string;
+}
+
+const OUTLINE = '.gv-answer-outline';
+const TARGET = 'data-gv-answer-outline-target';
+const ACTIVATION = 'answer-outline';
+
+export const answerOutlinePrimitive: Primitive<Params> = {
+  contract,
+  validateParams(raw) {
+    if (raw === undefined) return { success: true, data: {} };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+      return { success: false, error: [{ path: 'params', message: 'must be an object' }] };
+    const data: Params = {};
+    for (const [key, value] of Object.entries(raw)) {
+      if (
+        !Object.hasOwn(contract.params, key) ||
+        typeof value !== 'string' ||
+        !value.trim() ||
+        value.length > 1000
+      )
+        return {
+          success: false,
+          error: [{ path: 'params.' + key, message: 'expected a selector' }],
+        };
+      data[key as keyof Params] = value;
+    }
+    return { success: true, data };
+  },
+  activate(scope, params, { doc, adapter, setTargetCounter }) {
+    const win = doc.defaultView;
+    if (!win || !adapter?.selectors.assistantTurn || !doc.body) return;
+    const turn = adapter.selectors.assistantTurn;
+    const versionAttribute = 'data-message-id';
+    const content = params.content ?? '';
+    if (!content) return;
+    const actions = params.actions;
+    const excluded = [adapter.selectors.codeBlock, adapter.selectors.thinkingBlock, actions]
+      .filter(Boolean)
+      .join(',');
+    const selectors = [content, actions, turn, excluded];
+    for (const selector of selectors) {
+      if (!selector) continue;
+      try {
+        doc.querySelector(selector);
+      } catch {
+        return;
+      }
+    }
+
+    scope.effect(() => {
+      const toaster = createToaster();
+      const style = doc.createElement('style');
+      style.textContent = css;
+      doc.head.append(style);
+      const views = new Map<HTMLElement, ReturnType<typeof createOutlineView>>();
+      const dirty = new Set<HTMLElement>();
+      const origins = new WeakMap<HTMLElement, string>();
+      let updateTimer: number | undefined;
+      let markTimer: number | undefined;
+      let marked: HTMLElement | undefined;
+
+      function identity() {
+        const { pathname, search, href } = win!.location;
+        const { email, routeUserId } = detectAccountContextFromDocument(href, doc);
+        return JSON.stringify([pathname, search, email, routeUserId]);
+      }
+      let page = identity();
+
+      function clearMark() {
+        win!.clearTimeout(markTimer);
+        marked?.removeAttribute(TARGET);
+        marked = undefined;
+      }
+
+      function resetScope() {
+        const current = identity();
+        if (page === current) return;
+        clearMark();
+        toaster.clear();
+        for (const view of views.values()) view.root.remove();
+        views.clear();
+        page = current;
+      }
+
+      function mountPoint(body: HTMLElement): Element | null {
+        const owner = body.closest(turn);
+        if (
+          !owner ||
+          body.parentElement?.closest(content) ||
+          (origins.has(body) && origins.get(body) !== page) ||
+          !visible(body) ||
+          (adapter?.selectors.userTurn && body.closest(adapter.selectors.userTurn)) ||
+          (adapter?.selectors.thinkingBlock && body.closest(adapter.selectors.thinkingBlock))
+        )
+          return null;
+        if (!actions) return body;
+        for (
+          let container: Element | null = owner;
+          container;
+          container = container.parentElement?.closest(turn) ?? null
+        ) {
+          const bodies = [...container.querySelectorAll(content)].filter(
+            (candidate) => !candidate.parentElement?.closest(content) && visible(candidate),
+          );
+          if (bodies.length !== 1 || bodies[0] !== body) return null;
+          const bar = container.querySelector(actions);
+          if (!bar) continue;
+          if (
+            body.contains(bar) ||
+            !(body.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING)
+          )
+            return null;
+          return bar;
+        }
+        return null;
+      }
+
+      function jump(body: HTMLElement, entry: OutlineEntry) {
+        const pending = observer.takeRecords();
+        collect(pending);
+        resetScope();
+        if (
+          scope.signal.aborted ||
+          dirty.has(body) ||
+          !body.matches(content) ||
+          !views.has(body) ||
+          !mountPoint(body) ||
+          !body.contains(entry.target) ||
+          !visible(entry.target)
+        ) {
+          toaster.show({
+            message: outlineText('answerOutlineUnavailable'),
+            durationMs: 3600,
+            channel: ACTIVATION,
+          });
+          return;
+        }
+        const target = entry.target;
+        const reduced = win!.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        target.scrollIntoView({
+          block: 'start',
+          inline: 'nearest',
+          behavior: reduced ? 'instant' : 'smooth',
+        });
+        clearMark();
+        marked = target;
+        target.setAttribute(TARGET, '');
+        markTimer = win!.setTimeout(clearMark, 1600);
+      }
+
+      function discard(body: HTMLElement) {
+        if (marked && body.contains(marked)) clearMark();
+        views.get(body)?.root.remove();
+        views.delete(body);
+      }
+
+      function refresh() {
+        updateTimer = undefined;
+        resetScope();
+        if (marked && !visible(marked)) clearMark();
+        // Release a shared action bar before mounting a newly visible sibling,
+        // regardless of the order in which the host changed their visibility.
+        for (const body of views.keys()) {
+          if (!body.isConnected || !body.matches(content) || (dirty.has(body) && !visible(body)))
+            discard(body);
+        }
+        for (const body of dirty) {
+          // Record the owner before the reply becomes eligible to render.
+          if (body.isConnected && body.matches(content) && body.closest(turn) && !origins.has(body))
+            origins.set(body, page);
+          const point = body.matches(content) && mountPoint(body);
+          const entries = point ? parseAnswerOutline(body, excluded) : [];
+          let view = views.get(body);
+          if (!point || entries.length < 2) {
+            discard(body);
+            continue;
+          }
+          if (!view) {
+            if (actions && point.parentElement?.querySelector(':scope > ' + OUTLINE)) continue;
+            const nextView = createOutlineView(doc, (entry) => {
+              if (views.get(body) === nextView) jump(body, entry);
+            });
+            view = nextView;
+            views.set(body, view);
+          }
+          view.update(entries);
+          if (actions && view.root.nextElementSibling !== point) point.before(view.root);
+          if (!actions && point.nextElementSibling !== view.root) point.after(view.root);
+        }
+        dirty.clear();
+      }
+
+      function enqueue(element: Element) {
+        if (element.matches(content)) dirty.add(element as HTMLElement);
+        element.querySelectorAll<HTMLElement>(content).forEach((body) => dirty.add(body));
+      }
+
+      function collect(records: readonly MutationRecord[]) {
+        let pageMutation = false;
+        for (const record of records) {
+          const element =
+            record.target instanceof Element ? record.target : record.target.parentElement;
+          if (!element || element.closest(OUTLINE)) continue;
+          const changed = [...record.addedNodes, ...record.removedNodes];
+          if (
+            changed.length &&
+            changed.every((node) => node instanceof Element && node.matches(OUTLINE))
+          )
+            continue;
+          pageMutation = true;
+          const body = element.closest<HTMLElement>(content);
+          // A regenerated answer may reuse both the body and its heading nodes.
+          if (record.attributeName === versionAttribute) {
+            if (views.has(element as HTMLElement)) discard(element as HTMLElement);
+            if (body) discard(body);
+            else element.querySelectorAll<HTMLElement>(content).forEach(discard);
+          }
+          if (body) dirty.add(body);
+          else if (record.type === 'attributes') enqueue(element);
+          else {
+            const owner = element.closest(turn);
+            if (owner) enqueue(owner);
+            record.addedNodes.forEach((node) => {
+              if (node instanceof Element && !node.matches(OUTLINE)) enqueue(node);
+            });
+            record.removedNodes.forEach((node) => {
+              if (!(node instanceof Element) || node.matches(OUTLINE)) return;
+              for (const body of views.keys()) {
+                if (!node.contains(body)) continue;
+                discard(body);
+                if (body.isConnected) dirty.add(body);
+              }
+            });
+          }
+        }
+        if (pageMutation && (dirty.size || views.size) && updateTimer === undefined)
+          updateTimer = win!.setTimeout(refresh, 80);
+      }
+
+      // A host can finish streaming by changing only a data attribute.
+      const observed = Array.from(
+        selectors.join(',').matchAll(/\[(data-[\w-]+)/g),
+        (match) => match[1],
+      );
+      const observer = new MutationObserver(collect);
+      observer.observe(doc.body, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: [
+          'hidden',
+          'aria-hidden',
+          'inert',
+          'style',
+          'class',
+          versionAttribute,
+          ...observed,
+        ],
+      });
+      const stopRoute = watchRouteChanges(() => {
+        resetScope();
+        enqueue(doc.body);
+        win.clearTimeout(updateTimer);
+        refresh();
+      });
+      const stopLanguage = onCachedLanguageChange(() => {
+        for (const view of views.values()) view.relabel();
+      });
+      setTargetCounter(
+        () =>
+          [...doc.querySelectorAll<HTMLElement>(content)].filter((body) => mountPoint(body)).length,
+      );
+      enqueue(doc.body);
+      refresh();
+      return () => {
+        observer.disconnect();
+        stopRoute();
+        stopLanguage();
+        win.clearTimeout(updateTimer);
+        clearMark();
+        toaster.destroy();
+        style.remove();
+        for (const view of views.values()) view.root.remove();
+        dirty.clear();
+        views.clear();
+      };
+    }, ACTIVATION);
+  },
+};

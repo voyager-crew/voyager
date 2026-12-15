@@ -1,0 +1,11 @@
+{
+  "answerOutlineTitle": {
+    "message": "Оглавление"
+  },
+  "answerOutlineCount": {
+    "message": "Разделов: {count}"
+  },
+  "answerOutlineUnavailable": {
+    "message": "Этот раздел больше недоступен."
+  }
+}
