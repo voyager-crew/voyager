@@ -21,6 +21,7 @@ import {
   readAudioElements,
   readAudioSrc,
   readFlowMusicAssistantTurns,
+  readFlowMusicReplyGroup,
   readFlowMusicSongLinks,
   readFlowMusicTrackCards,
   readTurnKey,
@@ -100,7 +101,12 @@ function findTargetTurn(params: TurnsReadParams): {
       };
     }
   }
-  return { turn: null, turnKey: params.assistantTurnKey, audios: [], tracks: [] };
+  return {
+    turn: null,
+    turnKey: params.assistantTurnKey,
+    audios: [],
+    tracks: [],
+  };
 }
 
 function discoverAudioCandidates(
@@ -204,10 +210,17 @@ export async function runFlowMusicTurnsRead(
     target = hydrated ?? findTargetTurn(params);
   }
   if (hasFlowMusicBusy()) {
-    ctx.fail('unverified', 'Flow Music is still generating audio.', { reason: 'still-generating' });
+    ctx.fail('unverified', 'Flow Music is still generating audio.', {
+      reason: 'still-generating',
+    });
   }
 
   const { turn, turnKey, audios, tracks } = target;
+  // The redesigned chat splits one reply over several producer parts (words, then the track).
+  const group = turn?.matches('.chat-history-part') === true ? readFlowMusicReplyGroup(turn) : null;
+  if (group && group.length > 1) {
+    return readReplyGroup(group, turnKey);
+  }
   // Never the bottom player outside <main>: it shows the last track played anywhere.
   const scope = turn ?? document.querySelector<HTMLElement>('main') ?? document.body;
   const trackCards = tracks.length > 0 ? tracks : readFlowMusicTrackCards(scope);
@@ -251,5 +264,36 @@ export async function runFlowMusicTurnsRead(
     turnKey,
     textSha256: await sha256Hex(markdown),
     files,
+  };
+}
+
+async function readReplyGroup(
+  group: readonly HTMLElement[],
+  turnKey: string,
+): Promise<TurnsReadResult> {
+  const sections: string[] = [];
+  const files: FileCandidate[] = [];
+  const seen = new Set<string>();
+  for (const part of group) {
+    let md = elementToMarkdown(part);
+    const missing = readFlowMusicTrackCards(part).filter((t) => !md.includes(t.title));
+    if (missing.length > 0) {
+      const cards = missing.map((t) => [`## ${t.title}`, t.description].filter(Boolean).join('\n'));
+      md = [md, ...cards].filter(Boolean).join('\n\n');
+    }
+    if (md) sections.push(md);
+    for (const file of discoverAudioCandidates(part, readAudioElements(part))) {
+      const id = file.href ?? file.controlRef;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      files.push(file);
+    }
+  }
+  const markdown = [...sections, `Session: ${location.href}`].join('\n\n');
+  return {
+    markdown,
+    turnKey,
+    textSha256: await sha256Hex(markdown),
+    files: files.slice(0, MAX_FILE_CANDIDATES),
   };
 }
