@@ -10,8 +10,6 @@ import type {
   ModelSelectResult,
   ModelSelection,
 } from '@/features/bridge/protocol';
-import { isSafePickerTrigger } from '@/pages/content/defaultModel/modelPickerSafety';
-import { expandInputCollapseIfNeeded } from '@/pages/content/inputCollapse';
 
 import { isRendered, normalizeForCompare, pressEscape, queryAll } from '../../shared/domUtils';
 import { budgetRemaining } from '../../shared/opContext';
@@ -45,6 +43,24 @@ const PRESET_TO_QUERY: Readonly<Record<string, { model: string; thinking?: strin
   carbon: { model: 'carbon' },
 };
 
+const UNSAFE_TRIGGER_RE =
+  /settings|help|account|profile|menu|tools|upload|attach|more options|设置|帮助/i;
+
+function isModelPickerTrigger(btn: HTMLButtonElement): boolean {
+  if (
+    btn.getAttribute('data-test-id') === 'bard-mode-menu-button' ||
+    btn.closest('bard-mode-switcher') !== null
+  ) {
+    return true;
+  }
+  const aria = btn.getAttribute('aria-label') ?? '';
+  if (/mode picker/i.test(aria)) return true;
+  const label = `${aria} ${cleanTextWithoutIcons(btn)}`.trim();
+  if (!label || UNSAFE_TRIGGER_RE.test(label)) return false;
+  const composerHost = getGeminiSelectorView().profiles['input.clearance'].join(', ');
+  return composerHost ? btn.closest(composerHost) !== null : false;
+}
+
 function findPickerTrigger(): HTMLButtonElement | null {
   const selectors = [
     ...getGeminiSelectorView().profiles['modelPicker.trigger'],
@@ -54,13 +70,7 @@ function findPickerTrigger(): HTMLButtonElement | null {
   for (const selector of selectors) {
     for (const el of queryAll<HTMLElement>(document, selector)) {
       const btn = el.closest('button') ?? el;
-      if (
-        btn instanceof HTMLButtonElement &&
-        isRendered(btn) &&
-        (isSafePickerTrigger(btn) ||
-          btn.closest('bard-mode-switcher') !== null ||
-          /mode picker/i.test(btn.getAttribute('aria-label') ?? ''))
-      ) {
+      if (btn instanceof HTMLButtonElement && isRendered(btn) && isModelPickerTrigger(btn)) {
         return btn;
       }
     }
@@ -259,7 +269,7 @@ export async function runGeminiModelSelect(
     }
   }
 
-  expandInputCollapseIfNeeded();
+  document.querySelector<HTMLElement>('.gv-input-collapsed')?.click();
   const trigger = await ctx.waitFor(() => findPickerTrigger(), {
     timeoutMs: budgetRemaining(ctx, MENU_TIMEOUT_MS),
   });

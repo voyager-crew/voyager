@@ -14,7 +14,6 @@ import {
   readVerifiedGeminiSentLines,
   USER_TEXT_ATTACHMENT_PREVIEW,
 } from '@/features/timeline/userTextProof';
-import { expandInputCollapseIfNeeded } from '@/pages/content/inputCollapse';
 
 import { normalizeForCompare } from '../../shared/domUtils';
 import { OpFailure, OpTermination, budgetRemaining } from '../../shared/opContext';
@@ -116,7 +115,7 @@ export async function runGeminiComposerSend(
     });
   }
 
-  expandInputCollapseIfNeeded();
+  document.querySelector<HTMLElement>('.gv-input-collapsed')?.click();
   const field = await ctx.waitFor(() => findGeminiComposerField(), {
     timeoutMs: budgetRemaining(ctx, COMPOSER_TIMEOUT_MS),
   });

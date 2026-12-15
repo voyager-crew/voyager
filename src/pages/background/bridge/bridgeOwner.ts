@@ -159,7 +159,6 @@ export function createBridgeOwner(env: BridgeOwnerEnv): BridgeOwner {
       extensionVersion: EXTENSION_VERSION,
     }),
     parallelJobs: async () => parallelJobsOf(await readBridgeParallel(env.local)),
-    config: env.browser === 'firefox' ? { openTabActive: true } : undefined,
     now,
   });
   const blobRelay = createBlobRelay({ store, client, connection, ready: awaitReady, now });

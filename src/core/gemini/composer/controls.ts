@@ -15,19 +15,16 @@ import {
 import { hasGeminiBoundaryConflict } from '../domBoundary';
 import { getBundledGeminiSelectorView } from '../selectors';
 import { findGeminiChatInput } from './inputs';
-import { hasVoyagerOwner, OTHER_OWNER } from './ownedInput';
+import { hasVoyagerOwner, MAIN_OWNER, OTHER_OWNER } from './ownedInput';
 import { findGeminiSendButton } from './send';
 
 // Outer composer container that encloses both the editor and its send/action buttons.
-// Exclude `.text-input-field` here: it wraps only the editor, so `field.closest(OUTER_ROOT)`
-// would stop too early and miss sibling send buttons inside `.input-area` / `.input-area-container`.
+// Exclude `.text-input-field` from `MAIN_OWNER`: it wraps only the editor, so
+// `field.closest(OUTER_ROOT)` would stop too early and miss sibling send buttons.
 const OUTER_ROOT = [
-  '.input-area-container',
-  'input-area-v2',
-  'input-area',
-  '.input-area',
-  'input-container',
-  '[data-chat-composer-dock]',
+  ...MAIN_OWNER.split(',')
+    .map((s) => s.trim())
+    .slice(1),
   'project-chat-window',
 ].join(', ');
 const DIALOG = 'dialog, [role="dialog"], [role="alertdialog"], [role="menu"]';
