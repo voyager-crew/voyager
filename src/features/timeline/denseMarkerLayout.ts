@@ -1,18 +1,22 @@
-const DENSE_MAX_GAP_PX = 8;
-const DENSE_MAX_SPAN_PX = 160;
+const COMPACT_GAP_PX = 8;
+const RULER_GAP_PX = 12;
+const UNMEASURED_SPAN_PX = 160;
 
 /**
- * Vertical offsets (px from the rail's middle) for markers stacked by the dense
- * compact and ruler styles: an even gap that shrinks so long lists fit the span.
- * A short list stays a 160 px cluster; a long one spreads over the rail's
- * `availablePx` before its gap shrinks, so 100 turns do not merge into one bar
- * (#1120).
+ * Compact is one preview trigger. Each ruler tick is a separate button, so give
+ * it a taller row when space permits. Use the measured span even on short rails
+ * where the 160px fallback would clip the first and last turns.
  */
-export function denseMarkerOffsets(count: number, availablePx = 0): number[] {
-  const span = Math.max(DENSE_MAX_SPAN_PX, availablePx);
-  const gap = count > 1 ? Math.min(DENSE_MAX_GAP_PX, span / (count - 1)) : 0;
+export function denseMarkerLayout(
+  count: number,
+  style: 'compact' | 'ruler',
+  availablePx = UNMEASURED_SPAN_PX,
+) {
+  const row = style === 'ruler' ? RULER_GAP_PX : COMPACT_GAP_PX;
+  const gap = count > 1 ? Math.min(row, availablePx / (count - 1)) : row;
   const center = (count - 1) / 2;
-  return Array.from({ length: count }, (_, rank) => (rank - center) * gap);
+  const offsets = Array.from({ length: count }, (_, rank) => (rank - center) * gap);
+  return { gap, offsets };
 }
 
 const RULER_WAVE_SIGMA = 1.2;
