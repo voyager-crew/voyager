@@ -22,6 +22,7 @@ import { isEnabledButton, isRendered, normalizeForCompare, queryAll } from '../.
 import type { SiteOpContext } from '../../shared/runtime';
 import {
   findAssistantTurnAfterUserKey,
+  GEMINI_TEMP_CONVERSATION_ID,
   findDeepResearchPanel,
   geminiConversationMatches,
   hasGeminiStopControl,
@@ -172,8 +173,12 @@ export async function runGeminiTurnsWaitReply(
     const quiet = !stop && !loading;
     if (reply && target && hasBody && quiet && now - changedAt >= stableMs) {
       const assistantTurnKey = readAssistantTurnKey(reply, target.assistantIndex);
+      // composer.send's placeholder: a new chat that got /app/<id> only after the send.
+      const savedId =
+        params.conversationId === GEMINI_TEMP_CONVERSATION_ID ? readGeminiConversationId() : null;
       return {
         result: {
+          ...(savedId ? { conversation: { conversationId: savedId, url: location.href } } : {}),
           assistantTurnKey,
           status: 'complete',
           elapsedMs: now - startedAt,

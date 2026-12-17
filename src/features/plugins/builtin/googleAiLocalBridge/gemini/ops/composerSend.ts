@@ -44,6 +44,7 @@ const FILL_CONFIRM_MS = 1_500;
 const SEND_NUDGE_AFTER_MS = 1_000;
 const SEND_ENABLED_TIMEOUT_MS = 8_000;
 const TEMP_CHAT_SETTLE_MS = 4_000;
+const ID_PENDING_MARGIN_MS = 2_000;
 const CONFIRM_MIN_MS = 5_000;
 const CONFIRM_MAX_MS = 60_000;
 
@@ -243,6 +244,9 @@ export async function runGeminiComposerSend(
     CONFIRM_MAX_MS,
     Math.max(CONFIRM_MIN_MS, ctx.grant.deadline - ctx.now()),
   );
+  // Last moment to report a confirmed send whose /app/<id> has not appeared yet.
+  const idPendingAt =
+    ctx.now() + Math.max(0, budgetRemaining(ctx, confirmMs) - ID_PENDING_MARGIN_MS);
 
   try {
     const confirmed = await ctx.waitFor(
@@ -272,14 +276,14 @@ export async function runGeminiComposerSend(
         if (conversationId) {
           return { left: false as const, userTurnKey: key, conversationId };
         }
-        // Gemini can take seconds to move a new chat to /app/<id>; only positive Temporary
-        // Chat evidence turns a missing id into the synthetic temporary id.
-        if (
-          startId === null &&
+        // A Temporary Chat never gets /app/<id>. A new chat can take longer than this op's
+        // budget to get one (background tab, long reply): keep waiting, then report the
+        // placeholder, and turns.waitReply hands back the real id.
+        const temporary =
           firstOursAt !== null &&
           ctx.now() - firstOursAt >= TEMP_CHAT_SETTLE_MS &&
-          (tempIntended || isGeminiTempChatActive())
-        ) {
+          (tempIntended || isGeminiTempChatActive());
+        if (startId === null && (temporary || ctx.now() >= idPendingAt)) {
           return {
             left: false as const,
             userTurnKey: key,
@@ -291,7 +295,7 @@ export async function runGeminiComposerSend(
       { timeoutMs: confirmMs, recheckMs: 300 },
     );
     if (confirmed && !confirmed.left) {
-      // A temporary chat has no reopenable id: callers must not pass it to conversation.open.
+      // A placeholder id cannot be reopened: callers must not pass it to conversation.open.
       return {
         conversationId: confirmed.conversationId,
         url: location.href,

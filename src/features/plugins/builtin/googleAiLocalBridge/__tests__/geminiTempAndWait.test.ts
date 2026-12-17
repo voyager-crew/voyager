@@ -85,12 +85,38 @@ describe('Gemini bridge ops: temporary chat & turns.waitReply edge cases', () =>
     });
   });
 
-  it('composer.send reports an unconfirmed send when no id and no Temporary Chat evidence appear', async () => {
+  it('composer.send reports a placeholder near the end of its budget and turns.waitReply hands back the real id', async () => {
+    // Live Chrome, background tab: a code-block reply got /app/<id> after the send's lease.
     sendNormalChat(null);
-    await vi.advanceTimersByTimeAsync(70_000);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(bridge.outcome()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(20_000);
     expect(bridge.outcome()).toMatchObject({
-      ok: false,
-      error: { code: 'send-unverified', details: { sent: 'unknown', userTurnKey: 'slow-t1:user' } },
+      ok: true,
+      data: { conversationId: 'gemini-temp', userTurnKey: 'slow-t1:user', ephemeral: true },
+    });
+
+    history.pushState({}, '', '/app/late-conv');
+    const turn = document.querySelector('#slow-t1')!;
+    const reply = document.createElement('model-response');
+    reply.innerHTML =
+      '<message-content><p>PONG</p></message-content><message-actions><button aria-label="复制"></button></message-actions>';
+    turn.append(reply);
+    bridge.start('turns.waitReply', {
+      conversationId: 'gemini-temp',
+      afterUserTurnKey: 'slow-t1:user',
+      stableMs: 200,
+    });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        assistantTurnKey: 'slow-t1:assistant',
+        conversation: {
+          conversationId: 'late-conv',
+          url: expect.stringContaining('/app/late-conv'),
+        },
+      },
     });
   });
 
