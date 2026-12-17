@@ -108,15 +108,20 @@ export async function runGeminiComposerAttach(
     ctx.fail('bad-request', 'Attachment names must differ.', { names });
   }
 
-  const field = await ctx.waitFor(
-    () => {
-      const found = findGeminiComposerField();
-      return found && !isGeminiComposerSettling(found) ? found : null;
-    },
-    { timeoutMs: budgetRemaining(ctx, COMPOSER_TIMEOUT_MS) },
-  );
-  if (!field) return ctx.fail('selector-missing', 'The Gemini composer was not found.');
-  checkComposerFree(ctx, field, activity);
+  const findField = async (): Promise<HTMLElement> => {
+    const found = await ctx.waitFor(
+      () => {
+        const candidate = findGeminiComposerField();
+        return candidate && !isGeminiComposerSettling(candidate) ? candidate : null;
+      },
+      { timeoutMs: budgetRemaining(ctx, COMPOSER_TIMEOUT_MS) },
+    );
+    if (!found) return ctx.fail('selector-missing', 'The Gemini composer was not found.');
+    checkComposerFree(ctx, found, activity);
+    return found;
+  };
+  // Fail fast before the transfer; the composer is found again once the page has loaded.
+  await findField();
 
   const total = params.blobs.reduce((sum, b) => sum + b.size, 0);
   let done = 0;
@@ -131,11 +136,11 @@ export async function runGeminiComposerAttach(
     );
   }
 
-  // Like the send button's click, an input or paste before `load` can be dropped.
+  // Like the send button's click, an input or paste before `load` can be dropped, and
+  // Gemini can replace the composer while it loads.
   await waitForGeminiPageLoad(ctx);
+  const field = await findField();
   const root = geminiComposerRootOf(field);
-  if (!field.isConnected) ctx.fail('selector-missing', 'The Gemini composer went away.');
-  checkComposerFree(ctx, field, activity);
 
   const fileInput = params.method === 'paste' ? null : findGeminiFileInput(root);
   if (params.method === 'input' && !fileInput) {

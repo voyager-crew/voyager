@@ -228,4 +228,39 @@ describe('Gemini composer.attach before the page has loaded', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('pastes into the composer Gemini mounts while the page loads', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+    });
+    Object.defineProperty(document, 'readyState', { value: 'interactive', configurable: true });
+    try {
+      vi.stubGlobal('DataTransfer', FakeDataTransfer);
+      const page = mountGeminiPage({ includeFileInput: false });
+      const bytes = new TextEncoder().encode('pasted content');
+      const sha256 = await sha256OfBytes(bytes);
+      const targets: EventTarget[] = [];
+      document.addEventListener('paste', (e) => targets.push(e.target!), true);
+      let read = false;
+      bridge = createGeminiHarness((msg) => {
+        if (msg.type !== 'gv.bridge.blob.read') return undefined;
+        read = true;
+        return { ok: true, base64: encodeBase64(bytes) };
+      });
+      bridge.start('composer.attach', {
+        blobs: [{ blobId: 'b', name: 'p.txt', size: bytes.length, sha256, mime: 'text/plain' }],
+      });
+      await untilSettled(() => read);
+      const fresh = page.editor.cloneNode(true) as HTMLElement;
+      Object.defineProperty(fresh, 'isContentEditable', { value: true, configurable: true });
+      page.editor.replaceWith(fresh);
+      Object.defineProperty(document, 'readyState', { value: 'complete', configurable: true });
+      await untilSettled(() => targets.length > 0 || Boolean(bridge.outcome()));
+      expect(targets).toEqual([fresh]);
+    } finally {
+      delete (document as { readyState?: DocumentReadyState }).readyState;
+      vi.unstubAllGlobals();
+    }
+  });
 });
