@@ -81,9 +81,12 @@ export const PLUGIN_STORAGE_KEYS = {
   // src/features/bridge/accountPlanStore.ts.
   BRIDGE_ACCOUNT_PLANS: 'gvBridgeAccountPlans',
 
+  // Answer outline on Gemini (chrome.storage.sync, backed up, default off): the switch of the
+  // packaged `voyager.gemini-answer-outline` plugin.
+  GEMINI_ANSWER_OUTLINE_ENABLED: 'gvGeminiAnswerOutlineEnabled',
+
   // Site check on Gemini and AI Studio (chrome.storage.sync, backed up, default off): the
   // switch of their packaged `voyager.*-site-check` plugins. Other sites use gvPluginsState.
-  GEMINI_ANSWER_OUTLINE_ENABLED: 'gvGeminiAnswerOutlineEnabled',
   SITE_CHECK_ENABLED: 'gvSiteCheckEnabled',
 
   // Voyager palette on Gemini and AI Studio (chrome.storage.sync, backed up): the switch
