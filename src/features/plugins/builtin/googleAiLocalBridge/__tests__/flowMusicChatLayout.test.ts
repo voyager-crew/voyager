@@ -20,7 +20,30 @@ const SONG_ID = '582689cd-cbdd-489c-b53e-8ad9235367fb';
 
 let bridge: SiteHarness;
 
+/**
+ * jsdom has no `checkVisibility`, so every visibility check falls back to its
+ * getComputedStyle (~0.2 ms a call). These waits span up to 90 s of page time,
+ * looked at every 500 ms, which made one test cost seconds of CPU and time out
+ * on loaded CI runners. This page has no stylesheet, so `hidden` and inline
+ * styles up the tree decide visibility exactly as getComputedStyle would.
+ */
+function shownByMarkup(element: Element): boolean {
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    if (node.hasAttribute('hidden')) return false;
+    const style = (node as HTMLElement).style;
+    if (style?.display === 'none') return false;
+    if (style?.visibility === 'hidden' || style?.visibility === 'collapse') return false;
+  }
+  return true;
+}
+
 beforeEach(() => {
+  Object.defineProperty(Element.prototype, 'checkVisibility', {
+    value(this: Element) {
+      return shownByMarkup(this);
+    },
+    configurable: true,
+  });
   vi.useFakeTimers({
     toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
   });
@@ -32,6 +55,7 @@ afterEach(() => {
   if (running) bridge.runtime.abort(running);
   vi.restoreAllMocks();
   vi.useRealTimers();
+  Reflect.deleteProperty(Element.prototype, 'checkVisibility');
 });
 
 function producerPart(html: string, key?: string): string {
@@ -85,18 +109,7 @@ function mountSentChat(): { chat: HTMLElement; userKey: string } {
   return { chat, userKey };
 }
 
-/**
- * These waits span 30 s to 90 s of page time because Producer's windows are
- * that long (a 30 s retry grace, a 5 s track settle). The bridge looks at the
- * page every 500 ms of it, and each look checks visibility through jsdom's
- * getComputedStyle, a few milliseconds per look. So a test costs about 15 ms of
- * real CPU per page second: about 1 s alone, and over 5 s on a starved CI
- * runner, where the default timeout failed it. The extra time is that real work,
- * not a wait.
- */
-const LONG_PAGE_TIME_TEST_MS = 20_000;
-
-describe('Flow Music redesigned single chat', { timeout: LONG_PAGE_TIME_TEST_MS }, () => {
+describe('Flow Music redesigned single chat', () => {
   it('conversation.ready waits for the ongoing chat to load before it reports ready', async () => {
     const { textarea, history: chat } = mountLoadingChat();
     setTimeout(() => loadChat(chat, textarea), 2_500);
