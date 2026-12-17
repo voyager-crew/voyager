@@ -6,9 +6,8 @@
  * (`/开始研究|start research/i`), and reports progress every 15 s.
  */
 import { findGeminiComposerField, geminiComposerRootOf } from '@/core/gemini/composer/controls';
-import { hasGeminiReplyActivity, readGeminiAssistantText } from '@/core/gemini/content/message';
+import { readGeminiAssistantText } from '@/core/gemini/content/message';
 import { isDeepResearchReportOpen } from '@/core/gemini/deepResearch/reportSurface';
-import { getGeminiSelectorView } from '@/core/gemini/selectors';
 import type { WakeScope } from '@/features/bridge/page/wake';
 import {
   type TurnsWaitReplyParams,
@@ -30,24 +29,13 @@ import {
   readAssistantTurnKey,
   readGeminiConversationId,
 } from '../pageReaders';
+import { hasGeminiReplyFinishMarker, hasGeminiReplyWorkInProgress } from '../replyState';
 
 export const PROGRESS_EVERY_MS = 15_000;
 const CYCLE_MS = 500;
 const RESEARCH_CONFIRM_PATTERN = /开始研究|start\s*research/i;
 const ERROR_COPY_PATTERN =
   /something went wrong|unable to generate|an error occurred|出错了|出了点问题|无法生成/i;
-function hasActionRow(turn: HTMLElement): boolean {
-  const actionSelector = [
-    ...getGeminiSelectorView().profiles['responseActions.bars'],
-    '.response-footer',
-    'button[aria-label*="复制"]',
-    'button[aria-label*="Copy" i]',
-    'button[aria-label*="Good response" i]',
-    'button[aria-label*="赞同"]',
-  ].join(', ');
-  return queryAll<HTMLElement>(turn, actionSelector).some(isRendered);
-}
-
 function extractBodyText(turn: HTMLElement): string {
   const body = normalizeForCompare(readGeminiAssistantText(turn));
   if (body) return body;
@@ -166,11 +154,11 @@ export async function runGeminiTurnsWaitReply(
 
     const stop = hasGeminiStopControl();
     sawStop ||= stop;
-    const loading = reply ? hasGeminiReplyActivity(reply) : false;
+    const loading = reply ? hasGeminiReplyWorkInProgress(reply) : false;
     const bodyText = reply ? extractBodyText(reply) : '';
     const media = reply ? mediaSourcesInTurn(reply) : [];
     const hasBody = bodyText.length > 0 || media.length > 0;
-    const actions = reply ? hasActionRow(reply) : false;
+    const actions = reply ? hasGeminiReplyFinishMarker(reply) : false;
     const nextKey = reply ? `${bodyText.length}:${bodyText.slice(-80)}:${media.join('|')}` : '';
     const changed = nextKey !== contentKey;
 
@@ -181,7 +169,7 @@ export async function runGeminiTurnsWaitReply(
     textLength = bodyText.length;
     if (changed || stop || loading) activeAt = now;
 
-    const quiet = !stop && (!loading || actions);
+    const quiet = !stop && !loading;
     if (reply && target && hasBody && quiet && now - changedAt >= stableMs) {
       const assistantTurnKey = readAssistantTurnKey(reply, target.assistantIndex);
       return {

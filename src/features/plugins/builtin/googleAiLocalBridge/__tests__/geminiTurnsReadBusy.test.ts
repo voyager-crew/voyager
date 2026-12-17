@@ -100,3 +100,73 @@ describe('Gemini turns.read after a finished reply', () => {
     });
   });
 });
+
+describe('Gemini reply finished in a background tab', () => {
+  // Live Chrome, CLI tab in the background: the finished reply shows `.response-footer`,
+  // no `responseActions.bars`, and its markdown panel keeps `aria-busy="true"`.
+  function mountHiddenTabReply() {
+    const page = mountGeminiPage({
+      route: '/app/conv-hidden',
+      turns: [{ id: 'r-hidden', userText: 'Reply with only PONG.', assistantText: 'PONG' }],
+    });
+    const reply = document.querySelector<HTMLElement>('#r-hidden model-response')!;
+    const content = reply.querySelector<HTMLElement>('message-content')!;
+    content.className = 'markdown markdown-main-panel';
+    content.setAttribute('aria-busy', 'true');
+    content.getBoundingClientRect = () =>
+      ({ width: 300, height: 24, top: 0, left: 0, right: 300, bottom: 24 }) as DOMRect;
+    const footer = document.createElement('div');
+    footer.className = 'response-footer';
+    footer.textContent = ' ';
+    reply.append(footer);
+    return { page, reply };
+  }
+
+  it('turns.read reads it', async () => {
+    mountHiddenTabReply();
+    bridge = createGeminiHarness();
+    bridge.start('turns.read', { conversationId: 'conv-hidden', latest: true });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { turnKey: 'r-hidden:assistant', markdown: 'PONG' },
+    });
+  });
+
+  it('turns.waitReply and turns.read agree that it is finished', async () => {
+    mountHiddenTabReply();
+    bridge = createGeminiHarness();
+    bridge.start('turns.waitReply', {
+      conversationId: 'conv-hidden',
+      afterUserTurnKey: 'r-hidden:user',
+      stableMs: 200,
+    });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { assistantTurnKey: 'r-hidden:assistant', status: 'complete' },
+    });
+    bridge.start('turns.read', {
+      conversationId: 'conv-hidden',
+      assistantTurnKey: 'r-hidden:assistant',
+    });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { markdown: 'PONG' } });
+  });
+
+  it('turns.waitReply keeps waiting while a spinner shows next to the footer', async () => {
+    const { reply } = mountHiddenTabReply();
+    const spinner = document.createElement('mat-progress-spinner');
+    spinner.getBoundingClientRect = () =>
+      ({ width: 24, height: 24, top: 0, left: 0, right: 24, bottom: 24 }) as DOMRect;
+    reply.append(spinner);
+    bridge = createGeminiHarness();
+    bridge.start('turns.waitReply', {
+      conversationId: 'conv-hidden',
+      afterUserTurnKey: 'r-hidden:user',
+      stableMs: 200,
+    });
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(bridge.outcome()).toBeUndefined();
+  });
+});

@@ -5,11 +5,7 @@
  * Research / Canvas panels, and discovers downloadable media/button candidates.
  */
 import { generatedImageOwner } from '@/core/gemini/content/generatedImageOwner';
-import {
-  hasGeminiReplyActivity,
-  readGeminiAssistantText,
-  readGeminiThoughts,
-} from '@/core/gemini/content/message';
+import { readGeminiAssistantText, readGeminiThoughts } from '@/core/gemini/content/message';
 import { createGeminiConversationReader } from '@/core/gemini/conversationReader';
 import { isDeepResearchReportOpen } from '@/core/gemini/deepResearch/reportSurface';
 import { getGeminiSelectorView } from '@/core/gemini/selectors';
@@ -33,10 +29,10 @@ import {
   findGeminiAssistant,
   findDeepResearchPanel,
   geminiConversationMatches,
-  hasGeminiStopControl,
   queryGeminiMediaImages,
   readGeminiConversationId,
 } from '../pageReaders';
+import { isGeminiReplySettled } from '../replyState';
 
 const TURN_HYDRATE_TIMEOUT_MS = 8_000;
 const MEDIA_HYDRATE_TIMEOUT_MS = 15_000;
@@ -158,24 +154,6 @@ function findActiveSidePanel(): HTMLElement | null {
   return findDeepResearchPanel();
 }
 
-/**
- * Live Chrome: a finished reply can keep `aria-busy="true"` on its markdown panel after the
- * stop button is gone and its own action bar is shown. Only that marker is overridden;
- * spinners, thinking markers and a stop button still mean the reply is being written.
- */
-function isFinishedWithLingeringBusy(turn: HTMLElement): boolean {
-  if (hasGeminiStopControl()) return false;
-  const { profiles } = getGeminiSelectorView();
-  const codeBlock = [...profiles['code.host'], 'pre'].join(', ');
-  const ownBar = queryAll<HTMLElement>(turn, profiles['responseActions.bars'].join(', ')).some(
-    (bar) => isRendered(bar) && !bar.closest(codeBlock),
-  );
-  if (!ownBar) return false;
-  const lingeringBusy = (el: HTMLElement) =>
-    el.getAttribute('aria-busy') === 'true' && el.classList.contains('markdown-main-panel');
-  return !hasGeminiReplyActivity(turn, undefined, lingeringBusy);
-}
-
 export async function runGeminiTurnsRead(
   { ctx, adapter }: SiteOpContext,
   params: TurnsReadParams,
@@ -216,7 +194,7 @@ export async function runGeminiTurnsRead(
   }
   const { element: turn, turnKey } = matched;
 
-  if (matched.generating && !isFinishedWithLingeringBusy(turn)) {
+  if (matched.generating && !isGeminiReplySettled(turn)) {
     ctx.fail('unverified', 'The Gemini reply is still being written.', {
       reason: 'still-generating',
       turnKey,
