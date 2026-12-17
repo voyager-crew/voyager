@@ -6,15 +6,16 @@
  */
 import type { ConversationReadyParams, ConversationReadyResult } from '@/features/bridge/protocol';
 
-import { isVisuallyVisible, queryAll } from '../../shared/domUtils';
 import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
 import {
   findGeminiComposerField,
+  findGeminiTempChatButton as findTempChatButton,
   findGeminiModeButtons,
   findGeminiSidebarOpenToggle,
   hasGeminiLoginControl,
   isButtonClickable,
+  isGeminiTempChatActive as isTempChatActive,
   readGeminiConversationId,
   readGeminiMode,
 } from '../pageReaders';
@@ -23,28 +24,6 @@ const SHELL_TIMEOUT_MS = 30_000;
 const MODE_SWITCHER_HYDRATE_TIMEOUT_MS = 4_000;
 const MODE_SWITCH_TIMEOUT_MS = 5_000;
 const TEMP_CHAT_TIMEOUT_MS = 5_000;
-
-function findTempChatButton(): HTMLButtonElement | null {
-  for (const btn of queryAll<HTMLButtonElement>(document, 'temp-chat-button button')) {
-    if (isVisuallyVisible(btn)) return btn;
-  }
-  for (const btn of queryAll<HTMLButtonElement>(document, 'button')) {
-    if (!isVisuallyVisible(btn)) continue;
-    const label = btn.getAttribute('aria-label') ?? '';
-    if (/临时对话|temporary\s*chat/i.test(label)) return btn;
-  }
-  return null;
-}
-
-function isTempChatActive(btn: HTMLButtonElement | null): boolean {
-  if (location.pathname.includes('/temp')) return true;
-  if (!btn) return false;
-  return (
-    btn.getAttribute('aria-pressed') === 'true' ||
-    btn.classList.contains('active') ||
-    btn.classList.contains('is-active')
-  );
-}
 
 export async function runGeminiConversationReady(
   { ctx }: SiteOpContext,

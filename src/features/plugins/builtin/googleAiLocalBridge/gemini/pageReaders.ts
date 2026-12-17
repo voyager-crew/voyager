@@ -39,6 +39,31 @@ export { queryGeminiMediaImages } from '@/core/gemini/content/message';
 /** Synthetic conversation id returned when Temporary Chat stays on `/app` or `/temp`. */
 export const GEMINI_TEMP_CONVERSATION_ID = 'gemini-temp';
 
+export function findGeminiTempChatButton(): HTMLButtonElement | null {
+  for (const btn of queryAll<HTMLButtonElement>(document, 'temp-chat-button button')) {
+    if (isVisuallyVisible(btn)) return btn;
+  }
+  for (const btn of queryAll<HTMLButtonElement>(document, 'button')) {
+    if (!isVisuallyVisible(btn)) continue;
+    const label = btn.getAttribute('aria-label') ?? '';
+    if (/临时对话|temporary\s*chat/i.test(label)) return btn;
+  }
+  return null;
+}
+
+/** Positive Temporary Chat evidence: the `/temp` route or a pressed Temporary Chat button. */
+export function isGeminiTempChatActive(
+  btn: HTMLButtonElement | null = findGeminiTempChatButton(),
+): boolean {
+  if (location.pathname.includes('/temp')) return true;
+  if (!btn) return false;
+  return (
+    btn.getAttribute('aria-pressed') === 'true' ||
+    btn.classList.contains('active') ||
+    btn.classList.contains('is-active')
+  );
+}
+
 /** Whether the active Gemini route matches `expectedId`, including Temporary Chat (`gemini-temp`). */
 export function geminiConversationMatches(
   expectedId: string,

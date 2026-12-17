@@ -27,6 +27,7 @@ import {
   hasGeminiStopControl,
   isButtonClickable,
   isGeminiComposerSettling,
+  isGeminiTempChatActive,
   readComposerDraft,
   readGeminiAttachmentChips,
   readGeminiConversationId,
@@ -275,10 +276,14 @@ export async function runGeminiComposerSend(
         if (conversationId) {
           return { left: false as const, userTurnKey: key, conversationId };
         }
+        // Gemini can take seconds to move a new chat to /app/<id>; only positive Temporary
+        // Chat evidence turns a missing id into the synthetic temporary id.
         if (
           startId === null &&
           firstOursAt !== null &&
-          ctx.now() - firstOursAt >= TEMP_CHAT_SETTLE_MS
+          ctx.now() - firstOursAt >= TEMP_CHAT_SETTLE_MS &&
+          (params.expect?.conversationId === GEMINI_TEMP_CONVERSATION_ID ||
+            isGeminiTempChatActive())
         ) {
           return {
             left: false as const,

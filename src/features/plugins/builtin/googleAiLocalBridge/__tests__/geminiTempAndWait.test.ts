@@ -26,8 +26,50 @@ afterEach(() => {
 });
 
 describe('Gemini bridge ops: temporary chat & turns.waitReply edge cases', () => {
+  // Live Chrome: a normal new chat can stay on /app for several seconds after its user turn.
+  function sendNormalChat(idAfterMs: number | null) {
+    const page = mountGeminiPage({ route: '/app' });
+    page.setSendHandler(() => {
+      const promptText = (page.editor.textContent ?? '').trim();
+      page.editor.textContent = '';
+      page.editor.classList.add('ql-blank');
+      page.sendBtn.disabled = true;
+      page.appendTurn({ id: 'slow-t1', userText: promptText });
+      if (idAfterMs !== null)
+        setTimeout(() => history.pushState({}, '', '/app/slow-conv'), idAfterMs);
+    });
+    bridge = createGeminiHarness();
+    bridge.start('composer.send', { text: 'Reply with only PONG.' });
+  }
+
+  it('composer.send waits for a slow conversation id instead of calling a normal chat temporary', async () => {
+    sendNormalChat(6_000);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(bridge.outcome()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(bridge.outcome()).toEqual({
+      ok: true,
+      data: {
+        conversationId: 'slow-conv',
+        url: expect.stringContaining('/app/slow-conv'),
+        userTurnKey: 'slow-t1:user',
+      },
+    });
+  });
+
+  it('composer.send reports an unconfirmed send when no id and no Temporary Chat evidence appear', async () => {
+    sendNormalChat(null);
+    await vi.advanceTimersByTimeAsync(70_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: false,
+      error: { code: 'send-unverified', details: { sent: 'unknown', userTurnKey: 'slow-t1:user' } },
+    });
+  });
+
   it('composer.send, turns.waitReply, and turns.read support Temporary Chat staying on /app with gemini-temp', async () => {
     const page = mountGeminiPage({ route: '/app' });
+    document.querySelector<HTMLButtonElement>('temp-chat-button button')!.click();
+    expect(page.isTempChatActive()).toBe(true);
     page.setSendHandler(() => {
       const promptText = (page.editor.textContent ?? '').trim();
       page.editor.textContent = '';
