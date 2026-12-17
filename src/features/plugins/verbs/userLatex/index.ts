@@ -23,7 +23,7 @@ import {
   GEMINI_USER_LATEX_FITS_ATTRIBUTE,
   clearGeminiUserLatexFit,
   resolveGeminiUserLatexLines,
-  updateGeminiUserLatexFit,
+  updateGeminiUserLatexFits,
 } from '@/core/gemini/math/userLatex';
 import { getGeminiSelectorView } from '@/core/gemini/selectors';
 import { hasPageSemanticFixes } from '@/core/selectors/semanticSnapshot';
@@ -130,14 +130,23 @@ export const userLatexPrimitive: Primitive<UserLatexParams> = {
     const owner = createUserLatexOwner(context.pluginId);
     const claims = createUserLatexClaims(owner);
     /** Messages this activation marked as fitting raw, detached ones included, held weakly. */
-    let fitted = new Set<WeakRef<Element>>();
-    const fittedHosts = () =>
-      Array.from(fitted, (ref) => ref.deref()).filter((host) => host !== undefined);
-    const fit = (host: Element): void => {
-      const kept = fittedHosts().filter(
-        (other) => other !== host && other.getAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE) === owner,
-      );
-      fitted = new Set([...kept, host].map((other) => new WeakRef(other)));
+    const fitted = new Set<WeakRef<Element>>();
+    const fittedSeen = new WeakSet<Element>();
+    const fittedHosts = (): Element[] => {
+      const hosts: Element[] = [];
+      for (const ref of fitted) {
+        const host = ref.deref();
+        if (host?.getAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE) === owner) hosts.push(host);
+        else {
+          fitted.delete(ref);
+          if (host) fittedSeen.delete(host);
+        }
+      }
+      return hosts;
+    };
+    const lineHasMath = (line: Element): boolean => {
+      const text = line.textContent ?? '';
+      return text.includes('$') && parseSegments(text).some((part) => part.kind === 'math');
     };
     context.setTargetCounter(() => readMessages().value.length);
 
@@ -189,15 +198,11 @@ export const userLatexPrimitive: Primitive<UserLatexParams> = {
       const view = operation.view;
       if (geminiLines) {
         // Before any line in this pass renders: Gemini's collapse state still describes raw text.
-        const hosts = new Map<Element, boolean>();
-        for (const line of operation.value) {
-          const host = line.closest('user-query');
-          if (!host || hosts.get(host)) continue;
-          const math = parseSegments(line.textContent ?? '').some((part) => part.kind === 'math');
-          hosts.set(host, math);
-        }
-        for (const [host, math] of hosts) {
-          if (updateGeminiUserLatexFit(host, owner, math)) fit(host);
+        fittedHosts();
+        for (const host of updateGeminiUserLatexFits(operation.value, owner, lineHasMath)) {
+          if (fittedSeen.has(host)) continue;
+          fittedSeen.add(host);
+          fitted.add(new WeakRef(host));
         }
       }
       for (const message of operation.value) {

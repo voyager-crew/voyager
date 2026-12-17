@@ -420,4 +420,45 @@ describe('userLatex on a Gemini message Gemini can collapse (#1195)', () => {
     expect(turn.host.hasAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE)).toBe(true);
     expect(turn.clipped()).toBe(false);
   });
+
+  it('reads every message before marking any, and only messages showing raw math', async () => {
+    const turns = [mount(PROMPT), mount(['also $y$']), mount(['plain'])];
+    const events: string[] = [];
+    const computed = window.getComputedStyle.bind(window);
+    const setAttribute = Element.prototype.setAttribute;
+    const reads = () =>
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+        if (element.matches('.query-text')) events.push('read');
+        return computed(element, pseudo);
+      });
+    const read = reads();
+    const write = vi.spyOn(Element.prototype, 'setAttribute').mockImplementation(function (
+      this: Element,
+      name: string,
+      value: string,
+    ) {
+      if (name === GEMINI_USER_LATEX_FITS_ATTRIBUTE) events.push('write');
+      setAttribute.call(this, name, value);
+    });
+    activateUserLatex(scope, gemini, params);
+    write.mockRestore();
+    read.mockRestore();
+
+    expect(events).toEqual(['read', 'read', 'write', 'write']);
+    expect(turns.map((turn) => turn.host.hasAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+
+    // Once rendered, a later pass (a reply streaming in) measures nothing.
+    await vi.waitFor(() => expect(displays(turns[0])).toHaveLength(2));
+    await rescan();
+    events.length = 0;
+    const again = reads();
+    document.querySelector('main')!.append(document.createElement('model-response'));
+    await rescan();
+    again.mockRestore();
+    expect(events).toEqual([]);
+  });
 });
