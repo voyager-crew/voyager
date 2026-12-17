@@ -15,18 +15,13 @@ import {
 import { hasGeminiBoundaryConflict } from '../domBoundary';
 import { getBundledGeminiSelectorView } from '../selectors';
 import { findGeminiChatInput } from './inputs';
-import { hasVoyagerOwner, MAIN_OWNER, OTHER_OWNER } from './ownedInput';
+import { hasVoyagerOwner, MAIN_OUTER_OWNER, OTHER_OWNER } from './ownedInput';
 import { findGeminiSendButton } from './send';
 
-// Outer composer container that encloses both the editor and its send/action buttons.
-// Exclude `.text-input-field` from `MAIN_OWNER`: it wraps only the editor, so
-// `field.closest(OUTER_ROOT)` would stop too early and miss sibling send buttons.
-const OUTER_ROOT = [
-  ...MAIN_OWNER.split(',')
-    .map((s) => s.trim())
-    .slice(1),
-  'project-chat-window',
-].join(', ');
+// The composer's outer container, enclosing the editor and its send/action buttons.
+// Not `.text-input-field`: it wraps only the editor, so `field.closest(OUTER_ROOT)`
+// would stop there and miss the sibling send button.
+const OUTER_ROOT = [MAIN_OUTER_OWNER, '.input-area-container', 'project-chat-window'].join(', ');
 const DIALOG = 'dialog, [role="dialog"], [role="alertdialog"], [role="menu"]';
 
 function nativeControl(element: HTMLElement): boolean {

@@ -2,6 +2,7 @@
 // @vitest-environment-options { "url": "https://gemini.google.com/app" }
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { findGeminiComposerField } from '@/core/gemini/composer/controls';
 import * as userEvent from '@/core/utils/userEvent';
 import { installGeminiSelectorPatch } from '@/pages/content/__tests__/geminiOnlineSelectorFixture';
 
@@ -527,12 +528,15 @@ describe('Gemini bridge ops: composer, turns, and files.download', () => {
 
   it('composer.send ignores Gemini SSR .initial-input-area-container textarea skeleton', async () => {
     const page = mountGeminiPage({ route: '/app' });
-    // Prepend Gemini's SSR skeleton before the live composer (matches real /app DOM order)
+    // Gemini's SSR skeleton renders first; the live composer hydrates after it.
+    page.inputArea.remove();
     const skeleton = document.createElement('div');
     skeleton.className = 'initial-input-area-container';
     skeleton.innerHTML =
       '<div class="initial-input-area"><div class="text-input-field"><textarea class="gds-body-l"></textarea></div></div>';
     document.body.prepend(skeleton);
+    expect(findGeminiComposerField()).toBeNull();
+    setTimeout(() => skeleton.after(page.inputArea), 300);
 
     bridge = createGeminiHarness();
     bridge.start('composer.send', { text: 'Live composer prompt' });
