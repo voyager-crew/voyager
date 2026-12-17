@@ -92,18 +92,63 @@ describe('parseAnswerOutline', () => {
     ).toEqual(['第1問', '問2', '問題3', '第4題', '題目5']);
   });
 
-  it('titles long paragraphs only by a bold lead that names the section', () => {
-    const long =
-      '已知函数在区间上连续，并且在端点处取值相同，请证明存在一点使导数为零，并给出构造过程。'.repeat(
-        2,
-      );
+  it('lists one-paragraph parts by their bold lead (Gemini format a)', () => {
+    const parts = [
+      ['1. Linear equation:', 'Solve 2x+3=7. Subtract 3 and halve, so x = 2.'],
+      ['2. Quadratic:', 'Solve x^2-4=0. Factor it, so x = 2 or x = -2.'],
+      ['3. Fractions:', 'Add 1/2 and 1/3. The common denominator gives 5/6.'],
+    ];
     expect(
       titles(
-        `<p><strong>第 1 题：</strong>${long}</p><p>证明。</p>` +
-          `<p><strong>第 2 题：极值</strong>${long}</p><p>证明。</p>` +
-          '<h2>Summary</h2><p>Q4: revenue grew 20%.</p><p>Q1.</p><p>Next.</p>',
+        '<p>Here are the solutions.</p>' +
+          parts.map(([lead, body]) => `<p><strong>${lead}</strong> ${body}</p>`).join(''),
       ),
-    ).toEqual(['第 2 题：极值', 'Summary', 'Q1.']);
+    ).toEqual(parts.map(([lead]) => lead));
+  });
+
+  it('lists Chinese and bare-number bold leads with the first sentence', () => {
+    const long = '已知函数在区间上连续，请证明存在一点使导数为零。再给出构造。';
+    expect(
+      titles(
+        `<p><strong>第 1 题：</strong>解方程 2x+3=7。移项得 x=2。</p>` +
+          `<p><strong>第二题：</strong>${long}</p>` +
+          '<p><b>1.</b> Revenue grew 12%. It beat the plan.</p>' +
+          '<p><b>2.</b> Costs fell 3%. Margins rose.</p>',
+      ),
+    ).toEqual([
+      '第 1 题：解方程 2x+3=7。',
+      '第二题：已知函数在区间上连续，请证明存在一点使导数为零。',
+      '1. Revenue grew 12%.',
+      '2. Costs fell 3%.',
+    ]);
+  });
+
+  it('lists a main ordered list of substantial items (Gemini format b)', () => {
+    const items = [
+      'Solve 2x+3=7: subtract 3 from both sides and halve, so x = 2.',
+      '<strong>Quadratic:</strong> factor x^2-4 as (x-2)(x+2), so x = 2 or x = -2.',
+      'Add 1/2 and 1/3 over the common denominator 6 to get 5/6.',
+    ];
+    expect(titles(`<ol>${items.map((item) => `<li><p>${item}</p></li>`).join('')}</ol>`)).toEqual([
+      '1. Solve 2x+3=7:',
+      '2. Quadratic:',
+      '3. Add 1/2 and 1/3 over the common…',
+    ]);
+    expect(
+      titles(`<ol start="4">${items.map((item) => `<li>${item}</li>`).join('')}</ol>`),
+    ).toEqual(['4. Solve 2x+3=7:', '5. Quadratic:', '6. Add 1/2 and 1/3 over the common…']);
+  });
+
+  it('leaves short bullet lists and lone or comma bold leads out', () => {
+    expect(
+      titles(
+        '<h2>Plan</h2><p>Buy:</p><ol><li>Milk</li><li>Eggs</li><li>Bread</li></ol>' +
+          '<ol><li>A long enough first item for the list rule.</li><li>Too short.</li>' +
+          '<li>Another long enough item for the list rule.</li></ol>' +
+          '<h2>Notes</h2><p><b>Q1:</b> Revenue grew 12% across every region we sell in.</p>' +
+          '<p><b>1. First,</b> check the cache.</p><p><b>2. Then,</b> retry it.</p>',
+      ),
+    ).toEqual(['Plan', 'Notes']);
   });
 
   it('leaves out digit-ending prose and bold leads that start a sentence', () => {

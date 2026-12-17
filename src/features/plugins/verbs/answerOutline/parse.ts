@@ -79,27 +79,95 @@ function short(title: string): boolean {
   return title.length <= 80 && (!SENTENCE_END.test(title) || BARE_LABEL.test(title));
 }
 
-// A bold lead titles a long paragraph only when it names the section: a
-// number or question label followed by words, not a bare "Q1:" or "1. First,".
-function namesSection(lead: string): boolean {
-  const text = lead.normalize('NFKC');
-  if (!short(text) || /[,，;；、]$/u.test(text)) return false;
-  if (NUMBER.test(text)) return true;
+const CN_DIGITS = '零一二三四五六七八九';
+
+// The number of a "1." / "第一题" / "Q2" label, or null.
+function labelNumber(text: string): number | null {
+  const plain = /^(\d{1,3})\s*[.、)）]/u.exec(text);
+  if (plain) return Number(plain[1]);
   const question = QUESTION.exec(text);
-  return !!question && /\p{L}/u.test(text.slice(question[0].length));
+  if (!question) return null;
+  const digits = /\d+/.exec(question[0]);
+  if (digits) return Number(digits[0]);
+  const cn = /[一二三四五六七八九十零〇]+/u.exec(question[0])?.[0].replace('〇', '零') ?? '';
+  const [tens, ones] = cn.includes('十') ? cn.split('十') : ['', cn];
+  const value =
+    (cn.includes('十') ? Math.max(CN_DIGITS.indexOf(tens), 1) * 10 : 0) +
+    Math.max(CN_DIGITS.indexOf(ones), 0);
+  return value || null;
 }
 
-// A paragraph's title: the whole line when short, else a short bold lead
-// ("**1. Inputs:** long explanation…").
-function headline(element: Element): string | null {
-  const full = label(element);
-  if (short(full.normalize('NFKC'))) return full;
+function firstSentence(text: string, max = 40): string {
+  const sentence = /^.*?(?:[。！？]|[!?.:：](?=\s|$))/u.exec(text)?.[0] ?? text;
+  if (sentence.length <= max) return sentence;
+  const cut = sentence.slice(0, max);
+  const space = cut.lastIndexOf(' ');
+  return (space > max / 2 ? cut.slice(0, space) : cut).trimEnd() + '…';
+}
+
+// The leading bold text of a paragraph or list item, when nothing precedes it.
+function boldLead(element: Element): Element | null {
   const lead = element.firstElementChild;
   if (!lead?.matches('strong,b')) return null;
   for (let node = element.firstChild; node && node !== lead; node = node.nextSibling)
     if (node.textContent?.trim()) return null;
+  return lead;
+}
+
+// A part that opens with a short bold label and goes on in the same
+// paragraph ("**1. Linear equation:** Solve…", "**第 1 题：**解…"). A bare
+// label ("**1.**") borrows the body's first sentence for its title. Leads
+// that start a sentence ("**1. First,**") are prose.
+function leadPart(element: Element): { title: string; number: number } | null {
+  const lead = boldLead(element);
+  if (!lead) return null;
   const title = label(lead);
-  return title && namesSection(title) ? title : null;
+  const text = title.normalize('NFKC');
+  const full = label(element);
+  const number = labelNumber(text);
+  if (number === null || full.length <= title.length || !short(text) || /[,，;；、]$/u.test(text))
+    return null;
+  const labelled = QUESTION.exec(text)?.[0] ?? /^\d{1,3}\s*[.、)）]/u.exec(text)?.[0] ?? '';
+  const named = /\p{L}/u.test(text.slice(labelled.length));
+  const rest = full.slice(full.indexOf(title) + title.length).trim();
+  const gap = /[：、）]$/u.test(title) ? '' : ' ';
+  return { title: named ? title : title + gap + firstSentence(rest), number };
+}
+
+// An ordered list that carries the answer: three or more top-level items,
+// each with real content, not a short bullet list inside prose.
+const MAIN_LIST_ITEMS = 3;
+const MAIN_LIST_ITEM_CHARS = 30;
+let passLists: Map<Element, boolean> | undefined;
+
+function mainList(list: Element): boolean {
+  const known = passLists?.get(list);
+  if (known !== undefined) return known;
+  const items = [...list.children].filter((item) => item.matches('li'));
+  const result =
+    list.matches('ol') &&
+    items.length >= MAIN_LIST_ITEMS &&
+    items.every((item) => label(item).length >= MAIN_LIST_ITEM_CHARS);
+  passLists?.set(list, result);
+  return result;
+}
+
+function listItemTitle(item: Element, list: HTMLOListElement): string {
+  const index = [...list.children].filter((child) => child.matches('li')).indexOf(item);
+  const content = item.firstElementChild?.matches('p') ? item.firstElementChild : item;
+  const lead = boldLead(content);
+  const leadText = lead ? label(lead) : '';
+  const title =
+    leadText && short(leadText.normalize('NFKC')) && !/[,，;；、]$/u.test(leadText)
+      ? leadText
+      : firstSentence(label(content));
+  return `${(list.start || 1) + index}. ${title}`;
+}
+
+// A paragraph's title when the whole line is short.
+function headline(element: Element): string | null {
+  const full = label(element);
+  return short(full.normalize('NFKC')) ? full : null;
 }
 
 // A numbered paragraph that opens a section: its content follows as siblings
@@ -137,10 +205,12 @@ export function parseAnswerOutline(
   seen: VisibilityCache = new Map(),
 ): OutlineEntry[] {
   passLabels = new Map();
+  passLists = new Map();
   try {
     return parse(body, excluded, seen);
   } finally {
     passLabels = undefined;
+    passLists = undefined;
   }
 }
 
@@ -184,23 +254,30 @@ function parse(body: HTMLElement, excluded: string, seen: VisibilityCache): Outl
     }
     if (questionLevel !== undefined) continue;
     if (list) {
-      if (
+      const structured =
         structuredListItem(target, seen) &&
         (structuredListItem(target.previousElementSibling, seen) ||
-          structuredListItem(target.nextElementSibling, seen))
-      ) {
+          structuredListItem(target.nextElementSibling, seen));
+      if (structured || mainList(list)) {
+        const entry = {
+          target,
+          title: structured ? title : listItemTitle(target, list as HTMLOListElement),
+          level,
+        };
         const run = numbered.at(-1);
-        if (run && list.parentElement === run.entry.target.parentElement)
-          nested.push({ target, title, level });
+        if (run && list.parentElement === run.entry.target.parentElement) nested.push(entry);
         else {
           flushNumbers();
-          entries.push({ target, title, level });
+          entries.push(entry);
         }
       }
       continue;
     }
-    const number = numberedSection(target, head, seen);
-    if (number === null || !head) continue;
+    const section = numberedSection(target, head, seen);
+    const part = section === null && target.matches('p') ? leadPart(target) : null;
+    const number = section ?? part?.number ?? null;
+    const partTitle = section !== null ? head : part?.title;
+    if (number === null || !partTitle) continue;
     const previous = numbered.at(-1);
     if (
       previous &&
@@ -208,7 +285,7 @@ function parse(body: HTMLElement, excluded: string, seen: VisibilityCache): Outl
         previous.entry.target.parentElement !== target.parentElement)
     )
       flushNumbers();
-    numbered.push({ entry: { target, title: head, level }, number });
+    numbered.push({ entry: { target, title: partTitle, level }, number });
   }
   flushNumbers();
   return entries;
