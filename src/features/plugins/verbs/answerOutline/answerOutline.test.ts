@@ -283,21 +283,6 @@ describe('answerOutline', () => {
     ]);
   });
 
-  it('skips the pass when only unrelated page attributes change', async () => {
-    vi.useFakeTimers();
-    document.body.innerHTML = `<aside></aside><model-response><message-content>${questions}
-      </message-content><message-actions></message-actions></model-response>`;
-    activate(scope);
-    expect(document.querySelector(outline)).not.toBeNull();
-    const timers = vi.getTimerCount();
-    document.querySelector('aside')!.className = 'open';
-    await Promise.resolve();
-    expect(vi.getTimerCount()).toBe(timers);
-    document.querySelector('message-content')!.insertAdjacentHTML('beforeend', '<h2>第 3 题</h2>');
-    await flush();
-    expect(document.querySelectorAll('li button')).toHaveLength(3);
-  });
-
   it('accepts only an attribute name for versionAttribute', () => {
     expect(answerOutlinePrimitive.validateParams({ versionAttribute: 'data-message-id' })).toEqual({
       success: true,
@@ -362,16 +347,16 @@ describe('answerOutline', () => {
     expect(target.scrollIntoView).toHaveBeenCalledOnce();
   });
 
-  it('ignores page chrome attribute changes outside answer turns', async () => {
+  it('does not reparse answers for page chrome attribute changes', async () => {
     vi.useFakeTimers();
     document.body.innerHTML = `<main><model-response><message-content>${questions}
       </message-content><message-actions></message-actions></model-response></main>`;
     activate(scope);
-    const timers = vi.getTimerCount();
+    const query = vi.spyOn(Element.prototype, 'querySelectorAll');
     document.body.className = 'scrolled';
     document.querySelector('main')!.setAttribute('style', 'padding: 1px');
-    await Promise.resolve();
-    expect(vi.getTimerCount()).toBe(timers);
+    await flush();
+    expect(query.mock.calls.some(([selector]) => String(selector).includes('ol > li'))).toBe(false);
   });
 
   it('mounts before the visible action bar, past a hidden draft bar', () => {
@@ -381,5 +366,58 @@ describe('answerOutline', () => {
     activate(scope);
     const bars = document.querySelectorAll('message-actions');
     expect(document.querySelector(outline)?.nextElementSibling).toBe(bars[1]);
+  });
+
+  it('latches a late account without a click and resets when it changes', async () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = `<header></header><model-response><message-content>${questions}
+      </message-content><message-actions></message-actions></model-response>`;
+    activate(scope);
+    const account = (email: string) => {
+      const header = document.createElement('header');
+      header.setAttribute('data-email', email);
+      document.querySelector('header')!.replaceWith(header);
+    };
+    account('alice@example.com');
+    await flush();
+    expect(document.querySelector(outline)).not.toBeNull();
+    account('bob@example.com');
+    await flush();
+    expect(document.querySelector(outline)).toBeNull();
+  });
+
+  it('resets when a new chat page moves to another chat or the root', async () => {
+    vi.useFakeTimers();
+    const original = location.href;
+    const turn = `<model-response><message-content>${questions}</message-content>
+      <message-actions></message-actions></model-response>`;
+    try {
+      for (const [from, to] of [
+        ['/app/abc', '/app/abc/x/y'],
+        ['/', '/app/abc'],
+        ['/app/abc', '/app/xyz'],
+      ]) {
+        history.replaceState(null, '', from);
+        document.body.innerHTML = turn;
+        const local = new PluginScope();
+        activate(local);
+        expect(document.querySelector(outline), from).not.toBeNull();
+        history.replaceState(null, '', to);
+        await vi.advanceTimersByTimeAsync(500);
+        expect(document.querySelector(outline), to).toBeNull();
+        await local.dispose();
+      }
+      history.replaceState(null, '', '/app');
+      document.body.innerHTML = turn;
+      activate(scope);
+      history.replaceState(null, '', '/app/abc');
+      await vi.advanceTimersByTimeAsync(500);
+      expect(document.querySelector(outline)).not.toBeNull();
+      history.replaceState(null, '', '/app/abc/def');
+      await vi.advanceTimersByTimeAsync(500);
+      expect(document.querySelector(outline)).toBeNull();
+    } finally {
+      history.replaceState(null, '', original);
+    }
   });
 });

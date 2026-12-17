@@ -103,21 +103,29 @@ export const answerOutlinePrimitive: Primitive<Params> = {
         const { email, routeUserId } = detectAccountContextFromDocument(href, doc);
         return { path: pathname.replace(/\/+$/, ''), search, email, user: routeUserId ?? null };
       }
-      // Same scope when the account matches (an email that appears late is the
-      // account control hydrating, not a switch) and the path is unchanged or
-      // extends the old one, as a new chat does when it gains its id
-      // (`/app` -> `/app/<id>`, `/gem/<g>` -> `/gem/<g>/<id>`).
+      // A new chat gains its id once (`/app` -> `/app/<id>`, `/gem/<g>` ->
+      // `/gem/<g>/<id>`): one more path segment, query may change.
+      function gainsId(before: PageScope, after: PageScope): boolean {
+        if (!before.path || continued) return false;
+        const rest = after.path.slice(before.path.length);
+        return after.path.startsWith(before.path) && /^\/[^/]+$/.test(rest);
+      }
+      // Same scope only when the account certainly matches and the chat is the
+      // same or a new chat just gained its id. The first email to appear is the
+      // account control hydrating; any later change, or doubt, is a switch.
       function sameScope(before: PageScope, after: PageScope): boolean {
         return (
           before.user === after.user &&
           (!before.email || !after.email || before.email === after.email) &&
-          before.search === after.search &&
-          (before.path === after.path || after.path.startsWith(before.path + '/'))
+          ((before.path === after.path && before.search === after.search) || gainsId(before, after))
         );
       }
       let page = identity();
       let epoch = 0;
+      let continued = false;
       let pageHref = win.location.href;
+      // Set by mutations outside answer turns, where account controls live.
+      let chromeChanged = false;
 
       // Gemini's content selector matches both `message-content` and the
       // `.markdown` panel inside it; the outermost match owns the outline.
@@ -138,17 +146,20 @@ export const answerOutlinePrimitive: Primitive<Params> = {
         marked = undefined;
       }
 
-      // Refreshes skip the account scan while the URL is unchanged; clicks and
-      // route changes always re-check it.
+      // Refreshes driven only by answer edits (streaming) skip the account
+      // scan; page chrome changes, clicks and route changes re-check it.
       function resetScope(force = true) {
         const href = win!.location.href;
-        if (!force && href === pageHref) return;
+        if (!force && href === pageHref && !chromeChanged) return;
+        chromeChanged = false;
         pageHref = href;
         const current = identity();
         const same = sameScope(page, current);
+        if (same && page.path !== current.path) continued = true;
         page = same && !current.email ? { ...current, email: page.email } : current;
         if (same) return;
         epoch += 1;
+        continued = false;
         clearMark();
         toaster.clear();
         for (const view of views.values()) view.root.remove();
@@ -291,6 +302,7 @@ export const answerOutlinePrimitive: Primitive<Params> = {
             changed.every((node) => node instanceof Element && node.matches(OUTLINE))
           )
             continue;
+          if (!element.closest(turn)) chromeChanged = true;
           const body = root(element);
           // A regenerated answer may reuse both the body and its heading nodes.
           if (versionAttribute && record.attributeName === versionAttribute) {
@@ -325,8 +337,10 @@ export const answerOutlinePrimitive: Primitive<Params> = {
             });
           }
         }
-        // Removed bodies are discarded above; only dirty bodies need a pass.
-        if (dirty.size && updateTimer === undefined) updateTimer = win!.setTimeout(refresh, 80);
+        // Removed bodies are discarded above; a pass needs a dirty body or a
+        // chrome change that may have switched the account.
+        if ((dirty.size || chromeChanged) && updateTimer === undefined)
+          updateTimer = win!.setTimeout(refresh, 80);
       }
 
       // A host can finish streaming by changing only a data attribute.
