@@ -88,3 +88,30 @@ export function resolveGeminiUserLatexLines(
   }
   return { value: bundled, view: bundle };
 }
+
+/**
+ * On a Gemini message whose own text fits Gemini's collapse threshold. Rendered math can make
+ * it taller, and Gemini then collapses it: Expand rebuilds the message from its raw text, finds
+ * it fits and forgets the expansion, and the math collapses it again (#1195). Content styles
+ * keep such a message unclamped, as Gemini shows it without the math.
+ */
+export const GEMINI_USER_LATEX_FITS_ATTRIBUTE = 'data-gv-user-latex-fits';
+
+/** Gemini's expand/collapse control, present only while it can collapse the message. */
+const COLLAPSE_CONTROL = '.luminous-toggle-container';
+const RENDERED_MATH = '[class^="gv-user-latex-"], [class*=" gv-user-latex-"]';
+
+/**
+ * Records whether Gemini collapses `host` for its own text. Read only while nothing in it is
+ * rendered, when Gemini's state describes the raw text; otherwise the last raw reading stands.
+ */
+export function markGeminiUserLatexFit(host: Element): void {
+  if (host.querySelector(RENDERED_MATH)) return;
+  host.toggleAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE, !host.querySelector(COLLAPSE_CONTROL));
+}
+
+export function clearGeminiUserLatexFits(doc: Document): void {
+  for (const host of doc.querySelectorAll(`[${GEMINI_USER_LATEX_FITS_ATTRIBUTE}]`)) {
+    host.removeAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE);
+  }
+}

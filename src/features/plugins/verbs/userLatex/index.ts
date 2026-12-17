@@ -19,7 +19,11 @@
  * waiting for KaTeX included: a whole turn over another's rendered leaf would
  * save that leaf's KaTeX text as its source.
  */
-import { resolveGeminiUserLatexLines } from '@/core/gemini/math/userLatex';
+import {
+  clearGeminiUserLatexFits,
+  markGeminiUserLatexFit,
+  resolveGeminiUserLatexLines,
+} from '@/core/gemini/math/userLatex';
 import { getGeminiSelectorView } from '@/core/gemini/selectors';
 import { hasPageSemanticFixes } from '@/core/selectors/semanticSnapshot';
 import { createUserLatexOwner } from '@/core/utils/userLatexSource';
@@ -171,6 +175,13 @@ export const userLatexPrimitive: Primitive<UserLatexParams> = {
       claims.prune();
       const operation = readMessages();
       const view = operation.view;
+      if (geminiLines) {
+        // Before any line in this pass renders: Gemini's collapse state still describes raw text.
+        const hosts = new Set(operation.value.map((line) => line.closest('user-query')));
+        for (const host of hosts) {
+          if (host?.textContent?.includes('$')) markGeminiUserLatexFit(host);
+        }
+      }
       for (const message of operation.value) {
         // A renamed line moved to another turn while KaTeX loaded is no longer this operation's line.
         const host = view?.remoteKeys.has('userLatex.lines') ? message.closest('user-query') : null;
@@ -192,6 +203,7 @@ export const userLatexPrimitive: Primitive<UserLatexParams> = {
     // Registered first so it runs last: the observer is gone and scope.signal has
     // cancelled pending renders before text goes back, detached lines included.
     scope.effect(() => () => claims.restoreAll(), 'user-latex:restore');
+    if (geminiLines) scope.effect(() => () => clearGeminiUserLatexFits(doc), 'user-latex:fits');
     let rescan: Dispose | null = null;
     scope.observe(doc.body, { childList: true, subtree: true }, () => {
       if (scope.isDisposed) return;
