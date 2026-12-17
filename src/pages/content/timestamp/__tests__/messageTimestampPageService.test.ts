@@ -123,6 +123,63 @@ describe('independent message timestamp page service', () => {
     expect(current.main.querySelector('.gv-timestamp')).not.toBeNull();
   });
 
+  it('never dates revealed history, but still dates the next send', async () => {
+    const page = new GeminiPage([
+      { prompt: 'First', serverId: FIRST },
+      { prompt: 'Hidden', serverId: SECOND },
+    ]);
+    const hidden = page.viewport.lastElementChild as HTMLElement;
+    hidden.hidden = true;
+    start();
+    await api.whenMessageTimestampsReady();
+    await settle(801);
+    hidden.hidden = false;
+    await settle(201);
+    page.viewport.append(document.createElement('hr'));
+    await settle(201);
+    expect(saved()).toBeUndefined();
+    page.append({ prompt: 'New', serverId: THIRD });
+    await settle(201);
+    expect(Object.keys(saved()!.conversations['gemini:conv:a' + suffix])).toEqual(['s-' + THIRD]);
+  });
+
+  it('switches to a sibling main without treating the replacement chat as a send', async () => {
+    const old = new GeminiPage([{ prompt: 'Old', serverId: FIRST }]);
+    start();
+    await api.whenMessageTimestampsReady();
+    await settle(801);
+    old.main.style.display = 'none';
+    const next = new GeminiPage([{ prompt: 'Mounted', serverId: SECOND }]);
+    await settle(201);
+    expect(saved()).toBeUndefined();
+    next.append({ prompt: 'New', serverId: THIRD });
+    await settle(201);
+    expect(Object.keys(saved()!.conversations['gemini:conv:a' + suffix])).toEqual(['s-' + THIRD]);
+  });
+
+  it.each(['hide', 'remove'])(
+    'waits for the first history batch in a new empty main (%s)',
+    async (mode) => {
+      const old = new GeminiPage([{ prompt: 'Old', serverId: FIRST }]);
+      start();
+      await api.whenMessageTimestampsReady();
+      await settle(801);
+      if (mode === 'hide') old.main.style.display = 'none';
+      else old.main.remove();
+      const current = new GeminiPage([]);
+      await settle(450);
+      current.append({ prompt: 'Previous', serverId: SECOND });
+      current.append({ prompt: 'History', serverId: THIRD });
+      await settle(250);
+      expect(saved()).toBeUndefined();
+      current.append({ prompt: 'Actual send', serverId: '4444444444444444' });
+      await settle(250);
+      expect(Object.keys(saved()!.conversations['gemini:conv:a' + suffix])).toEqual([
+        's-4444444444444444',
+      ]);
+    },
+  );
+
   it('captures a late Angular exchange id even when only the reply streams afterwards', async () => {
     const page = new GeminiPage([{ prompt: 'Old turn', serverId: FIRST }]);
     start();
@@ -332,6 +389,10 @@ describe('independent message timestamp page service', () => {
     await settle(801);
     const measure = vi.spyOn(page.bubble('Old turn'), 'getBoundingClientRect');
     refresh.mockClear();
+    page.main.classList.toggle('streaming-active');
+    page.viewport.firstElementChild!.classList.add('focus-ring');
+    await settle(250);
+    expect(refresh).not.toHaveBeenCalled();
 
     for (let tick = 0; tick < 20; tick++) {
       sidebar.textContent = String(tick);

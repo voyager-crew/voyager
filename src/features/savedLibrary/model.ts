@@ -115,7 +115,7 @@ export function filterSavedLibraryItems(
     if (!query) return true;
 
     const searchable = [
-      item.text ?? item.content,
+      item.text || item.content,
       item.note,
       item.conversationTitle,
       item.conversationUrl,

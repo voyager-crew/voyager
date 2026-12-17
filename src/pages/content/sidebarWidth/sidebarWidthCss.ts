@@ -1,4 +1,12 @@
+import { getBundledGeminiSelectorView } from '@/core/gemini/selectors';
 import { MAX_SIDEBAR_WIDTH_PERCENT, normalizeSidebarWidth } from '@/core/utils/sidebarWidthValues';
+
+// Use packaged selectors only. A catalog update must never inject rules into this sheet.
+const { profiles } = getBundledGeminiSelectorView();
+const openHost = `:where(${profiles['sidebar.openHost'].join(', ')})`;
+// The direct panel exists even before Recents loads. Angular nests the
+// sidebar inside bard-sidenav-container instead.
+const reactShell = `${openHost} :where(main.chat-app)`;
 
 export function buildSidebarWidthCss(widthValue: number): string {
   const normalized = normalizeSidebarWidth(widthValue);
@@ -24,6 +32,18 @@ export function buildSidebarWidthCss(widthValue: number): string {
     bard-sidenav {
       --bard-sidenav-open-width: ${clampedWidth} !important;
       --bard-sidenav-open-closed-width-diff: ${openClosedDiff} !important;
+    }
+
+    /* React's panel can keep a fixed width while the shell moves the chat (#1182).
+       Keep the host selector weak enough for full-hide's zero width to win. */
+    @media (min-width: 768px) {
+      ${reactShell} > bard-sidenav:not(.collapsed):where(:has(> div[aria-hidden="false"])),
+      ${reactShell} > bard-sidenav:not(.collapsed) > div[aria-hidden="false"] {
+        box-sizing: border-box !important;
+        width: var(--bard-sidenav-open-width) !important;
+        min-width: var(--bard-sidenav-open-width) !important;
+        max-width: var(--bard-sidenav-open-width) !important;
+      }
     }
 
     /* Keep top-level mode switcher (header) aligned when sidebar grows/shrinks */

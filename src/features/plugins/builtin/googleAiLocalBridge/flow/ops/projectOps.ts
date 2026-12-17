@@ -19,6 +19,7 @@ import {
   findFlowChangelogDialog,
   findFlowComposerField,
   findFlowNewProjectButton,
+  findFlowProjectsTab,
   isFlowProjectUuid,
   readFlowProjectId,
 } from '../pageReaders';
@@ -28,6 +29,18 @@ const PROJECT_LINK_SELECTOR = 'flow-projects-grid a[href^="/project/"], a[href*=
 const GENERIC_PROJECT_LABEL_RE = /^(?:打开项目|open\s*project)$/i;
 const PROJECT_LIST_TIMEOUT_MS = 6_000;
 const OPEN_TIMEOUT_MS = 15_000;
+const PROJECTS_TAB_TIMEOUT_MS = 8_000;
+
+/**
+ * Switches the redesigned home to its "Projects" tab, where the project grid and
+ * "New project" live. A no-op on the old projects page, which shows them directly.
+ */
+function showFlowProjectsTab(ctx: SiteOpContext['ctx']): boolean {
+  const tab = findFlowProjectsTab();
+  if (!tab || tab.getAttribute('aria-selected') === 'true') return false;
+  ctx.click(tab);
+  return true;
+}
 
 function extractUuid(href: string | null): string | null {
   if (!href) return null;
@@ -83,7 +96,9 @@ export async function runFlowProjectList({ ctx }: SiteOpContext): Promise<Projec
     const hydrated = await ctx.waitFor(
       () => {
         const found = readFlowProjectLinks();
-        return found.length > 0 ? found : null;
+        if (found.length > 0) return found;
+        showFlowProjectsTab(ctx);
+        return null;
       },
       { timeoutMs: budgetRemaining(ctx, PROJECT_LIST_TIMEOUT_MS) },
     );
@@ -104,9 +119,23 @@ export async function runFlowProjectCreate(
   params: ProjectCreateParams,
 ): Promise<ProjectCreateResult> {
   await dismissFlowChangelogIfPresent(ctx);
-  const newBtn = findFlowNewProjectButton();
+  // The home's tabs can render after its composer, so keep looking for either.
+  let sawProjectsTab = false;
+  const newBtn = await ctx.waitFor(
+    () => {
+      const btn = findFlowNewProjectButton();
+      if (btn) return btn;
+      if (findFlowProjectsTab()) sawProjectsTab = true;
+      showFlowProjectsTab(ctx);
+      return null;
+    },
+    { timeoutMs: budgetRemaining(ctx, PROJECTS_TAB_TIMEOUT_MS) },
+  );
   if (!newBtn) {
-    return ctx.fail('selector-missing', 'Google Flow "New project" button was not found.');
+    return ctx.fail('selector-missing', 'Google Flow "New project" button was not found.', {
+      route: location.pathname,
+      sawProjectsTab,
+    });
   }
 
   ctx.allowRoute('/project/');

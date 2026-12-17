@@ -88,12 +88,22 @@ function renderUpload(): void {
   }, behavior.previewAfterMs ?? 1_000);
 }
 
-/** Let real async work (sha256) finish without moving the fake clock. */
+/** A ceiling under the test timeout, not a wait: the hash takes milliseconds. */
+const SETTLE_REAL_MS = 4_000;
+
+/**
+ * Let real async work (sha256 on Node's thread pool) finish without moving the
+ * fake clock. On a loaded CI runner the hash can outlast any fixed number of
+ * event loop turns, so the bound is real time, and running out fails here
+ * rather than at a later, misleading check.
+ */
 async function untilSettled(done: () => boolean): Promise<void> {
-  for (let round = 0; round < 500 && !done(); round += 1) {
+  const until = performance.now() + SETTLE_REAL_MS;
+  while (!done() && performance.now() < until) {
     await new Promise((resolve) => setImmediate(resolve));
     await vi.advanceTimersByTimeAsync(0);
   }
+  expect(done()).toBe(true);
 }
 
 /** jsdom's File has no `arrayBuffer()`. */

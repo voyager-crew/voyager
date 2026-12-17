@@ -3,7 +3,7 @@
  * rail is hidden. Markers carry both layouts (full-height dots and centred
  * ticks) so CSS can morph between styles by toggling one class.
  */
-import { denseMarkerOffsets } from '@/features/timeline/denseMarkerLayout';
+import { denseMarkerLayout } from '@/features/timeline/denseMarkerLayout';
 
 const PREVIEW_MARKER_COUNT = 14;
 
@@ -18,11 +18,14 @@ function createTimelineStylePreview(
   preview.setAttribute('aria-hidden', 'true');
 
   const last = PREVIEW_MARKER_COUNT - 1;
-  const denseOffsets = denseMarkerOffsets(PREVIEW_MARKER_COUNT);
+  const { offsets } = denseMarkerLayout(
+    PREVIEW_MARKER_COUNT,
+    styleClass === 'is-ruler' ? 'ruler' : 'compact',
+  );
   for (let index = 0; index < PREVIEW_MARKER_COUNT; index += 1) {
     const marker = document.createElement('span');
     marker.style.setProperty('--gv-coach-n', String(index / last));
-    marker.style.setProperty('--gv-coach-offset', `${denseOffsets[index]}px`);
+    marker.style.setProperty('--gv-coach-offset', `${offsets[index]}px`);
     if (index === TIMELINE_STYLE_PREVIEW_ACTIVE_INDEX) marker.className = 'active';
     decorateMarker?.(marker, index);
     preview.appendChild(marker);
@@ -42,6 +45,13 @@ const LIVE_INWARD_RIGHT_CLASS = 'gv-timeline-ruler-inward-right';
 function mirrorLiveRail(preview: HTMLElement, liveBar: HTMLElement): void {
   for (const property of LIVE_PLACEMENT_PROPERTIES) {
     preview.style.setProperty(property, liveBar.style.getPropertyValue(property));
+  }
+  // An explicit left position must also override the guide's stylesheet
+  // right anchor, otherwise RTL layout can discard the dragged position.
+  if (liveBar.style.left && liveBar.style.left !== 'auto') {
+    preview.style.right = 'auto';
+  } else if (liveBar.style.getPropertyValue('--gv-timeline-scrollbar-inset')) {
+    preview.style.right = getComputedStyle(liveBar).right;
   }
   const barWidth = liveBar.style.getPropertyValue('--timeline-bar-width');
   preview.style.setProperty('--timeline-bar-width', barWidth);

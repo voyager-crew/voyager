@@ -20,6 +20,7 @@ import {
   hasFlowMusicBusy,
   readAudioElements,
   readFlowMusicAttachmentChips,
+  readFlowMusicChatParts,
   readFlowMusicConversationId,
   readFlowMusicDraft,
   readFlowMusicTrackCards,
@@ -32,6 +33,7 @@ const FILL_CONFIRM_MS = 1_500;
 const SEND_ENABLED_TIMEOUT_MS = 5_000;
 const CONFIRM_TIMEOUT_MS = 15_000;
 const SESSION_ID_WAIT_MS = 2_500;
+const TURN_KEY_WAIT_MS = 5_000;
 
 export async function runFlowMusicComposerSend(
   { ctx, activity }: SiteOpContext,
@@ -51,12 +53,16 @@ export async function runFlowMusicComposerSend(
 
   const root = flowMusicComposerRootOf(field);
   if (readFlowMusicDraft(field) !== '') {
-    ctx.fail('composer-busy', 'Flow Music composer holds a draft.', { reason: 'draft' });
+    ctx.fail('composer-busy', 'Flow Music composer holds a draft.', {
+      reason: 'draft',
+    });
   }
   const expected = params.expectAttachments ?? [];
   const chips = readFlowMusicAttachmentChips(root);
   if (expected.length === 0 && chips.length > 0) {
-    ctx.fail('composer-busy', 'Flow Music composer holds attachments.', { reason: 'attachments' });
+    ctx.fail('composer-busy', 'Flow Music composer holds attachments.', {
+      reason: 'attachments',
+    });
   }
   if (expected.length > 0) {
     const missing = expected.filter((n) => !chips.some((c) => chipMatchesName(c, n)));
@@ -72,9 +78,14 @@ export async function runFlowMusicComposerSend(
     });
   }
   if (hasFlowMusicBusy()) {
-    ctx.fail('composer-busy', 'Flow Music is still generating.', { reason: 'generating' });
+    ctx.fail('composer-busy', 'Flow Music is still generating.', {
+      reason: 'generating',
+    });
   }
 
+  // The redesigned chat shows each sent message as a user part: only that proves
+  // a send. An emptied composer does not: the chat's own load also empties it.
+  const chatLayout = readFlowMusicChatParts().length > 0;
   const baselineUsers = readFlowMusicUserTurns().length;
   const baselineAudio = readAudioElements().length;
   const baselineTracks = readFlowMusicTrackCards().length;
@@ -87,7 +98,9 @@ export async function runFlowMusicComposerSend(
       timeoutMs: budgetRemaining(ctx, FILL_CONFIRM_MS),
     });
     if (!filled) {
-      ctx.fail('unverified', 'Flow Music composer did not take the prompt.', { stage: 'fill' });
+      ctx.fail('unverified', 'Flow Music composer did not take the prompt.', {
+        stage: 'fill',
+      });
     }
     const candidate = await ctx.waitFor(
       () => {
@@ -122,10 +135,11 @@ export async function runFlowMusicComposerSend(
       const hasNewUser = users.length > baselineUsers;
       const started =
         hasNewUser ||
-        readFlowMusicDraft(field) === '' ||
-        hasFlowMusicBusy() ||
-        readAudioElements().length > baselineAudio ||
-        readFlowMusicTrackCards().length > baselineTracks;
+        (!chatLayout &&
+          (readFlowMusicDraft(field) === '' ||
+            hasFlowMusicBusy() ||
+            readAudioElements().length > baselineAudio ||
+            readFlowMusicTrackCards().length > baselineTracks));
       if (!started) return null;
       const newest = users.at(-1);
       const userTurnKey = newest
@@ -138,13 +152,22 @@ export async function runFlowMusicComposerSend(
     },
     { timeoutMs: budgetRemaining(ctx, CONFIRM_TIMEOUT_MS) },
   );
-
   if (!confirmed) {
     throw new OpFailure(
       bridgeError('send-unverified', 'Flow Music Send was pressed but could not be confirmed.', {
         sent: 'unknown',
       }),
     );
+  }
+
+  // A sent message can show before the server gives it its `data-turn-key`.
+  let userTurnKey = confirmed.userTurnKey;
+  if (chatLayout) {
+    const keyed = await ctx.waitFor(
+      () => readFlowMusicUserTurns()[baselineUsers]?.getAttribute('data-turn-key')?.trim() || null,
+      { timeoutMs: budgetRemaining(ctx, TURN_KEY_WAIT_MS), recheckMs: 250 },
+    );
+    if (keyed) userTurnKey = keyed;
   }
 
   let conversationId = confirmed.conversationId ?? readFlowMusicConversationId();
@@ -165,7 +188,7 @@ export async function runFlowMusicComposerSend(
   return {
     conversationId,
     url: location.href,
-    userTurnKey: confirmed.userTurnKey,
+    userTurnKey,
     ...(conversationId === DEFAULT_FLOWMUSIC_CONVERSATION_ID ? { ephemeral: true } : {}),
   };
 }

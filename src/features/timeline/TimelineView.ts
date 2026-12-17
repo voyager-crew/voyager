@@ -64,6 +64,7 @@ export class TimelineView {
   rtl = false;
   private destroyed = false;
   private resizeObserver: ResizeObserver | null = null;
+  private observedViewport: HTMLElement | null = null;
   private styleElement: HTMLStyleElement | null = null;
   private readonly lifetime = new AbortController();
   constructor(
@@ -84,7 +85,10 @@ export class TimelineView {
       storagePrefix: options.storagePrefix,
       getStyle: () => this.timelineStyle,
       onWidthChange: () => this.applyContainerVisibility(),
-      onPositionRestore: () => this.previewPanel?.reposition(),
+      onPositionRestore: () => {
+        this.previewPanel?.reposition();
+        this.updateSlider();
+      },
     });
   }
   private readonly dotLayer: TimelineDotLayer;
@@ -116,8 +120,18 @@ export class TimelineView {
       );
     }
   }
+  private observeSizes(): void {
+    if (!this.resizeObserver || !this.ui.timelineBar) return;
+    this.resizeObserver.disconnect();
+    this.resizeObserver.observe(this.ui.timelineBar);
+    // A reply can introduce a classic scrollbar without resizing the window.
+    this.observedViewport = this.scrollContainer;
+    if (this.observedViewport) this.resizeObserver.observe(this.observedViewport);
+  }
   updateTimelineGeometry(): void {
     if (!this.ui.timelineBar || !this.ui.trackContent) return;
+    if (this.observedViewport !== this.scrollContainer) this.observeSizes();
+    this.placement.avoidScrollbar(this.scrollContainer);
     this.dotLayer.layout();
     this.slider?.updateGeometry();
   }
@@ -237,8 +251,11 @@ export class TimelineView {
     });
     this.placement.mount(bar);
     this.setupEventListeners();
-    this.resizeObserver = new ResizeObserver(() => this.render());
-    this.resizeObserver.observe(bar);
+    this.resizeObserver = new ResizeObserver((entries) => {
+      if (entries.some((entry) => entry.target === bar)) this.render();
+      else this.placement.avoidScrollbar(this.scrollContainer);
+    });
+    this.observeSizes();
   }
   render(): void {
     if (this.destroyed) return;
@@ -288,6 +305,7 @@ export class TimelineView {
 
     this.lifetime.abort();
     this.resizeObserver?.disconnect();
+    this.observedViewport = null;
     this.annotationLayer.destroy();
     this.dotLayer.destroy();
     if (this.resizeIdleTimer !== null) clearTimeout(this.resizeIdleTimer);

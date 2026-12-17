@@ -317,7 +317,7 @@ export class MessageTimestamps {
     // stored timestamps are kept untouched (backward compatibility).
     if (!this.isCurrent || !this.enabledValue) return;
     if (!isTimestampTurnId(turnId) || getLegacyTurnIndex(turnId) !== null) return;
-    if (this.context.mayRecordFirstSeen?.(turnId) === false) return;
+    if (sentAt === undefined && this.context.mayRecordFirstSeen?.(turnId) === false) return;
     const timestampConversationId = this.timestampConversationId;
     if (!this.timestampService) return;
     if (this.timestampService.getTimestamp(timestampConversationId, turnId) !== null) return;

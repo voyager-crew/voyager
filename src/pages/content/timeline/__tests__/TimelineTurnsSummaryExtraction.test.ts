@@ -47,6 +47,24 @@ describe('TimelineTurns summary extraction', () => {
     expect(markers[0]?.summary).toBe('嗯嗯！');
   });
 
+  it('keeps visible prompt lines when Gemini exposes a separate copy to screen readers', () => {
+    const container = document.createElement('div');
+    container.innerHTML = `
+      <user-query>
+        <div class="query-text">
+          <h5 class="cdk-visually-hidden screen-reader-user-query-label">You said Duplicate</h5>
+          <p class="query-text-line" aria-hidden="true"><span>Visible</span><span aria-hidden="true">icon</span></p>
+          <p class="query-text-line" aria-hidden="true" hidden>Hidden</p>
+          <p class="query-text-line" aria-hidden="true" style="display:none">Draft</p>
+          <div aria-hidden="true"><p class="query-text-line">Old prompt</p></div>
+        </div>
+      </user-query>
+      <model-response><message-content>Answer<span class="query-text-line" aria-hidden="true">Hidden</span></message-content></model-response>
+    `;
+    const { markers } = new TimelineTurns().plan(container, 'user-query');
+    expect(markers).toMatchObject([{ summary: 'Visible', assistantSummary: 'Answer' }]);
+  });
+
   it('excludes .gv-fork-btn button text from marker summary', () => {
     const container = document.createElement('div');
     const turn = document.createElement('span');

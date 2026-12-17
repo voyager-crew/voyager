@@ -83,6 +83,8 @@ export function createPromptPreview({ panel, scrollRoot }: PromptPreviewOptions)
     cardHovered = false;
     if (card) {
       card.classList.remove(VISIBLE_CLASS);
+      // A cached card must not keep a closed host dialog alive.
+      if (card.parentElement !== document.body) card.remove();
     }
   }
 
@@ -97,7 +99,11 @@ export function createPromptPreview({ panel, scrollRoot }: PromptPreviewOptions)
   }
 
   function ensureCard(): HTMLDivElement {
-    if (card) return card;
+    const host = panel.parentElement ?? document.body;
+    if (card) {
+      if (card.parentElement !== host) host.appendChild(card);
+      return card;
+    }
     const el = document.createElement('div');
     el.className = 'gv-pm-tooltip';
     el.setAttribute('role', 'tooltip');
@@ -121,7 +127,7 @@ export function createPromptPreview({ panel, scrollRoot }: PromptPreviewOptions)
     const body = document.createElement('div');
     body.className = 'gv-md';
     el.appendChild(body);
-    document.body.appendChild(el);
+    host.appendChild(el);
     card = el;
     cardBody = body;
     return el;

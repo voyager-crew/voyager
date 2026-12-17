@@ -18,9 +18,32 @@ const SINGLE_SEG_RE = /^\/([A-Za-z0-9_-]{4,128})$/;
 
 export const DEFAULT_FLOWMUSIC_CONVERSATION_ID = 'flowmusic-session';
 
+/** Top-level app pages, never a conversation id. */
+const APP_ROUTE_RE = /^(?:session|library|explore|search|settings|song)$/i;
+
 export function readFlowMusicConversationId(pathname: string = location.pathname): string | null {
   const m = CONV_ID_RE.exec(pathname) ?? SINGLE_SEG_RE.exec(pathname);
-  return m ? m[1] : null;
+  return m && !APP_ROUTE_RE.test(m[1]) ? m[1] : null;
+}
+
+/**
+ * The chat parts of the redesigned (2026-12) single ongoing chat: one
+ * `.chat-history-part` per message, `data-quote-role` "user" or "producer".
+ */
+const CHAT_PART_SELECTOR = '.chat-history-part[data-quote-role]';
+
+export function readFlowMusicChatParts(): HTMLElement[] {
+  const main = document.querySelector('main') ?? document;
+  return queryAll<HTMLElement>(main, CHAT_PART_SELECTOR).filter(isRendered);
+}
+
+/**
+ * `/` and `/session` redirect to the ongoing chat (`/session/<id>`), whose
+ * history loads a moment later and resets the composer; nothing typed before
+ * then survives.
+ */
+export function isFlowMusicChatSettled(): boolean {
+  return readFlowMusicConversationId() !== null && readFlowMusicChatParts().length > 0;
 }
 
 export function flowMusicRouteMatches(
@@ -50,7 +73,9 @@ export function findFlowMusicComposerField(): HTMLElement | null {
 
 export function flowMusicComposerRootOf(field: HTMLElement): HTMLElement {
   return (
-    field.closest<HTMLElement>('form, .chat-composer, [data-testid*="composer"], .composer') ??
+    field.closest<HTMLElement>(
+      '[data-prompt-box], form, .chat-composer, [data-testid*="composer"], .composer',
+    ) ??
     field.parentElement ??
     field
   );
@@ -157,6 +182,8 @@ export function readFlowMusicAttachmentChips(root: HTMLElement): HTMLElement[] {
 }
 
 export function readFlowMusicUserTurns(): HTMLElement[] {
+  const parts = readFlowMusicChatParts();
+  if (parts.length > 0) return parts.filter((p) => p.dataset.quoteRole === 'user');
   return queryAll<HTMLElement>(
     document,
     '[data-role="user"], [data-message-author="user"], .user-message, .message-user, [data-testid*="user-message"]',
@@ -164,6 +191,8 @@ export function readFlowMusicUserTurns(): HTMLElement[] {
 }
 
 export function readFlowMusicAssistantTurns(): HTMLElement[] {
+  const parts = readFlowMusicChatParts();
+  if (parts.length > 0) return parts.filter((p) => p.dataset.quoteRole === 'producer');
   return queryAll<HTMLElement>(
     document,
     '[data-role="assistant"], [data-message-author="assistant"], .assistant-message, .message-assistant, [data-testid*="assistant-message"]',
@@ -319,10 +348,57 @@ export function readFlowMusicSongLinks(scope: ParentNode = document): FlowMusicS
       normalizeForCompare(anchor.textContent ?? '') ||
       normalizeForCompare(anchor.getAttribute('aria-label') ?? '') ||
       `Track ${results.length + 1}`;
-    results.push({ songId, title, audioUrl: observedSongAudioUrl(songId), element: anchor });
+    results.push({
+      songId,
+      title,
+      audioUrl: observedSongAudioUrl(songId),
+      element: anchor,
+    });
   }
 
   return results;
 }
 
 export { isButtonClickable };
+
+/** The redesigned chat's user part `key` names: its `data-turn-key`, or `fm-user-<index>` before it had one. */
+export function findFlowMusicUserPart(key: string): HTMLElement | null {
+  const users = readFlowMusicChatParts().filter((p) => p.dataset.quoteRole === 'user');
+  const byKey = users.find((u, i) => readTurnKey(u, 'fm-user', i) === key);
+  if (byKey) return byKey;
+  const indexed = /^fm-user-(\d+)$/.exec(key);
+  return indexed ? (users[Number(indexed[1])] ?? null) : null;
+}
+
+/** The producer parts answering `user`: every one after it, up to the next user part. */
+export function readFlowMusicReplyParts(user: HTMLElement): HTMLElement[] {
+  const parts = readFlowMusicChatParts();
+  const from = parts.indexOf(user);
+  if (from < 0) return [];
+  const reply: HTMLElement[] = [];
+  for (const part of parts.slice(from + 1)) {
+    if (part.dataset.quoteRole === 'user') break;
+    if (part.dataset.quoteRole === 'producer') reply.push(part);
+  }
+  return reply;
+}
+
+/** The whole reply a producer part belongs to: the producer parts between two user parts. */
+export function readFlowMusicReplyGroup(part: HTMLElement): HTMLElement[] {
+  const parts = readFlowMusicChatParts();
+  const at = parts.indexOf(part);
+  if (at < 0) return [part];
+  let from = at;
+  while (from > 0 && parts[from - 1].dataset.quoteRole !== 'user') from -= 1;
+  let to = at;
+  while (to < parts.length - 1 && parts[to + 1].dataset.quoteRole !== 'user') to += 1;
+  return parts.slice(from, to + 1).filter((p) => p.dataset.quoteRole === 'producer');
+}
+
+/** A producer part still working: a spinner, a pulse or a busy flag inside it. */
+export function hasFlowMusicPartBusy(part: HTMLElement): boolean {
+  return queryAll<HTMLElement>(
+    part,
+    '[aria-busy="true"], [role="progressbar"], .animate-spin, .animate-pulse, [data-status="generating"], [data-generating="true"]',
+  ).some((el) => isVisuallyVisible(el) && !isVoyagerUiElement(el));
+}

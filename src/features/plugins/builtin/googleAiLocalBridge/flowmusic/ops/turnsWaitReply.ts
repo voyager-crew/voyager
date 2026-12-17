@@ -17,18 +17,35 @@ import type { SiteOpContext } from '../../shared/runtime';
 import { PROGRESS_EVERY_MS } from '../../shared/siteHelpers';
 import {
   DEFAULT_FLOWMUSIC_CONVERSATION_ID,
+  findFlowMusicUserPart,
   flowMusicRouteMatches,
   hasFlowMusicBusy,
+  hasFlowMusicPartBusy,
   readAudioElements,
   readAudioSrc,
   readFlowMusicAssistantTurns,
   readFlowMusicConversationId,
+  readFlowMusicReplyParts,
+  readFlowMusicSongLinks,
   readFlowMusicTrackCards,
   readFlowMusicUserTurns,
   readTurnKey,
 } from '../pageReaders';
 
 const CYCLE_MS = 500;
+/** A reply with a track is done once nothing in it moved for this long. */
+const TRACK_SETTLE_MS = 5_000;
+/**
+ * A reply with no track yet (an acknowledgement, a question back) is done only
+ * after this long without a change: Producer often writes before it composes.
+ */
+const TEXT_ONLY_QUIET_MS = 120_000;
+/** A song card counting up ("Generating song 23%", live 2026-12-15). */
+const GENERATING_RE = /generating song\s*\d+\s*%/i;
+/** A song card that gave up; Producer retried one on its own 4 s later (live 2026-12-15). */
+const SONG_FAILED_RE =
+  /didn['’]t finish|something went wrong|couldn['’]t (?:make|generate|finish)/i;
+const RETRY_GRACE_MS = 30_000;
 const ERROR_RE = /something went wrong|unable to generate|generation failed|出错|无法生成/i;
 
 function findTurnAfter(afterUserTurnKey: string): {
@@ -109,12 +126,19 @@ export async function runFlowMusicTurnsWaitReply(
   const look = (): { readonly result: TurnsWaitReplyResult } | null => {
     const now = ctx.now();
     if (!flowMusicRouteMatches(params.conversationId)) {
-      ctx.fail('cancelled', 'The tab left the Flow Music session.', { reason: 'route-changed' });
+      ctx.fail('cancelled', 'The tab left the Flow Music session.', {
+        reason: 'route-changed',
+      });
     }
     const err = findFlowMusicError();
     if (err) {
-      ctx.fail('reply-failed', 'Flow Music could not finish the track.', { errorText: err });
+      ctx.fail('reply-failed', 'Flow Music could not finish the track.', {
+        errorText: err,
+      });
     }
+
+    const userPart = findFlowMusicUserPart(params.afterUserTurnKey);
+    if (userPart) return lookChatReply(userPart, now);
 
     const busy = hasFlowMusicBusy();
     sawBusy ||= busy;
@@ -183,13 +207,88 @@ export async function runFlowMusicTurnsWaitReply(
       });
     }
     if (now - activeAt >= stallMs) {
-      ctx.fail('reply-stalled', 'Flow Music showed no activity for too long.', { phase });
+      ctx.fail('reply-stalled', 'Flow Music showed no activity for too long.', {
+        phase,
+      });
     }
     if (now - startedAt >= timeoutMs) {
       ctx.fail('timeout', 'Flow Music did not finish in time.', { phase });
     }
     return null;
   };
+
+  /** The redesigned single chat: the producer parts after the sent message. */
+  function lookChatReply(
+    userPart: HTMLElement,
+    now: number,
+  ): { readonly result: TurnsWaitReplyResult } | null {
+    const parts = readFlowMusicReplyParts(userPart);
+    const text = parts.map((p) => normalizeForCompare(p.textContent ?? '')).join('\n');
+    const busy = hasFlowMusicBusy() || parts.some(hasFlowMusicPartBusy) || GENERATING_RE.test(text);
+    sawBusy ||= busy;
+    const songs = parts.flatMap((p) => readFlowMusicSongLinks(p).map((song) => song.songId));
+    const tracks = parts.flatMap((p) => readFlowMusicTrackCards(p).map((t) => t.title));
+    const nextSig = `${parts.length}:${text.length}:${text.slice(-80)}:${songs.join('|')}:${tracks.join('|')}:${busy}`;
+    if (nextSig !== signature) {
+      signature = nextSig;
+      changedAt = now;
+      activeAt = now;
+    }
+    if (busy) activeAt = now;
+
+    const hasTrack = songs.length > 0 || tracks.length > 0;
+    const quietFor = now - changedAt;
+    if (!hasTrack && !busy && quietFor >= RETRY_GRACE_MS && SONG_FAILED_RE.test(text)) {
+      ctx.fail('reply-failed', 'Flow Music could not finish the track.', {
+        errorText: text.slice(-200),
+      });
+    }
+    const done =
+      parts.length > 0 &&
+      !busy &&
+      quietFor >= (hasTrack ? Math.max(stableMs, TRACK_SETTLE_MS) : TEXT_ONLY_QUIET_MS);
+    if (done) {
+      const withTrack = [...parts]
+        .reverse()
+        .find((p) => readFlowMusicSongLinks(p).length > 0 || readFlowMusicTrackCards(p).length > 0);
+      const last = withTrack ?? parts[parts.length - 1];
+      const assistants = readFlowMusicAssistantTurns();
+      return {
+        result: {
+          assistantTurnKey: readTurnKey(last, 'fm-assistant', assistants.indexOf(last)),
+          status: 'complete',
+          elapsedMs: now - startedAt,
+          evidence: {
+            sawBusy,
+            replyParts: parts.length,
+            songCount: songs.length,
+            trackCount: tracks.length,
+            stableForMs: quietFor,
+          },
+        },
+      };
+    }
+
+    const phase: WaitReplyProgress['phase'] =
+      parts.length === 0 ? 'thinking' : busy || !hasTrack ? 'streaming' : 'finalizing';
+    if (now - lastProgressAt >= PROGRESS_EVERY_MS) {
+      lastProgressAt = now;
+      ctx.progress({
+        phase,
+        textLength: text.length,
+        elapsedMs: now - startedAt,
+      });
+    }
+    if (now - activeAt >= stallMs) {
+      ctx.fail('reply-stalled', 'Flow Music showed no activity for too long.', {
+        phase,
+      });
+    }
+    if (now - startedAt >= timeoutMs) {
+      ctx.fail('timeout', 'Flow Music did not finish in time.', { phase });
+    }
+    return null;
+  }
 
   for (;;) {
     const now = ctx.now();
