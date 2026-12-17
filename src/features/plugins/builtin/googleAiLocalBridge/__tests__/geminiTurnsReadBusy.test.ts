@@ -102,9 +102,9 @@ describe('Gemini turns.read after a finished reply', () => {
 });
 
 describe('Gemini reply finished in a background tab', () => {
-  // Live Chrome, CLI tab in the background: the finished reply shows
-  // `.response-footer.complete`, no `responseActions.bars`, and its markdown panel keeps
-  // `aria-busy="true"`.
+  // Live Chrome, CLI tab in the background: the finished reply's footer stays `animated`
+  // (no `complete`) and shows no `responseActions.bars` until the tab is shown, and its
+  // markdown panel keeps `aria-busy="true"`.
   function mountHiddenTabReply() {
     const page = mountGeminiPage({
       route: '/app/conv-hidden',
@@ -117,7 +117,7 @@ describe('Gemini reply finished in a background tab', () => {
     content.getBoundingClientRect = () =>
       ({ width: 300, height: 24, top: 0, left: 0, right: 300, bottom: 24 }) as DOMRect;
     const footer = document.createElement('div');
-    footer.className = 'response-footer complete';
+    footer.className = 'response-footer animated';
     footer.textContent = ' ';
     reply.append(footer);
     return { page, reply };
@@ -157,7 +157,9 @@ describe('Gemini reply finished in a background tab', () => {
       afterUserTurnKey: 'r-hidden:user',
       stableMs: 200,
     });
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(bridge.outcome()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(2_000);
     expect(bridge.outcome()).toMatchObject({
       ok: true,
       data: { assistantTurnKey: 'r-hidden:assistant', status: 'complete' },
@@ -182,7 +184,7 @@ describe('Gemini reply finished in a background tab', () => {
       afterUserTurnKey: 'r-hidden:user',
       stableMs: 200,
     });
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(8_000);
     expect(bridge.outcome()).toBeUndefined();
   });
 });

@@ -49,7 +49,7 @@ function el(html: string): HTMLElement {
 /**
  * Live Chrome: `.response-footer` mounts with the reply as `animated` and turns `complete`
  * when it ends, and the stop button can go about 600 ms before that. The markdown panel
- * is `aria-busy` while it streams.
+ * is `aria-busy` while it streams. A streaming reply keeps growing.
  */
 function mountStreaming(footer: 'animated' | 'complete') {
   mountGeminiPage({
@@ -67,6 +67,10 @@ function mountStreaming(footer: 'animated' | 'complete') {
   content.className = 'markdown markdown-main-panel';
   content.setAttribute('aria-busy', 'true');
   reply.append(el(`<div class="response-footer ${footer}"> </div>`));
+  if (footer === 'animated') {
+    const p = content.querySelector('p') ?? content;
+    setInterval(() => p.append(' more'), 200);
+  }
   return { reply, content };
 }
 
@@ -91,7 +95,7 @@ describe('Gemini reply still streaming without a stop button', () => {
       afterUserTurnKey: 'r-mid:user',
       stableMs: 200,
     });
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(8_000);
     expect(bridge.outcome()).toBeUndefined();
   });
 

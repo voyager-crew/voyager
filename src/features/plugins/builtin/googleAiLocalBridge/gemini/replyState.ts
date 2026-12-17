@@ -2,14 +2,17 @@
  * One "reply finished" rule for `turns.waitReply` and `turns.read` on Gemini Web.
  *
  * Live Chrome: `.response-footer` mounts with the reply (class `animated`) and gains
- * `complete` when the reply is done. A background tab shows no `responseActions.bars`, and
- * a finished markdown panel can keep `aria-busy="true"`.
+ * `complete` when the reply is done. A background tab gets neither `complete` nor
+ * `responseActions.bars` until it is shown, and its finished markdown panel can keep
+ * `aria-busy="true"`: there a reply counts as finished once it has stayed quiet.
  */
-import { hasGeminiReplyActivity } from '@/core/gemini/content/message';
+import { hasGeminiReplyActivity, readGeminiAssistantText } from '@/core/gemini/content/message';
 import { GEMINI_THOUGHTS } from '@/core/gemini/content/packaged';
 import { getGeminiSelectorView } from '@/core/gemini/selectors';
 
 import { isRendered, queryAll } from '../shared/domUtils';
+import type { OpContext } from '../shared/opContext';
+import { budgetRemaining } from '../shared/opContext';
 import { hasGeminiStopControl } from './pageReaders';
 
 const FINISH_LABELS = [
@@ -68,4 +71,45 @@ export function hasGeminiReplyWorkInProgress(reply: HTMLElement): boolean {
 /** No stop button and no work in progress in this reply. */
 export function isGeminiReplySettled(reply: HTMLElement): boolean {
   return !hasGeminiStopControl() && !hasGeminiReplyWorkInProgress(reply);
+}
+
+/**
+ * How long a reply in a background tab must stay unchanged, with no stop button, spinner,
+ * progress bar or thinking, to count as finished. A visible tab marks the end within
+ * about 600 ms of the stop button going.
+ */
+export const GEMINI_QUIET_FINISH_MS = 3_000;
+
+/** No stop button, no spinner, progress bar or thinking, and the reply's footer is mounted. */
+export function isGeminiReplyQuiet(reply: HTMLElement): boolean {
+  return (
+    !hasGeminiStopControl() &&
+    !hasGeminiReplyActivity(reply, undefined, isLingeringBusy) &&
+    reply.querySelector('.response-footer') !== null
+  );
+}
+
+/**
+ * For a one-shot read: whether a reply without its finish marker stays quiet and unchanged
+ * for `GEMINI_QUIET_FINISH_MS`.
+ */
+export async function waitForGeminiReplyQuiet(
+  ctx: OpContext,
+  reply: HTMLElement,
+): Promise<boolean> {
+  if (!isGeminiReplyQuiet(reply)) return false;
+  if (budgetRemaining(ctx, GEMINI_QUIET_FINISH_MS) < GEMINI_QUIET_FINISH_MS) return false;
+  const text = readGeminiAssistantText(reply);
+  const moved = await ctx.waitFor(
+    () =>
+      isGeminiReplySettled(reply)
+        ? 'settled'
+        : !reply.isConnected ||
+            !isGeminiReplyQuiet(reply) ||
+            readGeminiAssistantText(reply) !== text
+          ? 'moved'
+          : null,
+    { timeoutMs: GEMINI_QUIET_FINISH_MS, recheckMs: 250 },
+  );
+  return moved !== 'moved';
 }

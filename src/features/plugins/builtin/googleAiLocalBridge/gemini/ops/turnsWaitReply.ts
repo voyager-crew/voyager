@@ -34,7 +34,12 @@ import {
   readAssistantTurnKey,
   readGeminiConversationId,
 } from '../pageReaders';
-import { hasGeminiReplyFinishMarker, hasGeminiReplyWorkInProgress } from '../replyState';
+import {
+  GEMINI_QUIET_FINISH_MS,
+  hasGeminiReplyFinishMarker,
+  hasGeminiReplyWorkInProgress,
+  isGeminiReplyQuiet,
+} from '../replyState';
 
 export const PROGRESS_EVERY_MS = 15_000;
 const CYCLE_MS = 500;
@@ -183,7 +188,6 @@ export async function runGeminiTurnsWaitReply(
 
     const stop = hasGeminiStopControl();
     sawStop ||= stop;
-    const loading = reply ? hasGeminiReplyWorkInProgress(reply) : false;
     const bodyText = reply ? extractBodyText(reply) : '';
     const media = reply ? mediaSourcesInTurn(reply) : [];
     const hasBody = bodyText.length > 0 || media.length > 0;
@@ -195,6 +199,11 @@ export async function runGeminiTurnsWaitReply(
       contentKey = nextKey;
       changedAt = now;
     }
+    // A background tab never shows the finish marker: there a quiet, unchanged reply is done.
+    const loading =
+      !!reply &&
+      hasGeminiReplyWorkInProgress(reply) &&
+      !(now - changedAt >= GEMINI_QUIET_FINISH_MS && isGeminiReplyQuiet(reply));
     textLength = bodyText.length;
     if (changed || stop || loading) activeAt = now;
 
