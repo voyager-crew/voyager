@@ -9,7 +9,8 @@
             "op": "native",
             "params": {
               "actions": "message-actions, .message-actions, [data-testid=\"chat-response-action-bar\"], .actions-container-v2, .buttons-container-v2",
-              "content": "message-content, .markdown, .markdown-main-panel"
+              "content": "message-content, .markdown, .markdown-main-panel",
+              "versionAttribute": "data-message-id"
             }
           }
         ]
