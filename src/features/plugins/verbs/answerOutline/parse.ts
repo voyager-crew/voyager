@@ -11,11 +11,13 @@ const EXCLUDED =
   '[role="toolbar"], .gv-answer-outline';
 // Latin labels need a separator so prose ("Q3 revenue grew", "Problem 2 is")
 // and table values ("Q1 2026") are not read as question titles.
+// Simplified and Traditional Chinese and Japanese labels: 第1题, 第1題, 第1問, 问题1, 問題1, 題目1, 問1.
 const QUESTION =
-  /^(?:(?:第\s*[\d一二三四五六七八九十百零〇]+\s*题|(?:题目|问题)\s*\d+)(?=$|[\s:：.、)）—-])|(?:question|problem|q)\s*\d+(?=$|\s*[.:：)）]))/iu;
-const SENTENCE_END = /[。!?！？]$/u;
+  /^(?:(?:第\s*[\d一二三四五六七八九十百零〇]+\s*[题題問]|(?:题目|題目|问题|問題|問)\s*\d+)(?=$|[\s:：.、)）—-])|(?:question|problem|q)\s*\d+(?=$|\s*[.:：)）]))/iu;
+// A title ends without sentence punctuation; a period after a bare number ("Q1.") is a label.
+const SENTENCE_END = /[。!?！？]$|[^\d.]\.$/u;
 const STEP =
-  /^(?:第\s*[\d一二三四五六七八九十]+\s*步|步骤\s*\d+|step\s*\d+)(?=$|[\s:：.、)）—-])/iu;
+  /^(?:第\s*[\d一二三四五六七八九十]+\s*步|(?:步骤|步驟)\s*\d+|step\s*\d+)(?=$|[\s:：.、)）—-])/iu;
 const STEP_GROUP = /^(?:解题步骤|解题过程|解答步骤|solution steps|steps)\s*[:：]?$/iu;
 const NUMBER = /^(\d{1,3})\s*[.、)）]\s*([^\d\s].*)$/u;
 
@@ -40,9 +42,21 @@ export function visible(element: Element, cache?: VisibilityCache): boolean {
   return displayed(element, cache);
 }
 
+const LABEL_DROP = EXCLUDED + ', ol, ul, button';
+// Inline formulas keep their TeX source: Gemini's `data-math`, else KaTeX's annotation.
+const INLINE_MATH = '[data-math], .katex';
+const DISPLAY_MATH = '.katex-display, .math-block, mjx-container[display="true"]';
+
 function label(element: Element): string {
   const copy = element.cloneNode(true) as Element;
-  copy.querySelectorAll(EXCLUDED + ', ol, ul, button').forEach((item) => item.remove());
+  copy.querySelectorAll(INLINE_MATH).forEach((formula) => {
+    if (!copy.contains(formula) || formula.closest(DISPLAY_MATH)) return;
+    const tex =
+      formula.getAttribute('data-math') ??
+      formula.querySelector('annotation[encoding="application/x-tex"]')?.textContent;
+    if (tex?.trim()) formula.replaceWith(tex.trim());
+  });
+  copy.querySelectorAll(LABEL_DROP).forEach((item) => item.remove());
   return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
@@ -50,17 +64,34 @@ function short(title: string): boolean {
   return title.length <= 80 && !SENTENCE_END.test(title);
 }
 
-function numberedParagraph(element: HTMLElement, seen: VisibilityCache): number | null {
+// A paragraph's title: the whole line when short, else a short bold lead
+// ("**1. Inputs:** long explanation…").
+function headline(element: Element): string | null {
+  const full = label(element);
+  if (short(full.normalize('NFKC'))) return full;
   const lead = element.firstElementChild;
+  if (!lead?.matches('strong,b')) return null;
+  for (let node = element.firstChild; node && node !== lead; node = node.nextSibling)
+    if (node.textContent?.trim()) return null;
+  const title = label(lead);
+  return title && short(title.normalize('NFKC')) ? title : null;
+}
+
+// A numbered paragraph that opens a section: its content follows as siblings
+// (paragraphs, code, lists) up to the next numbered paragraph.
+function numberedSection(
+  element: HTMLElement,
+  title: string | null,
+  seen: VisibilityCache,
+): number | null {
+  const match = title && NUMBER.exec(title.normalize('NFKC'));
   const next = element.nextElementSibling;
-  if (!next?.matches('p') || !visible(next, seen)) return null;
-  const title = label(element).normalize('NFKC');
-  if (!lead?.matches('strong,b') && !short(title)) return null;
-  const match = NUMBER.exec(title);
-  const nextText = label(next).normalize('NFKC');
-  return match && nextText && !NUMBER.test(nextText) && !QUESTION.test(nextText)
-    ? Number(match[1])
-    : null;
+  if (!match || !next || next.matches(HEADING) || !visible(next, seen)) return null;
+  if (next.matches('p')) {
+    const nextText = label(next).normalize('NFKC');
+    if (!nextText || NUMBER.test(nextText) || QUESTION.test(nextText)) return null;
+  }
+  return Number(match[1]);
 }
 
 function structuredListItem(item: Element | null, seen: VisibilityCache): boolean {
@@ -98,7 +129,8 @@ export function parseAnswerOutline(
     const title = label(target.matches('li') ? (target.firstElementChild ?? target) : target);
     const normalized = title.normalize('NFKC');
     if (!title || STEP.test(normalized) || STEP_GROUP.test(normalized)) continue;
-    const question = QUESTION.test(normalized) && (heading || short(normalized));
+    const head = heading ? title : target.matches('p') ? headline(target) : null;
+    const question = !!head && QUESTION.test(head.normalize('NFKC'));
     if (heading || question) {
       flushNumbers();
       if (heading) level = Number(target.tagName[1]);
@@ -106,7 +138,7 @@ export function parseAnswerOutline(
       else if (questionLevel !== undefined && level <= questionLevel) questionLevel = undefined;
       entries.push({
         target,
-        title,
+        title: head ?? title,
         level: question ? (questionLevel ?? level) : level,
       });
       continue;
@@ -123,16 +155,16 @@ export function parseAnswerOutline(
       }
       continue;
     }
-    const number = numberedParagraph(target, seen);
-    if (number === null) continue;
+    const number = numberedSection(target, head, seen);
+    if (number === null || !head) continue;
     const previous = numbered.at(-1);
     if (
       previous &&
       (previous.number + 1 !== number ||
-        previous.entry.target.nextElementSibling?.nextElementSibling !== target)
+        previous.entry.target.parentElement !== target.parentElement)
     )
       flushNumbers();
-    numbered.push({ entry: { target, title, level }, number });
+    numbered.push({ entry: { target, title: head, level }, number });
   }
   flushNumbers();
   return entries;

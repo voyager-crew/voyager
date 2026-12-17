@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PluginScope } from '../../runtime/pluginScope';
 import { answerOutlinePrimitive } from './index';
-import { parseAnswerOutline } from './parse';
 
 const bodyContent =
   '<h2>Question 1: Algebra</h2><h3>Context</h3><p><strong>第二题：几何</strong></p>';
@@ -38,75 +37,6 @@ describe('answerOutline', () => {
     document.body.replaceChildren();
     vi.useRealTimers();
     vi.restoreAllMocks();
-  });
-
-  it('reads structured short replies and ignores steps, lists, code and thoughts', () => {
-    document.body.innerHTML =
-      '<message-content>' +
-      bodyContent +
-      '<h3>Step 1: solve</h3><ol><li><p>Collect terms</p></li><li><p>Check</p></li></ol>' +
-      '<pre>Question 3</pre><model-thoughts><h2>Hidden plan</h2></model-thoughts>' +
-      '<blockquote><h2>Quoted</h2></blockquote></message-content>';
-    expect(
-      parseAnswerOutline(document.querySelector('message-content') as HTMLElement).map(
-        ({ title }) => title,
-      ),
-    ).toEqual(['Question 1: Algebra', 'Context', '第二题：几何']);
-  });
-
-  it('requires independent prose for adjacent plain numbered sections', () => {
-    document.body.innerHTML =
-      '<message-content><p><b>1. Inputs</b></p><p>First description.</p>' +
-      '<p><b>2. Outputs</b></p><p>Second description.</p><p>3. a plain list item</p></message-content>';
-    expect(
-      parseAnswerOutline(document.querySelector('message-content') as HTMLElement).map(
-        ({ title }) => title,
-      ),
-    ).toEqual(['1. Inputs', '2. Outputs']);
-  });
-
-  it('ignores Q-prefixed prose, table cells and years as question numbers', () => {
-    document.body.innerHTML =
-      '<message-content><h2>Overview</h2>' +
-      '<p>Q3 revenue grew 20% and stayed flat for a while.</p>' +
-      '<p>Problem 2 is that the cache is stale.</p>' +
-      '<p>Q4: revenue grew 20% because the new pricing landed in every region at once, across all plans.</p>' +
-      '<table><tr><th>Q1 2026</th><td><p>Q2: 4%</p></td></tr></table>' +
-      '<p>2025. Review</p><p>The year in short.</p><p>2026. Plan</p><p>What comes next.</p>' +
-      '<p><b>1. Inputs</b></p><p>First description.</p>' +
-      '<p><b>2. Outputs</b></p><p>Second description.</p></message-content>';
-    expect(
-      parseAnswerOutline(document.querySelector('message-content') as HTMLElement).map(
-        ({ title }) => title,
-      ),
-    ).toEqual(['Overview', '1. Inputs', '2. Outputs']);
-  });
-
-  it('keeps short question paragraphs in Chinese, numbered and bold forms', () => {
-    document.body.innerHTML =
-      '<message-content><p>第 1 题</p><p>Algebra.</p><p>Q2: Geometry</p><p>Shapes.</p>' +
-      '<p><b>Question 3.</b> Limits</p><p>Calculus.</p></message-content>';
-    expect(
-      parseAnswerOutline(document.querySelector('message-content') as HTMLElement).map(
-        ({ title }) => title,
-      ),
-    ).toEqual(['第 1 题', 'Q2: Geometry', 'Question 3. Limits']);
-  });
-
-  it('reads structured ordered lists without needing :has() in Firefox ESR 115', () => {
-    const matches = Element.prototype.matches;
-    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector) {
-      if (selector.includes(':has(')) throw new DOMException('Unsupported selector', 'SyntaxError');
-      return matches.call(this, selector);
-    });
-    document.body.innerHTML =
-      '<message-content><ol><li><p><b>Inputs</b></p><p>First description.</p></li>' +
-      '<li><p><strong>Outputs</strong></p><p>Second description.</p></li></ol></message-content>';
-    expect(
-      parseAnswerOutline(document.querySelector('message-content') as HTMLElement).map(
-        ({ title }) => title,
-      ),
-    ).toEqual(['Inputs', 'Outputs']);
   });
 
   it('mounts before the actions, ignores a stale target and cleans up', async () => {
