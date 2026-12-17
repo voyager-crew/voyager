@@ -187,8 +187,9 @@ export const answerOutlinePrimitive: Primitive<Params> = {
         collect(pending);
         resetScope();
         if (
+          // A streaming answer stays dirty; its entry is still valid while the
+          // target is in place (regeneration already dropped the view above).
           scope.signal.aborted ||
-          dirty.has(body) ||
           !body.matches(content) ||
           !views.has(body) ||
           !mountPoint(body) ||

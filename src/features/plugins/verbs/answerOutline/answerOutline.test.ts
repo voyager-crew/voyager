@@ -418,4 +418,17 @@ describe('answerOutline', () => {
     expect(target.scrollIntoView).toHaveBeenCalledOnce();
     expect(document.querySelector(outline)).toBeNull();
   });
+
+  it('jumps while the answer is still streaming', async () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = `<model-response><message-content>${questions}</message-content>
+      <message-actions></message-actions></model-response>`;
+    activate(scope);
+    const target = document.querySelector('h2')!;
+    target.scrollIntoView = vi.fn();
+    document.querySelector<HTMLButtonElement>(outline + ' button')!.click();
+    document.querySelector('message-content')!.insertAdjacentHTML('beforeend', '<p>More</p>');
+    document.querySelector<HTMLButtonElement>('li button')!.click();
+    expect(target.scrollIntoView).toHaveBeenCalledOnce();
+  });
 });
