@@ -27,6 +27,7 @@ describe('folders in Gemini rebuilt sidebar (#1113)', () => {
   afterEach(() => {
     harness.runtime.stop();
     document.body.innerHTML = '';
+    document.body.className = '';
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -118,6 +119,133 @@ describe('folders in Gemini rebuilt sidebar (#1113)', () => {
   it('never mounts into a pane kept out of reach while the sidebar is open', () => {
     const { appRoot } = mountReactGeminiSidebar();
     appRoot.querySelector('[aria-hidden="false"]')!.setAttribute('aria-hidden', 'true');
+    const read = readDerivedSidebarMount();
+    expect(read.reason).toBe('list-hidden');
+    expect(read.mount).toBeNull();
+  });
+
+  function mountNativeDialog(
+    options: {
+      tag?: string;
+      role?: string | null;
+      ariaModal?: string | null;
+      open?: boolean;
+      className?: string;
+      visible?: boolean;
+      laidOut?: boolean;
+      parent?: HTMLElement;
+    } = {},
+  ): HTMLElement {
+    const {
+      tag = 'div',
+      role = 'dialog',
+      ariaModal = 'true',
+      open = tag === 'dialog',
+      className = '',
+      visible = true,
+      laidOut = true,
+      parent = document.body,
+    } = options;
+    const modal = document.createElement(tag);
+    if (className) modal.className = className;
+    if (role !== null) modal.setAttribute('role', role);
+    if (ariaModal !== null) modal.setAttribute('aria-modal', ariaModal);
+    if (tag === 'dialog' && open) modal.setAttribute('open', '');
+    modal.style.position = 'fixed';
+    if (!visible) modal.style.display = 'none';
+    if (laidOut) setLayout(modal, 560, 240);
+    parent.appendChild(modal);
+    return modal;
+  }
+
+  it('keeps the inline mount when a Gemini Base UI modal marks bard-sidenav aria-hidden and inert', async () => {
+    const { sidenav, list } = mountReactGeminiSidebar();
+    await harness.runtime.start('sidebar');
+    const panel = harness.runtime.panel!;
+    expect(harness.runtime.mountStatus).toBe('inline-derived');
+
+    sidenav.setAttribute('aria-hidden', 'true');
+    sidenav.setAttribute('inert', '');
+    mountNativeDialog();
+
+    const read = readDerivedSidebarMount();
+    expect(read.reason).toBeNull();
+    expect(read.mount).toEqual({ sidebar: sidenav, anchor: list });
+
+    await vi.advanceTimersByTimeAsync(14_000);
+    expect(harness.floating.open).not.toHaveBeenCalled();
+    expect(harness.runtime.isFallbackActive).toBe(false);
+    expect(harness.runtime.mountStatus).toBe('inline-derived');
+    expect(panel.isConnected).toBe(true);
+    expect(panel.style.display).toBe('');
+  });
+
+  it('keeps the inline mount when an Angular Material dialog (aria-modal="false") marks #app-root aria-hidden', async () => {
+    const { appRoot, sidenav, list } = mountReactGeminiSidebar();
+    document.body.classList.add('gv-theme-active');
+    await harness.runtime.start('sidebar');
+    expect(harness.runtime.mountStatus).toBe('inline-derived');
+
+    appRoot.setAttribute('aria-hidden', 'true');
+    const overlay = document.createElement('div');
+    overlay.className = 'cdk-overlay-container';
+    document.body.appendChild(overlay);
+    mountNativeDialog({
+      tag: 'mat-dialog-container',
+      role: 'dialog',
+      ariaModal: 'false',
+      className: 'mat-mdc-dialog-container',
+      parent: overlay,
+    });
+
+    const read = readDerivedSidebarMount();
+    expect(read.reason).toBeNull();
+    expect(read.mount).toEqual({ sidebar: sidenav, anchor: list });
+
+    await vi.advanceTimersByTimeAsync(14_000);
+    expect(harness.floating.open).not.toHaveBeenCalled();
+    expect(harness.runtime.isFallbackActive).toBe(false);
+    expect(harness.runtime.mountStatus).toBe('inline-derived');
+  });
+
+  it('keeps the inline mount when an open native <dialog open> inerts an ancestor of bard-sidenav', () => {
+    const { appRoot, sidenav, list } = mountReactGeminiSidebar();
+    appRoot.setAttribute('aria-hidden', 'true');
+    appRoot.setAttribute('inert', '');
+    mountNativeDialog({ tag: 'dialog', role: null, ariaModal: null, open: true });
+
+    const read = readDerivedSidebarMount();
+    expect(read.reason).toBeNull();
+    expect(read.mount).toEqual({ sidebar: sidenav, anchor: list });
+  });
+
+  it('still rejects an unreachable inner pane inside bard-sidenav even while a native dialog is open', () => {
+    const { appRoot, sidenav } = mountReactGeminiSidebar();
+    sidenav.setAttribute('aria-hidden', 'true');
+    sidenav.setAttribute('inert', '');
+    appRoot.querySelector('[aria-hidden="false"]')!.setAttribute('aria-hidden', 'true');
+    mountNativeDialog();
+
+    const read = readDerivedSidebarMount();
+    expect(read.reason).toBe('list-hidden');
+    expect(read.mount).toBeNull();
+  });
+
+  it.each([
+    ['no dialog is open', () => {}],
+    ['only a hidden native dialog is mounted', () => mountNativeDialog({ visible: false })],
+    ['only a zero-sized native dialog is mounted', () => mountNativeDialog({ laidOut: false })],
+    [
+      'only a native dialog inside the unreachable subtree is mounted',
+      (sidenav: HTMLElement) => mountNativeDialog({ parent: sidenav }),
+    ],
+    ['only a Voyager dialog is open', () => mountNativeDialog({ className: 'gv-folder-dialog' })],
+  ] as const)('still rejects an aria-hidden/inert bard-sidenav when %s', (_label, setupDialog) => {
+    const { sidenav } = mountReactGeminiSidebar();
+    sidenav.setAttribute('aria-hidden', 'true');
+    sidenav.setAttribute('inert', '');
+    setupDialog(sidenav);
+
     const read = readDerivedSidebarMount();
     expect(read.reason).toBe('list-hidden');
     expect(read.mount).toBeNull();

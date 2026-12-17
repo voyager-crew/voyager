@@ -7,7 +7,7 @@ import { hasVoyagerOwner } from '@/core/gemini/composer/voyagerOwner';
  */
 
 const SHADOW_SURFACE = '[data-gv-shadow-surface]';
-const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"]';
+const DIALOG_SELECTOR = 'dialog[open], [role="dialog"], [role="alertdialog"]';
 
 /** Whether `node` sits inside a Voyager-mounted host; `boundary` stops the walk (e.g. a native panel). */
 export function isVoyagerOwned(node: Element, boundary?: Element): boolean {
@@ -32,9 +32,9 @@ export function isVisibleElement(el: HTMLElement | null | undefined): el is HTML
   );
 }
 
-/** Every mounted `role="dialog"` / `role="alertdialog"` that is not Voyager's. */
-export function nativeDialogs(): HTMLElement[] {
-  return Array.from(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR)).filter(
+/** Every mounted native dialog (`dialog[open]`, `role="dialog"`, `role="alertdialog"`). */
+export function nativeDialogs(doc: Document = document): HTMLElement[] {
+  return Array.from(doc.querySelectorAll<HTMLElement>(DIALOG_SELECTOR)).filter(
     (dialog) => !isVoyagerOwned(dialog),
   );
 }
@@ -47,7 +47,7 @@ export function isShownDialog(el: HTMLElement): boolean {
   if (typeof el.checkVisibility === 'function') {
     return el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
   }
-  const style = window.getComputedStyle(el);
+  const style = (el.ownerDocument.defaultView ?? window).getComputedStyle(el);
   if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
     return false;
   }
