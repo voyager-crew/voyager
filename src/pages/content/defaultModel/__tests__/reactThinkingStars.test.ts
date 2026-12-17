@@ -244,10 +244,9 @@ describe('Clicking a thinking-level star on the React submenu (#1113, 2.4.3 repo
     expect(isStarred(rows.Medium)).toBe(false);
   });
 
-  it('still refuses a star whose row left the submenu it was put in', async () => {
+  it('still refuses a star whose row moved to another position in its submenu', async () => {
     const { submenu, rows } = await openBoth();
     const star = starOf(rows.High)!;
-    submenu.append(rows.High);
     submenu.prepend(rows.High);
     rows.Low.remove();
     star.click();
