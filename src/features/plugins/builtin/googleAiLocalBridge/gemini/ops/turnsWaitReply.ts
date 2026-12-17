@@ -40,6 +40,7 @@ import {
   readGeminiReplyMedia,
   readGeminiReplyContentKey,
 } from '../replyState';
+import { type GeminiReplyOwnership, createGeminiReplyOwnership } from './replyOwnership';
 
 export const PROGRESS_EVERY_MS = 15_000;
 const CYCLE_MS = 500;
@@ -88,24 +89,22 @@ async function handBackSavedId(
   result: TurnsWaitReplyResult,
   deadline: number,
   startRoute: string,
-  reply: HTMLElement,
+  ownership: GeminiReplyOwnership,
 ): Promise<TurnsWaitReplyResult> {
   if (params.conversationId !== GEMINI_TEMP_CONVERSATION_ID) return result;
   // Only an id under the route the chat started on (`/app` or `/gem/<gemId>`); stop once
   // the tab leaves it, since the person may have opened another page.
-  // Proof the page still shows this chat: the reply we waited on is still mounted, or
-  // Gemini's own key for our prompt is still on the page. Switching chats replaces both.
-  const sameChat = (): boolean =>
-    reply.isConnected ||
-    (!/^gemini-user-\d+$/.test(params.afterUserTurnKey) &&
-      findAssistantTurnAfterUserKey(params.afterUserTurnKey) !== null);
+  // An id is handed back only with Gemini's own proof that our reply belongs to it; a
+  // possibly wrong id is worse than none.
   const read = (): { id: string | null } | null => {
-    if (!sameChat()) return { id: null };
+    const target = findAssistantTurnAfterUserKey(params.afterUserTurnKey);
+    if (!target || !ownership.follow(target)) return { id: null };
     const path = location.pathname.replace(/\/$/, '');
     if (path === startRoute) return null;
     const rest = path.startsWith(startRoute + '/') ? path.slice(startRoute.length + 1) : null;
     const id = rest && !rest.includes('/') ? readGeminiConversationId() : null;
-    return { id: id === rest ? id : null };
+    if (!id || id !== rest) return { id: null };
+    return ownership.proves(id) ? { id } : null;
   };
   const initial = read();
   const found =
@@ -120,7 +119,7 @@ async function handBackSavedId(
           recheckMs: 250,
         }));
   const savedId = found?.id;
-  if (!savedId || !sameChat()) return result;
+  if (!savedId) return result;
   noteGeminiTempChatRequested(false);
   return { ...result, conversation: { conversationId: savedId, url: location.href } };
 }
@@ -140,6 +139,8 @@ export async function runGeminiTurnsWaitReply(
   const stallMs = params.stallMs ?? WAIT_REPLY_DEFAULT_STALL_MS;
 
   const onRoute = (): boolean => geminiConversationMatches(params.conversationId);
+  const placeholder = params.conversationId === GEMINI_TEMP_CONVERSATION_ID;
+  const ownership = createGeminiReplyOwnership();
   if (!onRoute()) {
     ctx.fail('unverified', 'The tab shows another conversation.', {
       expected: params.conversationId,
@@ -161,10 +162,7 @@ export async function runGeminiTurnsWaitReply(
   // Reuse the first lookup for the initial synchronous probe.
   let initial = findAssistantTurnAfterUserKey(params.afterUserTurnKey);
   let watched = initial?.assistant ?? initial?.user ?? null;
-  const look = ():
-    | { readonly result: TurnsWaitReplyResult; readonly reply: HTMLElement }
-    | 'rescope'
-    | null => {
+  const look = (): { readonly result: TurnsWaitReplyResult } | 'rescope' | null => {
     const now = ctx.now();
     if (!onRoute()) {
       ctx.fail('cancelled', 'The tab left the conversation.', {
@@ -176,6 +174,13 @@ export async function runGeminiTurnsWaitReply(
     const target = initial ?? findAssistantTurnAfterUserKey(params.afterUserTurnKey);
     initial = null;
     const reply = target?.assistant ?? null;
+    // A placeholder chat has no id to check the route against: follow our own reply.
+    if (placeholder && !ownership.follow(target)) {
+      ctx.fail('unverified', 'The tab shows another conversation.', {
+        reason: 'conversation-changed',
+        conversationId: params.conversationId,
+      });
+    }
     const host = reply ?? target?.user ?? null;
     if (host !== watched) {
       watched = host;
@@ -247,7 +252,6 @@ export async function runGeminiTurnsWaitReply(
             deepResearchPanel: isDeepResearchReportOpen(),
           },
         },
-        reply,
       };
     }
 
@@ -303,7 +307,7 @@ export async function runGeminiTurnsWaitReply(
           found.result,
           startedAt + timeoutMs,
           startRoute,
-          found.reply,
+          ownership,
         );
     }
   } finally {

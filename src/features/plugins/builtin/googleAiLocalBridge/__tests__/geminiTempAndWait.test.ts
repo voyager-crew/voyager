@@ -8,7 +8,7 @@ import {
   noteGeminiTempChatRequested,
 } from '../gemini/pageReaders';
 import { type GeminiHarness, createGeminiHarness } from './geminiHarness';
-import { mountGeminiPage } from './geminiPageFixture';
+import { mountGeminiPage, stampGeminiTurn } from './geminiPageFixture';
 import { untilSettled } from './siteHarness';
 
 vi.mock('@/core/utils/userEvent', () => ({ isUserEvent: vi.fn(() => false) }));
@@ -102,6 +102,7 @@ describe('Gemini bridge ops: temporary chat & turns.waitReply edge cases', () =>
     reply.innerHTML =
       '<message-content><p>PONG</p></message-content><message-actions><button aria-label="复制"></button></message-actions>';
     turn.append(reply);
+    stampGeminiTurn(reply, 'late-conv');
     bridge.start('turns.waitReply', {
       conversationId: 'gemini-temp',
       afterUserTurnKey: 'slow-t1:user',

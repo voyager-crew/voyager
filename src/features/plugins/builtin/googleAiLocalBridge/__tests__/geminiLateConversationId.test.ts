@@ -8,7 +8,7 @@ import {
   noteGeminiTempChatRequested,
 } from '../gemini/pageReaders';
 import { type GeminiHarness, createGeminiHarness } from './geminiHarness';
-import { mountGeminiPage } from './geminiPageFixture';
+import { mountGeminiPage, stampGeminiTurn } from './geminiPageFixture';
 
 vi.mock('@/core/utils/userEvent', () => ({ isUserEvent: vi.fn(() => false) }));
 
@@ -66,7 +66,10 @@ describe('Gemini placeholder id for a chat that gets its id late', () => {
 
   it('turns.waitReply hands back a Gem chat id that lands after the send', async () => {
     mountFinishedReply('/gem/g1');
-    setTimeout(() => history.pushState({}, '', '/gem/g1/gem-conv'), 300);
+    setTimeout(() => {
+      history.pushState({}, '', '/gem/g1/gem-conv');
+      stampGeminiTurn(document.querySelector('#late model-response')!, 'gem-conv');
+    }, 300);
     await vi.advanceTimersByTimeAsync(2_000);
     expect(bridge.outcome()).toMatchObject({
       ok: true,
@@ -79,7 +82,10 @@ describe('Gemini placeholder id for a chat that gets its id late', () => {
 
   it('turns.waitReply waits after the reply for a saved chat id that lands late', async () => {
     mountFinishedReply('/app');
-    setTimeout(() => history.pushState({}, '', '/app/after-reply'), 4_000);
+    setTimeout(() => {
+      history.pushState({}, '', '/app/after-reply');
+      stampGeminiTurn(document.querySelector('#late model-response')!, 'after-reply');
+    }, 4_000);
     await vi.advanceTimersByTimeAsync(2_000);
     expect(bridge.outcome()).toBeUndefined();
     await vi.advanceTimersByTimeAsync(3_000);
@@ -118,6 +124,7 @@ describe('Gemini Temporary Chat request does not outlive the temp chat', () => {
     mountFinishedReply('/app');
     document.querySelector('temp-chat-button')!.remove();
     history.pushState({}, '', '/app/saved');
+    stampGeminiTurn(document.querySelector('#late model-response')!, 'saved');
     await vi.advanceTimersByTimeAsync(2_000);
     expect(bridge.outcome()).toMatchObject({
       ok: true,

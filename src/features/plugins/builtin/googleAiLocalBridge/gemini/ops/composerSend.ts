@@ -28,8 +28,10 @@ import {
   isButtonClickable,
   isGeminiComposerSettling,
   isGeminiTempChatActive,
+  isGeminiTempChatOffered,
   isGeminiTempChatRequested,
   noteGeminiTempChatRequested,
+  wasGeminiTempChatRequested,
   readComposerDraft,
   readGeminiAttachmentChips,
   readGeminiConversationId,
@@ -173,6 +175,17 @@ export async function runGeminiComposerSend(
   const baseline = new Set(readGeminiUserTurns().map((el, i) => readUserTurnKey(el, i)));
   const wanted = normalizeForCompare(params.text);
   const startId = readGeminiConversationId();
+  // Temporary Chat was asked for but has turned off (e.g. while the page loaded): a send
+  // now would be saved to history.
+  if (
+    (params.expect?.conversationId === GEMINI_TEMP_CONVERSATION_ID ||
+      wasGeminiTempChatRequested()) &&
+    isGeminiTempChatOffered()
+  ) {
+    ctx.fail('mode-unavailable', 'Gemini Temporary Chat turned off before the send.', {
+      reason: 'temp-chat-unconfirmed',
+    });
+  }
   // The caller's intent comes first: Gemini's Temporary Chat markers are only a fallback.
   const tempIntended =
     params.expect?.conversationId === GEMINI_TEMP_CONVERSATION_ID || isGeminiTempChatRequested();

@@ -79,14 +79,24 @@ export function noteGeminiTempChatRequested(requested: boolean): void {
   tempChatRequested = requested;
 }
 
-/** The caller asked for Temporary Chat, unless the page now offers to turn it on. */
-export function isGeminiTempChatRequested(): boolean {
-  if (!tempChatRequested) return false;
+/** The page offers to turn Temporary Chat on, so it is off. */
+export function isGeminiTempChatOffered(): boolean {
   const btn = findGeminiTempChatButton();
   return (
-    !(btn && TEMP_CHAT_ON_LABEL.test(btn.getAttribute('aria-label') ?? '')) ||
-    isGeminiTempChatActive(btn)
+    !!btn &&
+    TEMP_CHAT_ON_LABEL.test(btn.getAttribute('aria-label') ?? '') &&
+    !isGeminiTempChatActive(btn)
   );
+}
+
+/** conversation.ready confirmed Temporary Chat for this page, whatever the page shows now. */
+export function wasGeminiTempChatRequested(): boolean {
+  return tempChatRequested;
+}
+
+/** The caller asked for Temporary Chat, unless the page now offers to turn it on. */
+export function isGeminiTempChatRequested(): boolean {
+  return tempChatRequested && !isGeminiTempChatOffered();
 }
 
 /** Whether the active Gemini route matches `expectedId`, including Temporary Chat (`gemini-temp`). */
@@ -397,4 +407,27 @@ export function createGeminiOverlayMenuReader(): GeminiOverlayMenuReader {
   }) as GeminiOverlayMenuReader;
   read.captureSubmenu = (trigger) => submenus.set(trigger, capture());
   return read;
+}
+
+const TURN_METADATA = /BardVeMetadataKey:([A-Za-z0-9+/=_-]+)/;
+
+/**
+ * The saved chat a turn belongs to. Live Gemini: once a chat has its id, the `jslog` of a
+ * turn's controls carries `BardVeMetadataKey:<base64 JSON>` whose first entry is
+ * `["r_<response>", "c_<conversation>", …]`; before that both are empty.
+ */
+export function readGeminiTurnConversationId(turn: Element): string | null {
+  const scope = turn.closest('.conversation-container') ?? turn;
+  for (const el of [turn, ...scope.querySelectorAll('[jslog]')]) {
+    const encoded = TURN_METADATA.exec(el.getAttribute('jslog') ?? '')?.[1];
+    if (!encoded) continue;
+    try {
+      const entry: unknown = (JSON.parse(atob(encoded)) as unknown[])[0];
+      const id = Array.isArray(entry) ? entry[1] : null;
+      if (typeof id === 'string' && id.startsWith('c_') && id.length > 2) return id.slice(2);
+    } catch {
+      // Not the metadata shape this reads.
+    }
+  }
+  return null;
 }

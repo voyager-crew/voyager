@@ -484,3 +484,12 @@ export function mountGeminiPage(options: GeminiFixtureOptions = {}) {
     events: () => ({ execCommand: execCommandCount, clicks: clickCount }),
   };
 }
+
+/**
+ * Live Gemini: once a chat has its id, its turns' `jslog` carries
+ * `BardVeMetadataKey:<base64 JSON>` with `["r_<response>", "c_<conversation>", …]`.
+ */
+export function stampGeminiTurn(turn: Element, conversationId: string): void {
+  const meta = btoa(JSON.stringify([['r_fixture', 'c_' + conversationId, null, null, 1]]));
+  turn.setAttribute('jslog', `173904;track:generic_click,impression;BardVeMetadataKey:${meta}`);
+}

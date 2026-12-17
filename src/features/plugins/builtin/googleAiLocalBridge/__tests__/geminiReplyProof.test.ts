@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { noteGeminiTempChatRequested } from '../gemini/pageReaders';
 import { type GeminiHarness, createGeminiHarness } from './geminiHarness';
-import { mountGeminiPage } from './geminiPageFixture';
+import { mountGeminiPage, stampGeminiTurn } from './geminiPageFixture';
 import { untilSettled } from './siteHarness';
 
 vi.mock('@/core/utils/userEvent', () => ({ isUserEvent: vi.fn(() => false) }));
@@ -62,6 +62,7 @@ describe('Gemini late chat id needs proof it is this chat', () => {
     // Another saved chat opens in the tab: its turns replace ours, then its route lands.
     document.querySelector('#p')!.remove();
     page.appendTurn({ id: 'other', userText: 'Something else', assistantText: 'Other reply' });
+    stampGeminiTurn(document.querySelector('#other model-response')!, 'other-chat');
     history.pushState({}, '', '/app/other-chat');
     await vi.advanceTimersByTimeAsync(1_000);
     expect(bridge.outcome()).toMatchObject({ ok: true, data: { status: 'complete' } });
@@ -76,6 +77,7 @@ describe('Gemini late chat id needs proof it is this chat', () => {
     startWait('gemini-temp');
     await vi.advanceTimersByTimeAsync(2_000);
     history.pushState({}, '', '/app/same-chat');
+    stampGeminiTurn(document.querySelector('#p model-response')!, 'same-chat');
     await vi.advanceTimersByTimeAsync(1_000);
     expect(bridge.outcome()).toMatchObject({
       ok: true,

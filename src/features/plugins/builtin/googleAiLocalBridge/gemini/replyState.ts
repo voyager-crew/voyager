@@ -10,6 +10,7 @@ import {
   hasGeminiReplyActivity,
   queryGeminiMediaImages,
   readGeminiAssistantText,
+  readGeminiThoughts,
 } from '@/core/gemini/content/message';
 import { GEMINI_THOUGHTS } from '@/core/gemini/content/packaged';
 import { isDeepResearchReportOpen } from '@/core/gemini/deepResearch/reportSurface';
@@ -112,7 +113,8 @@ export function isGeminiReplyQuiet(reply: HTMLElement): boolean {
 
 /** The streamed thoughts, which can grow while the answer body is still empty. */
 export function readGeminiThoughtsText(reply: HTMLElement): string {
-  return queryAll<HTMLElement>(reply, GEMINI_THOUGHTS)
+  // Angular can render the thoughts panel beside its reply, not inside it.
+  return readGeminiThoughts(reply)
     .map((el) => el.textContent ?? '')
     .join('\n');
 }
