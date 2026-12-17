@@ -8,6 +8,10 @@
     "actions": {
       "type": "selector",
       "required": false
+    },
+    "versionAttribute": {
+      "type": "string",
+      "required": false
     }
   }
 }

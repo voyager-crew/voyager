@@ -237,7 +237,11 @@ describe('answerOutline', () => {
     document.body.innerHTML = `<model-response data-message-id="a">
       <message-content>${questions}<p>Algebra</p></message-content>
       <message-actions></message-actions></model-response>`;
-    activate(scope);
+    activate(scope, {
+      content: 'message-content',
+      actions: 'message-actions',
+      versionAttribute: 'data-message-id',
+    });
     const target = document.querySelector('h2')!;
     target.scrollIntoView = vi.fn();
     document.querySelector<HTMLButtonElement>(outline + ' button')!.click();
@@ -362,5 +366,15 @@ describe('answerOutline', () => {
     document.querySelector('message-content')!.insertAdjacentHTML('beforeend', '<h2>第 3 题</h2>');
     await flush();
     expect(document.querySelectorAll('li button')).toHaveLength(3);
+  });
+
+  it('accepts only an attribute name for versionAttribute', () => {
+    expect(answerOutlinePrimitive.validateParams({ versionAttribute: 'data-message-id' })).toEqual({
+      success: true,
+      data: { versionAttribute: 'data-message-id' },
+    });
+    expect(answerOutlinePrimitive.validateParams({ versionAttribute: '[data-x]' }).success).toBe(
+      false,
+    );
   });
 });

@@ -12,6 +12,7 @@ import { createOutlineView, outlineText } from './view';
 interface Params {
   content?: string;
   actions?: string;
+  versionAttribute?: string;
 }
 
 const OUTLINE = '.gv-answer-outline';
@@ -29,15 +30,22 @@ export const answerOutlinePrimitive: Primitive<Params> = {
       };
     const data: Params = {};
     for (const [key, value] of Object.entries(raw)) {
+      const attribute = key === 'versionAttribute';
       if (
         !Object.hasOwn(contract.params, key) ||
         typeof value !== 'string' ||
         !value.trim() ||
-        value.length > 1000
+        value.length > 1000 ||
+        (attribute && !/^[a-z][\w-]*$/i.test(value))
       )
         return {
           success: false,
-          error: [{ path: 'params.' + key, message: 'expected a selector' }],
+          error: [
+            {
+              path: 'params.' + key,
+              message: attribute ? 'expected an attribute name' : 'expected a selector',
+            },
+          ],
         };
       data[key as keyof Params] = value;
     }
@@ -47,7 +55,7 @@ export const answerOutlinePrimitive: Primitive<Params> = {
     const win = doc.defaultView;
     if (!win || !adapter?.selectors.assistantTurn || !doc.body) return;
     const turn = adapter.selectors.assistantTurn;
-    const versionAttribute = 'data-message-id';
+    const versionAttribute = params.versionAttribute;
     const content = params.content ?? '';
     if (!content) return;
     const actions = params.actions;
@@ -252,7 +260,7 @@ export const answerOutlinePrimitive: Primitive<Params> = {
             continue;
           const body = root(element);
           // A regenerated answer may reuse both the body and its heading nodes.
-          if (record.attributeName === versionAttribute) {
+          if (versionAttribute && record.attributeName === versionAttribute) {
             if (views.has(element as HTMLElement)) discard(element as HTMLElement);
             if (body) discard(body);
             else element.querySelectorAll<HTMLElement>(content).forEach(discard);
@@ -296,7 +304,7 @@ export const answerOutlinePrimitive: Primitive<Params> = {
           'inert',
           'style',
           'class',
-          versionAttribute,
+          ...(versionAttribute ? [versionAttribute] : []),
           ...observed,
         ],
       });
