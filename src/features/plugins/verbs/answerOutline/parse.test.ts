@@ -80,7 +80,7 @@ describe('parseAnswerOutline', () => {
           '<p><strong>2. 积分</strong></p><p>换元。</p><p>再分部积分。</p>' +
           `<p><strong>3. Limits:</strong> ${long}, step by step.</p><p>Then take the limit.</p>`,
       ),
-    ).toEqual(['1. 求导', '2. 积分', '3. Limits:']);
+    ).toEqual(['1. 求导', '2. 积分', '3. Limits']);
   });
 
   it('reads Japanese and Traditional Chinese question labels', () => {
@@ -103,7 +103,7 @@ describe('parseAnswerOutline', () => {
         '<p>Here are the solutions.</p>' +
           parts.map(([lead, body]) => `<p><strong>${lead}</strong> ${body}</p>`).join(''),
       ),
-    ).toEqual(parts.map(([lead]) => lead));
+    ).toEqual(parts.map(([lead]) => lead.replace(/:$/, '')));
   });
 
   it('lists Chinese and bare-number bold leads with the first sentence', () => {
@@ -130,13 +130,13 @@ describe('parseAnswerOutline', () => {
       'Add 1/2 and 1/3 over the common denominator 6 to get 5/6.',
     ];
     expect(titles(`<ol>${items.map((item) => `<li><p>${item}</p></li>`).join('')}</ol>`)).toEqual([
-      '1. Solve 2x+3=7:',
-      '2. Quadratic:',
+      '1. Solve 2x+3=7',
+      '2. Quadratic',
       '3. Add 1/2 and 1/3 over the common…',
     ]);
     expect(
       titles(`<ol start="4">${items.map((item) => `<li>${item}</li>`).join('')}</ol>`),
-    ).toEqual(['4. Solve 2x+3=7:', '5. Quadratic:', '6. Add 1/2 and 1/3 over the common…']);
+    ).toEqual(['4. Solve 2x+3=7', '5. Quadratic', '6. Add 1/2 and 1/3 over the common…']);
   });
 
   it('leaves short bullet lists and lone or comma bold leads out', () => {

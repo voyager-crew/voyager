@@ -1,3 +1,30 @@
+// TeX kept from inline formulas, made readable for a one-line entry.
+const TEX_SYMBOLS: Readonly<Record<string, string>> = {
+  times: '×',
+  cdot: '·',
+  div: '÷',
+  pm: '±',
+  le: '≤',
+  leq: '≤',
+  ge: '≥',
+  geq: '≥',
+  neq: '≠',
+  approx: '≈',
+  infty: '∞',
+  to: '→',
+  rightarrow: '→',
+};
+
+/** An entry title as shown: no trailing colon, common TeX escapes and symbols resolved. */
+export function displayTitle(title: string): string {
+  const text = title
+    .replace(/\\([%$&#_{}])/g, '$1')
+    .replace(/\\([a-z]+)(?![a-z])/gi, (match, name: string) => TEX_SYMBOLS[name] ?? match)
+    .replace(/\s*[:：]\s*$/u, '')
+    .trim();
+  return text || title;
+}
+
 export interface OutlineEntry {
   readonly target: HTMLElement;
   readonly title: string;
@@ -207,7 +234,10 @@ export function parseAnswerOutline(
   passLabels = new Map();
   passLists = new Map();
   try {
-    return parse(body, excluded, seen);
+    return parse(body, excluded, seen).map((entry) => ({
+      ...entry,
+      title: displayTitle(entry.title),
+    }));
   } finally {
     passLabels = undefined;
     passLists = undefined;

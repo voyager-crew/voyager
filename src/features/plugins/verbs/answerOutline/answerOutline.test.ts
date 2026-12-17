@@ -312,10 +312,12 @@ describe('answerOutline', () => {
     expect(target.scrollIntoView).not.toHaveBeenCalled();
   });
 
-  it('pins a sans-serif font instead of inheriting the turn font', () => {
+  it("uses Gemini's sans-serif faces instead of inheriting the turn font", () => {
     const css = readFileSync(join(import.meta.dirname, 'outline.css'), 'utf8');
     const root = /\.gv-answer-outline \{([^}]*)\}/.exec(css)?.[1] ?? '';
-    expect(root).toMatch(/font-family: var\(\s*--gv-ui-font,[^;]*sans-serif\s*\)/);
+    expect(root).toMatch(
+      /font-family:\s*'Google Sans Flex',[^;]*var\(--gv-ui-font,[^;]*sans-serif;/,
+    );
     expect(root).not.toMatch(/font: inherit/);
   });
 });

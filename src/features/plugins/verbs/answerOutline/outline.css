@@ -7,18 +7,20 @@
   background: var(--gv-theme-surface, color-mix(in srgb, currentColor 3%, transparent));
   color: var(--gv-theme-text, inherit);
   /* Gemini sets its font on its own components, not on the turn, so an
-     inherited font falls back to the browser's serif. */
-  font-family: var(
-    --gv-ui-font,
-    ui-sans-serif,
+     inherited font falls back to the browser's serif. The outline sits inside
+     the answer, so it uses Gemini's own faces first. */
+  font-family:
+    'Google Sans Flex',
+    'Google Sans Text',
+    'Google Sans',
+    var(--gv-ui-font, ui-sans-serif),
     system-ui,
     -apple-system,
     'Segoe UI',
     Roboto,
     Helvetica,
     Arial,
-    sans-serif
-  );
+    sans-serif;
   font-size: 0.8125rem;
   line-height: 1.4;
 }
