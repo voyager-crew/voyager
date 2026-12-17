@@ -40,6 +40,7 @@ import {
   readGeminiReplyMedia,
   readGeminiReplyContentKey,
 } from '../replyState';
+import { noteGeminiSentReply, readGeminiSentText } from '../sentPrompt';
 import { type GeminiReplyOwnership, createGeminiReplyOwnership } from './replyOwnership';
 
 export const PROGRESS_EVERY_MS = 15_000;
@@ -90,6 +91,7 @@ async function handBackSavedId(
   deadline: number,
   startRoute: string,
   ownership: GeminiReplyOwnership,
+  sentText: string | null,
 ): Promise<TurnsWaitReplyResult> {
   if (params.conversationId !== GEMINI_TEMP_CONVERSATION_ID) return result;
   // Only an id under the route the chat started on (`/app` or `/gem/<gemId>`); stop once
@@ -97,8 +99,8 @@ async function handBackSavedId(
   // An id is handed back only with Gemini's own proof that our reply belongs to it; a
   // possibly wrong id is worse than none.
   const read = (): { id: string | null } | null => {
-    const target = findAssistantTurnAfterUserKey(params.afterUserTurnKey);
-    if (!target || !ownership.follow(target)) return { id: null };
+    const target = findAssistantTurnAfterUserKey(params.afterUserTurnKey, sentText);
+    if (!target || target === 'other-prompt' || !ownership.follow(target)) return { id: null };
     const path = location.pathname.replace(/\/$/, '');
     if (path === startRoute) return null;
     const rest = path.startsWith(startRoute + '/') ? path.slice(startRoute.length + 1) : null;
@@ -141,6 +143,18 @@ export async function runGeminiTurnsWaitReply(
   const onRoute = (): boolean => geminiConversationMatches(params.conversationId);
   const placeholder = params.conversationId === GEMINI_TEMP_CONVERSATION_ID;
   const ownership = createGeminiReplyOwnership();
+  // The prompt composer.send confirmed in this tab: the key must still name it.
+  const sentText = readGeminiSentText(params.afterUserTurnKey);
+  const findTarget = () => {
+    const found = findAssistantTurnAfterUserKey(params.afterUserTurnKey, sentText);
+    if (found === 'other-prompt') {
+      return ctx.fail('unverified', 'The tab no longer shows the prompt that was sent.', {
+        reason: 'prompt-changed',
+        conversationId: params.conversationId,
+      });
+    }
+    return found;
+  };
   if (!onRoute()) {
     ctx.fail('unverified', 'The tab shows another conversation.', {
       expected: params.conversationId,
@@ -160,7 +174,7 @@ export async function runGeminiTurnsWaitReply(
   let textLength = 0;
 
   // Reuse the first lookup for the initial synchronous probe.
-  let initial = findAssistantTurnAfterUserKey(params.afterUserTurnKey);
+  let initial = findTarget();
   let watched = initial?.assistant ?? initial?.user ?? null;
   const look = (): { readonly result: TurnsWaitReplyResult } | 'rescope' | null => {
     const now = ctx.now();
@@ -171,7 +185,7 @@ export async function runGeminiTurnsWaitReply(
       });
     }
 
-    const target = initial ?? findAssistantTurnAfterUserKey(params.afterUserTurnKey);
+    const target = initial ?? findTarget();
     initial = null;
     const reply = target?.assistant ?? null;
     // A placeholder chat has no id to check the route against: follow our own reply.
@@ -300,15 +314,20 @@ export async function runGeminiTurnsWaitReply(
         recheckMs: CYCLE_MS,
         scope: waitScope(watched),
       });
-      if (found && found !== 'rescope')
-        return await handBackSavedId(
+      if (found && found !== 'rescope') {
+        const result = await handBackSavedId(
           ctx,
           params,
           found.result,
           startedAt + timeoutMs,
           startRoute,
           ownership,
+          sentText,
         );
+        // turns.read checks that this reply still answers our prompt.
+        noteGeminiSentReply(params.afterUserTurnKey, result.assistantTurnKey);
+        return result;
+      }
     }
   } finally {
     document.removeEventListener('resume', onResume);

@@ -41,7 +41,10 @@ describe('Gemini bridge ops: temporary chat & turns.waitReply edge cases', () =>
       page.sendBtn.disabled = true;
       page.appendTurn({ id: 'slow-t1', userText: promptText });
       if (idAfterMs !== null)
-        setTimeout(() => history.pushState({}, '', '/app/slow-conv'), idAfterMs);
+        setTimeout(() => {
+          history.pushState({}, '', '/app/slow-conv');
+          stampGeminiTurn(document.getElementById('slow-t1')!, 'slow-conv');
+        }, idAfterMs);
     });
     bridge = createGeminiHarness();
     bridge.start('composer.send', { text: 'Reply with only PONG.' });
@@ -256,6 +259,7 @@ describe('Gemini bridge ops: temporary chat & turns.waitReply edge cases', () =>
       page.appendTurn({ id: 'slow-turn', userText: promptText });
       setTimeout(() => {
         history.pushState({}, '', '/app/conv-slow-real-id');
+        stampGeminiTurn(document.getElementById('slow-turn')!, 'conv-slow-real-id');
       }, 2_200);
     });
     bridge = createGeminiHarness();

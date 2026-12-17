@@ -67,6 +67,20 @@ const isLingeringBusy = (el: HTMLElement): boolean =>
   el.getAttribute('aria-busy') === 'true' && !el.matches(PROGRESS_SHAPES);
 
 /**
+ * Activity in the reply or in its thoughts panel. Angular can render that panel beside the
+ * reply, so it is found the same way as the thoughts text.
+ */
+function hasReplyOrThoughtsActivity(
+  reply: HTMLElement,
+  ignore: (element: HTMLElement) => boolean,
+): boolean {
+  if (hasGeminiReplyActivity(reply, undefined, ignore)) return true;
+  return readGeminiThoughts(reply)
+    .map((el) => el.closest<HTMLElement>(GEMINI_THOUGHTS) ?? el)
+    .some((host) => !reply.contains(host) && hasGeminiReplyActivity(host, undefined, ignore));
+}
+
+/**
  * Spinners and thinking markers in the reply. A bare `aria-busy` is ignored only once the
  * reply shows its finish marker.
  */
@@ -74,7 +88,7 @@ export function hasGeminiReplyWorkInProgress(reply: HTMLElement): boolean {
   const finished = hasGeminiReplyFinishMarker(reply);
   return (
     hasGeminiReplyProgressBar(reply) ||
-    hasGeminiReplyActivity(reply, undefined, (el) => finished && isLingeringBusy(el))
+    hasReplyOrThoughtsActivity(reply, (el) => finished && isLingeringBusy(el))
   );
 }
 
@@ -106,7 +120,7 @@ export function isGeminiReplyQuiet(reply: HTMLElement): boolean {
     document.visibilityState === 'hidden' &&
     !hasGeminiStopControl() &&
     !hasGeminiReplyProgressBar(reply) &&
-    !hasGeminiReplyActivity(reply, undefined, isLingeringBusy) &&
+    !hasReplyOrThoughtsActivity(reply, isLingeringBusy) &&
     reply.querySelector('.response-footer') !== null
   );
 }

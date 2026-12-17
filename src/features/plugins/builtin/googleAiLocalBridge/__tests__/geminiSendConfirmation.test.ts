@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { encodeBase64, sha256OfBytes } from '../shared/blobRelay';
 import { createGeminiHarness, type GeminiHarness } from './geminiHarness';
-import { mountGeminiPage } from './geminiPageFixture';
+import { mountGeminiPage, stampGeminiTurn } from './geminiPageFixture';
 import { FakeDataTransfer, untilSettled } from './siteHarness';
 
 vi.mock('@/core/utils/userEvent', () => ({ isUserEvent: vi.fn(() => false) }));
@@ -37,6 +37,7 @@ function sendTurn(wanted: string, createText: (turn: HTMLElement) => void): void
     createText(turn);
     exchange.append(turn);
     page.historyEl.append(exchange);
+    stampGeminiTurn(exchange, 'conv-confirm');
   });
   bridge = createGeminiHarness();
   bridge.start('composer.send', { text: wanted });
@@ -105,6 +106,7 @@ it('waits for the input area to finish swapping its editor before filling and se
     turn.innerHTML = '<p class="query-text-line">Reply with only PONG.</p>';
     exchange.append(turn);
     page.historyEl.append(exchange);
+    stampGeminiTurn(exchange, 'conv-settled');
   });
   bridge = createGeminiHarness();
   bridge.start('composer.send', { text: 'Reply with only PONG.' });
@@ -139,6 +141,7 @@ it('waits for the page to finish loading before filling and clicking send', asyn
       turn.innerHTML = '<p class="query-text-line">Reply with only PONG.</p>';
       exchange.append(turn);
       page.historyEl.append(exchange);
+      stampGeminiTurn(exchange, 'conv-loaded');
     });
     bridge = createGeminiHarness();
     bridge.start('composer.send', { text: 'Reply with only PONG.' });
@@ -175,6 +178,7 @@ it('bounds the page-load wait so the send keeps most of its lease', async () => 
       turn.innerHTML = '<p class="query-text-line">Reply with only PONG.</p>';
       exchange.append(turn);
       page.historyEl.append(exchange);
+      stampGeminiTurn(exchange, 'conv-bounded');
     });
     bridge = createGeminiHarness();
     bridge.start('composer.send', { text: 'Reply with only PONG.' });

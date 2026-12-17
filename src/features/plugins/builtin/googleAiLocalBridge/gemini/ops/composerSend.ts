@@ -4,17 +4,13 @@ import {
   type ComposerSendResult,
   bridgeError,
 } from '@/features/bridge/protocol';
+
 /**
  * `composer.send` (leased) for Gemini Web (`gemini.google.com`):
  * verifies the composer is free, inserts text into `.ql-editor`, waits for
  * the send button to enable, clicks once, and confirms both the new user
  * turn in the DOM and the settled conversationId in the URL.
  */
-import {
-  readVerifiedGeminiSentLines,
-  USER_TEXT_ATTACHMENT_PREVIEW,
-} from '@/features/timeline/userTextProof';
-
 import { normalizeForCompare } from '../../shared/domUtils';
 import { OpFailure, OpTermination, budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
@@ -35,10 +31,12 @@ import {
   readComposerDraft,
   readGeminiAttachmentChips,
   readGeminiConversationId,
+  readGeminiTurnConversationId,
   readGeminiMode,
   readGeminiUserTurns,
   readUserTurnKey,
 } from '../pageReaders';
+import { isGeminiSentPrompt, noteGeminiSentPrompt } from '../sentPrompt';
 import { waitForGeminiPageLoad } from './pageLoad';
 
 export const RECENT_INPUT_MS = 8_000;
@@ -50,41 +48,6 @@ const TEMP_CHAT_SETTLE_MS = 4_000;
 const ID_PENDING_MARGIN_MS = 2_000;
 const CONFIRM_MIN_MS = 5_000;
 const CONFIRM_MAX_MS = 60_000;
-
-/** Confirm authored content only, including when Gemini has no native text wrapper. */
-function isSentPrompt(turn: HTMLElement, wanted: string): boolean {
-  const excluded = [
-    USER_TEXT_ATTACHMENT_PREVIEW,
-    'button',
-    '[role="button"]',
-    'mat-icon',
-    'svg',
-    'input',
-    'textarea',
-    '[aria-hidden="true"]',
-    '.cdk-visually-hidden',
-  ].join(', ');
-  const isExcludedDescendant = (root: HTMLElement, el: Element | null): boolean => {
-    for (let cur: Element | null = el; cur && cur !== root; cur = cur.parentElement) {
-      if (cur.matches(excluded)) return true;
-    }
-    return false;
-  };
-  const readText = (root: HTMLElement) => {
-    const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    let text = '';
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (!isExcludedDescendant(root, node.parentElement)) text += node.textContent ?? '';
-    }
-    return text;
-  };
-  const lines = readVerifiedGeminiSentLines(turn);
-  const text = normalizeForCompare(lines.length ? lines.map(readText).join(' ') : readText(turn));
-  if (text === wanted) return true;
-  // Some Gemini turns include the speaker label directly in the rendered text node/wrapper.
-  const withoutSpeaker = text.replace(/^(?:你说|You said)\s*/, '');
-  return withoutSpeaker !== text && withoutSpeaker === wanted;
-}
 
 const isSyntheticUserKey = (k: string): boolean => /^gemini-user-\d+$/.test(k);
 
@@ -177,15 +140,16 @@ export async function runGeminiComposerSend(
   const startId = readGeminiConversationId();
   // Temporary Chat was asked for but has turned off (e.g. while the page loaded): a send
   // now would be saved to history.
-  if (
-    (params.expect?.conversationId === GEMINI_TEMP_CONVERSATION_ID ||
-      wasGeminiTempChatRequested()) &&
-    isGeminiTempChatOffered()
-  ) {
-    ctx.fail('mode-unavailable', 'Gemini Temporary Chat turned off before the send.', {
-      reason: 'temp-chat-unconfirmed',
-    });
-  }
+  const tempWanted =
+    params.expect?.conversationId === GEMINI_TEMP_CONVERSATION_ID || wasGeminiTempChatRequested();
+  const checkTempChat = (): void => {
+    if (tempWanted && isGeminiTempChatOffered()) {
+      ctx.fail('mode-unavailable', 'Gemini Temporary Chat turned off before the send.', {
+        reason: 'temp-chat-unconfirmed',
+      });
+    }
+  };
+  checkTempChat();
   // The caller's intent comes first: Gemini's Temporary Chat markers are only a fallback.
   const tempIntended =
     params.expect?.conversationId === GEMINI_TEMP_CONVERSATION_ID || isGeminiTempChatRequested();
@@ -243,6 +207,8 @@ export async function runGeminiComposerSend(
       ctx.fail('composer-busy', 'The person is using the composer.', { reason: 'recent-input' });
     }
     checkAttachments();
+    // Last look before the prompt leaves: it must not go into saved history.
+    checkTempChat();
   } catch (error) {
     takeBackPrompt();
     throw error;
@@ -274,7 +240,9 @@ export async function runGeminiComposerSend(
         const lastIdx = users.length - 1;
         const newest = lastIdx >= 0 ? users[lastIdx] : null;
         const key = newest ? readUserTurnKey(newest, lastIdx) : '';
-        const ours = Boolean(newest && key && !baseline.has(key) && isSentPrompt(newest, wanted));
+        const ours = Boolean(
+          newest && key && !baseline.has(key) && isGeminiSentPrompt(newest, wanted),
+        );
         if (ours) {
           if (firstOursAt === null) firstOursAt = ctx.now();
           if (
@@ -287,8 +255,14 @@ export async function runGeminiComposerSend(
         const holds = ours && key === userTurnKey;
         const fresh = startId !== null || tempIntended || users.length === 1;
         if (!holds || !fresh) return null;
-        if (conversationId) {
-          return { left: false as const, userTurnKey: key, conversationId };
+        // A new chat's id needs Gemini's own proof on our turn: the URL can lead the page,
+        // e.g. while the person opens another chat.
+        if (conversationId && newest) {
+          const owner = startId === null ? readGeminiTurnConversationId(newest) : conversationId;
+          if (owner === conversationId) {
+            return { left: false as const, userTurnKey: key, conversationId };
+          }
+          if (owner !== null) return { left: true as const };
         }
         // A Temporary Chat never gets /app/<id>. A new chat can take longer than this op's
         // budget to get one (background tab, long reply): keep waiting, then report the
@@ -313,6 +287,7 @@ export async function runGeminiComposerSend(
       if (confirmed.conversationId !== GEMINI_TEMP_CONVERSATION_ID) {
         noteGeminiTempChatRequested(false);
       }
+      noteGeminiSentPrompt(confirmed.userTurnKey, wanted);
       // A placeholder id cannot be reopened: callers must not pass it to conversation.open.
       return {
         conversationId: confirmed.conversationId,

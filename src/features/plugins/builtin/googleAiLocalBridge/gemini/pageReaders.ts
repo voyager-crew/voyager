@@ -26,6 +26,7 @@ import {
   normalizeForCompare,
   queryAll,
 } from '../shared/domUtils';
+import { findGeminiSentUser, isGeminiSentPrompt, readGeminiAuthoredText } from './sentPrompt';
 
 export { readGeminiConversationId };
 export {
@@ -217,17 +218,64 @@ function findPrompt(messages: readonly ConversationMessage[], key: string): HTML
   return synthetic ? (users[Number(synthetic[1])]?.host ?? null) : null;
 }
 
-export function findAssistantTurnAfterUserKey(afterUserTurnKey: string) {
+/**
+ * The prompt sent as `afterUserTurnKey` and its reply. With `sentText`, the prompt must
+ * read as that text: after a re-render it is found again by its text, and a key that now
+ * names another prompt gives `'other-prompt'`.
+ */
+type PromptTurn = { user: HTMLElement; assistant: HTMLElement | null; assistantIndex: number };
+export function findAssistantTurnAfterUserKey(afterUserTurnKey: string): PromptTurn | null;
+export function findAssistantTurnAfterUserKey(
+  afterUserTurnKey: string,
+  sentText: string | null,
+): PromptTurn | 'other-prompt' | null;
+export function findAssistantTurnAfterUserKey(
+  afterUserTurnKey: string,
+  sentText: string | null = null,
+): PromptTurn | 'other-prompt' | null {
   const messages = createGeminiConversationReader().messages();
-  const user = findPrompt(messages, afterUserTurnKey);
+  let user = findPrompt(messages, afterUserTurnKey);
+  if (sentText !== null && (!user || !isGeminiSentPrompt(user, sentText))) {
+    const again = findGeminiSentUser(messages, sentText);
+    if (again) user = again.host;
+    else if (user && readGeminiAuthoredText(user)) return 'other-prompt' as const;
+    else return null;
+  }
   if (!user) return null;
   const assistants = messages.filter((turn) => turn.role === 'assistant');
   const assistantIndex = assistants.findIndex((turn) => turn.prompt === user);
   return { user, assistant: assistants[assistantIndex]?.host ?? null, assistantIndex };
 }
 
-export function findGeminiAssistant(messages: readonly ConversationMessage[], key: string | null) {
+type ReplyTurn = { element: HTMLElement; turnKey: string };
+export function findGeminiAssistant(
+  messages: readonly ConversationMessage[],
+  key: string | null,
+): ReplyTurn | null;
+export function findGeminiAssistant(
+  messages: readonly ConversationMessage[],
+  key: string | null,
+  sentText: string | null,
+): ReplyTurn | 'other-prompt' | null;
+export function findGeminiAssistant(
+  messages: readonly ConversationMessage[],
+  key: string | null,
+  sentText: string | null = null,
+): ReplyTurn | 'other-prompt' | null {
   const assistants = messages.filter((turn) => turn.role === 'assistant');
+  if (sentText !== null) {
+    // The reply `turns.waitReply` handed back: it must still answer our prompt.
+    const byKey = assistants.find((turn, i) => (turn.key ?? 'gemini-assistant-' + i) === key);
+    if (byKey?.role === 'assistant' && byKey.prompt && isGeminiSentPrompt(byKey.prompt, sentText)) {
+      return { element: byKey.host, turnKey: key as string };
+    }
+    const again = findGeminiSentUser(messages, sentText);
+    const index = again ? assistants.findIndex((turn) => turn.prompt === again.host) : -1;
+    const message = assistants[index];
+    if (message)
+      return { element: message.host, turnKey: message.key ?? 'gemini-assistant-' + index };
+    return byKey ? ('other-prompt' as const) : null;
+  }
   let index =
     key === null
       ? assistants.length - 1
@@ -410,6 +458,8 @@ export function createGeminiOverlayMenuReader(): GeminiOverlayMenuReader {
 }
 
 const TURN_METADATA = /BardVeMetadataKey:([A-Za-z0-9+/=_-]+)/;
+const TURN_RESPONSE_ID = /^r_[A-Za-z0-9_-]+$/;
+const TURN_CONVERSATION_ID = /^c_[A-Za-z0-9_-]{1,128}$/;
 
 /**
  * The saved chat a turn belongs to. Live Gemini: once a chat has its id, the `jslog` of a
@@ -418,16 +468,22 @@ const TURN_METADATA = /BardVeMetadataKey:([A-Za-z0-9+/=_-]+)/;
  */
 export function readGeminiTurnConversationId(turn: Element): string | null {
   const scope = turn.closest('.conversation-container') ?? turn;
-  for (const el of [turn, ...scope.querySelectorAll('[jslog]')]) {
+  for (const el of [turn, scope, ...scope.querySelectorAll('[jslog]')]) {
     const encoded = TURN_METADATA.exec(el.getAttribute('jslog') ?? '')?.[1];
     if (!encoded) continue;
+    let decoded: unknown;
     try {
-      const entry: unknown = (JSON.parse(atob(encoded)) as unknown[])[0];
-      const id = Array.isArray(entry) ? entry[1] : null;
-      if (typeof id === 'string' && id.startsWith('c_') && id.length > 2) return id.slice(2);
+      decoded = JSON.parse(atob(encoded));
     } catch {
-      // Not the metadata shape this reads.
+      continue;
     }
+    // Exactly `[["r_<response>", "c_<conversation>", …], …]`; anything else proves nothing.
+    const entry = Array.isArray(decoded) ? (decoded[0] as unknown) : null;
+    if (!Array.isArray(entry) || entry.length < 2) continue;
+    const [response, conversation] = entry as unknown[];
+    if (typeof response !== 'string' || !TURN_RESPONSE_ID.test(response)) continue;
+    if (typeof conversation !== 'string' || !TURN_CONVERSATION_ID.test(conversation)) continue;
+    return conversation.slice(2);
   }
   return null;
 }
