@@ -2,10 +2,10 @@
  * The thinking-level submenu of Gemini's React model menu (#1113), found by
  * ARIA alone.
  *
- * UNVERIFIED: the reporter's snapshot shows the opener (one
- * `[role="menuitem"][aria-haspopup="menu"]` row after the model rows) but the
- * submenu has never been seen. This assumes only what a WAI-ARIA submenu
- * promises: while the opener is expanded, its submenu is a `[role="menu"]`,
+ * The reporter's 2.4.3 site check shows the opener (one
+ * `[role="menuitem"][aria-haspopup="menu"]` row after the model rows) and its
+ * submenu: a nested Base UI menu of three `menuitemradio` rows. This still
+ * assumes only what a WAI-ARIA submenu promises: while the opener is expanded, its submenu is a `[role="menu"]`,
  * named by the opener's `aria-controls` or, failing that, the one other open
  * menu. Its rows are radio items or plain items. Anything else (two openers,
  * two candidate menus, a row that opens a further submenu, a row without a

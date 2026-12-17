@@ -22,9 +22,9 @@ import {
   readNestedThinkingChoice,
   readThinkingChoice,
 } from './modelPickerOperations';
-import { isReactPickerTrigger } from './modelPickerReact';
+import { isReactPickerTrigger, readReactItemLabel } from './modelPickerReact';
 import { pickReactThinking } from './modelPickerReactPick';
-import { closeReactMenus } from './modelPickerReactThinking';
+import { closeReactMenus, reactThinkingItems } from './modelPickerReactThinking';
 import { pickerSelector, readPickerPill } from './modelPickerSelectors';
 import { DefaultModelPreferences } from './preferences';
 import type { DefaultModelSetting, DefaultThinkingLevel } from './preferences';
@@ -450,7 +450,35 @@ export class ModelPicker {
     ).value;
   }
 
-  public isCurrentThinkingStar(item: HTMLElement, index: number, label: string): boolean {
+  /** Whether `pane` is the thinking submenu the React picker has open right now. */
+  public isReactThinkingSubmenu(pane: HTMLElement): boolean {
+    return new ModelPickerDom(getBundledGeminiSelectorView()).findReactThinkingSubmenu() === pane;
+  }
+
+  /** The level rows of a React thinking submenu, read from the submenu alone. */
+  public reactThinkingRows(pane: HTMLElement): HTMLElement[] {
+    return pane.isConnected ? reactThinkingItems(pane) : [];
+  }
+
+  /**
+   * `reactPane` is the React submenu the star went into. Base UI can report
+   * its opener collapsed between the press and the click (#1113), so its row
+   * is checked against that submenu itself: still connected, still holding
+   * the row at the same place under the same name.
+   */
+  public isCurrentThinkingStar(
+    item: HTMLElement,
+    index: number,
+    label: string,
+    reactPane?: HTMLElement,
+  ): boolean {
+    if (reactPane) {
+      return (
+        item.closest('[role="menu"]') === reactPane &&
+        this.reactThinkingRows(reactPane)[index] === item &&
+        readReactItemLabel(item) === label
+      );
+    }
     return readModelPicker(
       this.readView(),
       (dom) => {
