@@ -7,25 +7,24 @@ import { parseAnswerOutline } from './parse';
 const bodyContent =
   '<h2>Question 1: Algebra</h2><h3>Context</h3><p><strong>第二题：几何</strong></p>';
 
-function activate(scope: PluginScope) {
-  answerOutlinePrimitive.activate(
-    scope,
-    { content: 'message-content', actions: 'message-actions' },
-    {
-      doc: document,
-      pluginId: 'test',
-      settings: {},
-      setTargetCounter: vi.fn(),
-      adapter: {
-        id: 'test',
-        label: 'test',
-        matches: [],
-        selectors: { assistantTurn: 'model-response' },
-        capabilities: new Set(),
-        theme: { hostSelector: 'html', lightSelector: '.light', darkSelector: '.dark' },
-      },
+function activate(
+  scope: PluginScope,
+  params: Record<string, string> = { content: 'message-content', actions: 'message-actions' },
+) {
+  answerOutlinePrimitive.activate(scope, params, {
+    doc: document,
+    pluginId: 'test',
+    settings: {},
+    setTargetCounter: vi.fn(),
+    adapter: {
+      id: 'test',
+      label: 'test',
+      matches: [],
+      selectors: { assistantTurn: 'model-response' },
+      capabilities: new Set(),
+      theme: { hostSelector: 'html', lightSelector: '.light', darkSelector: '.dark' },
     },
-  );
+  });
 }
 
 describe('answerOutline', () => {
@@ -295,5 +294,30 @@ describe('answerOutline', () => {
     } finally {
       history.replaceState(null, '', original);
     }
+  });
+
+  it('follows streaming inside the nested Gemini markdown panel', async () => {
+    vi.useFakeTimers();
+    const plugin = await import('../../catalog/sites/gemini/plugins/answer-outline/plugin.json');
+    const params = plugin.default.contributes.domOps[0].params as Record<string, string>;
+    document.body.innerHTML = `<model-response><message-content>
+      <div class="markdown markdown-main-panel"><h2>第 1 题</h2><p>Algebra</p></div>
+      </message-content><message-actions></message-actions></model-response>`;
+    activate(scope, params);
+    const panel = document.querySelector('.markdown')!;
+    await flush();
+    expect(document.querySelector(outline)).toBeNull();
+    panel.insertAdjacentHTML('beforeend', '<h2>第 2 题</h2>');
+    await flush();
+    expect(document.querySelectorAll('li button')).toHaveLength(2);
+    panel.insertAdjacentHTML('beforeend', '<h2>第</h2>');
+    panel.lastElementChild!.firstChild!.textContent += ' 3 题';
+    await flush();
+    expect(document.querySelectorAll(outline)).toHaveLength(1);
+    expect([...document.querySelectorAll('li button')].map((el) => el.textContent)).toEqual([
+      '第 1 题',
+      '第 2 题',
+      '第 3 题',
+    ]);
   });
 });

@@ -80,6 +80,19 @@ export const answerOutlinePrimitive: Primitive<Params> = {
       }
       let page = identity();
 
+      // Gemini's content selector matches both `message-content` and the
+      // `.markdown` panel inside it; the outermost match owns the outline.
+      function root(element: Element): HTMLElement | null {
+        let body = element.closest<HTMLElement>(content);
+        for (
+          let outer = body?.parentElement?.closest<HTMLElement>(content);
+          outer;
+          outer = outer.parentElement?.closest<HTMLElement>(content)
+        )
+          body = outer;
+        return body;
+      }
+
       function clearMark() {
         win!.clearTimeout(markTimer);
         marked?.removeAttribute(TARGET);
@@ -205,8 +218,11 @@ export const answerOutlinePrimitive: Primitive<Params> = {
       }
 
       function enqueue(element: Element) {
-        if (element.matches(content)) dirty.add(element as HTMLElement);
-        element.querySelectorAll<HTMLElement>(content).forEach((body) => dirty.add(body));
+        const top = root(element);
+        if (top) dirty.add(top);
+        element.querySelectorAll<HTMLElement>(content).forEach((body) => {
+          if (!body.parentElement?.closest(content)) dirty.add(body);
+        });
       }
 
       function collect(records: readonly MutationRecord[]) {
@@ -222,7 +238,7 @@ export const answerOutlinePrimitive: Primitive<Params> = {
           )
             continue;
           pageMutation = true;
-          const body = element.closest<HTMLElement>(content);
+          const body = root(element);
           // A regenerated answer may reuse both the body and its heading nodes.
           if (record.attributeName === versionAttribute) {
             if (views.has(element as HTMLElement)) discard(element as HTMLElement);
