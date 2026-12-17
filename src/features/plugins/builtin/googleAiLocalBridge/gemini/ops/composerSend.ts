@@ -29,6 +29,7 @@ import {
   isGeminiComposerSettling,
   isGeminiTempChatActive,
   isGeminiTempChatRequested,
+  noteGeminiTempChatRequested,
   readComposerDraft,
   readGeminiAttachmentChips,
   readGeminiConversationId,
@@ -295,6 +296,10 @@ export async function runGeminiComposerSend(
       { timeoutMs: confirmMs, recheckMs: 300 },
     );
     if (confirmed && !confirmed.left) {
+      // A saved chat: a later send in this tab must not inherit an old Temporary Chat request.
+      if (confirmed.conversationId !== GEMINI_TEMP_CONVERSATION_ID) {
+        noteGeminiTempChatRequested(false);
+      }
       // A placeholder id cannot be reopened: callers must not pass it to conversation.open.
       return {
         conversationId: confirmed.conversationId,

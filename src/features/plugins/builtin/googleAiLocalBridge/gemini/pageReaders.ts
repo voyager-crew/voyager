@@ -55,6 +55,7 @@ export function findGeminiTempChatButton(): HTMLButtonElement | null {
 // says "Turn off temporary chat" (off: "Turn on temporary chat").
 const TEMP_CHAT_WINDOW = 'chat-window.is-temporary-chat';
 const TEMP_CHAT_OFF_LABEL = /turn off temporary chat|关闭临时对话/i;
+const TEMP_CHAT_ON_LABEL = /turn on temporary chat|开启临时对话/i;
 
 /** Positive Temporary Chat evidence: route, chat window, or the button's pressed state. */
 export function isGeminiTempChatActive(
@@ -78,8 +79,14 @@ export function noteGeminiTempChatRequested(requested: boolean): void {
   tempChatRequested = requested;
 }
 
+/** The caller asked for Temporary Chat, unless the page now offers to turn it on. */
 export function isGeminiTempChatRequested(): boolean {
-  return tempChatRequested;
+  if (!tempChatRequested) return false;
+  const btn = findGeminiTempChatButton();
+  return (
+    !(btn && TEMP_CHAT_ON_LABEL.test(btn.getAttribute('aria-label') ?? '')) ||
+    isGeminiTempChatActive(btn)
+  );
 }
 
 /** Whether the active Gemini route matches `expectedId`, including Temporary Chat (`gemini-temp`). */
@@ -90,8 +97,9 @@ export function geminiConversationMatches(
   const actual = readGeminiConversationId(pathname);
   if (expectedId === GEMINI_TEMP_CONVERSATION_ID) {
     return (
-      (actual === null && /(?:^|\/)(?:app|temp)(?:\/|$)/.test(pathname)) ||
-      (actual !== null && /(?:^|\/)app\/[^/?#]+/.test(pathname))
+      // A Gem chat (`/gem/<gemId>`) gets `/gem/<gemId>/<id>` like `/app` gets `/app/<id>`.
+      (actual === null && /(?:^|\/)(?:app|temp|gem\/[^/?#]+)(?:\/|$)/.test(pathname)) ||
+      (actual !== null && /(?:^|\/)(?:app|gem\/[^/?#]+)\/[^/?#]+/.test(pathname))
     );
   }
   return actual === expectedId;

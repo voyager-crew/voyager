@@ -19,6 +19,7 @@ import {
 } from '@/features/bridge/protocol';
 
 import { isEnabledButton, isRendered, normalizeForCompare, queryAll } from '../../shared/domUtils';
+import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
 import {
   findAssistantTurnAfterUserKey,
@@ -26,6 +27,9 @@ import {
   findDeepResearchPanel,
   geminiConversationMatches,
   hasGeminiStopControl,
+  isGeminiTempChatActive,
+  isGeminiTempChatRequested,
+  noteGeminiTempChatRequested,
   queryGeminiMediaImages,
   readAssistantTurnKey,
   readGeminiConversationId,
@@ -34,6 +38,7 @@ import { hasGeminiReplyFinishMarker, hasGeminiReplyWorkInProgress } from '../rep
 
 export const PROGRESS_EVERY_MS = 15_000;
 const CYCLE_MS = 500;
+const SAVE_WAIT_MS = 15_000;
 const RESEARCH_CONFIRM_PATTERN = /开始研究|start\s*research/i;
 const ERROR_COPY_PATTERN =
   /something went wrong|unable to generate|an error occurred|出错了|出了点问题|无法生成/i;
@@ -84,6 +89,29 @@ function waitScope(host: HTMLElement | null): WakeScope[] | undefined {
   if (host.parentElement)
     scope.push({ element: host.parentElement, subtree: false, attributeFilter: [] });
   return scope;
+}
+
+/**
+ * composer.send's placeholder: a new chat that gets `/app/<id>` only after the send, maybe
+ * only after the reply. A Temporary Chat never gets one, so wait only for a saved chat.
+ */
+async function handBackSavedId(
+  ctx: SiteOpContext['ctx'],
+  params: TurnsWaitReplyParams,
+  result: TurnsWaitReplyResult,
+): Promise<TurnsWaitReplyResult> {
+  if (params.conversationId !== GEMINI_TEMP_CONVERSATION_ID) return result;
+  const savedId =
+    readGeminiConversationId() ??
+    (isGeminiTempChatRequested() || isGeminiTempChatActive()
+      ? null
+      : await ctx.waitFor(readGeminiConversationId, {
+          timeoutMs: budgetRemaining(ctx, SAVE_WAIT_MS),
+          recheckMs: 250,
+        }));
+  if (!savedId) return result;
+  noteGeminiTempChatRequested(false);
+  return { ...result, conversation: { conversationId: savedId, url: location.href } };
 }
 
 export async function runGeminiTurnsWaitReply(
@@ -173,12 +201,8 @@ export async function runGeminiTurnsWaitReply(
     const quiet = !stop && !loading;
     if (reply && target && hasBody && quiet && now - changedAt >= stableMs) {
       const assistantTurnKey = readAssistantTurnKey(reply, target.assistantIndex);
-      // composer.send's placeholder: a new chat that got /app/<id> only after the send.
-      const savedId =
-        params.conversationId === GEMINI_TEMP_CONVERSATION_ID ? readGeminiConversationId() : null;
       return {
         result: {
-          ...(savedId ? { conversation: { conversationId: savedId, url: location.href } } : {}),
           assistantTurnKey,
           status: 'complete',
           elapsedMs: now - startedAt,
@@ -237,7 +261,7 @@ export async function runGeminiTurnsWaitReply(
         recheckMs: CYCLE_MS,
         scope: waitScope(watched),
       });
-      if (found && found !== 'rescope') return found.result;
+      if (found && found !== 'rescope') return await handBackSavedId(ctx, params, found.result);
     }
   } finally {
     document.removeEventListener('resume', onResume);

@@ -1,0 +1,148 @@
+// @vitest-environment jsdom
+// @vitest-environment-options { "url": "https://gemini.google.com/app" }
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  geminiConversationMatches,
+  isGeminiTempChatRequested,
+  noteGeminiTempChatRequested,
+} from '../gemini/pageReaders';
+import { type GeminiHarness, createGeminiHarness } from './geminiHarness';
+import { mountGeminiPage } from './geminiPageFixture';
+
+vi.mock('@/core/utils/userEvent', () => ({ isUserEvent: vi.fn(() => false) }));
+
+let bridge: GeminiHarness;
+
+beforeEach(() => {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+  });
+  Object.defineProperty(document, 'visibilityState', {
+    value: 'visible',
+    configurable: true,
+  });
+});
+
+afterEach(() => {
+  noteGeminiTempChatRequested(false);
+  const running = bridge?.runtime.runningTaskId;
+  if (running) bridge.runtime.abort(running);
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+/** A finished reply under the turn's user prompt, on a route with no chat id yet. */
+function mountFinishedReply(route: string) {
+  const page = mountGeminiPage({
+    route,
+    turns: [
+      {
+        id: 'late',
+        userText: 'Reply with only PONG.',
+        assistantText: 'PONG',
+        actions: true,
+      },
+    ],
+  });
+  bridge = createGeminiHarness();
+  bridge.start('turns.waitReply', {
+    conversationId: 'gemini-temp',
+    afterUserTurnKey: 'late:user',
+    stableMs: 200,
+  });
+  return page;
+}
+
+describe('Gemini placeholder id for a chat that gets its id late', () => {
+  it('matches a Gem chat before and after it gets its id', () => {
+    expect(geminiConversationMatches('gemini-temp', '/gem/g1')).toBe(true);
+    expect(geminiConversationMatches('gemini-temp', '/gem/g1/c1')).toBe(true);
+    expect(geminiConversationMatches('gemini-temp', '/u/1/gem/g1/c1')).toBe(true);
+    expect(geminiConversationMatches('c1', '/gem/g1/c1')).toBe(true);
+    expect(geminiConversationMatches('c2', '/gem/g1/c1')).toBe(false);
+  });
+
+  it('turns.waitReply hands back a Gem chat id that lands after the send', async () => {
+    mountFinishedReply('/gem/g1');
+    setTimeout(() => history.pushState({}, '', '/gem/g1/gem-conv'), 300);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        assistantTurnKey: 'late:assistant',
+        conversation: { conversationId: 'gem-conv' },
+      },
+    });
+  });
+
+  it('turns.waitReply waits after the reply for a saved chat id that lands late', async () => {
+    mountFinishedReply('/app');
+    setTimeout(() => history.pushState({}, '', '/app/after-reply'), 4_000);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(bridge.outcome()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { conversation: { conversationId: 'after-reply' } },
+    });
+  });
+
+  it('turns.waitReply does not wait for an id in a Temporary Chat', async () => {
+    const page = mountFinishedReply('/app');
+    document.querySelector<HTMLButtonElement>('temp-chat-button button')!.click();
+    expect(page.isTempChatActive()).toBe(true);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { status: 'complete' },
+    });
+    expect(bridge.outcome()).not.toHaveProperty('data.conversation');
+  });
+});
+
+describe('Gemini Temporary Chat request does not outlive the temp chat', () => {
+  it('is vetoed when the page offers to turn Temporary Chat on', () => {
+    mountGeminiPage({ route: '/app' });
+    noteGeminiTempChatRequested(true);
+    expect(isGeminiTempChatRequested()).toBe(true);
+    const offer = document.createElement('button');
+    offer.setAttribute('aria-label', 'Turn on temporary chat');
+    document.querySelector('temp-chat-button')!.replaceChildren(offer);
+    expect(isGeminiTempChatRequested()).toBe(false);
+  });
+
+  it('is cleared once turns.waitReply hands back a saved id', async () => {
+    noteGeminiTempChatRequested(true);
+    mountFinishedReply('/app');
+    document.querySelector('temp-chat-button')!.remove();
+    history.pushState({}, '', '/app/saved');
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { conversation: { conversationId: 'saved' } },
+    });
+    expect(isGeminiTempChatRequested()).toBe(false);
+  });
+
+  it('is cleared by a send that lands on a saved chat', async () => {
+    const page = mountGeminiPage({ route: '/app/old-chat' });
+    noteGeminiTempChatRequested(true);
+    document.querySelector('temp-chat-button')!.remove();
+    page.setSendHandler(() => {
+      const promptText = (page.editor.textContent ?? '').trim();
+      page.editor.textContent = '';
+      page.editor.classList.add('ql-blank');
+      page.sendBtn.disabled = true;
+      page.appendTurn({ id: 'again', userText: promptText });
+    });
+    bridge = createGeminiHarness();
+    bridge.start('composer.send', { text: 'Reply with only PONG.' });
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { conversationId: 'old-chat' },
+    });
+    expect(isGeminiTempChatRequested()).toBe(false);
+  });
+});
