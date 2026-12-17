@@ -14,6 +14,7 @@ import {
 import { GEMINI_THOUGHTS } from '@/core/gemini/content/packaged';
 import { isDeepResearchReportOpen } from '@/core/gemini/deepResearch/reportSurface';
 import { getGeminiSelectorView } from '@/core/gemini/selectors';
+import { isVisuallyVisible } from '@/core/utils/renderedElements';
 
 import { isRendered, normalizeForCompare, queryAll } from '../shared/domUtils';
 import type { OpContext } from '../shared/opContext';
@@ -70,7 +71,15 @@ const isLingeringBusy = (el: HTMLElement): boolean =>
  */
 export function hasGeminiReplyWorkInProgress(reply: HTMLElement): boolean {
   const finished = hasGeminiReplyFinishMarker(reply);
-  return hasGeminiReplyActivity(reply, undefined, (el) => finished && isLingeringBusy(el));
+  return (
+    hasGeminiReplyProgressBar(reply) ||
+    hasGeminiReplyActivity(reply, undefined, (el) => finished && isLingeringBusy(el))
+  );
+}
+
+/** A shown `role="progressbar"` in the reply, with or without `aria-busy`. */
+function hasGeminiReplyProgressBar(reply: HTMLElement): boolean {
+  return queryAll<HTMLElement>(reply, '[role="progressbar"]').some(isVisuallyVisible);
 }
 
 /** No stop button and no work in progress in this reply. */
@@ -84,6 +93,8 @@ export function isGeminiReplySettled(reply: HTMLElement): boolean {
  * within about 600 ms of the stop button going, so it never uses this.
  */
 export const GEMINI_QUIET_FINISH_MS = 3_000;
+/** How long turns.read waits for that quiet, restarts included. */
+const GEMINI_QUIET_READ_MAX_MS = 10_000;
 
 /**
  * A hidden tab with no stop button, spinner, progress bar or thinking, and the reply's
@@ -93,6 +104,7 @@ export function isGeminiReplyQuiet(reply: HTMLElement): boolean {
   return (
     document.visibilityState === 'hidden' &&
     !hasGeminiStopControl() &&
+    !hasGeminiReplyProgressBar(reply) &&
     !hasGeminiReplyActivity(reply, undefined, isLingeringBusy) &&
     reply.querySelector('.response-footer') !== null
   );
@@ -125,8 +137,8 @@ export function readGeminiReplyMedia(reply: HTMLElement): string[] {
   return mediaEls.map((el) => el.getAttribute('src') ?? '').filter(Boolean);
 }
 
-/** Body, thoughts and media of a reply: any change means it is still being written. */
-function replyContentKey(reply: HTMLElement): string {
+/** Body, thoughts and media of a reply, in full: any change means it is still being written. */
+export function readGeminiReplyContentKey(reply: HTMLElement): string {
   return [
     readGeminiReplyBody(reply),
     readGeminiThoughtsText(reply),
@@ -145,17 +157,32 @@ export async function waitForGeminiReplyQuiet(
   if (!isGeminiReplyQuiet(reply)) return false;
   if (!readGeminiReplyBody(reply) && readGeminiReplyMedia(reply).length === 0) return false;
   if (budgetRemaining(ctx, GEMINI_QUIET_FINISH_MS) < GEMINI_QUIET_FINISH_MS) return false;
-  const key = replyContentKey(reply);
-  const moved = await ctx.waitFor(
-    () =>
-      !reply.isConnected || replyContentKey(reply) !== key
-        ? 'moved'
-        : isGeminiReplySettled(reply)
-          ? 'settled'
-          : !isGeminiReplyQuiet(reply)
-            ? 'moved'
-            : null,
-    { timeoutMs: GEMINI_QUIET_FINISH_MS, recheckMs: 250 },
-  );
-  return moved !== 'moved';
+  const key = readGeminiReplyContentKey(reply);
+  // Like turns.waitReply: a resumed or re-shown tab starts the quiet window over.
+  let quietSince = ctx.now();
+  let visibility = document.visibilityState;
+  const onResume = (): void => {
+    quietSince = ctx.now();
+  };
+  document.addEventListener('resume', onResume);
+  try {
+    const outcome = await ctx.waitFor(
+      () => {
+        if (!reply.isConnected || readGeminiReplyContentKey(reply) !== key) return 'moved';
+        if (isGeminiReplySettled(reply)) return 'settled';
+        if (document.visibilityState !== visibility) {
+          visibility = document.visibilityState;
+          quietSince = ctx.now();
+        }
+        // A shown tab gets its finish marker soon; a hidden one must stay quiet.
+        if (visibility !== 'hidden') return null;
+        if (!isGeminiReplyQuiet(reply)) return 'moved';
+        return ctx.now() - quietSince >= GEMINI_QUIET_FINISH_MS ? 'quiet' : null;
+      },
+      { timeoutMs: budgetRemaining(ctx, GEMINI_QUIET_READ_MAX_MS), recheckMs: 250 },
+    );
+    return outcome === 'settled' || outcome === 'quiet';
+  } finally {
+    document.removeEventListener('resume', onResume);
+  }
 }

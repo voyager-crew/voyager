@@ -38,7 +38,7 @@ import {
   isGeminiReplyQuiet,
   readGeminiReplyBody,
   readGeminiReplyMedia,
-  readGeminiThoughtsText,
+  readGeminiReplyContentKey,
 } from '../replyState';
 
 export const PROGRESS_EVERY_MS = 15_000;
@@ -88,11 +88,19 @@ async function handBackSavedId(
   result: TurnsWaitReplyResult,
   deadline: number,
   startRoute: string,
+  reply: HTMLElement,
 ): Promise<TurnsWaitReplyResult> {
   if (params.conversationId !== GEMINI_TEMP_CONVERSATION_ID) return result;
   // Only an id under the route the chat started on (`/app` or `/gem/<gemId>`); stop once
   // the tab leaves it, since the person may have opened another page.
+  // Proof the page still shows this chat: the reply we waited on is still mounted, or
+  // Gemini's own key for our prompt is still on the page. Switching chats replaces both.
+  const sameChat = (): boolean =>
+    reply.isConnected ||
+    (!/^gemini-user-\d+$/.test(params.afterUserTurnKey) &&
+      findAssistantTurnAfterUserKey(params.afterUserTurnKey) !== null);
   const read = (): { id: string | null } | null => {
+    if (!sameChat()) return { id: null };
     const path = location.pathname.replace(/\/$/, '');
     if (path === startRoute) return null;
     const rest = path.startsWith(startRoute + '/') ? path.slice(startRoute.length + 1) : null;
@@ -112,7 +120,7 @@ async function handBackSavedId(
           recheckMs: 250,
         }));
   const savedId = found?.id;
-  if (!savedId) return result;
+  if (!savedId || !sameChat()) return result;
   noteGeminiTempChatRequested(false);
   return { ...result, conversation: { conversationId: savedId, url: location.href } };
 }
@@ -153,7 +161,10 @@ export async function runGeminiTurnsWaitReply(
   // Reuse the first lookup for the initial synchronous probe.
   let initial = findAssistantTurnAfterUserKey(params.afterUserTurnKey);
   let watched = initial?.assistant ?? initial?.user ?? null;
-  const look = (): { readonly result: TurnsWaitReplyResult } | 'rescope' | null => {
+  const look = ():
+    | { readonly result: TurnsWaitReplyResult; readonly reply: HTMLElement }
+    | 'rescope'
+    | null => {
     const now = ctx.now();
     if (!onRoute()) {
       ctx.fail('cancelled', 'The tab left the conversation.', {
@@ -198,10 +209,7 @@ export async function runGeminiTurnsWaitReply(
     const media = reply ? readGeminiReplyMedia(reply) : [];
     const hasBody = bodyText.length > 0 || media.length > 0;
     const actions = reply ? hasGeminiReplyFinishMarker(reply) : false;
-    const thoughts = reply ? readGeminiThoughtsText(reply) : '';
-    const nextKey = reply
-      ? `${bodyText.length}:${bodyText.slice(-80)}:${thoughts.length}:${thoughts.slice(-80)}:${media.join('|')}`
-      : '';
+    const nextKey = reply ? readGeminiReplyContentKey(reply) : '';
     const changed = nextKey !== contentKey;
 
     if (changed) {
@@ -239,6 +247,7 @@ export async function runGeminiTurnsWaitReply(
             deepResearchPanel: isDeepResearchReportOpen(),
           },
         },
+        reply,
       };
     }
 
@@ -288,7 +297,14 @@ export async function runGeminiTurnsWaitReply(
         scope: waitScope(watched),
       });
       if (found && found !== 'rescope')
-        return await handBackSavedId(ctx, params, found.result, startedAt + timeoutMs, startRoute);
+        return await handBackSavedId(
+          ctx,
+          params,
+          found.result,
+          startedAt + timeoutMs,
+          startRoute,
+          found.reply,
+        );
     }
   } finally {
     document.removeEventListener('resume', onResume);

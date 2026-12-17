@@ -32,7 +32,11 @@ import {
   queryGeminiMediaImages,
   readGeminiConversationId,
 } from '../pageReaders';
-import { isGeminiReplySettled, waitForGeminiReplyQuiet } from '../replyState';
+import {
+  hasGeminiReplyWorkInProgress,
+  isGeminiReplySettled,
+  waitForGeminiReplyQuiet,
+} from '../replyState';
 
 const TURN_HYDRATE_TIMEOUT_MS = 8_000;
 const MEDIA_HYDRATE_TIMEOUT_MS = 15_000;
@@ -195,7 +199,7 @@ export async function runGeminiTurnsRead(
   const { element: turn, turnKey } = matched;
 
   if (
-    matched.generating &&
+    (matched.generating || hasGeminiReplyWorkInProgress(turn)) &&
     !isGeminiReplySettled(turn) &&
     !(await waitForGeminiReplyQuiet(ctx, turn))
   ) {
