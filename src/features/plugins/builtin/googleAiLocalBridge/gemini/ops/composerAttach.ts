@@ -25,6 +25,7 @@ import {
   readGeminiAttachmentChips,
 } from '../pageReaders';
 import { RECENT_INPUT_MS } from './composerSend';
+import { waitForGeminiPageLoad } from './pageLoad';
 
 const COMPOSER_TIMEOUT_MS = 10_000;
 const PREVIEW_TIMEOUT_MS = 25_000;
@@ -130,6 +131,8 @@ export async function runGeminiComposerAttach(
     );
   }
 
+  // Like the send button's click, an input or paste before `load` can be dropped.
+  await waitForGeminiPageLoad(ctx);
   const root = geminiComposerRootOf(field);
   if (!field.isConnected) ctx.fail('selector-missing', 'The Gemini composer went away.');
   checkComposerFree(ctx, field, activity);

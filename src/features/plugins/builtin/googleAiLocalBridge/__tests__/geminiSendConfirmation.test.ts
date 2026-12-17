@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 // @vitest-environment-options { "url": "https://gemini.google.com/app" }
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { encodeBase64, sha256OfBytes } from '../shared/blobRelay';
 import { createGeminiHarness, type GeminiHarness } from './geminiHarness';
 import { mountGeminiPage } from './geminiPageFixture';
+import { FakeDataTransfer, untilSettled } from './siteHarness';
 
 vi.mock('@/core/utils/userEvent', () => ({ isUserEvent: vi.fn(() => false) }));
 
@@ -187,4 +189,43 @@ it('bounds the page-load wait so the send keeps most of its lease', async () => 
   } finally {
     delete (document as { readyState?: DocumentReadyState }).readyState;
   }
+});
+
+describe('Gemini composer.attach before the page has loaded', () => {
+  it('waits for load before pasting the file into the composer', async () => {
+    // untilSettled needs the real setImmediate.
+    vi.useRealTimers();
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+    });
+    Object.defineProperty(document, 'readyState', { value: 'interactive', configurable: true });
+    try {
+      vi.stubGlobal('DataTransfer', FakeDataTransfer);
+      mountGeminiPage({ includeFileInput: false });
+      const bytes = new TextEncoder().encode('pasted content');
+      const sha256 = await sha256OfBytes(bytes);
+      let pastes = 0;
+      document.addEventListener('paste', () => (pastes += 1), true);
+      let read = false;
+      bridge = createGeminiHarness((msg) => {
+        if (msg.type !== 'gv.bridge.blob.read') return undefined;
+        read = true;
+        return { ok: true, base64: encodeBase64(bytes) };
+      });
+      bridge.start('composer.attach', {
+        blobs: [{ blobId: 'b', name: 'p.txt', size: bytes.length, sha256, mime: 'text/plain' }],
+      });
+      // Reading and hashing the file takes real async work between timer ticks.
+      await untilSettled(() => read);
+      let ticks = 0;
+      await untilSettled(() => (ticks += 1) > 40);
+      expect(pastes).toBe(0);
+      Object.defineProperty(document, 'readyState', { value: 'complete', configurable: true });
+      await untilSettled(() => pastes > 0);
+      expect(pastes).toBe(1);
+    } finally {
+      delete (document as { readyState?: DocumentReadyState }).readyState;
+      vi.unstubAllGlobals();
+    }
+  });
 });
