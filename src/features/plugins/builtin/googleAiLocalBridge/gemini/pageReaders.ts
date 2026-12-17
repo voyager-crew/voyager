@@ -51,14 +51,21 @@ export function findGeminiTempChatButton(): HTMLButtonElement | null {
   return null;
 }
 
-/** Positive Temporary Chat evidence: the `/temp` route or a pressed Temporary Chat button. */
+// Live Chrome 159: on, the chat window gets `.is-temporary-chat` and the button's label
+// says "Turn off temporary chat" (off: "Turn on temporary chat").
+const TEMP_CHAT_WINDOW = 'chat-window.is-temporary-chat';
+const TEMP_CHAT_OFF_LABEL = /turn off temporary chat|关闭临时对话/i;
+
+/** Positive Temporary Chat evidence: route, chat window, or the button's pressed state. */
 export function isGeminiTempChatActive(
   btn: HTMLButtonElement | null = findGeminiTempChatButton(),
 ): boolean {
   if (location.pathname.includes('/temp')) return true;
+  if (queryAll<HTMLElement>(document, TEMP_CHAT_WINDOW).some(isRendered)) return true;
   if (!btn) return false;
   return (
     btn.getAttribute('aria-pressed') === 'true' ||
+    TEMP_CHAT_OFF_LABEL.test(btn.getAttribute('aria-label') ?? '') ||
     btn.classList.contains('active') ||
     btn.classList.contains('is-active')
   );

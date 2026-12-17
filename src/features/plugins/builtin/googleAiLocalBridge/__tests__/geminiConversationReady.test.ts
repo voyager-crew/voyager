@@ -227,6 +227,26 @@ describe('Gemini conversation.ready Temporary Chat activation', () => {
     expect(page.isTempChatActive()).toBe(false);
   });
 
+  it('recognises the live Temporary Chat markers: label and chat-window class', async () => {
+    mountGeminiPage();
+    // Live Chrome 159: no aria-pressed; the label flips and the chat window gets a class.
+    const chatWindow = document.createElement('chat-window');
+    document.body.append(chatWindow);
+    const wrap = document.querySelector('temp-chat-button')!;
+    const live = document.createElement('button');
+    live.setAttribute('aria-label', 'Turn on temporary chat');
+    live.addEventListener('click', () => {
+      live.setAttribute('aria-label', 'Turn off temporary chat');
+      chatWindow.classList.add('is-temporary-chat');
+    });
+    wrap.replaceChildren(live);
+    bridge = createGeminiHarness();
+    bridge.start('conversation.ready', { ensureMode: 'chat', tempChat: true });
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { evidence: { tempChat: true } } });
+    expect(live.getAttribute('aria-label')).toBe('Turn off temporary chat');
+  });
+
   it('waits for the page to finish loading before pressing Temporary Chat', async () => {
     Object.defineProperty(document, 'readyState', { value: 'interactive', configurable: true });
     try {
