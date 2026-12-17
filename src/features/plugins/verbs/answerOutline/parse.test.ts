@@ -132,4 +132,14 @@ describe('parseAnswerOutline', () => {
       ),
     ).toEqual(['Inputs', 'Outputs']);
   });
+
+  it('reads each plain paragraph without cloning it', () => {
+    document.body.innerHTML =
+      '<message-content><p><b>1. Inputs</b></p><p>First.</p><p><b>2. Outputs</b></p><p>Second.</p></message-content>';
+    const clone = vi.spyOn(Node.prototype, 'cloneNode');
+    expect(
+      parseAnswerOutline(document.querySelector('message-content') as HTMLElement),
+    ).toHaveLength(2);
+    expect(clone).not.toHaveBeenCalled();
+  });
 });

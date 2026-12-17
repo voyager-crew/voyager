@@ -290,8 +290,17 @@ export const answerOutlinePrimitive: Primitive<Params> = {
             else element.querySelectorAll<HTMLElement>(content).forEach(discard);
           }
           if (body) dirty.add(body);
-          else if (record.type === 'attributes') enqueue(element);
-          else {
+          else if (record.type === 'attributes') {
+            // The outline lives inside its turn, so page chrome (`body`, `main`)
+            // toggling classes or visibility needs no pass; data attributes a
+            // selector names and the version attribute still do.
+            if (
+              element.closest(turn) ||
+              record.attributeName === versionAttribute ||
+              observed.includes(record.attributeName ?? '')
+            )
+              enqueue(element);
+          } else {
             const owner = element.closest(turn);
             if (owner) enqueue(owner);
             record.addedNodes.forEach((node) => {

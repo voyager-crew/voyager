@@ -361,4 +361,16 @@ describe('answerOutline', () => {
     document.querySelector<HTMLButtonElement>('li button')!.click();
     expect(target.scrollIntoView).toHaveBeenCalledOnce();
   });
+
+  it('ignores page chrome attribute changes outside answer turns', async () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = `<main><model-response><message-content>${questions}
+      </message-content><message-actions></message-actions></model-response></main>`;
+    activate(scope);
+    const timers = vi.getTimerCount();
+    document.body.className = 'scrolled';
+    document.querySelector('main')!.setAttribute('style', 'padding: 1px');
+    await Promise.resolve();
+    expect(vi.getTimerCount()).toBe(timers);
+  });
 });

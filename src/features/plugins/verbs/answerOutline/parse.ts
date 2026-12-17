@@ -47,7 +47,21 @@ const LABEL_DROP = EXCLUDED + ', ol, ul, button';
 const INLINE_MATH = '[data-math], .katex';
 const DISPLAY_MATH = '.katex-display, .math-block, mjx-container[display="true"]';
 
+// Labels read in the current parse pass; a paragraph is read up to three times.
+let passLabels: Map<Element, string> | undefined;
+
 function label(element: Element): string {
+  const known = passLabels?.get(element);
+  if (known !== undefined) return known;
+  const text = element.querySelector(INLINE_MATH + ', ' + LABEL_DROP)
+    ? stripped(element)
+    : (element.textContent ?? '');
+  const result = text.replace(/\s+/g, ' ').trim();
+  passLabels?.set(element, result);
+  return result;
+}
+
+function stripped(element: Element): string {
   const copy = element.cloneNode(true) as Element;
   copy.querySelectorAll(INLINE_MATH).forEach((formula) => {
     if (!copy.contains(formula) || formula.closest(DISPLAY_MATH)) return;
@@ -57,7 +71,7 @@ function label(element: Element): string {
     if (tex?.trim()) formula.replaceWith(tex.trim());
   });
   copy.querySelectorAll(LABEL_DROP).forEach((item) => item.remove());
-  return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
+  return copy.textContent ?? '';
 }
 
 function short(title: string): boolean {
@@ -111,6 +125,15 @@ export function parseAnswerOutline(
   excluded = '',
   seen: VisibilityCache = new Map(),
 ): OutlineEntry[] {
+  passLabels = new Map();
+  try {
+    return parse(body, excluded, seen);
+  } finally {
+    passLabels = undefined;
+  }
+}
+
+function parse(body: HTMLElement, excluded: string, seen: VisibilityCache): OutlineEntry[] {
   const candidates = [...body.querySelectorAll<HTMLElement>(HEADING + ',p,ol > li')];
   const entries: OutlineEntry[] = [];
   const numbered: { entry: OutlineEntry; number: number }[] = [];
