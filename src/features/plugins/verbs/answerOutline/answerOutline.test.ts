@@ -296,4 +296,17 @@ describe('answerOutline', () => {
       void local.dispose();
     }
   });
+
+  it('does not jump to a heading rewritten in place before the refresh', () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = `<model-response><message-content>${questions}</message-content>
+      <message-actions></message-actions></model-response>`;
+    activate(scope);
+    const target = document.querySelector('h2')!;
+    target.scrollIntoView = vi.fn();
+    document.querySelector<HTMLButtonElement>(outline + ' button')!.click();
+    target.textContent = 'Background';
+    document.querySelector<HTMLButtonElement>('li button')!.click();
+    expect(target.scrollIntoView).not.toHaveBeenCalled();
+  });
 });

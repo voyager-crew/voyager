@@ -219,8 +219,11 @@ export const answerOutlinePrimitive: Primitive<Params> = {
           !body.matches(content) ||
           !views.has(body) ||
           !mountPoint(body) ||
-          !body.contains(entry.target) ||
-          !visible(entry.target)
+          // Re-read the answer: an in-place rewrite within the refresh delay
+          // must not jump to text the entry no longer names.
+          !parseAnswerOutline(body, excluded).some(
+            ({ target, title }) => target === entry.target && title === entry.title,
+          )
         ) {
           toaster.show({
             message: outlineText('answerOutlineUnavailable'),
