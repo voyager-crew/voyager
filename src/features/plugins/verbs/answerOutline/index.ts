@@ -25,6 +25,8 @@ interface Params {
 const OUTLINE = '.gv-answer-outline';
 const TARGET = 'data-gv-answer-outline-target';
 const ACTIVATION = 'answer-outline';
+// Where account controls keep the signed-in email (AccountIsolationService).
+const ACCOUNT = '[data-email], [aria-label*="@"]';
 
 function pathPattern(source: string): RegExp | null {
   try {
@@ -142,7 +144,7 @@ export const answerOutlinePrimitive: Primitive<Params> = {
       let page = identity();
       let epoch = 0;
       let pageHref = win.location.href;
-      // Set by mutations outside answer turns, where account controls live.
+      // Set when an account control outside the answers changed.
       let chromeChanged = false;
 
       // Gemini's content selector matches both `message-content` and the
@@ -317,7 +319,16 @@ export const answerOutlinePrimitive: Primitive<Params> = {
         });
       }
 
+      function touchesAccount(record: MutationRecord): boolean {
+        if (record.type === 'attributes') return record.attributeName === 'data-email';
+        return [...record.addedNodes, ...record.removedNodes].some(
+          (node) =>
+            node instanceof Element && (node.matches(ACCOUNT) || !!node.querySelector(ACCOUNT)),
+        );
+      }
+
       function collect(records: readonly MutationRecord[]) {
+        const wrappers = new Set<Element>();
         for (const record of records) {
           const element =
             record.target instanceof Element ? record.target : record.target.parentElement;
@@ -328,7 +339,7 @@ export const answerOutlinePrimitive: Primitive<Params> = {
             changed.every((node) => node instanceof Element && node.matches(OUTLINE))
           )
             continue;
-          if (!element.closest(turn)) chromeChanged = true;
+          if (!element.closest(turn) && touchesAccount(record)) chromeChanged = true;
           const body = root(element);
           // A regenerated answer may reuse both the body and its heading nodes.
           if (versionAttribute && record.attributeName === versionAttribute) {
@@ -349,10 +360,7 @@ export const answerOutlinePrimitive: Primitive<Params> = {
               observed.includes(record.attributeName ?? '')
             )
               enqueue(element);
-            else
-              element.querySelectorAll<HTMLElement>(content).forEach((candidate) => {
-                if (!candidate.parentElement?.closest(content)) recheck.add(candidate);
-              });
+            else if (element !== doc.body && element !== doc.documentElement) wrappers.add(element);
           } else {
             const owner = element.closest(turn);
             if (owner) enqueue(owner);
@@ -369,8 +377,17 @@ export const answerOutlinePrimitive: Primitive<Params> = {
             });
           }
         }
-        // Removed bodies are discarded above; a pass needs a dirty body or a
-        // chrome change that may have switched the account.
+        // A wrapper of one turn (a draft container) may have revealed or hidden
+        // it; `main` and scroll containers holding many turns are page chrome.
+        for (const wrapper of wrappers) {
+          const turns = wrapper.querySelectorAll(turn);
+          if (turns.length !== 1) continue;
+          turns[0].querySelectorAll<HTMLElement>(content).forEach((candidate) => {
+            if (!candidate.parentElement?.closest(content)) recheck.add(candidate);
+          });
+        }
+        // Removed bodies are discarded above; a pass needs a dirty body or an
+        // account control change.
         if ((dirty.size || recheck.size || chromeChanged) && updateTimer === undefined)
           updateTimer = win!.setTimeout(refresh, 80);
       }
@@ -392,6 +409,7 @@ export const answerOutlinePrimitive: Primitive<Params> = {
           'inert',
           'style',
           'class',
+          'data-email',
           ...(versionAttribute ? [versionAttribute] : []),
           ...observed,
         ],

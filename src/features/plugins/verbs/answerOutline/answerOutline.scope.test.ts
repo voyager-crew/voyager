@@ -177,4 +177,22 @@ describe('answerOutline scope', () => {
       history.replaceState(null, '', original);
     }
   });
+
+  it('rechecks the account only when an account control changes', async () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = `<header data-email="alice@example.com"></header><aside></aside>
+      <main><model-response><message-content>${questions}</message-content>
+      <message-actions></message-actions></model-response><model-response>
+      <message-content><p>Hi</p></message-content></model-response></main>`;
+    activate(scope);
+    const timers = vi.getTimerCount();
+    document.body.className = 'scrolled';
+    document.querySelector('main')!.className = 'busy';
+    document.querySelector('aside')!.append(document.createElement('p'));
+    await Promise.resolve();
+    expect(vi.getTimerCount()).toBe(timers);
+    document.querySelector('header')!.setAttribute('data-email', 'bob@example.com');
+    await flush();
+    expect(document.querySelector(outline)).toBeNull();
+  });
 });
