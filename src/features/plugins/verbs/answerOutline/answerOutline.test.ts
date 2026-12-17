@@ -373,4 +373,13 @@ describe('answerOutline', () => {
     await Promise.resolve();
     expect(vi.getTimerCount()).toBe(timers);
   });
+
+  it('mounts before the visible action bar, past a hidden draft bar', () => {
+    document.body.innerHTML = `<model-response><message-actions hidden></message-actions>
+      <message-content>${questions}</message-content>
+      <message-actions></message-actions></model-response>`;
+    activate(scope);
+    const bars = document.querySelectorAll('message-actions');
+    expect(document.querySelector(outline)?.nextElementSibling).toBe(bars[1]);
+  });
 });

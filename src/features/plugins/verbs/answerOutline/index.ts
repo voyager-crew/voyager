@@ -6,7 +6,13 @@ import { onCachedLanguageChange } from '@/utils/i18n';
 import type { Primitive } from '../types';
 import { contract } from './contract';
 import css from './outline.css?inline';
-import { type OutlineEntry, parseAnswerOutline, type VisibilityCache, visible } from './parse';
+import {
+  displayed,
+  type OutlineEntry,
+  parseAnswerOutline,
+  type VisibilityCache,
+  visible,
+} from './parse';
 import { createOutlineView, outlineText } from './view';
 
 interface Params {
@@ -170,7 +176,10 @@ export const answerOutlinePrimitive: Primitive<Params> = {
             (candidate) => !candidate.parentElement?.closest(content) && visible(candidate, seen),
           );
           if (bodies.length !== 1 || bodies[0] !== body) return null;
-          const bar = container.querySelector(actions);
+          // A hidden draft's action bar neither blocks nor hosts the outline.
+          const bar = [...container.querySelectorAll(actions)].find((candidate) =>
+            displayed(candidate, seen),
+          );
           if (!bar) continue;
           if (
             body.contains(bar) ||

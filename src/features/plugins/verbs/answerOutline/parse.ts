@@ -24,7 +24,7 @@ const NUMBER = /^(\d{1,3})\s*[.、)）]\s*([^\d\s].*)$/u;
 /** Display state per element for one pass, so ancestors are styled once. */
 export type VisibilityCache = Map<Element, boolean>;
 
-function displayed(element: Element, cache?: VisibilityCache): boolean {
+export function displayed(element: Element, cache?: VisibilityCache): boolean {
   const known = cache?.get(element);
   if (known !== undefined) return known;
   const style = element.ownerDocument.defaultView?.getComputedStyle(element);
