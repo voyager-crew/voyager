@@ -102,6 +102,10 @@ describe('Gemini turns.read after a finished reply', () => {
 });
 
 describe('Gemini reply finished in a background tab', () => {
+  beforeEach(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+  });
+
   // Live Chrome, CLI tab in the background: the finished reply's footer stays `animated`
   // (no `complete`) and shows no `responseActions.bars` until the tab is shown, and its
   // markdown panel keeps `aria-busy="true"`.

@@ -39,6 +39,7 @@ import {
   hasGeminiReplyFinishMarker,
   hasGeminiReplyWorkInProgress,
   isGeminiReplyQuiet,
+  readGeminiThoughtsText,
 } from '../replyState';
 
 export const PROGRESS_EVERY_MS = 15_000;
@@ -104,14 +105,21 @@ async function handBackSavedId(
   ctx: SiteOpContext['ctx'],
   params: TurnsWaitReplyParams,
   result: TurnsWaitReplyResult,
+  deadline: number,
 ): Promise<TurnsWaitReplyResult> {
   if (params.conversationId !== GEMINI_TEMP_CONVERSATION_ID) return result;
+  // Only this chat's own route: the person may have opened another page meanwhile.
+  const readSavedId = (): string | null =>
+    geminiConversationMatches(GEMINI_TEMP_CONVERSATION_ID) ? readGeminiConversationId() : null;
   const savedId =
-    readGeminiConversationId() ??
+    readSavedId() ??
     (isGeminiTempChatRequested() || isGeminiTempChatActive()
       ? null
-      : await ctx.waitFor(readGeminiConversationId, {
-          timeoutMs: budgetRemaining(ctx, SAVE_WAIT_MS),
+      : await ctx.waitFor(readSavedId, {
+          timeoutMs: Math.min(
+            budgetRemaining(ctx, SAVE_WAIT_MS),
+            Math.max(0, deadline - ctx.now()),
+          ),
           recheckMs: 250,
         }));
   if (!savedId) return result;
@@ -138,6 +146,7 @@ export async function runGeminiTurnsWaitReply(
 
   let contentKey = '';
   let changedAt = startedAt;
+  let quietSince: number | null = null;
   let lastProgressAt = startedAt;
   let activeAt = startedAt;
   let sawStop = false;
@@ -192,18 +201,24 @@ export async function runGeminiTurnsWaitReply(
     const media = reply ? mediaSourcesInTurn(reply) : [];
     const hasBody = bodyText.length > 0 || media.length > 0;
     const actions = reply ? hasGeminiReplyFinishMarker(reply) : false;
-    const nextKey = reply ? `${bodyText.length}:${bodyText.slice(-80)}:${media.join('|')}` : '';
+    const thoughts = reply ? readGeminiThoughtsText(reply) : '';
+    const nextKey = reply
+      ? `${bodyText.length}:${bodyText.slice(-80)}:${thoughts.length}:${media.join('|')}`
+      : '';
     const changed = nextKey !== contentKey;
 
     if (changed) {
       contentKey = nextKey;
       changedAt = now;
     }
-    // A background tab never shows the finish marker: there a quiet, unchanged reply is done.
+    // A hidden tab may never show the finish marker: there a reply that has stayed quiet
+    // and unchanged without a break is done.
+    if (!reply || !isGeminiReplyQuiet(reply)) quietSince = null;
+    else if (changed || quietSince === null) quietSince = now;
     const loading =
       !!reply &&
       hasGeminiReplyWorkInProgress(reply) &&
-      !(now - changedAt >= GEMINI_QUIET_FINISH_MS && isGeminiReplyQuiet(reply));
+      !(quietSince !== null && now - quietSince >= GEMINI_QUIET_FINISH_MS);
     textLength = bodyText.length;
     if (changed || stop || loading) activeAt = now;
 
@@ -270,7 +285,8 @@ export async function runGeminiTurnsWaitReply(
         recheckMs: CYCLE_MS,
         scope: waitScope(watched),
       });
-      if (found && found !== 'rescope') return await handBackSavedId(ctx, params, found.result);
+      if (found && found !== 'rescope')
+        return await handBackSavedId(ctx, params, found.result, startedAt + timeoutMs);
     }
   } finally {
     document.removeEventListener('resume', onResume);

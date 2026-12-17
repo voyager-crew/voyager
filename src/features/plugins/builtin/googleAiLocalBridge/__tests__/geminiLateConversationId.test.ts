@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 /** A finished reply under the turn's user prompt, on a route with no chat id yet. */
-function mountFinishedReply(route: string) {
+function mountFinishedReply(route: string, timeoutMs?: number) {
   const page = mountGeminiPage({
     route,
     turns: [
@@ -50,6 +50,7 @@ function mountFinishedReply(route: string) {
     conversationId: 'gemini-temp',
     afterUserTurnKey: 'late:user',
     stableMs: 200,
+    ...(timeoutMs ? { timeoutMs } : {}),
   });
   return page;
 }
@@ -144,5 +145,32 @@ describe('Gemini Temporary Chat request does not outlive the temp chat', () => {
       data: { conversationId: 'old-chat' },
     });
     expect(isGeminiTempChatRequested()).toBe(false);
+  });
+});
+
+describe('Gemini late chat id hand-back limits', () => {
+  it('gives up after 15 s and returns the reply without an id', async () => {
+    mountFinishedReply('/app');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(bridge.outcome()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { status: 'complete' } });
+    expect(bridge.outcome()).not.toHaveProperty('data.conversation');
+  });
+
+  it('stays within the caller timeout', async () => {
+    mountFinishedReply('/app', 4_000);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { status: 'complete' } });
+    expect(bridge.outcome()).not.toHaveProperty('data.conversation');
+  });
+
+  it('does not hand back the id of another page the person opened', async () => {
+    mountFinishedReply('/app');
+    await vi.advanceTimersByTimeAsync(2_000);
+    history.pushState({}, '', '/notebook/nb-other');
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { status: 'complete' } });
+    expect(bridge.outcome()).not.toHaveProperty('data.conversation');
   });
 });

@@ -6,7 +6,11 @@
  * `responseActions.bars` until it is shown, and its finished markdown panel can keep
  * `aria-busy="true"`: there a reply counts as finished once it has stayed quiet.
  */
-import { hasGeminiReplyActivity, readGeminiAssistantText } from '@/core/gemini/content/message';
+import {
+  hasGeminiReplyActivity,
+  queryGeminiMediaImages,
+  readGeminiAssistantText,
+} from '@/core/gemini/content/message';
 import { GEMINI_THOUGHTS } from '@/core/gemini/content/packaged';
 import { getGeminiSelectorView } from '@/core/gemini/selectors';
 
@@ -74,39 +78,57 @@ export function isGeminiReplySettled(reply: HTMLElement): boolean {
 }
 
 /**
- * How long a reply in a background tab must stay unchanged, with no stop button, spinner,
- * progress bar or thinking, to count as finished. A visible tab marks the end within
- * about 600 ms of the stop button going.
+ * How long a reply in a background tab must stay quiet and unchanged, with no stop button,
+ * spinner, progress bar or thinking, to count as finished. A visible tab marks the end
+ * within about 600 ms of the stop button going, so it never uses this.
  */
 export const GEMINI_QUIET_FINISH_MS = 3_000;
 
-/** No stop button, no spinner, progress bar or thinking, and the reply's footer is mounted. */
+/**
+ * A hidden tab with no stop button, spinner, progress bar or thinking, and the reply's
+ * footer mounted. Only a hidden tab can miss the finish marker.
+ */
 export function isGeminiReplyQuiet(reply: HTMLElement): boolean {
   return (
+    document.visibilityState === 'hidden' &&
     !hasGeminiStopControl() &&
     !hasGeminiReplyActivity(reply, undefined, isLingeringBusy) &&
     reply.querySelector('.response-footer') !== null
   );
 }
 
+/** The streamed thoughts, which can grow while the answer body is still empty. */
+export function readGeminiThoughtsText(reply: HTMLElement): string {
+  return queryAll<HTMLElement>(reply, GEMINI_THOUGHTS)
+    .map((el) => el.textContent ?? '')
+    .join('\n');
+}
+
+/** Body, thoughts and media of a reply: any change means it is still being written. */
+function replyContentKey(reply: HTMLElement): string {
+  const media = queryGeminiMediaImages(reply).map((img) => img.getAttribute('src') ?? '');
+  return [readGeminiAssistantText(reply), readGeminiThoughtsText(reply), ...media].join('\u0000');
+}
+
 /**
- * For a one-shot read: whether a reply without its finish marker stays quiet and unchanged
- * for `GEMINI_QUIET_FINISH_MS`.
+ * For a one-shot read in a hidden tab: whether a reply with a body but without its finish
+ * marker stays quiet and unchanged for `GEMINI_QUIET_FINISH_MS`.
  */
 export async function waitForGeminiReplyQuiet(
   ctx: OpContext,
   reply: HTMLElement,
 ): Promise<boolean> {
   if (!isGeminiReplyQuiet(reply)) return false;
+  if (!readGeminiAssistantText(reply).trim() && queryGeminiMediaImages(reply).length === 0) {
+    return false;
+  }
   if (budgetRemaining(ctx, GEMINI_QUIET_FINISH_MS) < GEMINI_QUIET_FINISH_MS) return false;
-  const text = readGeminiAssistantText(reply);
+  const key = replyContentKey(reply);
   const moved = await ctx.waitFor(
     () =>
       isGeminiReplySettled(reply)
         ? 'settled'
-        : !reply.isConnected ||
-            !isGeminiReplyQuiet(reply) ||
-            readGeminiAssistantText(reply) !== text
+        : !reply.isConnected || !isGeminiReplyQuiet(reply) || replyContentKey(reply) !== key
           ? 'moved'
           : null,
     { timeoutMs: GEMINI_QUIET_FINISH_MS, recheckMs: 250 },
