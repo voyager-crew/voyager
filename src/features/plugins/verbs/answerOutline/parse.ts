@@ -14,8 +14,9 @@ const EXCLUDED =
 // Simplified and Traditional Chinese and Japanese labels: 第1题, 第1題, 第1問, 问题1, 問題1, 題目1, 問1.
 const QUESTION =
   /^(?:(?:第\s*[\d一二三四五六七八九十百零〇]+\s*[题題問]|(?:题目|題目|问题|問題|問)\s*\d+)(?=$|[\s:：.、)）—-])|(?:question|problem|q)\s*\d+(?=$|\s*[.:：)）]))/iu;
-// A title ends without sentence punctuation; a period after a bare number ("Q1.") is a label.
-const SENTENCE_END = /[。!?！？]$|[^\d.]\.$/u;
+// A title ends without sentence punctuation; only a bare label ("Q1.") may end in a period.
+const SENTENCE_END = /[。.!?！？]$/u;
+const BARE_LABEL = /^(?:(?:question|problem|q)\s*\d+|\d{1,3})\s*\.$/iu;
 const STEP =
   /^(?:第\s*[\d一二三四五六七八九十]+\s*步|(?:步骤|步驟)\s*\d+|step\s*\d+)(?=$|[\s:：.、)）—-])/iu;
 const STEP_GROUP = /^(?:解题步骤|解题过程|解答步骤|solution steps|steps)\s*[:：]?$/iu;
@@ -75,7 +76,17 @@ function stripped(element: Element): string {
 }
 
 function short(title: string): boolean {
-  return title.length <= 80 && !SENTENCE_END.test(title);
+  return title.length <= 80 && (!SENTENCE_END.test(title) || BARE_LABEL.test(title));
+}
+
+// A bold lead titles a long paragraph only when it names the section: a
+// number or question label followed by words, not a bare "Q1:" or "1. First,".
+function namesSection(lead: string): boolean {
+  const text = lead.normalize('NFKC');
+  if (!short(text) || /[,，;；、]$/u.test(text)) return false;
+  if (NUMBER.test(text)) return true;
+  const question = QUESTION.exec(text);
+  return !!question && /\p{L}/u.test(text.slice(question[0].length));
 }
 
 // A paragraph's title: the whole line when short, else a short bold lead
@@ -88,7 +99,7 @@ function headline(element: Element): string | null {
   for (let node = element.firstChild; node && node !== lead; node = node.nextSibling)
     if (node.textContent?.trim()) return null;
   const title = label(lead);
-  return title && short(title.normalize('NFKC')) ? title : null;
+  return title && namesSection(title) ? title : null;
 }
 
 // A numbered paragraph that opens a section: its content follows as siblings
@@ -137,9 +148,14 @@ function parse(body: HTMLElement, excluded: string, seen: VisibilityCache): Outl
   const candidates = [...body.querySelectorAll<HTMLElement>(HEADING + ',p,ol > li')];
   const entries: OutlineEntry[] = [];
   const numbered: { entry: OutlineEntry; number: number }[] = [];
+  // Structured list items inside a numbered run belong to its sections; they
+  // are listed only if the run turns out not to be one.
+  const nested: OutlineEntry[] = [];
   const flushNumbers = () => {
     if (numbered.length > 1) entries.push(...numbered.map(({ entry }) => entry));
+    else entries.push(...nested);
     numbered.length = 0;
+    nested.length = 0;
   };
   let level = 1;
   let questionLevel: number | undefined;
@@ -173,8 +189,13 @@ function parse(body: HTMLElement, excluded: string, seen: VisibilityCache): Outl
         (structuredListItem(target.previousElementSibling, seen) ||
           structuredListItem(target.nextElementSibling, seen))
       ) {
-        flushNumbers();
-        entries.push({ target, title, level });
+        const run = numbered.at(-1);
+        if (run && list.parentElement === run.entry.target.parentElement)
+          nested.push({ target, title, level });
+        else {
+          flushNumbers();
+          entries.push({ target, title, level });
+        }
       }
       continue;
     }

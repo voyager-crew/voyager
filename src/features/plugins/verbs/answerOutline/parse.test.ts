@@ -92,7 +92,7 @@ describe('parseAnswerOutline', () => {
     ).toEqual(['第1問', '問2', '問題3', '第4題', '題目5']);
   });
 
-  it('titles long bold-lead questions by the lead and rejects short Q sentences', () => {
+  it('titles long paragraphs only by a bold lead that names the section', () => {
     const long =
       '已知函数在区间上连续，并且在端点处取值相同，请证明存在一点使导数为零，并给出构造过程。'.repeat(
         2,
@@ -100,9 +100,32 @@ describe('parseAnswerOutline', () => {
     expect(
       titles(
         `<p><strong>第 1 题：</strong>${long}</p><p>证明。</p>` +
+          `<p><strong>第 2 题：极值</strong>${long}</p><p>证明。</p>` +
           '<h2>Summary</h2><p>Q4: revenue grew 20%.</p><p>Q1.</p><p>Next.</p>',
       ),
-    ).toEqual(['第 1 题：', 'Summary', 'Q1.']);
+    ).toEqual(['第 2 题：极值', 'Summary', 'Q1.']);
+  });
+
+  it('leaves out digit-ending prose and bold leads that start a sentence', () => {
+    expect(
+      titles(
+        '<h2>Results</h2><p>1. Revenue grew to $100.</p><p>Detail.</p>' +
+          '<p>2. Costs fell to 2025.</p><p>Detail.</p><p>Q4: revenue hit 2025.</p>' +
+          '<h2>Notes</h2><p><b>Q1:</b> Revenue grew 12% across every region we sell in, led by new plans.</p>' +
+          '<p><b>1. First,</b> check the cache before you trust any number that comes back from it.</p>' +
+          '<p>Detail.</p><p><b>2. Then,</b> retry the request after the cache has been cleared out.</p>' +
+          '<p>Detail.</p>',
+      ),
+    ).toEqual(['Results', 'Notes']);
+  });
+
+  it('keeps numbered sections around a structured list inside them', () => {
+    const list =
+      '<ol><li><p><b>Setup</b></p><p>Install.</p></li><li><p><b>Run</b></p><p>Start.</p></li></ol>';
+    expect(
+      titles(`<p><b>1. Prepare</b></p><p>Steps:</p>${list}<p><b>2. Ship</b></p><p>Deploy.</p>`),
+    ).toEqual(['1. Prepare', '2. Ship']);
+    expect(titles(`<p><b>1. Prepare</b></p><p>Steps:</p>${list}`)).toEqual(['Setup', 'Run']);
   });
 
   it('keeps the TeX source of inline formulas in titles', () => {
