@@ -2,6 +2,7 @@
 // @vitest-environment-options { "url": "https://gemini.google.com/app" }
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { noteGeminiTempChatRequested } from '../gemini/pageReaders';
 import { type GeminiHarness, createGeminiHarness, errorCode } from './geminiHarness';
 import { mountGeminiPage, mountLoggedOutGeminiPage } from './geminiPageFixture';
 
@@ -17,6 +18,7 @@ beforeEach(() => {
 afterEach(() => {
   const running = bridge?.runtime.runningTaskId;
   if (running) bridge.runtime.abort(running);
+  noteGeminiTempChatRequested(false);
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -227,24 +229,71 @@ describe('Gemini conversation.ready Temporary Chat activation', () => {
     expect(page.isTempChatActive()).toBe(false);
   });
 
-  it('recognises the live Temporary Chat markers: label and chat-window class', async () => {
+  // Live Chrome 159: no aria-pressed; the label flips and the chat window gets a class.
+  // Each marker alone confirms the press.
+  it.each([
+    ['the button label', true, false],
+    ['the chat-window class', false, true],
+  ])('recognises the live Temporary Chat marker: %s', async (_name, label, windowClass) => {
     mountGeminiPage();
-    // Live Chrome 159: no aria-pressed; the label flips and the chat window gets a class.
     const chatWindow = document.createElement('chat-window');
     document.body.append(chatWindow);
     const wrap = document.querySelector('temp-chat-button')!;
     const live = document.createElement('button');
     live.setAttribute('aria-label', 'Turn on temporary chat');
     live.addEventListener('click', () => {
-      live.setAttribute('aria-label', 'Turn off temporary chat');
-      chatWindow.classList.add('is-temporary-chat');
+      if (label) live.setAttribute('aria-label', 'Turn off temporary chat');
+      if (windowClass) chatWindow.classList.add('is-temporary-chat');
     });
     wrap.replaceChildren(live);
     bridge = createGeminiHarness();
     bridge.start('conversation.ready', { ensureMode: 'chat', tempChat: true });
     await vi.advanceTimersByTimeAsync(2_000);
     expect(bridge.outcome()).toMatchObject({ ok: true, data: { evidence: { tempChat: true } } });
-    expect(live.getAttribute('aria-label')).toBe('Turn off temporary chat');
+  });
+
+  it('opens the sidebar only after load and presses the button found then', async () => {
+    Object.defineProperty(document, 'readyState', { value: 'interactive', configurable: true });
+    try {
+      mountGeminiPage();
+      const wrap = document.querySelector('temp-chat-button')!;
+      wrap.replaceChildren();
+      const toggle = document.createElement('button');
+      toggle.setAttribute('aria-label', 'Open menu');
+      let toggled = 0;
+      toggle.addEventListener('click', () => {
+        toggled += 1;
+        const fresh = document.createElement('button');
+        fresh.setAttribute('aria-label', 'Turn on temporary chat');
+        fresh.addEventListener('click', () =>
+          fresh.setAttribute('aria-label', 'Turn off temporary chat'),
+        );
+        wrap.replaceChildren(fresh);
+      });
+      document.body.append(toggle);
+      bridge = createGeminiHarness();
+      bridge.start('conversation.ready', { ensureMode: 'chat', tempChat: true });
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(toggled).toBe(0);
+      Object.defineProperty(document, 'readyState', { value: 'complete', configurable: true });
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(toggled).toBe(1);
+      expect(bridge.outcome()).toMatchObject({ ok: true, data: { evidence: { tempChat: true } } });
+    } finally {
+      delete (document as { readyState?: DocumentReadyState }).readyState;
+    }
+  });
+
+  it('accepts a Temporary Chat that is already on without looking for the button', async () => {
+    mountGeminiPage();
+    document.querySelector('temp-chat-button')!.replaceChildren();
+    const chatWindow = document.createElement('chat-window');
+    chatWindow.className = 'is-temporary-chat';
+    document.body.append(chatWindow);
+    bridge = createGeminiHarness();
+    bridge.start('conversation.ready', { ensureMode: 'chat', tempChat: true });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { evidence: { tempChat: true } } });
   });
 
   it('waits for the page to finish loading before pressing Temporary Chat', async () => {

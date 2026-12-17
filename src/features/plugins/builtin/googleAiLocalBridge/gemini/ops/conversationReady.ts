@@ -57,35 +57,31 @@ export async function runGeminiConversationReady(
   checkConversation();
 
   let tempChatActivated = isTempChatActive(findTempChatButton());
-  if (params.tempChat) {
-    let tempBtn = findTempChatButton();
-    if (!tempBtn) {
-      let sidebarClicked = false;
-      tempBtn = await ctx.waitFor(
-        () => {
-          const btn = findTempChatButton();
-          if (btn) return btn;
-          if (!sidebarClicked) {
-            const toggle = findGeminiSidebarOpenToggle();
-            if (toggle && isButtonClickable(toggle)) {
-              sidebarClicked = true;
-              ctx.click(toggle);
-            }
+  if (params.tempChat && !tempChatActivated) {
+    // A click before `load` can be dropped, like the send button's: wait before any click.
+    await waitForGeminiPageLoad(ctx);
+    let sidebarClicked = false;
+    const tempBtn = await ctx.waitFor(
+      () => {
+        const btn = findTempChatButton();
+        if (btn || isTempChatActive(btn)) return { btn };
+        if (!sidebarClicked) {
+          const toggle = findGeminiSidebarOpenToggle();
+          if (toggle && isButtonClickable(toggle)) {
+            sidebarClicked = true;
+            ctx.click(toggle);
           }
-          return null;
-        },
-        { timeoutMs: budgetRemaining(ctx, TEMP_CHAT_TIMEOUT_MS) },
-      );
-    }
+        }
+        return null;
+      },
+      { timeoutMs: budgetRemaining(ctx, TEMP_CHAT_TIMEOUT_MS) },
+    );
     if (!tempBtn) {
       return ctx.fail('mode-unavailable', 'The Temporary Chat button was not found on Gemini.');
     }
-    // A click before `load` can be dropped, like the send button's.
-    if (!isTempChatActive(tempBtn)) await waitForGeminiPageLoad(ctx);
-    tempBtn = findTempChatButton() ?? tempBtn;
-    if (!isTempChatActive(tempBtn)) {
+    if (tempBtn.btn && !isTempChatActive(tempBtn.btn)) {
       ctx.allowRoute('/app');
-      ctx.click(tempBtn);
+      ctx.click(tempBtn.btn);
       const confirmed = await ctx.waitFor(
         () => (findGeminiComposerField() && isTempChatActive(findTempChatButton()) ? true : null),
         { timeoutMs: budgetRemaining(ctx, TEMP_CHAT_TIMEOUT_MS) },
