@@ -133,6 +133,21 @@ describe('Gemini reply finished in a background tab', () => {
     });
   });
 
+  it('turns.read ignores a busy screen-reader announcer on a finished reopened reply', async () => {
+    const { reply } = mountHiddenTabReply();
+    reply.querySelector('message-content')!.removeAttribute('aria-busy');
+    const announcer = document.createElement('div');
+    announcer.className = 'model-response-label-announcer';
+    announcer.setAttribute('aria-busy', 'true');
+    announcer.getBoundingClientRect = () =>
+      ({ width: 440, height: 1, top: 0, left: 0, right: 440, bottom: 1 }) as DOMRect;
+    reply.prepend(announcer);
+    bridge = createGeminiHarness();
+    bridge.start('turns.read', { conversationId: 'conv-hidden', latest: true });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { markdown: 'PONG' } });
+  });
+
   it('turns.waitReply and turns.read agree that it is finished', async () => {
     mountHiddenTabReply();
     bridge = createGeminiHarness();
