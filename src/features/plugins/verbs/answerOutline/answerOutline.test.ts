@@ -348,4 +348,19 @@ describe('answerOutline', () => {
       '第 3 题',
     ]);
   });
+
+  it('skips the pass when only unrelated page attributes change', async () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = `<aside></aside><model-response><message-content>${questions}
+      </message-content><message-actions></message-actions></model-response>`;
+    activate(scope);
+    expect(document.querySelector(outline)).not.toBeNull();
+    const timers = vi.getTimerCount();
+    document.querySelector('aside')!.className = 'open';
+    await Promise.resolve();
+    expect(vi.getTimerCount()).toBe(timers);
+    document.querySelector('message-content')!.insertAdjacentHTML('beforeend', '<h2>第 3 题</h2>');
+    await flush();
+    expect(document.querySelectorAll('li button')).toHaveLength(3);
+  });
 });

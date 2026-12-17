@@ -19,18 +19,25 @@ const STEP =
 const STEP_GROUP = /^(?:解题步骤|解题过程|解答步骤|solution steps|steps)\s*[:：]?$/iu;
 const NUMBER = /^(\d{1,3})\s*[.、)）]\s*([^\d\s].*)$/u;
 
-export function visible(element: Element): boolean {
+/** Display state per element for one pass, so ancestors are styled once. */
+export type VisibilityCache = Map<Element, boolean>;
+
+function displayed(element: Element, cache?: VisibilityCache): boolean {
+  const known = cache?.get(element);
+  if (known !== undefined) return known;
+  const style = element.ownerDocument.defaultView?.getComputedStyle(element);
+  const shown =
+    style?.display !== 'none' &&
+    style?.visibility !== 'hidden' &&
+    style?.visibility !== 'collapse' &&
+    (!element.parentElement || displayed(element.parentElement, cache));
+  cache?.set(element, shown);
+  return shown;
+}
+
+export function visible(element: Element, cache?: VisibilityCache): boolean {
   if (!element.isConnected || element.closest(EXCLUDED)) return false;
-  for (let current: Element | null = element; current; current = current.parentElement) {
-    const style = current.ownerDocument.defaultView?.getComputedStyle(current);
-    if (
-      style?.display === 'none' ||
-      style?.visibility === 'hidden' ||
-      style?.visibility === 'collapse'
-    )
-      return false;
-  }
-  return true;
+  return displayed(element, cache);
 }
 
 function label(element: Element): string {
@@ -43,10 +50,10 @@ function short(title: string): boolean {
   return title.length <= 80 && !SENTENCE_END.test(title);
 }
 
-function numberedParagraph(element: HTMLElement): number | null {
+function numberedParagraph(element: HTMLElement, seen: VisibilityCache): number | null {
   const lead = element.firstElementChild;
   const next = element.nextElementSibling;
-  if (!next?.matches('p') || !visible(next)) return null;
+  if (!next?.matches('p') || !visible(next, seen)) return null;
   const title = label(element).normalize('NFKC');
   if (!lead?.matches('strong,b') && !short(title)) return null;
   const match = NUMBER.exec(title);
@@ -56,8 +63,8 @@ function numberedParagraph(element: HTMLElement): number | null {
     : null;
 }
 
-function structuredListItem(item: Element | null): boolean {
-  if (!item?.matches('ol > li') || !visible(item)) return false;
+function structuredListItem(item: Element | null, seen: VisibilityCache): boolean {
+  if (!item?.matches('ol > li') || !visible(item, seen)) return false;
   const title = item.firstElementChild;
   if (!title) return false;
   return (
@@ -68,7 +75,11 @@ function structuredListItem(item: Element | null): boolean {
   );
 }
 
-export function parseAnswerOutline(body: HTMLElement, excluded = ''): OutlineEntry[] {
+export function parseAnswerOutline(
+  body: HTMLElement,
+  excluded = '',
+  seen: VisibilityCache = new Map(),
+): OutlineEntry[] {
   const candidates = [...body.querySelectorAll<HTMLElement>(HEADING + ',p,ol > li')];
   const entries: OutlineEntry[] = [];
   const numbered: { entry: OutlineEntry; number: number }[] = [];
@@ -79,7 +90,7 @@ export function parseAnswerOutline(body: HTMLElement, excluded = ''): OutlineEnt
   let level = 1;
   let questionLevel: number | undefined;
   for (const target of candidates) {
-    if (target.closest('td,th') || !visible(target) || (excluded && target.closest(excluded)))
+    if (target.closest('td,th') || !visible(target, seen) || (excluded && target.closest(excluded)))
       continue;
     const heading = target.matches(HEADING);
     const list = target.closest('ol,ul');
@@ -93,22 +104,26 @@ export function parseAnswerOutline(body: HTMLElement, excluded = ''): OutlineEnt
       if (heading) level = Number(target.tagName[1]);
       if (question) questionLevel = heading ? level : (questionLevel ?? level);
       else if (questionLevel !== undefined && level <= questionLevel) questionLevel = undefined;
-      entries.push({ target, title, level: question ? (questionLevel ?? level) : level });
+      entries.push({
+        target,
+        title,
+        level: question ? (questionLevel ?? level) : level,
+      });
       continue;
     }
     if (questionLevel !== undefined) continue;
     if (list) {
       if (
-        structuredListItem(target) &&
-        (structuredListItem(target.previousElementSibling) ||
-          structuredListItem(target.nextElementSibling))
+        structuredListItem(target, seen) &&
+        (structuredListItem(target.previousElementSibling, seen) ||
+          structuredListItem(target.nextElementSibling, seen))
       ) {
         flushNumbers();
         entries.push({ target, title, level });
       }
       continue;
     }
-    const number = numberedParagraph(target);
+    const number = numberedParagraph(target, seen);
     if (number === null) continue;
     const previous = numbered.at(-1);
     if (

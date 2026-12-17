@@ -6,7 +6,7 @@ import { onCachedLanguageChange } from '@/utils/i18n';
 import type { Primitive } from '../types';
 import { contract } from './contract';
 import css from './outline.css?inline';
-import { type OutlineEntry, parseAnswerOutline, visible } from './parse';
+import { type OutlineEntry, parseAnswerOutline, type VisibilityCache, visible } from './parse';
 import { createOutlineView, outlineText } from './view';
 
 interface Params {
@@ -23,7 +23,10 @@ export const answerOutlinePrimitive: Primitive<Params> = {
   validateParams(raw) {
     if (raw === undefined) return { success: true, data: {} };
     if (!raw || typeof raw !== 'object' || Array.isArray(raw))
-      return { success: false, error: [{ path: 'params', message: 'must be an object' }] };
+      return {
+        success: false,
+        error: [{ path: 'params', message: 'must be an object' }],
+      };
     const data: Params = {};
     for (const [key, value] of Object.entries(raw)) {
       if (
@@ -79,6 +82,7 @@ export const answerOutlinePrimitive: Primitive<Params> = {
         return JSON.stringify([pathname, search, email, routeUserId]);
       }
       let page = identity();
+      let pageHref = win.location.href;
 
       // Gemini's content selector matches both `message-content` and the
       // `.markdown` panel inside it; the outermost match owns the outline.
@@ -99,7 +103,12 @@ export const answerOutlinePrimitive: Primitive<Params> = {
         marked = undefined;
       }
 
-      function resetScope() {
+      // Refreshes skip the account scan while the URL is unchanged; clicks and
+      // route changes always re-check it.
+      function resetScope(force = true) {
+        const href = win!.location.href;
+        if (!force && href === pageHref) return;
+        pageHref = href;
         const current = identity();
         if (page === current) return;
         clearMark();
@@ -109,13 +118,13 @@ export const answerOutlinePrimitive: Primitive<Params> = {
         page = current;
       }
 
-      function mountPoint(body: HTMLElement): Element | null {
+      function mountPoint(body: HTMLElement, seen?: VisibilityCache): Element | null {
         const owner = body.closest(turn);
         if (
           !owner ||
           body.parentElement?.closest(content) ||
           (origins.has(body) && origins.get(body) !== page) ||
-          !visible(body) ||
+          !visible(body, seen) ||
           (adapter?.selectors.userTurn && body.closest(adapter.selectors.userTurn)) ||
           (adapter?.selectors.thinkingBlock && body.closest(adapter.selectors.thinkingBlock))
         )
@@ -127,7 +136,7 @@ export const answerOutlinePrimitive: Primitive<Params> = {
           container = container.parentElement?.closest(turn) ?? null
         ) {
           const bodies = [...container.querySelectorAll(content)].filter(
-            (candidate) => !candidate.parentElement?.closest(content) && visible(candidate),
+            (candidate) => !candidate.parentElement?.closest(content) && visible(candidate, seen),
           );
           if (bodies.length !== 1 || bodies[0] !== body) return null;
           const bar = container.querySelector(actions);
@@ -183,20 +192,25 @@ export const answerOutlinePrimitive: Primitive<Params> = {
 
       function refresh() {
         updateTimer = undefined;
-        resetScope();
-        if (marked && !visible(marked)) clearMark();
+        resetScope(false);
+        const seen: VisibilityCache = new Map();
+        if (marked && !visible(marked, seen)) clearMark();
         // Release a shared action bar before mounting a newly visible sibling,
         // regardless of the order in which the host changed their visibility.
         for (const body of views.keys()) {
-          if (!body.isConnected || !body.matches(content) || (dirty.has(body) && !visible(body)))
+          if (
+            !body.isConnected ||
+            !body.matches(content) ||
+            (dirty.has(body) && !visible(body, seen))
+          )
             discard(body);
         }
         for (const body of dirty) {
           // Record the owner before the reply becomes eligible to render.
           if (body.isConnected && body.matches(content) && body.closest(turn) && !origins.has(body))
             origins.set(body, page);
-          const point = body.matches(content) && mountPoint(body);
-          const entries = point ? parseAnswerOutline(body, excluded) : [];
+          const point = body.matches(content) && mountPoint(body, seen);
+          const entries = point ? parseAnswerOutline(body, excluded, seen) : [];
           let view = views.get(body);
           if (!point || entries.length < 2) {
             discard(body);
@@ -226,7 +240,6 @@ export const answerOutlinePrimitive: Primitive<Params> = {
       }
 
       function collect(records: readonly MutationRecord[]) {
-        let pageMutation = false;
         for (const record of records) {
           const element =
             record.target instanceof Element ? record.target : record.target.parentElement;
@@ -237,7 +250,6 @@ export const answerOutlinePrimitive: Primitive<Params> = {
             changed.every((node) => node instanceof Element && node.matches(OUTLINE))
           )
             continue;
-          pageMutation = true;
           const body = root(element);
           // A regenerated answer may reuse both the body and its heading nodes.
           if (record.attributeName === versionAttribute) {
@@ -263,8 +275,8 @@ export const answerOutlinePrimitive: Primitive<Params> = {
             });
           }
         }
-        if (pageMutation && (dirty.size || views.size) && updateTimer === undefined)
-          updateTimer = win!.setTimeout(refresh, 80);
+        // Removed bodies are discarded above; only dirty bodies need a pass.
+        if (dirty.size && updateTimer === undefined) updateTimer = win!.setTimeout(refresh, 80);
       }
 
       // A host can finish streaming by changing only a data attribute.
