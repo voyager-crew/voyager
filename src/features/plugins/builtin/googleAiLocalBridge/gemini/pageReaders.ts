@@ -79,6 +79,14 @@ export function findGeminiComposerField(): HTMLElement | null {
   return createGeminiConversationReader().composer();
 }
 
+/**
+ * Gemini's input area mounts a first editor under `.children-not-ready`, then replaces it
+ * (Chrome: about 300 ms later). Text or a click sent to that first editor is lost.
+ */
+export function isGeminiComposerSettling(field: HTMLElement): boolean {
+  return field.closest('.children-not-ready') !== null;
+}
+
 export function hasGeminiLoginControl(): boolean {
   return queryAll<HTMLElement>(document, LOGIN_CONTROL_SELECTOR).some(isRendered);
 }

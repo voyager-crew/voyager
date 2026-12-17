@@ -26,6 +26,7 @@ import {
   geminiConversationMatches,
   hasGeminiStopControl,
   isButtonClickable,
+  isGeminiComposerSettling,
   readComposerDraft,
   readGeminiAttachmentChips,
   readGeminiConversationId,
@@ -36,6 +37,7 @@ import {
 
 export const RECENT_INPUT_MS = 8_000;
 const COMPOSER_TIMEOUT_MS = 10_000;
+const PAGE_LOAD_TIMEOUT_MS = 20_000;
 const FILL_CONFIRM_MS = 1_500;
 const SEND_NUDGE_AFTER_MS = 1_000;
 const SEND_ENABLED_TIMEOUT_MS = 8_000;
@@ -115,9 +117,21 @@ export async function runGeminiComposerSend(
     });
   }
 
-  const field = await ctx.waitFor(() => findGeminiComposerField(), {
-    timeoutMs: budgetRemaining(ctx, COMPOSER_TIMEOUT_MS),
+  // Chrome: Gemini shows a working composer and send button while the page is still
+  // loading, but drops a send clicked before `load`, leaving the prompt in the composer.
+  // After the timeout, fall through to the previous behavior.
+  await ctx.waitFor(() => (document.readyState === 'complete' ? true : null), {
+    timeoutMs: budgetRemaining(ctx, PAGE_LOAD_TIMEOUT_MS),
+    recheckMs: 200,
   });
+
+  const field = await ctx.waitFor(
+    () => {
+      const found = findGeminiComposerField();
+      return found && !isGeminiComposerSettling(found) ? found : null;
+    },
+    { timeoutMs: budgetRemaining(ctx, COMPOSER_TIMEOUT_MS) },
+  );
   if (!field) return ctx.fail('selector-missing', 'The Gemini composer was not found.');
 
   const root = geminiComposerRootOf(field);

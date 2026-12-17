@@ -29,9 +29,11 @@ import {
   findGeminiAssistant,
   findDeepResearchPanel,
   geminiConversationMatches,
+  hasGeminiStopControl,
   queryGeminiMediaImages,
   readGeminiConversationId,
 } from '../pageReaders';
+import { hasGeminiReplyActionRow } from './turnsWaitReply';
 
 const TURN_HYDRATE_TIMEOUT_MS = 8_000;
 const MEDIA_HYDRATE_TIMEOUT_MS = 15_000;
@@ -193,7 +195,9 @@ export async function runGeminiTurnsRead(
   }
   const { element: turn, turnKey } = matched;
 
-  if (matched.generating) {
+  // Same rule as turns.waitReply: Gemini can leave `aria-busy` on a finished reply after
+  // its stop button is gone and its action row is shown.
+  if (matched.generating && (hasGeminiStopControl() || !hasGeminiReplyActionRow(turn))) {
     ctx.fail('unverified', 'The Gemini reply is still being written.', {
       reason: 'still-generating',
       turnKey,

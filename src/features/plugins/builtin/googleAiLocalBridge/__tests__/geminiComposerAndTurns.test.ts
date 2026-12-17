@@ -485,3 +485,44 @@ describe('Gemini bridge ops: composer, turns, and files.download', () => {
     });
   });
 });
+
+describe('Gemini turns.read after a finished reply', () => {
+  // Live Chrome: after the stop button goes and the action row shows, the reply's
+  // `div.markdown-main-panel` can keep `aria-busy="true"` in an unattended tab.
+  function mountBusyReply(actions: boolean): void {
+    mountGeminiPage({
+      route: '/app/conv-busy',
+      turns: [{ id: 'r-busy', userText: 'Reply with only PONG.', assistantText: 'PONG', actions }],
+    });
+    const content = document.querySelector<HTMLElement>('#r-busy message-content')!;
+    content.className = 'markdown markdown-main-panel';
+    content.setAttribute('aria-busy', 'true');
+    content.getBoundingClientRect = () =>
+      ({ width: 300, height: 24, top: 0, left: 0, right: 300, bottom: 24 }) as DOMRect;
+  }
+
+  it('reads a reply with an action row and no stop button despite a lingering aria-busy', async () => {
+    mountBusyReply(true);
+    bridge = createGeminiHarness();
+    bridge.start('turns.read', { conversationId: 'conv-busy', latest: true });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { turnKey: 'r-busy:assistant', markdown: 'PONG' },
+    });
+  });
+
+  it('still reports a busy reply without an action row as still being written', async () => {
+    mountBusyReply(false);
+    bridge = createGeminiHarness();
+    bridge.start('turns.read', { conversationId: 'conv-busy', latest: true });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: false,
+      error: {
+        code: 'unverified',
+        details: { reason: 'still-generating', turnKey: 'r-busy:assistant' },
+      },
+    });
+  });
+});

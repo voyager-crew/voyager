@@ -36,7 +36,7 @@ const CYCLE_MS = 500;
 const RESEARCH_CONFIRM_PATTERN = /开始研究|start\s*research/i;
 const ERROR_COPY_PATTERN =
   /something went wrong|unable to generate|an error occurred|出错了|出了点问题|无法生成/i;
-function hasActionRow(turn: HTMLElement): boolean {
+export function hasGeminiReplyActionRow(turn: HTMLElement): boolean {
   const actionSelector = [
     ...getGeminiSelectorView().profiles['responseActions.bars'],
     '.response-footer',
@@ -170,7 +170,7 @@ export async function runGeminiTurnsWaitReply(
     const bodyText = reply ? extractBodyText(reply) : '';
     const media = reply ? mediaSourcesInTurn(reply) : [];
     const hasBody = bodyText.length > 0 || media.length > 0;
-    const actions = reply ? hasActionRow(reply) : false;
+    const actions = reply ? hasGeminiReplyActionRow(reply) : false;
     const nextKey = reply ? `${bodyText.length}:${bodyText.slice(-80)}:${media.join('|')}` : '';
     const changed = nextKey !== contentKey;
 

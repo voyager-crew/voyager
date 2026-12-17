@@ -82,3 +82,76 @@ it('confirms verified prompt lines wrapped inside a clickable role=button bubble
   await vi.advanceTimersByTimeAsync(2_000);
   expect(bridge.outcome()).toMatchObject({ ok: true, data: { userTurnKey: 'turn-confirm:user' } });
 });
+
+it('waits for the input area to finish swapping its editor before filling and sending', async () => {
+  // Live Chrome: `.input-area.children-not-ready` holds a first editor that Gemini replaces
+  // about 300 ms later; a prompt typed and sent into it is dropped or never confirmed.
+  const page = mountGeminiPage({ route: '/app' });
+  const settling = document.createElement('div');
+  settling.className = 'input-area children-not-ready';
+  settling.append(...Array.from(page.inputArea.childNodes));
+  page.inputArea.append(settling);
+  page.setSendHandler(() => {
+    page.editor.textContent = '';
+    page.editor.classList.add('ql-blank');
+    page.sendBtn.disabled = true;
+    history.pushState({}, '', '/app/conv-settled');
+    const exchange = document.createElement('div');
+    exchange.className = 'conversation-container';
+    exchange.id = 'turn-settled';
+    const turn = document.createElement('user-query');
+    turn.innerHTML = '<p class="query-text-line">Reply with only PONG.</p>';
+    exchange.append(turn);
+    page.historyEl.append(exchange);
+  });
+  bridge = createGeminiHarness();
+  bridge.start('composer.send', { text: 'Reply with only PONG.' });
+
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(page.events().execCommand).toBe(0);
+  expect(page.editor.textContent).toBe('');
+
+  settling.className = 'input-area children-ready';
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(bridge.outcome()).toMatchObject({
+    ok: true,
+    data: { conversationId: 'conv-settled', userTurnKey: 'turn-settled:user' },
+  });
+});
+
+it('waits for the page to finish loading before filling and clicking send', async () => {
+  // Live Chrome: a send clicked while `document.readyState` is still `interactive` is dropped
+  // and the prompt stays in a composer whose send button looks enabled.
+  Object.defineProperty(document, 'readyState', { value: 'interactive', configurable: true });
+  try {
+    const page = mountGeminiPage({ route: '/app' });
+    page.setSendHandler(() => {
+      page.editor.textContent = '';
+      page.editor.classList.add('ql-blank');
+      page.sendBtn.disabled = true;
+      history.pushState({}, '', '/app/conv-loaded');
+      const exchange = document.createElement('div');
+      exchange.className = 'conversation-container';
+      exchange.id = 'turn-loaded';
+      const turn = document.createElement('user-query');
+      turn.innerHTML = '<p class="query-text-line">Reply with only PONG.</p>';
+      exchange.append(turn);
+      page.historyEl.append(exchange);
+    });
+    bridge = createGeminiHarness();
+    bridge.start('composer.send', { text: 'Reply with only PONG.' });
+
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(page.events().execCommand).toBe(0);
+    expect(page.editor.textContent).toBe('');
+
+    Object.defineProperty(document, 'readyState', { value: 'complete', configurable: true });
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { conversationId: 'conv-loaded', userTurnKey: 'turn-loaded:user' },
+    });
+  } finally {
+    delete (document as { readyState?: DocumentReadyState }).readyState;
+  }
+});
