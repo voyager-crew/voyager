@@ -79,17 +79,38 @@ export const answerOutlinePrimitive: Primitive<Params> = {
       doc.head.append(style);
       const views = new Map<HTMLElement, ReturnType<typeof createOutlineView>>();
       const dirty = new Set<HTMLElement>();
-      const origins = new WeakMap<HTMLElement, string>();
+      // The scope epoch a body was first seen in; a body from an earlier
+      // account or conversation never renders in a later one.
+      const origins = new WeakMap<HTMLElement, number>();
       let updateTimer: number | undefined;
       let markTimer: number | undefined;
       let marked: HTMLElement | undefined;
 
-      function identity() {
+      interface PageScope {
+        readonly path: string;
+        readonly search: string;
+        readonly email: string | null;
+        readonly user: string | null;
+      }
+      function identity(): PageScope {
         const { pathname, search, href } = win!.location;
         const { email, routeUserId } = detectAccountContextFromDocument(href, doc);
-        return JSON.stringify([pathname, search, email, routeUserId]);
+        return { path: pathname.replace(/\/+$/, ''), search, email, user: routeUserId ?? null };
+      }
+      // Same scope when the account matches (an email that appears late is the
+      // account control hydrating, not a switch) and the path is unchanged or
+      // extends the old one, as a new chat does when it gains its id
+      // (`/app` -> `/app/<id>`, `/gem/<g>` -> `/gem/<g>/<id>`).
+      function sameScope(before: PageScope, after: PageScope): boolean {
+        return (
+          before.user === after.user &&
+          (!before.email || !after.email || before.email === after.email) &&
+          before.search === after.search &&
+          (before.path === after.path || after.path.startsWith(before.path + '/'))
+        );
       }
       let page = identity();
+      let epoch = 0;
       let pageHref = win.location.href;
 
       // Gemini's content selector matches both `message-content` and the
@@ -118,12 +139,14 @@ export const answerOutlinePrimitive: Primitive<Params> = {
         if (!force && href === pageHref) return;
         pageHref = href;
         const current = identity();
-        if (page === current) return;
+        const same = sameScope(page, current);
+        page = same && !current.email ? { ...current, email: page.email } : current;
+        if (same) return;
+        epoch += 1;
         clearMark();
         toaster.clear();
         for (const view of views.values()) view.root.remove();
         views.clear();
-        page = current;
       }
 
       function mountPoint(body: HTMLElement, seen?: VisibilityCache): Element | null {
@@ -131,7 +154,7 @@ export const answerOutlinePrimitive: Primitive<Params> = {
         if (
           !owner ||
           body.parentElement?.closest(content) ||
-          (origins.has(body) && origins.get(body) !== page) ||
+          (origins.has(body) && origins.get(body) !== epoch) ||
           !visible(body, seen) ||
           (adapter?.selectors.userTurn && body.closest(adapter.selectors.userTurn)) ||
           (adapter?.selectors.thinkingBlock && body.closest(adapter.selectors.thinkingBlock))
@@ -216,7 +239,7 @@ export const answerOutlinePrimitive: Primitive<Params> = {
         for (const body of dirty) {
           // Record the owner before the reply becomes eligible to render.
           if (body.isConnected && body.matches(content) && body.closest(turn) && !origins.has(body))
-            origins.set(body, page);
+            origins.set(body, epoch);
           const point = body.matches(content) && mountPoint(body, seen);
           const entries = point ? parseAnswerOutline(body, excluded, seen) : [];
           let view = views.get(body);

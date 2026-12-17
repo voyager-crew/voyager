@@ -377,4 +377,45 @@ describe('answerOutline', () => {
       false,
     );
   });
+
+  it('keeps a new chat that streams before it gains its conversation id', async () => {
+    vi.useFakeTimers();
+    const original = location.href;
+    try {
+      history.replaceState(null, '', '/app');
+      document.body.innerHTML = `<model-response><message-content><h2>第 1 题</h2></message-content>
+        <message-actions></message-actions></model-response>`;
+      activate(scope);
+      history.replaceState(null, '', '/app/abc');
+      await vi.advanceTimersByTimeAsync(500);
+      document
+        .querySelector('message-content')!
+        .insertAdjacentHTML('beforeend', '<h2>第 2 题</h2>');
+      await flush();
+      expect(document.querySelectorAll('li button')).toHaveLength(2);
+    } finally {
+      history.replaceState(null, '', original);
+    }
+  });
+
+  it('treats an account control that appears late as the same account', async () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = `<model-response><message-content>${questions}</message-content>
+      <message-actions></message-actions></model-response>`;
+    activate(scope);
+    const header = document.createElement('header');
+    header.setAttribute('data-email', 'person@example.com');
+    document.body.prepend(header);
+    await flush();
+    const target = document.querySelector('h2')!;
+    target.scrollIntoView = vi.fn();
+    document.querySelector<HTMLButtonElement>(outline + ' button')!.click();
+    document.querySelector<HTMLButtonElement>('li button')!.click();
+    expect(target.scrollIntoView).toHaveBeenCalledOnce();
+    expect(document.querySelector(outline)).not.toBeNull();
+    header.setAttribute('data-email', 'other@example.com');
+    document.querySelector<HTMLButtonElement>('li button')!.click();
+    expect(target.scrollIntoView).toHaveBeenCalledOnce();
+    expect(document.querySelector(outline)).toBeNull();
+  });
 });
