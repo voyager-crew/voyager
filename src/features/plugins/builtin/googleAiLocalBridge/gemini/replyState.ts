@@ -1,11 +1,12 @@
 /**
  * One "reply finished" rule for `turns.waitReply` and `turns.read` on Gemini Web.
  *
- * Live Chrome, background tab: a finished reply shows `.response-footer` but no
- * `responseActions.bars`, and its markdown panel keeps `aria-busy="true"`. A visible tab
- * shows the action bar and can keep the same `aria-busy` for a moment.
+ * Live Chrome: `.response-footer` mounts with the reply (class `animated`) and gains
+ * `complete` when the reply is done. A background tab shows no `responseActions.bars`, and
+ * a finished markdown panel can keep `aria-busy="true"`.
  */
 import { hasGeminiReplyActivity } from '@/core/gemini/content/message';
+import { GEMINI_THOUGHTS } from '@/core/gemini/content/packaged';
 import { getGeminiSelectorView } from '@/core/gemini/selectors';
 
 import { isRendered, queryAll } from '../shared/domUtils';
@@ -18,22 +19,40 @@ const FINISH_LABELS = [
   'button[aria-label*="赞同"]',
 ];
 
-/** The reply's own footer or action bar; a code block's Copy button never counts. */
+// Copy controls inside the body (code blocks, tables, images, thoughts) appear mid-stream.
+const BODY_PARTS = ['.code-block', 'table-block', 'model-thoughts', 'pre'];
+
+/** The reply's completed footer, its action bar, or an action-bar button outside the body. */
 export function hasGeminiReplyFinishMarker(reply: HTMLElement): boolean {
   const { profiles } = getGeminiSelectorView();
-  const codeBlock = [...profiles['code.host'], 'pre'].join(', ');
-  const selector = [...profiles['responseActions.bars'], '.response-footer', ...FINISH_LABELS].join(
-    ', ',
-  );
-  return queryAll<HTMLElement>(reply, selector).some(
-    (el) => isRendered(el) && !el.closest(codeBlock),
+  const body = [
+    ...BODY_PARTS,
+    ...profiles['content.answer'],
+    ...profiles['code.host'],
+    ...profiles['generatedImage.container'],
+    GEMINI_THOUGHTS,
+  ].join(', ');
+  const bars = [...profiles['responseActions.bars'], '.response-footer.complete'].join(', ');
+  return (
+    queryAll<HTMLElement>(reply, bars).some(isRendered) ||
+    queryAll<HTMLElement>(reply, FINISH_LABELS.join(', ')).some(
+      (el) => isRendered(el) && !el.closest(body),
+    )
   );
 }
 
 // Live Chrome, background tab: `aria-busy="true"` stays on the markdown panel and on
-// `.model-response-label-announcer` of finished replies. Spinners keep counting.
-const PROGRESS_SHAPES =
-  'mat-progress-spinner, mat-progress-bar, .loading-indicator, bard-avatar.thinking, [data-thinking="true"]';
+// `.model-response-label-announcer` of finished replies. Spinners, progress bars and
+// thoughts keep counting.
+const PROGRESS_SHAPES = [
+  'mat-progress-spinner',
+  'mat-progress-bar',
+  '.loading-indicator',
+  'bard-avatar.thinking',
+  '[data-thinking="true"]',
+  '[role="progressbar"]',
+  GEMINI_THOUGHTS,
+].join(', ');
 const isLingeringBusy = (el: HTMLElement): boolean =>
   el.getAttribute('aria-busy') === 'true' && !el.matches(PROGRESS_SHAPES);
 
