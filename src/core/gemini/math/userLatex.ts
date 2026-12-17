@@ -1,5 +1,6 @@
 import { sameItems } from '@/core/utils/array';
 import { USER_LATEX_ORIGINAL_ATTRIBUTE, hasUserLatexRendering } from '@/core/utils/userLatexSource';
+import packaged from '@/features/plugins/catalog/sites/gemini/selector-data/user-latex-packaged.json';
 
 import {
   getBundledGeminiSelectorView,
@@ -87,4 +88,79 @@ export function resolveGeminiUserLatexLines(
     // Invalid or incomplete online reads never alter the bundled scan.
   }
   return { value: bundled, view: bundle };
+}
+
+/**
+ * On a Gemini message whose own text fits Gemini's collapse threshold, its value the token of
+ * the renderer that read it. Rendered math can make such a message taller, and Gemini then
+ * collapses it: Expand rebuilds the message from its raw text, finds it fits and forgets the
+ * expansion, and the math collapses it again (#1195). Content styles keep such a message
+ * unclamped, as Gemini shows it without the math.
+ *
+ * The reading is taken only from raw text, so it is not redone when the window narrows or the
+ * font grows afterwards: a marked message stays whole even if its raw text would now be
+ * collapsed, until Gemini rebuilds it (an edit, Expand, or a click on the bubble, which still
+ * shows its raw text until the next render pass).
+ */
+export const GEMINI_USER_LATEX_FITS_ATTRIBUTE = 'data-gv-user-latex-fits';
+
+/** Gemini's luminous bubble collapses a message taller than five rows. */
+const MAX_FIT_ROWS = 5;
+const FIT = packaged as Record<
+  'userLatex.fitHost' | 'userLatex.fitBubble' | 'userLatex.fitText' | 'userLatex.fitCollapsed',
+  string
+>;
+const RENDERED_MATH = '[class^="gv-user-latex-"], [class*=" gv-user-latex-"]';
+
+/**
+ * Whether Gemini keeps the raw text of `host` whole, by its own rule; null while it cannot be
+ * measured (hidden or not laid out). Anything unrecognised reads as not fitting. Reads layout.
+ */
+function rawTextFits(host: Element): boolean | null {
+  const text = host.querySelector<HTMLElement>(FIT['userLatex.fitText']);
+  if (!text || !host.querySelector(FIT['userLatex.fitBubble'])) return false;
+  if (host.querySelector(FIT['userLatex.fitCollapsed'])) return false;
+  const row = Number.parseFloat(getComputedStyle(text).lineHeight);
+  if (!(row > 0) || text.clientHeight === 0) return null;
+  // Gemini's own measure, so a message it has not measured yet reads the same.
+  return text.scrollHeight <= MAX_FIT_ROWS * row + 1;
+}
+
+/**
+ * Re-reads, for `owner`, every message holding one of `lines` while it shows raw text; once
+ * rendered, its last raw reading stands. Only a message with math (`hasMath` on a line) is
+ * marked, and a mark another renderer holds is left alone. All layout is read before any mark
+ * changes, and only messages with unrendered math are measured. Returns the messages `owner`
+ * now marks.
+ */
+export function updateGeminiUserLatexFits(
+  lines: readonly Element[],
+  owner: string,
+  hasMath: (line: Element) => boolean,
+): Element[] {
+  const math = new Map<Element, boolean>();
+  for (const line of lines) {
+    const host = line.closest(FIT['userLatex.fitHost']);
+    if (!host || math.get(host)) continue;
+    math.set(host, hasMath(line));
+  }
+  const readings: Array<[Element, boolean | null]> = [];
+  for (const [host, withMath] of math) {
+    const holder = host.getAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE);
+    if ((holder !== null && holder !== owner) || host.querySelector(RENDERED_MATH)) continue;
+    if (withMath) readings.push([host, rawTextFits(host)]);
+    else if (holder !== null) readings.push([host, false]);
+  }
+  for (const [host, fits] of readings) {
+    if (fits === true) host.setAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE, owner);
+    else if (fits === false) host.removeAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE);
+  }
+  return readings.filter(([, fits]) => fits === true).map(([host]) => host);
+}
+
+/** Removes `owner`'s mark from `host`, attached or not. */
+export function clearGeminiUserLatexFit(host: Element, owner: string): void {
+  if (host.getAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE) === owner) {
+    host.removeAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE);
+  }
 }
