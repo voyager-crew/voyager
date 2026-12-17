@@ -13,6 +13,7 @@ import {
 import { type BridgeOwner, createBridgeOwner } from './bridgeOwner';
 import { BRIDGE_POLICY_HOST } from './bridgePolicy';
 import { createBridgeRuntimeMessageHandler } from './bridgeRuntimeMessages';
+import { createBridgeTabOpener } from './bridgeTabCreate';
 import { type StorageAreaLike, createMemoryArea } from './bridgeTaskStore';
 
 function chromeArea(area: chrome.storage.StorageArea | undefined): StorageAreaLike | null {
@@ -40,31 +41,16 @@ export function startBridgeOwner(options: {
   if (getVoyagerBuildTarget() === 'safari') return createBridgeRuntimeMessageHandler(null);
   const local = chromeArea(chrome.storage?.local);
   if (!local) return createBridgeRuntimeMessageHandler(null);
+  const browser = detectBrowser();
   const owner = createBridgeOwner({
     session: chromeArea(chrome.storage?.session) ?? createMemoryArea(),
     local,
     tabs: {
-      create: async (props) => {
-        // On Firefox, a never-focused background tab in an existing window throttles
-        // Gemini's hydration (turns and mode switcher). Opening a dedicated unfocused
-        // window keeps the tab active inside that window without stealing focus or
-        // switching the user's active tab, and Firefox closes the window when the sole
-        // tab is removed.
-        if (getVoyagerBuildTarget() === 'firefox' && chrome.windows?.create) {
-          const win = await chrome.windows.create({ url: props.url, focused: false });
-          const tab = win?.tabs?.[0];
-          if (tab?.id !== undefined) {
-            await chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => undefined);
-          }
-          return tab;
-        }
-        const tab = await chrome.tabs.create(props);
-        // A Pro reply can take hours in a background tab; Memory Saver would discard it mid-wait.
-        if (tab.id !== undefined) {
-          await chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => undefined);
-        }
-        return tab;
-      },
+      create: createBridgeTabOpener(browser, {
+        createTab: (props) => chrome.tabs.create(props),
+        updateTab: (tabId, props) => chrome.tabs.update(tabId, props),
+        createWindow: chrome.windows?.create ? (props) => chrome.windows.create(props) : undefined,
+      }),
       remove: (tabId) => chrome.tabs.remove(tabId),
       get: (tabId) => chrome.tabs.get(tabId),
       sendMessage: (tabId, message, sendOptions) =>
@@ -87,7 +73,7 @@ export function startBridgeOwner(options: {
           clear: (name) => chrome.alarms.clear(name),
         }
       : undefined,
-    browser: detectBrowser(),
+    browser,
   });
   chrome.alarms?.onAlarm?.addListener((alarm) => owner.onAlarm(alarm.name));
   chrome.tabs?.onRemoved?.addListener((tabId) => owner.onTabRemoved(tabId));
