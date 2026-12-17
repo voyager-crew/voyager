@@ -24,6 +24,15 @@ const RENAME_FALLBACK_LABELS = [
   'ubah nama',
   'đổi tên',
   'เปลี่ยนชื่อ',
+  'přejmenovat',
+  'byt namn',
+  'omdøb',
+  'gi nytt navn',
+  'nimeä uudelleen',
+  'μετονομασία',
+  'שינוי שם',
+  'átnevezés',
+  'redenumește',
 ];
 
 export function getRenameKeywords(): string[] {

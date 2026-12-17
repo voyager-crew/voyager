@@ -1,3 +1,4 @@
+// @vitest-environment-options { "url": "https://gemini.google.com/app/full-text" }
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { StarredMessage, StarredMessagesData } from '@/core/stars/starTypes';
@@ -427,3 +428,31 @@ it("a repeated prompt's star gets its own text, not its twin's", async () => {
     adapter.turns.stop();
   }
 });
+
+it.each(['current', 'different', undefined])(
+  'repairs a blank Gemini star only for the verified account (%s)',
+  async (account) => {
+    const item = { ...star(), account: 'current', text: '', content: '' };
+    const { store } = library([item]);
+    const base = createGeminiTimelineStoragePolicy(url, {
+      resolveCanonicalTurnId: (_conversation, id) => id,
+      getTurnIdAliases: () => [turnId],
+    });
+    const state = timeline({
+      ...base,
+      stars: { ...base.stars, resolveAccount: async () => account },
+    });
+    await state.init();
+    document.body.innerHTML = `<main><div class="conversation-container" id="1111111111111111">
+    <user-query><div class="query-text"><h5 class="cdk-visually-hidden">Duplicate</h5><p aria-hidden="true" class="query-text-line">First line</p><p aria-hidden="true" class="query-text-line">Second line<span aria-hidden="true">icon</span></p><p class="query-text-line" hidden>secret</p></div></user-query></div></main>`;
+    state.replaceMarkers(
+      new TimelineTurns().plan(document.querySelector('main')!, 'user-query').markers,
+    );
+    await Promise.resolve();
+    expect(await store.getForConversation(conversationId)).toEqual([
+      account === 'current'
+        ? { ...item, content: 'First line Second line', text: 'First line\nSecond line' }
+        : item,
+    ]);
+  },
+);

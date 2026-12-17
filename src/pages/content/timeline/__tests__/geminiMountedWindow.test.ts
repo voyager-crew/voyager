@@ -245,3 +245,84 @@ it('ignores hidden image labels and hidden preferred answer containers', async (
     assistantSummary: 'Cached',
   });
 });
+
+it('keeps a visible prompt line selected by the user, excluding hidden ancestors', async () => {
+  localStorage.setItem('geminiTimelineUserTurnSelector', '.query-text-line');
+  document.body.innerHTML = `<main>${exchange('aaaaaaaa', 'One', 'Reply')}${exchange('bbbbbbbb', 'Two', 'Reply')}<section aria-hidden="true">${exchange('cccccccc', 'Copy', 'Reply')}</section></main>`;
+  document.querySelectorAll('p')[1].setAttribute('aria-hidden', 'true');
+  timeline = new GeminiTimelineTurnSource(false);
+  await timeline.initialize(new AbortController().signal);
+  expect(timeline.read([]).markers.map((m) => m.summary)).toEqual(['One', 'Two']);
+});
+
+it('observes reveals and follows a newly active main while the old one remains mounted', async () => {
+  document.body.innerHTML = `<main>${exchange('aaaaaaaa', 'One', 'Reply')}<section hidden>${exchange('bbbbbbbb', 'Two', 'Reply')}</section></main>`;
+  timeline = new GeminiTimelineTurnSource(false);
+  await timeline.initialize(new AbortController().signal);
+  const changed = vi.fn();
+  timeline.observe(changed);
+  const initial = timeline.read([]).markers;
+  expect(initial).toHaveLength(1);
+  document.querySelector('section')!.hidden = false;
+  await Promise.resolve();
+  expect(changed).toHaveBeenCalled();
+  const revealed = timeline.read(initial).markers;
+  expect(revealed.map((m) => m.summary)).toEqual(['One', 'Two']);
+  changed.mockClear();
+  document.querySelector('main')!.style.display = 'none';
+  document.body.insertAdjacentHTML(
+    'beforeend',
+    `<main>${exchange('cccccccc', 'Three', 'Reply')}</main>`,
+  );
+  await Promise.resolve();
+  expect(changed).toHaveBeenCalled();
+  expect(timeline.read(revealed).markers.map((m) => m.summary)).toEqual(['Three']);
+});
+
+it('watches an empty replacement main before the history batch arrives', async () => {
+  document.body.innerHTML = `<main>${exchange('aaaaaaaa', 'Old', 'Reply')}</main>`;
+  timeline = new GeminiTimelineTurnSource(false);
+  await timeline.initialize(new AbortController().signal);
+  const changed = vi.fn();
+  timeline.observe(changed);
+  document.querySelector('main')!.style.display = 'none';
+  const current = document.body.appendChild(document.createElement('main'));
+  await Promise.resolve();
+  expect(timeline.refresh()).toBe(false);
+  expect(timeline.root).toBe(current);
+  changed.mockClear();
+  current.innerHTML = exchange('bbbbbbbb', 'Restored', 'Reply');
+  await Promise.resolve();
+  expect(changed).toHaveBeenCalledOnce();
+});
+
+it('ignores cosmetic classes on the shell and turns but tracks a class hiding a prompt', async () => {
+  document.body.innerHTML = `<style>.filtered-out {display:none}</style><main>${exchange('aaaaaaaa', 'One', 'Reply')}${exchange('bbbbbbbb', 'Two', 'Reply')}</main>`;
+  timeline = new GeminiTimelineTurnSource(false);
+  await timeline.initialize(new AbortController().signal);
+  const changed = vi.fn();
+  timeline.observe(changed);
+  const initial = timeline.read([]).markers;
+  const row = document.getElementById('aaaaaaaa')!;
+  const reply = document.querySelector('model-response')!;
+  const query = vi.spyOn(reply, 'querySelector');
+  document.querySelector('main')!.classList.add('streaming-active');
+  row.classList.add('highlighted');
+  row.querySelector('user-query')!.classList.add('focus-ring');
+  await Promise.resolve();
+  expect(changed).not.toHaveBeenCalled();
+  reply.classList.add('streaming');
+  await Promise.resolve();
+  expect(query).not.toHaveBeenCalled();
+  changed.mockClear();
+  row.classList.add('filtered-out');
+  await Promise.resolve();
+  expect(changed).toHaveBeenCalled();
+  const hidden = timeline.read(initial).markers;
+  expect(hidden.map((m) => m.summary)).toEqual(['Two']);
+  changed.mockClear();
+  row.classList.remove('filtered-out');
+  await Promise.resolve();
+  expect(changed).toHaveBeenCalled();
+  expect(timeline.read(hidden).markers).toHaveLength(2);
+});

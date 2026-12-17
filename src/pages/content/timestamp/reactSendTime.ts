@@ -12,9 +12,19 @@ import { hashString53 } from '@/core/utils/hash';
 import type { TimelineMarker } from '@/features/timeline/types';
 
 import { followGeminiSendKey } from '../sendBehavior/followSendKey';
+import { normalizeTurnText } from '../timeline/normalizeTurnText';
 import { timestampAccountSuffix } from './messageTimestampIdentity';
 
-const fingerprint = (text: string) => hashString53(text.replace(/\s+/g, ' ').trim());
+function mainEditor(): HTMLElement | undefined {
+  const candidates = getBundledGeminiSelectorView().profiles['composer.candidates'].join(',');
+  const inputs = findOwnedGeminiMainInputs(document).filter(
+    (el) =>
+      el.dataset.lexicalEditor === 'true' &&
+      el.matches(candidates) &&
+      el.closest('form')?.closest('[data-chat-composer-dock]'),
+  );
+  return inputs.length === 1 ? inputs[0] : undefined;
+}
 
 /** A first send can straddle both the draft route and the history baseline.
  * Keep only a short-lived fingerprint until a fresh, keyed prompt confirms it. */
@@ -25,11 +35,14 @@ export class ReactSendTime {
     this.sendKey = key;
   });
   private timer: number | null = null;
+  private clearing: MutationObserver | null = null;
   private pending: {
     at: number;
     url: string;
     account: string;
     input: WeakRef<HTMLElement>;
+    cleared: boolean;
+    prompt?: WeakRef<HTMLElement>;
     previous: WeakRef<Element> | null;
     fingerprint: string;
   } | null = null;
@@ -64,13 +77,8 @@ export class ReactSendTime {
     const form = target.closest('form');
     if (!form?.closest('[data-chat-composer-dock]') || !isGeminiConversationRoute(location.href))
       return;
-    const candidates = getBundledGeminiSelectorView().profiles['composer.candidates'].join(',');
-    const inputs = findOwnedGeminiMainInputs(document).filter(
-      (el) => el.dataset.lexicalEditor === 'true' && el.matches(candidates),
-    );
-    const [input] = inputs;
-    if (inputs.length !== 1 || !form.contains(input) || (keyboard && !input.contains(target)))
-      return;
+    const input = mainEditor();
+    if (!input || !form.contains(input) || (keyboard && !input.contains(target))) return;
     const text = input.textContent?.trim();
     if (!text) return;
     const prompts = document.querySelectorAll(
@@ -83,10 +91,30 @@ export class ReactSendTime {
       url: location.href.split('#')[0],
       account: timestampAccountSuffix(),
       input: new WeakRef(input),
+      cleared: false,
       previous: previous ? new WeakRef(previous) : null,
-      fingerprint: fingerprint(text),
+      fingerprint: hashString53(normalizeTurnText(text)),
     };
+    // Catch a clear before a follow-up draft, including replacing the editor
+    // without ever mutating its text. A whole dock can also remount before take().
+    this.clearing = new MutationObserver(() => this.checkClear());
+    this.clearing.observe(input, { subtree: true, childList: true, characterData: true });
+    this.clearing.observe(form, { subtree: true, childList: true });
     this.timer = window.setTimeout(() => this.clear(), 30_000);
+  }
+
+  private checkClear(): void {
+    const send = this.pending;
+    if (!send || send.cleared) return;
+    const original = send.input.deref();
+    if (!original || original.textContent?.trim()) {
+      if (original?.isConnected) return;
+      const replacement = mainEditor();
+      if (!replacement || replacement.textContent?.trim()) return;
+    }
+    send.cleared = true;
+    this.clearing?.disconnect();
+    this.clearing = null;
   }
 
   navigate(url: string): void {
@@ -106,27 +134,34 @@ export class ReactSendTime {
     } else this.clear();
   }
 
-  take(markers: readonly TimelineMarker[]): number | undefined {
+  take(markers: readonly TimelineMarker[], keyed: boolean): number | undefined {
     const send = this.pending;
     const latest = markers.at(-1);
     if (!send || !latest || send.url !== location.href.split('#')[0]) return;
-    const input = send.input.deref();
-    if (!input?.isConnected || input.textContent?.trim()) return;
+    this.checkClear();
+    if (!send.cleared || timestampAccountSuffix() !== send.account) return;
+    if (send.prompt && send.prompt.deref() !== latest.element) return;
     if (send.previous) {
       const previous = send.previous.deref();
       if (!previous || markers.at(-2)?.element.closest(GEMINI_REACT_USER_TURN_HOST) !== previous)
         return;
     } else if (markers.length !== 1) return;
-    if (
-      fingerprint(latest.summary) !== send.fingerprint ||
-      timestampAccountSuffix() !== send.account
-    )
+    if (hashString53(latest.summary) !== send.fingerprint) return;
+    if (!keyed) {
+      // The send is now bound to this exact prompt. Only its reply id is
+      // outstanding, which may take minutes for a thinking model.
+      send.prompt ??= new WeakRef(latest.element);
+      if (this.timer !== null) clearTimeout(this.timer);
+      this.timer = null;
       return;
+    }
     this.clear();
     return send.at;
   }
 
   clear(): void {
+    this.clearing?.disconnect();
+    this.clearing = null;
     if (this.timer !== null) window.clearTimeout(this.timer);
     this.timer = null;
     this.pending = null;

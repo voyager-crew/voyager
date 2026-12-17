@@ -7,7 +7,7 @@ A primitive is behavior Voyager ships as code; a plugin can only call it by name
 - Every referenced key must exist in contributes.settings with a type that fits the param; the import checks the params with each default substituted. Keep a setting’s range or options inside what the param accepts: a stored value the primitive refuses skips the op.
 - Example: turnNavigator params { "position": "{{side}}" } with a select setting side whose options are left and right.
 
-- answerOutline (sinceEngine 2.4.3): Adds a collapsible directory of sections in an assistant answer. Reads: assistantTurn.
+- answerOutline (sinceEngine 2.4.4): Adds a collapsible directory of sections in an assistant answer. Reads: assistantTurn.
   - content (selector): Selector for the final answer body within an assistant turn.
   - actions (selector): Native answer action bar within the same turn. The directory is placed before it.
 - codeCollapse (sinceEngine 1.8.0): Collapses long code blocks in replies with Gemini's code block collapse: a toggle per block plus expand all / collapse all, with the code and the host's copy controls left intact. Long blocks start collapsed, the user's choice holds while a reply streams, and turning the plugin off restores every block. A block another code collapse already holds is left to it. On Gemini it is Gemini's own collapse and ignores params: every code block on the page, long ones expanded until the user folds them, no expand all bar, diagram blocks skipped. Reads: assistantTurn, codeBlock.

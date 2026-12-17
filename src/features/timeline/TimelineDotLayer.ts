@@ -3,7 +3,7 @@ import type { TimelineStyle } from '@/core/types/common';
 import type { TimelineHierarchyGeometry } from './TimelineHierarchyGeometry';
 import { getTimelineSpringProfile } from './TimelineNavigation';
 import type { AnnotationRail } from './annotationPlacement';
-import { denseMarkerOffsets, rulerWaveTick } from './denseMarkerLayout';
+import { denseMarkerLayout, rulerWaveTick } from './denseMarkerLayout';
 import type { DotElement, TimelineMarker } from './types';
 
 /** Owns measured marker positions, keyed dot rendering and the runner lifetime. */
@@ -365,7 +365,8 @@ export class TimelineDotLayer {
   }
   render(reason: 'refresh' | 'scroll' = 'refresh'): void {
     if (!this.bar || !this.track || !this.content) return;
-    const dense = this.options.getStyle() !== 'dots';
+    const style = this.options.getStyle();
+    const dense = style !== 'dots';
     const scrolling = reason === 'scroll';
     if (scrolling && dense) return this.updateRulerWave();
     const top = this.track.scrollTop;
@@ -378,9 +379,21 @@ export class TimelineDotLayer {
       ? this.visibleIndices.length - 1
       : this.bound(this.yPositions, top + height + buffer, 'end', this.visibleIndices) - 1;
     if (scrolling && start === this.visibleRange.start && end === this.visibleRange.end) return;
-    this.compactOffsets = dense
-      ? denseMarkerOffsets(this.visibleIndices.length, height - 2 * this.getTrackPadding())
-      : null;
+    if (!scrolling) {
+      const layout = dense
+        ? denseMarkerLayout(
+            this.visibleIndices.length,
+            style,
+            height ? Math.max(1, height - 2 * this.getTrackPadding()) : undefined,
+          )
+        : null;
+      this.compactOffsets = layout?.offsets ?? null;
+      if (layout && style === 'ruler') {
+        this.content.style.setProperty('--gv-timeline-ruler-gap', `${layout.gap}px`);
+      } else {
+        this.content.style.removeProperty('--gv-timeline-ruler-gap');
+      }
+    }
     const active = this.activeTurnId;
     if (!scrolling) this.lastActive = active;
     const visibleIds = new Set<string>();

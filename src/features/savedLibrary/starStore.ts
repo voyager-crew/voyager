@@ -13,7 +13,12 @@ import {
   type StarSyncSources,
 } from '@/core/stars/starSyncPayload';
 import { getBackfillStarText, legacyStarProjection } from '@/core/stars/starText';
-import type { StarredMessage, StarredMessagesData, StarTombstone } from '@/core/stars/starTypes';
+import type {
+  StarTextBackfill,
+  StarredMessage,
+  StarredMessagesData,
+  StarTombstone,
+} from '@/core/stars/starTypes';
 import { StorageKeys } from '@/core/types/common';
 import type { SyncAccountScope } from '@/core/types/sync';
 
@@ -28,13 +33,18 @@ export interface StarStore {
   getAll(): Promise<StarredMessagesData>;
   getForConversation(id: string): Promise<StarredMessage[]>;
   add(item: StarredMessage): Promise<boolean>;
-  backfill(conversationId: string, entries: Array<{ turnId: string; text: string }>): Promise<void>;
+  backfill(conversationId: string, entries: StarTextBackfill[]): Promise<void>;
   remove(conversationId: string, turnId: string): Promise<boolean>;
   reconcile(target: string, sources: string[], url?: string): Promise<StarredMessage[]>;
   mergeCloud(envelope: unknown): Promise<{ status: 'absent' | 'merged'; count: number }>;
 }
 
 const MAX_CONTENT_LENGTH = 60;
+function preview(content: string): string {
+  return content.length > MAX_CONTENT_LENGTH
+    ? content.slice(0, MAX_CONTENT_LENGTH) + '...'
+    : content;
+}
 
 export function createStarStore(area: StorageArea): StarStore {
   let queue: Promise<unknown> = Promise.resolve();
@@ -159,10 +169,7 @@ export function createStarStore(area: StorageArea): StarStore {
           {
             ...normalized,
             starredAt,
-            content:
-              normalized.content.length > MAX_CONTENT_LENGTH
-                ? `${normalized.content.slice(0, MAX_CONTENT_LENGTH)}...`
-                : normalized.content,
+            content: preview(normalized.content),
           },
         ];
         await write(mergeStarState([data], rawTombstones, Date.now()));
@@ -177,9 +184,23 @@ export function createStarStore(area: StorageArea): StarStore {
           if (!entry || typeof entry.turnId !== 'string' || typeof entry.text !== 'string')
             continue;
           const item = bucket.find((record) => record.turnId === entry.turnId);
-          if (!item) continue;
+          if (
+            !item ||
+            item.account !== entry.account ||
+            (entry.starredAt !== undefined && item.starredAt !== entry.starredAt)
+          )
+            continue;
+          // Legacy projections omit text. An empty preview alone cannot
+          // prove a match, including after an unstar and re-star.
+          const blankPreview = !item.content.trim();
+          if (
+            (item.text === '' || blankPreview) &&
+            (!entry.account || item.starredAt !== entry.starredAt)
+          )
+            continue;
           const text = getBackfillStarText(item, entry.text);
           if (text === undefined) continue;
+          if (blankPreview && !item.text) item.content = preview(text.replace(/\s+/g, ' ').trim());
           item.text = text;
           changed = true;
         }

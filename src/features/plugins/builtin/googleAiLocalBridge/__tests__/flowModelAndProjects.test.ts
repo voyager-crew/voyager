@@ -242,4 +242,49 @@ describe('Google Flow nested dropdowns, Voyager UI exclusion, and async project.
     expect(bridge.outcome()).toMatchObject({ ok: true, data: { projectId: projId } });
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
+  it("project.create and project.list open the redesigned home's Projects tab first", async () => {
+    const projId = '66666666-7777-8888-9999-aaaaaaaaaaaa';
+    const listedId = '77777777-8888-9999-aaaa-bbbbbbbbbbbb';
+    const renderHome = () => {
+      history.replaceState(null, '', '/');
+      document.body.innerHTML = `<flow-home-page>
+        <flow-base-prompt-box><div role="textbox" contenteditable="true" aria-label="Create an ad, short film, moodboard"></div></flow-base-prompt-box>
+        <button type="button" role="tab" aria-selected="true">Quick Flows</button>
+        <button type="button" role="tab" aria-selected="false">Projects</button>
+        <div class="home-tab-panel"><button type="button">Create Video</button></div>
+      </flow-home-page>`;
+      const tab = [...document.querySelectorAll('[role="tab"]')].find(
+        (t) => t.textContent === 'Projects',
+      )!;
+      tab.addEventListener('click', () => {
+        tab.setAttribute('aria-selected', 'true');
+        setTimeout(() => {
+          document.querySelector('.home-tab-panel')!.innerHTML = `<flow-projects-grid>
+            <button type="button" class="projects-grid-new-project-button"><mat-icon>add</mat-icon><span>New project</span></button>
+            <flow-project-card><a href="/project/${listedId}" aria-label="Open project"></a><span>Dec 10 - 02:06</span></flow-project-card>
+          </flow-projects-grid>`;
+          document
+            .querySelector('.projects-grid-new-project-button')!
+            .addEventListener('click', () => {
+              history.pushState(null, '', `/project/${projId}`);
+              document.body.innerHTML = `<flow-composer><textarea aria-label="What do you want to create?"></textarea></flow-composer>`;
+            });
+        }, 200);
+      });
+    };
+
+    renderHome();
+    bridge = createSiteHarness(FLOW_BRIDGE_CONFIG);
+    bridge.start('project.list', { site: 'flow' });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { projects: [{ projectId: listedId, name: 'Dec 10 - 02:06' }] },
+    });
+
+    renderHome();
+    bridge.start('project.create', { site: 'flow', name: 'carry shot' });
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { projectId: projId } });
+  });
 });

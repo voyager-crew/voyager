@@ -2,6 +2,32 @@ import type { TimelineStyle } from '@/core/types/common';
 
 import type { ExtGlobal, TimelinePositionData } from './types';
 
+// Match the fixed rail's default footprint in timeline.css.
+const RAIL_WIDTH = 24;
+const RIGHT_GAP = 15;
+
+const pageWidth = () => document.documentElement.clientWidth || window.innerWidth;
+
+function scrollbarInset(viewport: HTMLElement | null): number {
+  // Fixed positioning already excludes a scrollbar on the document itself.
+  if (!viewport || viewport === document.scrollingElement || !viewport.clientWidth) return 0;
+  // clientLeft includes a left-side scrollbar. Only reserve the right gutter.
+  const right = viewport.offsetWidth - viewport.clientLeft - viewport.clientWidth;
+  if (right <= 0) return 0;
+  const style = getComputedStyle(viewport);
+  const gutter = right - (parseFloat(style.borderRightWidth) || 0);
+  if (gutter <= 0) return 0;
+  // A stable gutter is reserved before the first overflow. Expanding an
+  // answer can reveal the thumb without resizing the observed scrollport.
+  if (viewport.scrollHeight <= viewport.clientHeight) {
+    if (!style.scrollbarGutter?.includes('stable') && style.overflowY !== 'scroll') return 0;
+  }
+  const outside = pageWidth() - viewport.getBoundingClientRect().right;
+  // A side pane can put the scroller entirely to the left of the rail.
+  if (outside >= RIGHT_GAP + RAIL_WIDTH) return 0;
+  return Math.max(0, Math.ceil(outside + gutter));
+}
+
 interface TimelineRailPlacementOptions {
   storagePrefix?: string;
   getStyle: () => TimelineStyle;
@@ -20,6 +46,7 @@ export class TimelineRailPlacement {
   private onResizeMove: ((ev: PointerEvent) => void) | null = null;
   private onResizeUp: ((ev: PointerEvent) => void) | null = null;
   private draggable = false;
+  private rightInset = 0;
   private barDragging = false;
   private barStartPos = { x: 0, y: 0 };
   private barStartOffset = { x: 0, y: 0 };
@@ -90,6 +117,7 @@ export class TimelineRailPlacement {
 
   mount(bar: HTMLElement): void {
     this.bar = bar;
+    this.toggleDraggable(this.draggable);
     const signal = this.lifetime.signal;
     const onBarPointerDown = (ev: PointerEvent) => {
       const target = ev.target as HTMLElement;
@@ -185,14 +213,33 @@ export class TimelineRailPlacement {
   toggleDraggable(enabled: boolean): void {
     this.draggable = enabled;
     if (!this.bar) return;
+    this.bar.classList.toggle('gv-timeline-draggable', enabled);
     if (!this.draggable) this.bar.style.cursor = '';
+  }
+
+  /** Keep the interactive column clear of classic scrollbars on nested chat viewports. */
+  avoidScrollbar(viewport: HTMLElement | null): void {
+    if (!this.bar) return;
+    const inset = scrollbarInset(viewport);
+    if (inset === this.rightInset) return;
+    this.rightInset = inset;
+    if (inset > RIGHT_GAP) {
+      this.bar.style.setProperty('--gv-timeline-scrollbar-inset', `${inset}px`);
+    } else {
+      this.bar.style.removeProperty('--gv-timeline-scrollbar-inset');
+    }
+    if (!this.barDragging) this.reapplyPosition();
+    this.options.onPositionRestore();
   }
 
   private handleBarDrag(e: PointerEvent): void {
     if (!this.barDragging) return;
     const dx = e.clientX - this.barStartPos.x;
     const dy = e.clientY - this.barStartPos.y;
-    const left = this.barStartOffset.x + dx;
+    const desiredLeft = this.barStartOffset.x + dx;
+    const left = this.rightInset
+      ? Math.min(desiredLeft, pageWidth() - RAIL_WIDTH - this.rightInset)
+      : desiredLeft;
     this.bar!.style.left = `${left}px`;
     this.bar!.style.top = `${this.barStartOffset.y + dy}px`;
     this.updateRulerDirection(left);
@@ -237,13 +284,13 @@ export class TimelineRailPlacement {
 
   applyPosition(top: number, left: number): void {
     if (!this.bar) return;
-    const barWidth = this.bar.offsetWidth || 24;
+    const barWidth = this.bar.offsetWidth || RAIL_WIDTH;
     const barHeight = this.bar.offsetHeight || 100;
-    const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
     const padding = 10;
     const clampedTop = Math.max(padding, Math.min(top, viewportHeight - barHeight - padding));
-    const clampedLeft = Math.max(padding, Math.min(left, viewportWidth - barWidth - padding));
+    const maxLeft = pageWidth() - barWidth - Math.max(padding, this.rightInset);
+    const clampedLeft = Math.max(padding, Math.min(left, maxLeft));
     this.bar.style.top = `${clampedTop}px`;
     this.bar.style.left = `${clampedLeft}px`;
     this.updateRulerDirection(clampedLeft);
@@ -253,7 +300,7 @@ export class TimelineRailPlacement {
   updateRulerDirection(left?: number): void {
     if (!this.bar) return;
     const barLeft = left ?? this.bar.getBoundingClientRect().left;
-    const center = barLeft + (this.bar.offsetWidth || 24) / 2;
+    const center = barLeft + (this.bar.offsetWidth || RAIL_WIDTH) / 2;
     this.bar.classList.toggle('gv-timeline-ruler-inward-right', center < window.innerWidth / 2);
   }
 

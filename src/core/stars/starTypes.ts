@@ -34,3 +34,11 @@ export interface StarTombstone {
   movedTo?: string;
   account?: string;
 }
+
+/** Guard an asynchronous enrichment against replacing a newer star. */
+export interface StarTextBackfill {
+  turnId: string;
+  text: string;
+  starredAt?: number;
+  account?: string;
+}

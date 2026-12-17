@@ -28,8 +28,9 @@ export function isFlowProjectUuid(id: string): boolean {
 export function isFlowHomePage(): boolean {
   if (readFlowProjectId() !== null) return false;
   return Boolean(
-    queryAll<HTMLElement>(document, 'flow-projects-page, flow-projects-grid').some(isRendered) ||
-    findFlowNewProjectButton(),
+    queryAll<HTMLElement>(document, 'flow-home-page, flow-projects-page, flow-projects-grid').some(
+      isRendered,
+    ) || findFlowNewProjectButton(),
   );
 }
 
@@ -40,6 +41,18 @@ export function findFlowNewProjectButton(): HTMLButtonElement | null {
     if (/^(?:新建项目|new\s*project)$/i.test(label) || /新建项目|new\s*project/i.test(label)) {
       return btn;
     }
+  }
+  return null;
+}
+
+/**
+ * The home page's "Projects" tab. Since the late-2026 redesign the home opens on
+ * "Quick Flows", and the project grid with "New project" renders only under this tab.
+ */
+export function findFlowProjectsTab(): HTMLElement | null {
+  for (const tab of queryAll<HTMLElement>(document, '[role="tab"]')) {
+    if (!isRendered(tab) || isVoyagerUiElement(tab)) continue;
+    if (/^(?:projects|项目)$/i.test(buttonLabelText(tab))) return tab;
   }
   return null;
 }

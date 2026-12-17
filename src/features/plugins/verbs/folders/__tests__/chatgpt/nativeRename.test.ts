@@ -317,6 +317,11 @@ describe('ChatGPT folder section: renaming a filed chat', () => {
   );
 
   it.each([
+    'Přejmenovat',
+    'Byt namn',
+    'Rename…',
+    'Rename...',
+    'Rename …',
     'Zmień nazwę',
     'Naam wijzigen',
     'Yeniden adlandır',
@@ -360,7 +365,12 @@ describe('ChatGPT folder section: renaming a filed chat', () => {
     expect(sidebar.nameField()?.value).toBe('Alpha');
   });
 
-  it.each([{ menuItems: ['Pin', 'Share', 'Delete'] }, { menuItems: ['Pin', 'Rename', 'Rename'] }])(
+  it.each([
+    { menuItems: ['Pin', 'Share', 'Delete'] },
+    { menuItems: ['Pin', 'Rename', 'Rename'] },
+    { menuItems: ['Rename…', 'Rename', 'Pin'] },
+    { menuItems: ['Pin', 'Rename folder…', 'Share'] },
+  ])(
     'clicks nothing and preserves custom titles without a unique rename action ($menuItems)',
     async ({ menuItems }) => {
       sidebar.destroy();

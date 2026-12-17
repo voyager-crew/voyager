@@ -37,7 +37,9 @@ export interface TimelineTurnSource {
   read(previous: TimelineMarker[]): TimelineTurnSnapshot;
   count(): number;
   refresh(): boolean;
-  observe(callback: MutationCallback): MutationObserver;
+  observe(callback: MutationCallback, onLastReply?: () => void): MutationObserver;
+  /** A text edit after the final marker leaves the mounted marker offsets intact. */
+  lastReplyText?(): string | undefined;
   /** Records the engine drains synchronously also invalidate any cached preview. */
   invalidatePreviews?(records: readonly MutationRecord[]): void;
   stop(): void;

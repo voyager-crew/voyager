@@ -7,12 +7,12 @@ import { TimelineHierarchyGeometry } from './TimelineHierarchyGeometry';
 import { TimelineMarkerInteractions } from './TimelineMarkerInteractions';
 import { TimelineMountRetry } from './TimelineMountRetry';
 import { TimelineNavigation } from './TimelineNavigation';
+import { TimelineRefreshScheduler } from './TimelineRefreshScheduler';
 import { TimelineTooltip } from './TimelineTooltip';
 import { TimelineView } from './TimelineView';
 import { applyInitialTimelineView } from './timelineInitialView';
 import { shouldRefreshForInteraction, shouldRefreshForNavigation } from './timelineRefreshPolicy';
 import {
-  areSelfInjectedMutations,
   clearSearchHighlights,
   hasForeignHighlightRecords,
   highlightSearchText,
@@ -42,7 +42,7 @@ export class TimelineEngine {
   private interactions: TimelineMarkerInteractions | null = null;
   private readonly lifetime = new AbortController();
   private noteTimeline?: ReturnType<typeof observeTimeline>;
-  private recalcTimer: number | null = null;
+  private readonly refresh: TimelineRefreshScheduler;
   private pluginSettings: Record<string, unknown> | null = null;
   /** The site's timeline sync values, as last read or changed. */
   private storedSettings: Record<string, unknown> = {};
@@ -59,6 +59,12 @@ export class TimelineEngine {
       onChange: () => this.onStateChange(),
       policy: adapter.storage,
     });
+    this.refresh = new TimelineRefreshScheduler(
+      adapter.turns,
+      () => this.state.markers.at(-1),
+      () => this.recalculateAndRenderMarkers(),
+      () => this.tooltip?.refreshCurrent(),
+    );
     this.geometry = new TimelineHierarchyGeometry(
       () => this.state.markers,
       (id) => this.state.hierarchy.getMarkerLevel(id),
@@ -194,14 +200,6 @@ export class TimelineEngine {
     if (!enabled) this.interactions?.closeMenu();
     this.onStateChange();
   }
-  private debouncedRecalc = (): void => {
-    if (this.destroyed) return;
-    if (this.recalcTimer !== null) clearTimeout(this.recalcTimer);
-    this.recalcTimer = window.setTimeout(() => {
-      this.recalcTimer = null;
-      this.recalculateAndRenderMarkers();
-    }, 200);
-  };
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
@@ -210,7 +208,7 @@ export class TimelineEngine {
     this.unregisterSyncSettingsListener();
     this.mutationObserver?.disconnect();
     this.intersectionObserver?.disconnect();
-    if (this.recalcTimer !== null) clearTimeout(this.recalcTimer);
+    this.refresh.destroy();
     this.mountRetry.reset();
     this.adapter.turns.stop();
     this.navigation.destroy();
@@ -373,12 +371,9 @@ export class TimelineEngine {
     this.view.updatePreviewMarkers();
   };
 
-  private readonly onTurnsChanged: MutationCallback = (records) => {
-    if (!areSelfInjectedMutations(records)) this.debouncedRecalc();
-  };
   private setupObservers(): void {
     if (this.destroyed) return;
-    this.mutationObserver = this.adapter.turns.observe(this.onTurnsChanged);
+    this.mutationObserver = this.refresh.observe();
     this.intersectionObserver = new IntersectionObserver(
       () => this.navigation.scheduleScrollSync(),
       { root: this.navigation.viewport, threshold: 0.1, rootMargin: '-40% 0px -59% 0px' },
@@ -451,7 +446,7 @@ export class TimelineEngine {
     this.bindViewport(this.adapter.turns.root);
     if (this.mutationObserver) {
       this.mutationObserver.disconnect();
-      this.mutationObserver = this.adapter.turns.observe(this.onTurnsChanged);
+      this.mutationObserver = this.refresh.observe();
     }
 
     return true;
@@ -485,6 +480,6 @@ export class TimelineEngine {
     const records = this.mutationObserver.takeRecords();
     if (records.length === 0) return;
     this.adapter.turns.invalidatePreviews?.(records);
-    if (hasForeignHighlightRecords(records)) this.debouncedRecalc();
+    if (hasForeignHighlightRecords(records)) this.refresh.schedule();
   }
 }

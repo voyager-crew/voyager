@@ -125,3 +125,8 @@ it.each([
     expect(() => buildSavedLibraryItemUrl(item)).toThrow(TypeError);
   },
 );
+
+it('finds an existing preview even if a previous capture stored empty full text', () => {
+  const items = toSavedLibraryItems([{ ...starred, content: 'Weekend plan', text: '' }], []);
+  expect(filterSavedLibraryItems(items, 'starred', 'weekend')).toEqual(items);
+});

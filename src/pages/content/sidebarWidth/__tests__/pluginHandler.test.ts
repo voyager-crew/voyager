@@ -5,10 +5,13 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { mountRealGeminiSidebar } from '@/core/gemini/sidebar/__tests__/realSidebarFixture';
 import { StorageKeys } from '@/core/types/common';
 import { isCustomizedSidebarWidth, isSidebarWidthSwitchOn } from '@/core/utils/sidebarWidthValues';
 import { PluginScope } from '@/features/plugins/runtime/pluginScope';
+import { elementValue, injectStyleText } from '@/tests/pseudoElementPaint';
 
+import { mountReactGeminiSidebar } from '../../folder/__tests__/reactSidebarFixture';
 import {
   SIDEBAR_WIDTH_STYLE_ID,
   activateGeminiSidebarWidth,
@@ -24,6 +27,18 @@ function getInjectedStyle(): HTMLStyleElement {
   const style = document.getElementById(STYLE_ID);
   expect(style).not.toBeNull();
   return style as HTMLStyleElement;
+}
+
+/** jsdom skips viewport queries. Promote the desktop rules in the plugin's own sheet. */
+function applyDesktopRules(): void {
+  const sheet = getInjectedStyle().sheet!;
+  for (const rule of Array.from(sheet.cssRules)) {
+    if (rule instanceof CSSMediaRule && rule.conditionText === '(min-width: 768px)') {
+      for (const nested of Array.from(rule.cssRules)) {
+        sheet.insertRule(nested.cssText, sheet.cssRules.length);
+      }
+    }
+  }
 }
 
 /** Sync storage as a plain map: `get` reads it, `set` merges into it. */
@@ -136,6 +151,85 @@ describe('Gemini sidebar width plugin handler', () => {
   ])('preserves the native width interpretation of %s', (width, expected) => {
     activate(width);
     expect(getInjectedStyle().textContent).toContain(`--bard-sidenav-open-width: ${expected}`);
+  });
+
+  it('sizes the open React sidebar and its panel with the main pane on desktop', async () => {
+    const { appRoot, sidenav, rows } = mountReactGeminiSidebar();
+    const panel = sidenav.querySelector('[aria-hidden="false"]')!;
+    // Model a fixed React width independent of the Angular layout variable.
+    injectStyleText(`
+      bard-sidenav, bard-sidenav > div[aria-hidden="false"] {
+        width: 280px; min-width: 280px; max-width: 280px;
+      }
+    `);
+    const expectWidth = (expected: string) => {
+      expect(elementValue(document.documentElement, '--bard-sidenav-open-width')).toBe(expected);
+      expect(elementValue(sidenav, '--bard-sidenav-open-width')).toBe(expected);
+      applyDesktopRules();
+      for (const target of [sidenav, panel]) {
+        for (const property of ['width', 'min-width', 'max-width']) {
+          expect(elementValue(target, property)).toBe('var(--bard-sidenav-open-width)');
+        }
+      }
+      expect(elementValue(rows[0], 'width')).toBeNull();
+      expect(elementValue(appRoot.querySelector('.chat-area')!, 'width')).toBeNull();
+    };
+
+    activate(420);
+    expect(elementValue(sidenav, 'width')).toBe('280px'); // Narrow screens keep native sizing.
+    expectWidth('420px');
+    updateGeminiSidebarWidthSettings({ widthPx: 220 });
+    expectWidth('220px');
+    updateGeminiSidebarWidthSettings({ widthPx: 26 });
+    expectWidth('clamp(200px, 26vw, 800px)');
+    await scope.dispose();
+    expect(elementValue(sidenav, 'width')).toBe('280px');
+    expect(elementValue(panel, 'width')).toBe('280px');
+    expect(elementValue(document.documentElement, '--bard-sidenav-open-width')).toBeNull();
+  });
+
+  it('keeps the React panel aligned before loading and after clearing recent chats', () => {
+    const { sidenav, list } = mountReactGeminiSidebar({ rows: 0 });
+    const panel = sidenav.querySelector('[aria-hidden="false"]')!;
+    activate(420);
+    applyDesktopRules();
+    const check = () => {
+      expect(elementValue(sidenav, 'width')).toBe('var(--bard-sidenav-open-width)');
+      expect(elementValue(panel, 'width')).toBe('var(--bard-sidenav-open-width)');
+    };
+    check();
+    list.innerHTML =
+      '<div data-test-id="conversation"><a data-base-ui-tooltip-trigger>Chat</a></div>';
+    check();
+    list.replaceChildren();
+    check();
+  });
+
+  it('leaves Angular, collapsed and hidden sidebars at their native widths', () => {
+    const angular = mountRealGeminiSidebar(1);
+    activate(420);
+    applyDesktopRules();
+    expect(elementValue(angular.sidebarHost, 'width')).toBeNull();
+    expect(elementValue(angular.content, 'width')).toBeNull();
+    angular.appRoot.remove();
+
+    const { appRoot, sidenav } = mountReactGeminiSidebar();
+    const host = appRoot.querySelector('chat-app')!;
+    const panel = sidenav.querySelector('[aria-hidden="false"]')!;
+    const expectNativeWidth = () => {
+      expect(elementValue(sidenav, 'width')).toBeNull();
+      expect(elementValue(panel, 'width')).toBeNull();
+    };
+    host.classList.remove('side-nav-open');
+    expectNativeWidth();
+    host.classList.add('side-nav-open');
+    sidenav.classList.add('collapsed');
+    expectNativeWidth();
+    sidenav.classList.remove('collapsed');
+    panel.setAttribute('aria-hidden', 'true');
+    expectNativeWidth();
+    panel.setAttribute('aria-hidden', 'false');
+    expect(elementValue(sidenav, 'width')).toBe('var(--bard-sidenav-open-width)');
   });
 
   it('updates the sheet in place and removes styles and listeners on each off→on cycle', async () => {
