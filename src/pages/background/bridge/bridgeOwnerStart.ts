@@ -49,7 +49,7 @@ export function startBridgeOwner(options: {
       create: createBridgeTabOpener(browser, {
         createTab: (props) => chrome.tabs.create(props),
         updateTab: (tabId, props) => chrome.tabs.update(tabId, props),
-        createWindow: chrome.windows?.create ? (props) => chrome.windows.create(props) : undefined,
+        activeTab: async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0],
       }),
       remove: (tabId) => chrome.tabs.remove(tabId),
       get: (tabId) => chrome.tabs.get(tabId),
