@@ -73,7 +73,30 @@ function loadChat(chat: HTMLElement, textarea: HTMLTextAreaElement): void {
   textarea.value = '';
 }
 
-describe('Flow Music redesigned single chat', () => {
+/** The loaded chat with one sent message, as `turns.waitReply` starts from it. */
+function mountSentChat(): { chat: HTMLElement; userKey: string } {
+  const { textarea, history: chat } = mountLoadingChat();
+  loadChat(chat, textarea);
+  const userKey = `${CHAT_ID}:user-msg-2`;
+  chat.insertAdjacentHTML(
+    'beforeend',
+    `<div class="chat-history-part user-part" data-quote-role="user" data-turn-key="${userKey}"><div data-user-bubble="true">bed</div></div>`,
+  );
+  return { chat, userKey };
+}
+
+/**
+ * These waits span 30 s to 90 s of page time because Producer's windows are
+ * that long (a 30 s retry grace, a 5 s track settle). The bridge looks at the
+ * page every 500 ms of it, and each look checks visibility through jsdom's
+ * getComputedStyle, a few milliseconds per look. So a test costs about 15 ms of
+ * real CPU per page second: about 1 s alone, and over 5 s on a starved CI
+ * runner, where the default timeout failed it. The extra time is that real work,
+ * not a wait.
+ */
+const LONG_PAGE_TIME_TEST_MS = 20_000;
+
+describe('Flow Music redesigned single chat', { timeout: LONG_PAGE_TIME_TEST_MS }, () => {
   it('conversation.ready waits for the ongoing chat to load before it reports ready', async () => {
     const { textarea, history: chat } = mountLoadingChat();
     setTimeout(() => loadChat(chat, textarea), 2_500);
@@ -167,19 +190,16 @@ describe('Flow Music redesigned single chat', () => {
     expect(markdown).toContain('Flash Grid');
     expect(markdown).not.toContain('Flow Music just got a new look');
   });
-  it('waits through a failed song Producer retries, and fails one it does not', async () => {
-    const { textarea, history: chat } = mountLoadingChat();
-    loadChat(chat, textarea);
-    const userKey = `${CHAT_ID}:user-msg-2`;
-    chat.insertAdjacentHTML(
-      'beforeend',
-      `<div class="chat-history-part user-part" data-quote-role="user" data-turn-key="${userKey}"><div data-user-bubble="true">bed</div></div>`,
-    );
-    const failing = producerPart('<p>On the way.</p><div>Generating song 4%</div>', 'p-fail');
+
+  it('waits through a failed song Producer retries', async () => {
+    const { chat, userKey } = mountSentChat();
     bridge = createSiteHarness(FLOWMUSIC_BRIDGE_CONFIG);
 
     bridge.start('turns.waitReply', { conversationId: CHAT_ID, afterUserTurnKey: userKey });
-    chat.insertAdjacentHTML('beforeend', failing);
+    chat.insertAdjacentHTML(
+      'beforeend',
+      producerPart('<p>On the way.</p><div>Generating song 4%</div>', 'p-fail'),
+    );
     await vi.advanceTimersByTimeAsync(2_000);
     chat.lastElementChild!.innerHTML =
       "<p>On the way.</p><div>Silicon Ascent didn't finish</div><div>Something went wrong</div>";
@@ -196,11 +216,12 @@ describe('Flow Music redesigned single chat', () => {
       ok: true,
       data: { assistantTurnKey: 'p-retry', status: 'complete' },
     });
+  });
 
-    // The same failure with no retry fails instead of waiting out the text-only window.
-    chat
-      .querySelectorAll('[data-turn-key="p-retry"], [data-turn-key="p-fail"]')
-      .forEach((p) => p.remove());
+  it('fails a failed song Producer does not retry instead of waiting out the text-only window', async () => {
+    const { chat, userKey } = mountSentChat();
+    bridge = createSiteHarness(FLOWMUSIC_BRIDGE_CONFIG);
+
     bridge.start('turns.waitReply', { conversationId: CHAT_ID, afterUserTurnKey: userKey });
     chat.insertAdjacentHTML(
       'beforeend',
