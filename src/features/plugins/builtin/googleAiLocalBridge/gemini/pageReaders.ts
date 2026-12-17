@@ -8,6 +8,7 @@ import {
   menuLabelIds,
 } from '@/core/conversation/menu';
 import type { ConversationMessage } from '@/core/conversation/reader';
+import { isNativeVoyagerDecoration } from '@/core/gemini/composer/voyagerOwner';
 import { readGeminiConversationId } from '@/core/gemini/conversationIdentity';
 import {
   createGeminiConversationReader,
@@ -252,7 +253,7 @@ export function createGeminiOverlayMenuReader(): GeminiOverlayMenuReader {
   ].join(', ');
   const visible = (element: HTMLElement) =>
     isVisuallyVisible(element) &&
-    !isVoyagerUiElement(element) &&
+    !isVoyagerUiElement(element, isNativeVoyagerDecoration) &&
     !element.closest('[inert], [data-gv-plugin], [data-gv-layer]');
   const panelSelector = containerSelector + ', [role="listbox"]';
   const isPanel = (element: HTMLElement) =>

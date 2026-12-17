@@ -17,6 +17,11 @@ const NATIVE_DECORATIONS = new Set([
 export const VOYAGER_OWNER_CANDIDATES =
   '[data-gv-component], [data-gv-layer], [data-gv-plugin], [class*="gv-"]';
 
+/** A `gv-` class Voyager puts on a native element without making it Voyager UI. */
+export function isNativeVoyagerDecoration(node: Element, className: string): boolean {
+  return NATIVE_DECORATIONS.has(className) || nativeDomDecorations.has(node, className);
+}
+
 export function hasVoyagerOwner(input: Element, host?: Element): boolean {
   const doc = input.ownerDocument;
   // Most native turns have no candidate at all. Let the selector engine skip those ancestors.
@@ -38,12 +43,7 @@ export function hasVoyagerOwner(input: Element, host?: Element): boolean {
     )
       return true;
     for (const name of node.classList) {
-      if (
-        name.startsWith('gv-') &&
-        !NATIVE_DECORATIONS.has(name) &&
-        !nativeDomDecorations.has(node, name)
-      )
-        return true;
+      if (name.startsWith('gv-') && !isNativeVoyagerDecoration(node, name)) return true;
     }
   }
   return false;
