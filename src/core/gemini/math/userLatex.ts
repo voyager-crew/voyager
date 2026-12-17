@@ -90,28 +90,53 @@ export function resolveGeminiUserLatexLines(
 }
 
 /**
- * On a Gemini message whose own text fits Gemini's collapse threshold. Rendered math can make
- * it taller, and Gemini then collapses it: Expand rebuilds the message from its raw text, finds
- * it fits and forgets the expansion, and the math collapses it again (#1195). Content styles
- * keep such a message unclamped, as Gemini shows it without the math.
+ * On a Gemini message whose own text fits Gemini's collapse threshold, its value the token of
+ * the renderer that read it. Rendered math can make such a message taller, and Gemini then
+ * collapses it: Expand rebuilds the message from its raw text, finds it fits and forgets the
+ * expansion, and the math collapses it again (#1195). Content styles keep such a message
+ * unclamped, as Gemini shows it without the math.
  */
 export const GEMINI_USER_LATEX_FITS_ATTRIBUTE = 'data-gv-user-latex-fits';
 
-/** Gemini's expand/collapse control, present only while it can collapse the message. */
-const COLLAPSE_CONTROL = '.luminous-toggle-container';
+/** Gemini's luminous bubble collapses a message taller than five rows. */
+const MAX_FIT_ROWS = 5;
+const BUBBLE = '.user-query-bubble-with-background';
+/** Gemini's expand/collapse control and clamp, present only while it collapses the message. */
+const COLLAPSE_STATE = '.luminous-toggle-container, .query-text.collapsed';
 const RENDERED_MATH = '[class^="gv-user-latex-"], [class*=" gv-user-latex-"]';
 
 /**
- * Records whether Gemini collapses `host` for its own text. Read only while nothing in it is
- * rendered, when Gemini's state describes the raw text; otherwise the last raw reading stands.
+ * Whether Gemini keeps the raw text of `host` whole, by its own rule; null while it cannot be
+ * measured (hidden or not laid out). Anything unrecognised reads as not fitting.
  */
-export function markGeminiUserLatexFit(host: Element): void {
-  if (host.querySelector(RENDERED_MATH)) return;
-  host.toggleAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE, !host.querySelector(COLLAPSE_CONTROL));
+function rawTextFits(host: Element): boolean | null {
+  const text = host.querySelector<HTMLElement>('.query-text');
+  if (!text || !host.querySelector(BUBBLE) || host.querySelector(COLLAPSE_STATE)) return false;
+  const row = Number.parseFloat(getComputedStyle(text).lineHeight);
+  if (!(row > 0) || text.clientHeight === 0) return null;
+  // Gemini's own measure, so a message it has not measured yet reads the same.
+  return text.scrollHeight <= MAX_FIT_ROWS * row + 1;
 }
 
-export function clearGeminiUserLatexFits(doc: Document): void {
-  for (const host of doc.querySelectorAll(`[${GEMINI_USER_LATEX_FITS_ATTRIBUTE}]`)) {
+/**
+ * Re-reads `host` for `owner` while nothing in it is rendered, when the page shows its raw text;
+ * once rendered, the last raw reading stands. Only a message with math (`hasMath`) is marked, and
+ * a mark another renderer holds is left alone. Returns whether `owner` holds the mark.
+ */
+export function updateGeminiUserLatexFit(host: Element, owner: string, hasMath: boolean): boolean {
+  const holder = host.getAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE);
+  if (holder !== null && holder !== owner) return false;
+  if (!host.querySelector(RENDERED_MATH)) {
+    const fits = hasMath ? rawTextFits(host) : false;
+    if (fits === true) host.setAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE, owner);
+    else if (fits === false) host.removeAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE);
+  }
+  return host.getAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE) === owner;
+}
+
+/** Removes `owner`'s mark from `host`, attached or not. */
+export function clearGeminiUserLatexFit(host: Element, owner: string): void {
+  if (host.getAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE) === owner) {
     host.removeAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE);
   }
 }

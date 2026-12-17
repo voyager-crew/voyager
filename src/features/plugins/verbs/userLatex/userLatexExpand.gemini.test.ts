@@ -12,8 +12,11 @@
  * Raw, the message fits, so Expand's re-measure forgets it; KaTeX then makes it taller, and the
  * resize collapses it again.
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { GEMINI_USER_LATEX_FITS_ATTRIBUTE } from '@/core/gemini/math/userLatex';
 import { textWithLatexSource } from '@/core/utils/userLatexSource';
 import { _resetUserLatexKatexLoader } from '@/pages/content/userLatex';
 import { readContentStyle } from '@/tests/contentStyle';
@@ -32,9 +35,11 @@ import type { UserLatexParams } from './index';
 vi.mock('katex', () => ({ default: { renderToString } }));
 
 const MAX_LINES = 5;
-/** Gemini's own clamp, scoped to its component like the shipped rule. */
-const GEMINI_CLAMP =
-  '.query-text.collapsed { display: -webkit-box; overflow: hidden; max-height: 96px; }' +
+const ROW = 24;
+/** Gemini's own rules (jsdom applies neither specificity nor `!important`, only order). */
+const GEMINI_STYLES =
+  '.query-text { line-height: 24px; overflow: hidden; }' +
+  '.query-text.collapsed { display: -webkit-box; max-height: 96px; }' +
   '.luminous-toggle-container { display: block; }';
 
 /** The prompt from the report: two lines, each with display math. */
@@ -47,7 +52,12 @@ interface GeminiTurn {
   host: HTMLElement;
   text(): HTMLElement;
   lines(): HTMLElement[];
+  bubble(): HTMLElement;
   expandButton(): HTMLButtonElement | null;
+  /** Gemini's in-place edit: the same host, its lines rebuilt from the new text. */
+  edit(lines: readonly string[]): void;
+  /** Gemini's first measurement, for a turn mounted with `measured: false`. */
+  measure(): void;
   /** Whether Gemini's clamp hides part of the message, by the page's computed styles. */
   clipped(): boolean;
   /** Whether a visible control offers to expand the message. */
@@ -55,9 +65,28 @@ interface GeminiTurn {
   stop(): void;
 }
 
-function mountGeminiTurn(raw: readonly string[]): GeminiTurn {
+interface TurnOptions {
+  /** False: not measured yet, so no toggle even on a long message. */
+  readonly measured?: boolean;
+  /** False: not laid out (a hidden turn), every box zero. */
+  readonly laidOut?: boolean;
+}
+
+/**
+ * Gemini's `user-query-content`, as read from its bundle and measured live: overflowing (taller
+ * than five rows) collapses the message unless the user expanded it; fitting clears both.
+ * Expand swaps the template branch, rebuilding every line from the raw text, measured at once.
+ */
+function mountGeminiTurn(
+  initial: readonly string[],
+  { measured = true, laidOut = true }: TurnOptions = {},
+): GeminiTurn {
   const host = document.createElement('user-query');
+  host.innerHTML =
+    '<user-query-content class="enable-luminous-fast-follows" _nghost-x=""></user-query-content>';
+  const content = host.firstElementChild!;
   document.querySelector('main')!.append(host);
+  let raw = initial;
   let collapsed = false;
   let expanded = false;
   let overflowing = false;
@@ -65,35 +94,32 @@ function mountGeminiTurn(raw: readonly string[]): GeminiTurn {
   let resize: MutationObserver | null = null;
 
   const text = () => host.querySelector<HTMLElement>('.query-text')!;
+  const bubble = () => host.querySelector<HTMLElement>('.user-query-bubble-with-background')!;
   /** jsdom has no layout: a line is one row, a display formula three more. */
-  const measure = () =>
+  const rows = () =>
     Array.from(text().querySelectorAll('p')).reduce(
-      (rows, line) => rows + 1 + 3 * line.querySelectorAll('.gv-user-latex-display').length,
+      (sum, line) => sum + 1 + 3 * line.querySelectorAll('.gv-user-latex-display').length,
       0,
-    ) > MAX_LINES;
+    );
   const paint = () => {
-    const bubble = host.querySelector('.user-query-bubble-with-background')!;
-    bubble.classList.toggle('luminous-collapsed', collapsed && overflowing);
+    bubble().classList.toggle('luminous-collapsed', collapsed && overflowing);
     text().classList.toggle('collapsed', collapsed && overflowing);
     host.querySelector('.luminous-toggle-container')?.remove();
     if (!overflowing) return;
     const toggle = document.createElement('div');
     toggle.className = 'luminous-toggle-container';
-    toggle.innerHTML = `<button data-test-id="luminous-expand-button" aria-label="${collapsed ? 'Expand' : 'Collapse'}"></button>`;
+    toggle.innerHTML =
+      '<div class="luminous-expand-fade"></div>' +
+      `<button data-test-id="luminous-expand-button" aria-label="${collapsed ? 'Expand' : 'Collapse'}"></button>`;
     toggle.querySelector('button')!.addEventListener('click', () => {
-      if (collapsed) {
-        expanded = true;
-        collapsed = false;
-      } else {
-        expanded = false;
-        collapsed = true;
-      }
+      expanded = collapsed;
+      collapsed = !collapsed;
       render();
     });
-    bubble.after(toggle);
+    bubble().after(toggle);
   };
   const onMeasure = () => {
-    overflowing = measure();
+    overflowing = rows() > MAX_LINES;
     if (overflowing) {
       if (!expanded) collapsed = true;
     } else {
@@ -102,44 +128,64 @@ function mountGeminiTurn(raw: readonly string[]): GeminiTurn {
     }
     render();
   };
+  const build = () => {
+    resize?.disconnect();
+    content.innerHTML =
+      `<span class="user-query-bubble-with-background${expanded ? ' luminous-expanded' : ''}" _ngcontent-x="">` +
+      '<span class="horizontal-container"><div class="query-text gds-body-l">' +
+      '<h5 class="cdk-visually-hidden screen-reader-user-query-label">You said</h5>' +
+      '</div></span></span>';
+    const box = text();
+    Object.defineProperty(box, 'scrollHeight', { get: () => (laidOut ? rows() * ROW : 0) });
+    Object.defineProperty(box, 'clientHeight', {
+      get: () => (!laidOut ? 0 : box.classList.contains('collapsed') ? 4 * ROW : rows() * ROW),
+    });
+    for (const line of raw) {
+      const p = document.createElement('p');
+      p.className = 'query-text-line';
+      p.textContent = line;
+      box.append(p);
+    }
+  };
+  const observe = () => {
+    // A ResizeObserver on the text; jsdom stands it in with content changes.
+    resize = new MutationObserver(onMeasure);
+    resize.observe(text(), { childList: true, subtree: true, characterData: true });
+  };
   function render(): void {
     const next = expanded ? 'expanded' : 'plain';
-    if (next !== branch) {
-      branch = next;
-      resize?.disconnect();
-      host.innerHTML =
-        `<span class="user-query-bubble-with-background${expanded ? ' luminous-expanded' : ''}">` +
-        '<span class="horizontal-container"><div class="query-text gds-body-l">' +
-        '<h5 class="cdk-visually-hidden screen-reader-user-query-label">You said</h5>' +
-        '</div></span></span>';
-      for (const line of raw) {
-        const p = document.createElement('p');
-        p.className = 'query-text-line';
-        p.textContent = line;
-        text().append(p);
-      }
-      // Measured right after the new view renders, before any other script runs.
-      paint();
-      onMeasure();
-      // A ResizeObserver on the text; jsdom stands it in with content changes.
-      resize = new MutationObserver(onMeasure);
-      resize.observe(text(), {
-        childList: true,
-        subtree: true,
-        characterData: true,
-      });
-      return;
-    }
+    if (next === branch) return paint();
+    branch = next;
+    build();
+    // Measured right after the new view renders, before any other script runs.
+    paint();
+    onMeasure();
+    observe();
+  }
+  if (measured) render();
+  else {
+    branch = 'plain';
+    build();
     paint();
   }
-  render();
 
   return {
     host,
     text,
+    bubble,
     lines: () => Array.from(host.querySelectorAll<HTMLElement>('p.query-text-line')),
     expandButton: () =>
       host.querySelector<HTMLButtonElement>('[data-test-id="luminous-expand-button"]'),
+    edit: (lines) => {
+      raw = lines;
+      expanded = false;
+      branch = null;
+      render();
+    },
+    measure: () => {
+      onMeasure();
+      observe();
+    },
     clipped: () =>
       getComputedStyle(text()).display === '-webkit-box' ||
       getComputedStyle(text()).maxHeight === '96px',
@@ -160,8 +206,8 @@ describe('userLatex on a Gemini message Gemini can collapse (#1195)', () => {
   const params = geminiManifest.contributes.domOps[0].params as UserLatexParams;
   let scope: PluginScope;
   const turns: GeminiTurn[] = [];
-  const mount = (raw: readonly string[]) => {
-    const turn = mountGeminiTurn(raw);
+  const mount = (raw: readonly string[], options?: TurnOptions) => {
+    const turn = mountGeminiTurn(raw, options);
     turns.push(turn);
     return turn;
   };
@@ -170,7 +216,7 @@ describe('userLatex on a Gemini message Gemini can collapse (#1195)', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     _resetUserLatexKatexLoader();
     renderToString.mockClear();
-    document.head.innerHTML = `<style>${GEMINI_CLAMP}</style><style>${readContentStyle()}</style>`;
+    document.head.innerHTML = `<style>${GEMINI_STYLES}</style><style>${readContentStyle()}</style>`;
     document.body.innerHTML = '<main></main>';
     scope = new PluginScope();
   });
@@ -251,6 +297,127 @@ describe('userLatex on a Gemini message Gemini can collapse (#1195)', () => {
     await scope.dispose();
     expect(turn.lines().map((line) => line.textContent)).toEqual(PROMPT);
     expect(turn.host.attributes).toHaveLength(0);
+    expect(turn.clipped()).toBe(false);
+  });
+
+  const displays = (turn: GeminiTurn) => turn.host.querySelectorAll('.gv-user-latex-display');
+  const LONG = ['one $x$', 'two', 'three', 'four', 'five', 'six'];
+
+  it("outranks Gemini's own scoped rules in every declaration", () => {
+    // Gemini's component rules carry its scope attributes (for example
+    // `.enable-luminous-fast-follows[_nghost-…] .…luminous-collapsed[_ngcontent-…] { cursor: pointer }`),
+    // more specific than any selector here, and jsdom applies no specificity to prove it.
+    const css = readFileSync(
+      resolve(__dirname, '../../../../styles/contentStyle/025-gemini-user-latex.css'),
+      'utf8',
+    ).replace(/\/\*[\s\S]*?\*\//g, '');
+    const declarations = [...css.matchAll(/\{([^{}]*)\}/g)].flatMap(([, body]) =>
+      body
+        .split(';')
+        .map((declaration) => declaration.trim())
+        .filter(Boolean),
+    );
+    expect(declarations.length).toBeGreaterThan(0);
+    expect(declarations.filter((declaration) => !declaration.endsWith('!important'))).toEqual([]);
+  });
+
+  it('gives Gemini its collapse back once an edit leaves a long message without math', async () => {
+    const turn = mount(['short $x$']);
+    activateUserLatex(scope, gemini, params);
+    await vi.waitFor(() => expect(turn.host.querySelectorAll('.katex')).toHaveLength(1));
+    await rescan();
+
+    turn.edit(['one', 'two', 'three', 'four', 'five', 'six', 'seven']);
+    await rescan();
+
+    expect(turn.clipped()).toBe(true);
+    expect(turn.offersExpand()).toBe(true);
+  });
+
+  it('gives Gemini its collapse back once an edit makes the raw text long', async () => {
+    const turn = mount(['short $x$']);
+    activateUserLatex(scope, gemini, params);
+    await vi.waitFor(() => expect(turn.host.querySelectorAll('.katex')).toHaveLength(1));
+    await rescan();
+
+    turn.edit(LONG);
+    await rescan();
+    await vi.waitFor(() => expect(rendered(turn.lines()[0])).toHaveLength(1));
+    await rescan();
+
+    expect(turn.clipped()).toBe(true);
+    expect(turn.offersExpand()).toBe(true);
+  });
+
+  it('marks nothing on a message whose dollars are only prices', async () => {
+    const turn = mount(['costs $5 and $10']);
+    activateUserLatex(scope, gemini, params);
+    await rescan();
+
+    expect(turn.host.hasAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE)).toBe(false);
+  });
+
+  it('keeps a long message clamped when its first scan comes before Gemini measured it', async () => {
+    const turn = mount(LONG, { measured: false });
+    expect(turn.offersExpand()).toBe(false);
+    activateUserLatex(scope, gemini, params);
+    turn.measure();
+    await vi.waitFor(() => expect(rendered(turn.lines()[0])).toHaveLength(1));
+    await rescan();
+
+    expect(turn.clipped()).toBe(true);
+    expect(turn.offersExpand()).toBe(true);
+  });
+
+  it('marks nothing on a message that is not laid out', async () => {
+    const turn = mount(LONG, { measured: false, laidOut: false });
+    activateUserLatex(scope, gemini, params);
+    await vi.waitFor(() => expect(rendered(turn.lines()[0])).toHaveLength(1));
+    await rescan();
+
+    expect(turn.host.hasAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE)).toBe(false);
+  });
+
+  it('treats each message on the page by its own text', async () => {
+    const short = mount(PROMPT);
+    const long = mount(LONG);
+    const plain = mount(['hello']);
+    activateUserLatex(scope, gemini, params);
+    await vi.waitFor(() => expect(displays(short)).toHaveLength(2));
+    await vi.waitFor(() => expect(rendered(long.lines()[0])).toHaveLength(1));
+    await rescan();
+
+    expect([short, long, plain].map((turn) => turn.clipped())).toEqual([false, true, false]);
+    expect([short, long, plain].map((turn) => turn.offersExpand())).toEqual([false, true, false]);
+    expect(plain.host.attributes).toHaveLength(0);
+  });
+
+  it('clears its mark from a message Gemini detached before the plugin turned off', async () => {
+    const turn = mount(PROMPT);
+    activateUserLatex(scope, gemini, params);
+    await vi.waitFor(() => expect(displays(turn)).toHaveLength(2));
+    await rescan();
+    expect(turn.host.hasAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE)).toBe(true);
+
+    const main = turn.host.parentElement!;
+    turn.host.remove();
+    await scope.dispose();
+    main.append(turn.host);
+
+    expect(turn.host.hasAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE)).toBe(false);
+  });
+
+  it("leaves another activation's mark when one turns off", async () => {
+    const turn = mount(PROMPT);
+    activateUserLatex(scope, gemini, params);
+    await vi.waitFor(() => expect(displays(turn)).toHaveLength(2));
+    await rescan();
+    const other = new PluginScope();
+    activateUserLatex(other, gemini, params);
+    await rescan();
+
+    await other.dispose();
+    expect(turn.host.hasAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE)).toBe(true);
     expect(turn.clipped()).toBe(false);
   });
 });
