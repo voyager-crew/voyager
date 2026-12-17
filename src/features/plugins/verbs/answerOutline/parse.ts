@@ -9,12 +9,15 @@ const EXCLUDED =
   'pre, blockquote, math, .katex-display, mjx-container[display="true"], [role="math"], ' +
   'model-thoughts, .thoughts-container, .thoughts-content, [hidden], [inert], [aria-hidden="true"], ' +
   '[role="toolbar"], .gv-answer-outline';
+// Latin labels need a separator so prose ("Q3 revenue grew", "Problem 2 is")
+// and table values ("Q1 2026") are not read as question titles.
 const QUESTION =
-  /^(?:第\s*[\d一二三四五六七八九十百零〇]+\s*题|(?:题目|问题)\s*\d+|(?:question|problem|q)\s*\d+)(?=$|[\s:：.、)）—-])/iu;
+  /^(?:(?:第\s*[\d一二三四五六七八九十百零〇]+\s*题|(?:题目|问题)\s*\d+)(?=$|[\s:：.、)）—-])|(?:question|problem|q)\s*\d+(?=$|\s*[.:：)）]))/iu;
+const SENTENCE_END = /[。!?！？]$/u;
 const STEP =
   /^(?:第\s*[\d一二三四五六七八九十]+\s*步|步骤\s*\d+|step\s*\d+)(?=$|[\s:：.、)）—-])/iu;
 const STEP_GROUP = /^(?:解题步骤|解题过程|解答步骤|solution steps|steps)\s*[:：]?$/iu;
-const NUMBER = /^(\d+)\s*[.、)）]\s*([^\d\s].*)$/u;
+const NUMBER = /^(\d{1,3})\s*[.、)）]\s*([^\d\s].*)$/u;
 
 export function visible(element: Element): boolean {
   if (!element.isConnected || element.closest(EXCLUDED)) return false;
@@ -36,12 +39,16 @@ function label(element: Element): string {
   return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
+function short(title: string): boolean {
+  return title.length <= 80 && !SENTENCE_END.test(title);
+}
+
 function numberedParagraph(element: HTMLElement): number | null {
   const lead = element.firstElementChild;
   const next = element.nextElementSibling;
   if (!next?.matches('p') || !visible(next)) return null;
   const title = label(element).normalize('NFKC');
-  if (!lead?.matches('strong,b') && (title.length > 80 || /[。!?！？]$/u.test(title))) return null;
+  if (!lead?.matches('strong,b') && !short(title)) return null;
   const match = NUMBER.exec(title);
   const nextText = label(next).normalize('NFKC');
   return match && nextText && !NUMBER.test(nextText) && !QUESTION.test(nextText)
@@ -72,14 +79,15 @@ export function parseAnswerOutline(body: HTMLElement, excluded = ''): OutlineEnt
   let level = 1;
   let questionLevel: number | undefined;
   for (const target of candidates) {
-    if (!visible(target) || (excluded && target.closest(excluded))) continue;
+    if (target.closest('td,th') || !visible(target) || (excluded && target.closest(excluded)))
+      continue;
     const heading = target.matches(HEADING);
     const list = target.closest('ol,ul');
     if (list && (!target.matches('ol > li') || list.parentElement?.closest('li'))) continue;
     const title = label(target.matches('li') ? (target.firstElementChild ?? target) : target);
     const normalized = title.normalize('NFKC');
     if (!title || STEP.test(normalized) || STEP_GROUP.test(normalized)) continue;
-    const question = QUESTION.test(normalized);
+    const question = QUESTION.test(normalized) && (heading || short(normalized));
     if (heading || question) {
       flushNumbers();
       if (heading) level = Number(target.tagName[1]);
