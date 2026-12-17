@@ -192,8 +192,10 @@ export const answerOutlinePrimitive: Primitive<Params> = {
           );
           if (bodies.length !== 1 || bodies[0] !== body) return null;
           // A hidden draft's action bar neither blocks nor hosts the outline.
-          const bar = [...container.querySelectorAll(actions)].find((candidate) =>
-            displayed(candidate, seen),
+          const bar = [...container.querySelectorAll(actions)].find(
+            (candidate) =>
+              !candidate.closest('[hidden], [inert], [aria-hidden="true"]') &&
+              displayed(candidate, seen),
           );
           if (!bar) continue;
           if (

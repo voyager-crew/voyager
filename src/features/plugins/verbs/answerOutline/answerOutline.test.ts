@@ -1,30 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PluginScope } from '../../runtime/pluginScope';
+import { activate, flush, mark, outline, questions } from './answerOutlineTestKit';
 import { answerOutlinePrimitive } from './index';
 
 const bodyContent =
   '<h2>Question 1: Algebra</h2><h3>Context</h3><p><strong>第二题：几何</strong></p>';
-
-function activate(
-  scope: PluginScope,
-  params: Record<string, string> = { content: 'message-content', actions: 'message-actions' },
-) {
-  answerOutlinePrimitive.activate(scope, params, {
-    doc: document,
-    pluginId: 'test',
-    settings: {},
-    setTargetCounter: vi.fn(),
-    adapter: {
-      id: 'test',
-      label: 'test',
-      matches: [],
-      selectors: { assistantTurn: 'model-response' },
-      capabilities: new Set(),
-      theme: { hostSelector: 'html', lightSelector: '.light', darkSelector: '.dark' },
-    },
-  });
-}
 
 describe('answerOutline', () => {
   let scope: PluginScope;
@@ -125,15 +106,6 @@ describe('answerOutline', () => {
     expect(document.querySelector('.gv-answer-outline')).toBeNull();
   });
 
-  const outline = '.gv-answer-outline';
-  const mark = 'data-gv-answer-outline-target';
-  const questions = '<h2>第 1 题</h2><h2>第 2 题</h2>';
-
-  async function flush() {
-    await Promise.resolve();
-    await vi.advanceTimersByTimeAsync(100);
-  }
-
   it('keeps only the visible branch when switching back to an earlier sibling', async () => {
     vi.useFakeTimers();
     document.body.innerHTML = `
@@ -227,37 +199,6 @@ describe('answerOutline', () => {
     expect(vi.getTimerCount()).toBe(timers);
   });
 
-  it('rejects a click before the route poll and rebuilds from the new account only', async () => {
-    vi.useFakeTimers();
-    const original = location.href;
-    const turn = `<model-response><message-content>${questions}</message-content>
-      <message-actions></message-actions></model-response>`;
-    try {
-      history.replaceState(null, '', '/u/0/app/abc');
-      document.body.innerHTML = turn;
-      activate(scope);
-      const old = document.querySelector('h2')!;
-      old.scrollIntoView = vi.fn();
-      document.querySelector<HTMLButtonElement>(outline + ' button')!.click();
-      const stale = document.querySelector<HTMLButtonElement>('li button')!;
-      history.replaceState(null, '', '/u/1/app/abc');
-      stale.click();
-      expect(old.scrollIntoView).not.toHaveBeenCalled();
-      expect(document.querySelector(outline)).toBeNull();
-      document.body.innerHTML = turn;
-      await flush();
-      const next = document.querySelector('h2')!;
-      next.scrollIntoView = vi.fn();
-      stale.click();
-      expect(next.scrollIntoView).not.toHaveBeenCalled();
-      document.querySelector<HTMLButtonElement>(outline + ' button')!.click();
-      document.querySelector<HTMLButtonElement>('li button')!.click();
-      expect(next.scrollIntoView).toHaveBeenCalledOnce();
-    } finally {
-      history.replaceState(null, '', original);
-    }
-  });
-
   it('follows streaming inside the nested Gemini markdown panel', async () => {
     vi.useFakeTimers();
     const plugin = await import('../../catalog/sites/gemini/plugins/answer-outline/plugin.json');
@@ -291,47 +232,6 @@ describe('answerOutline', () => {
     expect(answerOutlinePrimitive.validateParams({ versionAttribute: '[data-x]' }).success).toBe(
       false,
     );
-  });
-
-  it('keeps a new chat that streams before it gains its conversation id', async () => {
-    vi.useFakeTimers();
-    const original = location.href;
-    try {
-      history.replaceState(null, '', '/app');
-      document.body.innerHTML = `<model-response><message-content><h2>第 1 题</h2></message-content>
-        <message-actions></message-actions></model-response>`;
-      activate(scope);
-      history.replaceState(null, '', '/app/abc');
-      await vi.advanceTimersByTimeAsync(500);
-      document
-        .querySelector('message-content')!
-        .insertAdjacentHTML('beforeend', '<h2>第 2 题</h2>');
-      await flush();
-      expect(document.querySelectorAll('li button')).toHaveLength(2);
-    } finally {
-      history.replaceState(null, '', original);
-    }
-  });
-
-  it('treats an account control that appears late as the same account', async () => {
-    vi.useFakeTimers();
-    document.body.innerHTML = `<model-response><message-content>${questions}</message-content>
-      <message-actions></message-actions></model-response>`;
-    activate(scope);
-    const header = document.createElement('header');
-    header.setAttribute('data-email', 'person@example.com');
-    document.body.prepend(header);
-    await flush();
-    const target = document.querySelector('h2')!;
-    target.scrollIntoView = vi.fn();
-    document.querySelector<HTMLButtonElement>(outline + ' button')!.click();
-    document.querySelector<HTMLButtonElement>('li button')!.click();
-    expect(target.scrollIntoView).toHaveBeenCalledOnce();
-    expect(document.querySelector(outline)).not.toBeNull();
-    header.setAttribute('data-email', 'other@example.com');
-    document.querySelector<HTMLButtonElement>('li button')!.click();
-    expect(target.scrollIntoView).toHaveBeenCalledOnce();
-    expect(document.querySelector(outline)).toBeNull();
   });
 
   it('jumps while the answer is still streaming', async () => {
@@ -368,59 +268,6 @@ describe('answerOutline', () => {
     expect(document.querySelector(outline)?.nextElementSibling).toBe(bars[1]);
   });
 
-  it('latches a late account without a click and resets when it changes', async () => {
-    vi.useFakeTimers();
-    document.body.innerHTML = `<header></header><model-response><message-content>${questions}
-      </message-content><message-actions></message-actions></model-response>`;
-    activate(scope);
-    const account = (email: string) => {
-      const header = document.createElement('header');
-      header.setAttribute('data-email', email);
-      document.querySelector('header')!.replaceWith(header);
-    };
-    account('alice@example.com');
-    await flush();
-    expect(document.querySelector(outline)).not.toBeNull();
-    account('bob@example.com');
-    await flush();
-    expect(document.querySelector(outline)).toBeNull();
-  });
-
-  it('resets when a new chat page moves to another chat or the root', async () => {
-    vi.useFakeTimers();
-    const original = location.href;
-    const turn = `<model-response><message-content>${questions}</message-content>
-      <message-actions></message-actions></model-response>`;
-    try {
-      for (const [from, to] of [
-        ['/app/abc', '/app/abc/x/y'],
-        ['/', '/app/abc'],
-        ['/app/abc', '/app/xyz'],
-      ]) {
-        history.replaceState(null, '', from);
-        document.body.innerHTML = turn;
-        const local = new PluginScope();
-        activate(local);
-        expect(document.querySelector(outline), from).not.toBeNull();
-        history.replaceState(null, '', to);
-        await vi.advanceTimersByTimeAsync(500);
-        expect(document.querySelector(outline), to).toBeNull();
-        await local.dispose();
-      }
-      history.replaceState(null, '', '/app');
-      document.body.innerHTML = turn;
-      activate(scope);
-      history.replaceState(null, '', '/app/abc');
-      await vi.advanceTimersByTimeAsync(500);
-      expect(document.querySelector(outline)).not.toBeNull();
-      history.replaceState(null, '', '/app/abc/def');
-      await vi.advanceTimersByTimeAsync(500);
-      expect(document.querySelector(outline)).toBeNull();
-    } finally {
-      history.replaceState(null, '', original);
-    }
-  });
-
   it('mounts when a hidden draft wrapper or the action bar is revealed', async () => {
     vi.useFakeTimers();
     document.body.innerHTML = `<main><div class="draft" hidden><model-response>
@@ -435,5 +282,18 @@ describe('answerOutline', () => {
     document.querySelector<HTMLElement>('message-actions[hidden]')!.hidden = false;
     await flush();
     expect(document.querySelectorAll(outline)).toHaveLength(2);
+  });
+
+  it('skips inert, aria-hidden and restyled hidden action bars', () => {
+    for (const hidden of ['inert', 'aria-hidden="true"', 'hidden style="display: flex"']) {
+      document.body.innerHTML = `<model-response><message-actions ${hidden}></message-actions>
+        <message-content>${questions}</message-content>
+        <message-actions></message-actions></model-response>`;
+      const local = new PluginScope();
+      activate(local);
+      const bars = document.querySelectorAll('message-actions');
+      expect(document.querySelector(outline)?.nextElementSibling, hidden).toBe(bars[1]);
+      void local.dispose();
+    }
   });
 });
