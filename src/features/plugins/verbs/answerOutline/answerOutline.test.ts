@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PluginScope } from '../../runtime/pluginScope';
@@ -308,5 +310,12 @@ describe('answerOutline', () => {
     target.textContent = 'Background';
     document.querySelector<HTMLButtonElement>('li button')!.click();
     expect(target.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('pins a sans-serif font instead of inheriting the turn font', () => {
+    const css = readFileSync(join(import.meta.dirname, 'outline.css'), 'utf8');
+    const root = /\.gv-answer-outline \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(root).toMatch(/font-family: var\(\s*--gv-ui-font,[^;]*sans-serif\s*\)/);
+    expect(root).not.toMatch(/font: inherit/);
   });
 });

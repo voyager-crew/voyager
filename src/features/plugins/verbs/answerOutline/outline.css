@@ -6,7 +6,19 @@
   border-radius: 10px;
   background: var(--gv-theme-surface, color-mix(in srgb, currentColor 3%, transparent));
   color: var(--gv-theme-text, inherit);
-  font: inherit;
+  /* Gemini sets its font on its own components, not on the turn, so an
+     inherited font falls back to the browser's serif. */
+  font-family: var(
+    --gv-ui-font,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif
+  );
   font-size: 0.8125rem;
   line-height: 1.4;
 }
