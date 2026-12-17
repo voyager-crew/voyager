@@ -207,3 +207,40 @@ describe('Gemini bridge ops: conversation.ready', () => {
     expect(errorCode(bridge.outcome())).toBe('mode-unavailable');
   });
 });
+
+describe('Gemini conversation.ready Temporary Chat activation', () => {
+  it('fails clearly when Gemini does not confirm Temporary Chat', async () => {
+    const page = mountGeminiPage();
+    // A Temporary Chat button whose press never shows: a send would go to a saved chat.
+    const wrap = document.querySelector('temp-chat-button')!;
+    const inert = document.createElement('button');
+    inert.setAttribute('aria-label', '临时对话');
+    inert.setAttribute('aria-pressed', 'false');
+    wrap.replaceChildren(inert);
+    bridge = createGeminiHarness();
+    bridge.start('conversation.ready', { ensureMode: 'chat', tempChat: true });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: false,
+      error: { code: 'mode-unavailable', details: { reason: 'temp-chat-unconfirmed' } },
+    });
+    expect(page.isTempChatActive()).toBe(false);
+  });
+
+  it('waits for the page to finish loading before pressing Temporary Chat', async () => {
+    Object.defineProperty(document, 'readyState', { value: 'interactive', configurable: true });
+    try {
+      const page = mountGeminiPage();
+      bridge = createGeminiHarness();
+      bridge.start('conversation.ready', { ensureMode: 'chat', tempChat: true });
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(page.isTempChatActive()).toBe(false);
+      Object.defineProperty(document, 'readyState', { value: 'complete', configurable: true });
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(page.isTempChatActive()).toBe(true);
+      expect(bridge.outcome()).toMatchObject({ ok: true, data: { evidence: { tempChat: true } } });
+    } finally {
+      delete (document as { readyState?: DocumentReadyState }).readyState;
+    }
+  });
+});

@@ -20,6 +20,7 @@ import {
   readGeminiConversationId,
   readGeminiMode,
 } from '../pageReaders';
+import { waitForGeminiPageLoad } from './pageLoad';
 
 const SHELL_TIMEOUT_MS = 30_000;
 const MODE_SWITCHER_HYDRATE_TIMEOUT_MS = 4_000;
@@ -56,7 +57,6 @@ export async function runGeminiConversationReady(
   checkConversation();
 
   let tempChatActivated = isTempChatActive(findTempChatButton());
-  let tempChatConfirmed = tempChatActivated;
   if (params.tempChat) {
     let tempBtn = findTempChatButton();
     if (!tempBtn) {
@@ -80,24 +80,24 @@ export async function runGeminiConversationReady(
     if (!tempBtn) {
       return ctx.fail('mode-unavailable', 'The Temporary Chat button was not found on Gemini.');
     }
+    // A click before `load` can be dropped, like the send button's.
+    if (!isTempChatActive(tempBtn)) await waitForGeminiPageLoad(ctx);
+    tempBtn = findTempChatButton() ?? tempBtn;
     if (!isTempChatActive(tempBtn)) {
       ctx.allowRoute('/app');
       ctx.click(tempBtn);
-      // Wait for a pressed Temporary Chat marker. Those markers are not proven on every Gemini
-      // UI, so a composer alone still continues; `tempChatConfirmed` reports which happened.
-      tempChatConfirmed =
-        (await ctx.waitFor(
-          () => (findGeminiComposerField() && isTempChatActive(findTempChatButton()) ? true : null),
-          { timeoutMs: budgetRemaining(ctx, TEMP_CHAT_TIMEOUT_MS) },
-        )) === true;
-      if (!tempChatConfirmed && !findGeminiComposerField()) {
-        ctx.fail('mode-unavailable', 'Gemini did not confirm Temporary Chat activation.');
+      const confirmed = await ctx.waitFor(
+        () => (findGeminiComposerField() && isTempChatActive(findTempChatButton()) ? true : null),
+        { timeoutMs: budgetRemaining(ctx, TEMP_CHAT_TIMEOUT_MS) },
+      );
+      // Continuing unconfirmed could send into a normal chat that is saved to history.
+      if (!confirmed) {
+        return ctx.fail('mode-unavailable', 'Gemini did not confirm Temporary Chat activation.', {
+          reason: 'temp-chat-unconfirmed',
+        });
       }
-      tempChatActivated = true;
-    } else {
-      tempChatActivated = true;
-      tempChatConfirmed = true;
     }
+    tempChatActivated = true;
   }
   // composer.send has no id to wait for in a Temporary Chat; carry the caller's intent to it.
   if (!params.restore) noteGeminiTempChatRequested(params.tempChat === true && tempChatActivated);
@@ -108,7 +108,6 @@ export async function runGeminiConversationReady(
   const evidence: Record<string, unknown> = {
     lang: document.documentElement.lang,
     tempChat: tempChatActivated,
-    ...(params.tempChat ? { tempChatConfirmed } : {}),
   };
 
   if (target !== undefined && target !== 'chat' && target !== 'task') {
