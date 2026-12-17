@@ -10,6 +10,7 @@
             "params": {
               "actions": "message-actions, .message-actions, [data-testid=\"chat-response-action-bar\"], .actions-container-v2, .buttons-container-v2",
               "content": "message-content, .markdown, .markdown-main-panel",
+              "newChatPath": "(?:/u/\\d+)?/(?:app|gem/[^/]+)",
               "versionAttribute": "data-message-id"
             }
           }

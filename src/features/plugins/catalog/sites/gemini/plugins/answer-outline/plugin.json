@@ -60,7 +60,8 @@
         "params": {
           "content": "message-content, .markdown, .markdown-main-panel",
           "actions": "message-actions, .message-actions, [data-testid=\"chat-response-action-bar\"], .actions-container-v2, .buttons-container-v2",
-          "versionAttribute": "data-message-id"
+          "versionAttribute": "data-message-id",
+          "newChatPath": "(?:/u/\\d+)?/(?:app|gem/[^/]+)"
         }
       }
     ]

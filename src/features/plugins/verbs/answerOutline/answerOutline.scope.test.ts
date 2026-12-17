@@ -3,6 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PluginScope } from '../../runtime/pluginScope';
 import { activate, flush, outline, questions } from './answerOutlineTestKit';
 
+const gemini = {
+  content: 'message-content',
+  actions: 'message-actions',
+  newChatPath: '(?:/u/\\d+)?/(?:app|gem/[^/]+)',
+};
+
 describe('answerOutline scope', () => {
   let scope: PluginScope;
   beforeEach(() => {
@@ -54,7 +60,7 @@ describe('answerOutline scope', () => {
       history.replaceState(null, '', '/app');
       document.body.innerHTML = `<model-response><message-content><h2>第 1 题</h2></message-content>
         <message-actions></message-actions></model-response>`;
-      activate(scope);
+      activate(scope, gemini);
       history.replaceState(null, '', '/app/abc');
       await vi.advanceTimersByTimeAsync(500);
       document
@@ -120,7 +126,7 @@ describe('answerOutline scope', () => {
         history.replaceState(null, '', from);
         document.body.innerHTML = turn;
         const local = new PluginScope();
-        activate(local);
+        activate(local, gemini);
         expect(document.querySelector(outline), from).not.toBeNull();
         history.replaceState(null, '', to);
         await vi.advanceTimersByTimeAsync(500);
@@ -129,13 +135,44 @@ describe('answerOutline scope', () => {
       }
       history.replaceState(null, '', '/app');
       document.body.innerHTML = turn;
-      activate(scope);
+      activate(scope, gemini);
       history.replaceState(null, '', '/app/abc');
       await vi.advanceTimersByTimeAsync(500);
       expect(document.querySelector(outline)).not.toBeNull();
       history.replaceState(null, '', '/app/abc/def');
       await vi.advanceTimersByTimeAsync(500);
       expect(document.querySelector(outline)).toBeNull();
+    } finally {
+      history.replaceState(null, '', original);
+    }
+  });
+
+  it('keeps a new chat reached through a root redirect, for /u/N and gems', async () => {
+    vi.useFakeTimers();
+    const original = location.href;
+    try {
+      for (const [landing, root, chat] of [
+        ['/u/0/', '/u/0/app', '/u/0/app/abc'],
+        ['/gem', '/gem/coach', '/gem/coach/abc'],
+      ]) {
+        history.replaceState(null, '', landing);
+        document.body.innerHTML = '<main></main>';
+        const local = new PluginScope();
+        activate(local, gemini);
+        history.replaceState(null, '', root);
+        await vi.advanceTimersByTimeAsync(500);
+        document.querySelector('main')!.innerHTML = `<model-response><message-content>
+          <h2>第 1 题</h2></message-content><message-actions></message-actions></model-response>`;
+        await flush();
+        history.replaceState(null, '', chat);
+        await vi.advanceTimersByTimeAsync(500);
+        document
+          .querySelector('message-content')!
+          .insertAdjacentHTML('beforeend', '<h2>第 2 题</h2>');
+        await flush();
+        expect(document.querySelectorAll('li button'), chat).toHaveLength(2);
+        await local.dispose();
+      }
     } finally {
       history.replaceState(null, '', original);
     }

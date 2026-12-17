@@ -12,6 +12,10 @@
     "versionAttribute": {
       "type": "string",
       "required": false
+    },
+    "newChatPath": {
+      "type": "string",
+      "required": false
     }
   }
 }

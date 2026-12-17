@@ -19,11 +19,20 @@ interface Params {
   content?: string;
   actions?: string;
   versionAttribute?: string;
+  newChatPath?: string;
 }
 
 const OUTLINE = '.gv-answer-outline';
 const TARGET = 'data-gv-answer-outline-target';
 const ACTIVATION = 'answer-outline';
+
+function pathPattern(source: string): RegExp | null {
+  try {
+    return new RegExp(`^(?:${source})$`, 'u');
+  } catch {
+    return null;
+  }
+}
 
 export const answerOutlinePrimitive: Primitive<Params> = {
   contract,
@@ -42,14 +51,19 @@ export const answerOutlinePrimitive: Primitive<Params> = {
         typeof value !== 'string' ||
         !value.trim() ||
         value.length > 1000 ||
-        (attribute && !/^[a-z][\w-]*$/i.test(value))
+        (attribute && !/^[a-z][\w-]*$/i.test(value)) ||
+        (key === 'newChatPath' && !pathPattern(value))
       )
         return {
           success: false,
           error: [
             {
               path: 'params.' + key,
-              message: attribute ? 'expected an attribute name' : 'expected a selector',
+              message: attribute
+                ? 'expected an attribute name'
+                : key === 'newChatPath'
+                  ? 'expected a path pattern'
+                  : 'expected a selector',
             },
           ],
         };
@@ -107,10 +121,11 @@ export const answerOutlinePrimitive: Primitive<Params> = {
         const { email, routeUserId } = detectAccountContextFromDocument(href, doc);
         return { path: pathname.replace(/\/+$/, ''), search, email, user: routeUserId ?? null };
       }
-      // A new chat gains its id once (`/app` -> `/app/<id>`, `/gem/<g>` ->
-      // `/gem/<g>/<id>`): one more path segment, query may change.
+      // A new chat gains its id: from a new-chat root the plugin names
+      // (Gemini: `/app`, `/gem/<g>`) to that root plus one segment.
+      const newChat = params.newChatPath ? pathPattern(params.newChatPath) : null;
       function gainsId(before: PageScope, after: PageScope): boolean {
-        if (!before.path || continued) return false;
+        if (!newChat?.test(before.path)) return false;
         const rest = after.path.slice(before.path.length);
         return after.path.startsWith(before.path) && /^\/[^/]+$/.test(rest);
       }
@@ -126,7 +141,6 @@ export const answerOutlinePrimitive: Primitive<Params> = {
       }
       let page = identity();
       let epoch = 0;
-      let continued = false;
       let pageHref = win.location.href;
       // Set by mutations outside answer turns, where account controls live.
       let chromeChanged = false;
@@ -159,11 +173,9 @@ export const answerOutlinePrimitive: Primitive<Params> = {
         pageHref = href;
         const current = identity();
         const same = sameScope(page, current);
-        if (same && page.path !== current.path) continued = true;
         page = same && !current.email ? { ...current, email: page.email } : current;
         if (same) return;
         epoch += 1;
-        continued = false;
         clearMark();
         toaster.clear();
         for (const view of views.values()) view.root.remove();

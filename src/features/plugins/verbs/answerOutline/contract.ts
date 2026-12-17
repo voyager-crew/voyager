@@ -22,6 +22,12 @@ export const contract: PrimitiveContract = {
       description:
         'Attribute the host changes when it regenerates an answer in place; a change drops the old directory.',
     },
+    newChatPath: {
+      type: 'string',
+      required: false,
+      description:
+        'Regular expression for the whole path of a new, unsaved chat. Moving from it to the same path plus one segment keeps the directory; without it every path change resets it.',
+    },
   },
   description: 'Adds a collapsible directory of sections in an assistant answer.',
 };
