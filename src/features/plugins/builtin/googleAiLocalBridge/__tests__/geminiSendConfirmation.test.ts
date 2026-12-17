@@ -155,3 +155,36 @@ it('waits for the page to finish loading before filling and clicking send', asyn
     delete (document as { readyState?: DocumentReadyState }).readyState;
   }
 });
+
+it('bounds the page-load wait so the send keeps most of its lease', async () => {
+  // A page that never reaches `complete` must not starve fill, send and confirmation.
+  Object.defineProperty(document, 'readyState', { value: 'interactive', configurable: true });
+  try {
+    const page = mountGeminiPage({ route: '/app' });
+    page.setSendHandler(() => {
+      page.editor.textContent = '';
+      page.editor.classList.add('ql-blank');
+      page.sendBtn.disabled = true;
+      history.pushState({}, '', '/app/conv-bounded');
+      const exchange = document.createElement('div');
+      exchange.className = 'conversation-container';
+      exchange.id = 'turn-bounded';
+      const turn = document.createElement('user-query');
+      turn.innerHTML = '<p class="query-text-line">Reply with only PONG.</p>';
+      exchange.append(turn);
+      page.historyEl.append(exchange);
+    });
+    bridge = createGeminiHarness();
+    bridge.start('composer.send', { text: 'Reply with only PONG.' });
+
+    await vi.advanceTimersByTimeAsync(4_500);
+    expect(page.events().execCommand).toBe(0);
+    await vi.advanceTimersByTimeAsync(2_500);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { conversationId: 'conv-bounded', userTurnKey: 'turn-bounded:user' },
+    });
+  } finally {
+    delete (document as { readyState?: DocumentReadyState }).readyState;
+  }
+});

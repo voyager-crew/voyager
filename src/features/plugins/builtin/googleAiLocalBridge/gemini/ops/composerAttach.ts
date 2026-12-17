@@ -18,6 +18,7 @@ import {
   findGeminiComposerField,
   findGeminiSendControl,
   geminiComposerRootOf,
+  isGeminiComposerSettling,
   hasGeminiStopControl,
   hasGeminiUploadBusy,
   readComposerDraft,
@@ -106,9 +107,13 @@ export async function runGeminiComposerAttach(
     ctx.fail('bad-request', 'Attachment names must differ.', { names });
   }
 
-  const field = await ctx.waitFor(() => findGeminiComposerField(), {
-    timeoutMs: budgetRemaining(ctx, COMPOSER_TIMEOUT_MS),
-  });
+  const field = await ctx.waitFor(
+    () => {
+      const found = findGeminiComposerField();
+      return found && !isGeminiComposerSettling(found) ? found : null;
+    },
+    { timeoutMs: budgetRemaining(ctx, COMPOSER_TIMEOUT_MS) },
+  );
   if (!field) return ctx.fail('selector-missing', 'The Gemini composer was not found.');
   checkComposerFree(ctx, field, activity);
 

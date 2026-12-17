@@ -38,7 +38,7 @@ import {
 
 export const RECENT_INPUT_MS = 8_000;
 const COMPOSER_TIMEOUT_MS = 10_000;
-const PAGE_LOAD_TIMEOUT_MS = 20_000;
+const PAGE_LOAD_TIMEOUT_MS = 5_000;
 const FILL_CONFIRM_MS = 1_500;
 const SEND_NUDGE_AFTER_MS = 1_000;
 const SEND_ENABLED_TIMEOUT_MS = 8_000;
@@ -120,9 +120,13 @@ export async function runGeminiComposerSend(
 
   // Chrome: Gemini shows a working composer and send button while the page is still
   // loading, but drops a send clicked before `load`, leaving the prompt in the composer.
-  // After the timeout, fall through to the previous behavior.
+  // The wait takes at most a quarter of the lease, so fill, send and confirm keep the rest;
+  // after it, fall through to the previous behavior.
   await ctx.waitFor(() => (document.readyState === 'complete' ? true : null), {
-    timeoutMs: budgetRemaining(ctx, PAGE_LOAD_TIMEOUT_MS),
+    timeoutMs: Math.min(
+      PAGE_LOAD_TIMEOUT_MS,
+      Math.floor(budgetRemaining(ctx, Number.POSITIVE_INFINITY) / 4),
+    ),
     recheckMs: 200,
   });
 
