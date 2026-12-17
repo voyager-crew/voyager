@@ -23,6 +23,7 @@ import {
   readComposerDraft,
   readGeminiAttachmentChips,
 } from '../pageReaders';
+import { createComposerExpander } from './collapsedComposer';
 import { RECENT_INPUT_MS } from './composerSend';
 
 const COMPOSER_TIMEOUT_MS = 10_000;
@@ -106,7 +107,7 @@ export async function runGeminiComposerAttach(
     ctx.fail('bad-request', 'Attachment names must differ.', { names });
   }
 
-  const field = await ctx.waitFor(() => findGeminiComposerField(), {
+  const field = await ctx.waitFor(createComposerExpander(ctx).probe(findGeminiComposerField), {
     timeoutMs: budgetRemaining(ctx, COMPOSER_TIMEOUT_MS),
   });
   if (!field) return ctx.fail('selector-missing', 'The Gemini composer was not found.');

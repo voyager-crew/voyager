@@ -1,15 +1,15 @@
-import {
-  type BridgeError,
-  type ComposerSendParams,
-  type ComposerSendResult,
-  bridgeError,
-} from '@/features/bridge/protocol';
 /**
  * `composer.send` (leased) for Gemini Web (`gemini.google.com`):
  * verifies the composer is free, inserts text into `.ql-editor`, waits for
  * the send button to enable, clicks once, and confirms both the new user
  * turn in the DOM and the settled conversationId in the URL.
  */
+import {
+  type BridgeError,
+  type ComposerSendParams,
+  type ComposerSendResult,
+  bridgeError,
+} from '@/features/bridge/protocol';
 import {
   readVerifiedGeminiSentLines,
   USER_TEXT_ATTACHMENT_PREVIEW,
@@ -33,6 +33,7 @@ import {
   readGeminiUserTurns,
   readUserTurnKey,
 } from '../pageReaders';
+import { createComposerExpander } from './collapsedComposer';
 
 export const RECENT_INPUT_MS = 8_000;
 const COMPOSER_TIMEOUT_MS = 10_000;
@@ -115,8 +116,7 @@ export async function runGeminiComposerSend(
     });
   }
 
-  document.querySelector<HTMLElement>('.gv-input-collapsed')?.click();
-  const field = await ctx.waitFor(() => findGeminiComposerField(), {
+  const field = await ctx.waitFor(createComposerExpander(ctx).probe(findGeminiComposerField), {
     timeoutMs: budgetRemaining(ctx, COMPOSER_TIMEOUT_MS),
   });
   if (!field) return ctx.fail('selector-missing', 'The Gemini composer was not found.');
