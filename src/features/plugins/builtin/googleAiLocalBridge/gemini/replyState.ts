@@ -12,12 +12,13 @@ import {
   readGeminiAssistantText,
 } from '@/core/gemini/content/message';
 import { GEMINI_THOUGHTS } from '@/core/gemini/content/packaged';
+import { isDeepResearchReportOpen } from '@/core/gemini/deepResearch/reportSurface';
 import { getGeminiSelectorView } from '@/core/gemini/selectors';
 
-import { isRendered, queryAll } from '../shared/domUtils';
+import { isRendered, normalizeForCompare, queryAll } from '../shared/domUtils';
 import type { OpContext } from '../shared/opContext';
 import { budgetRemaining } from '../shared/opContext';
-import { hasGeminiStopControl } from './pageReaders';
+import { findDeepResearchPanel, hasGeminiStopControl } from './pageReaders';
 
 const FINISH_LABELS = [
   'button[aria-label*="复制"]',
@@ -104,10 +105,33 @@ export function readGeminiThoughtsText(reply: HTMLElement): string {
     .join('\n');
 }
 
+/** The answer text, or an open Deep Research report when the reply itself has none. */
+export function readGeminiReplyBody(reply: HTMLElement): string {
+  const body = normalizeForCompare(readGeminiAssistantText(reply));
+  if (body) return body;
+  if (isDeepResearchReportOpen()) {
+    const panel = findDeepResearchPanel();
+    if (panel) return normalizeForCompare(panel.textContent ?? '');
+  }
+  return '';
+}
+
+/** Sources of the reply's images, audio and video that have loaded a real `src`. */
+export function readGeminiReplyMedia(reply: HTMLElement): string[] {
+  const mediaEls = [
+    ...queryGeminiMediaImages(reply),
+    ...queryAll<HTMLElement>(reply, 'audio, video, audio source, video source').filter(isRendered),
+  ];
+  return mediaEls.map((el) => el.getAttribute('src') ?? '').filter(Boolean);
+}
+
 /** Body, thoughts and media of a reply: any change means it is still being written. */
 function replyContentKey(reply: HTMLElement): string {
-  const media = queryGeminiMediaImages(reply).map((img) => img.getAttribute('src') ?? '');
-  return [readGeminiAssistantText(reply), readGeminiThoughtsText(reply), ...media].join('\u0000');
+  return [
+    readGeminiReplyBody(reply),
+    readGeminiThoughtsText(reply),
+    ...readGeminiReplyMedia(reply),
+  ].join('\u0000');
 }
 
 /**
@@ -119,18 +143,18 @@ export async function waitForGeminiReplyQuiet(
   reply: HTMLElement,
 ): Promise<boolean> {
   if (!isGeminiReplyQuiet(reply)) return false;
-  if (!readGeminiAssistantText(reply).trim() && queryGeminiMediaImages(reply).length === 0) {
-    return false;
-  }
+  if (!readGeminiReplyBody(reply) && readGeminiReplyMedia(reply).length === 0) return false;
   if (budgetRemaining(ctx, GEMINI_QUIET_FINISH_MS) < GEMINI_QUIET_FINISH_MS) return false;
   const key = replyContentKey(reply);
   const moved = await ctx.waitFor(
     () =>
-      isGeminiReplySettled(reply)
-        ? 'settled'
-        : !reply.isConnected || !isGeminiReplyQuiet(reply) || replyContentKey(reply) !== key
-          ? 'moved'
-          : null,
+      !reply.isConnected || replyContentKey(reply) !== key
+        ? 'moved'
+        : isGeminiReplySettled(reply)
+          ? 'settled'
+          : !isGeminiReplyQuiet(reply)
+            ? 'moved'
+            : null,
     { timeoutMs: GEMINI_QUIET_FINISH_MS, recheckMs: 250 },
   );
   return moved !== 'moved';

@@ -6,7 +6,6 @@
  * (`/开始研究|start research/i`), and reports progress every 15 s.
  */
 import { findGeminiComposerField, geminiComposerRootOf } from '@/core/gemini/composer/controls';
-import { readGeminiAssistantText } from '@/core/gemini/content/message';
 import { isDeepResearchReportOpen } from '@/core/gemini/deepResearch/reportSurface';
 import type { WakeScope } from '@/features/bridge/page/wake';
 import {
@@ -24,13 +23,11 @@ import type { SiteOpContext } from '../../shared/runtime';
 import {
   findAssistantTurnAfterUserKey,
   GEMINI_TEMP_CONVERSATION_ID,
-  findDeepResearchPanel,
   geminiConversationMatches,
   hasGeminiStopControl,
   isGeminiTempChatActive,
   isGeminiTempChatRequested,
   noteGeminiTempChatRequested,
-  queryGeminiMediaImages,
   readAssistantTurnKey,
   readGeminiConversationId,
 } from '../pageReaders';
@@ -39,6 +36,8 @@ import {
   hasGeminiReplyFinishMarker,
   hasGeminiReplyWorkInProgress,
   isGeminiReplyQuiet,
+  readGeminiReplyBody,
+  readGeminiReplyMedia,
   readGeminiThoughtsText,
 } from '../replyState';
 
@@ -48,24 +47,6 @@ const SAVE_WAIT_MS = 15_000;
 const RESEARCH_CONFIRM_PATTERN = /开始研究|start\s*research/i;
 const ERROR_COPY_PATTERN =
   /something went wrong|unable to generate|an error occurred|出错了|出了点问题|无法生成/i;
-function extractBodyText(turn: HTMLElement): string {
-  const body = normalizeForCompare(readGeminiAssistantText(turn));
-  if (body) return body;
-  if (isDeepResearchReportOpen()) {
-    const panel = findDeepResearchPanel();
-    if (panel) return normalizeForCompare(panel.textContent ?? '');
-  }
-  return '';
-}
-
-function mediaSourcesInTurn(turn: HTMLElement): string[] {
-  const mediaEls = [
-    ...queryGeminiMediaImages(turn),
-    ...queryAll<HTMLElement>(turn, 'audio, video, audio source, video source').filter(isRendered),
-  ];
-  return mediaEls.map((el) => el.getAttribute('src') ?? '').filter(Boolean);
-}
-
 function findResearchConfirmButton(turn: HTMLElement): HTMLButtonElement | null {
   for (const btn of queryAll<HTMLButtonElement>(turn, 'button')) {
     if (!isRendered(btn) || !isEnabledButton(btn)) continue;
@@ -106,22 +87,31 @@ async function handBackSavedId(
   params: TurnsWaitReplyParams,
   result: TurnsWaitReplyResult,
   deadline: number,
+  startRoute: string,
 ): Promise<TurnsWaitReplyResult> {
   if (params.conversationId !== GEMINI_TEMP_CONVERSATION_ID) return result;
-  // Only this chat's own route: the person may have opened another page meanwhile.
-  const readSavedId = (): string | null =>
-    geminiConversationMatches(GEMINI_TEMP_CONVERSATION_ID) ? readGeminiConversationId() : null;
-  const savedId =
-    readSavedId() ??
+  // Only an id under the route the chat started on (`/app` or `/gem/<gemId>`); stop once
+  // the tab leaves it, since the person may have opened another page.
+  const read = (): { id: string | null } | null => {
+    const path = location.pathname.replace(/\/$/, '');
+    if (path === startRoute) return null;
+    const rest = path.startsWith(startRoute + '/') ? path.slice(startRoute.length + 1) : null;
+    const id = rest && !rest.includes('/') ? readGeminiConversationId() : null;
+    return { id: id === rest ? id : null };
+  };
+  const initial = read();
+  const found =
+    initial ??
     (isGeminiTempChatRequested() || isGeminiTempChatActive()
       ? null
-      : await ctx.waitFor(readSavedId, {
+      : await ctx.waitFor(read, {
           timeoutMs: Math.min(
             budgetRemaining(ctx, SAVE_WAIT_MS),
             Math.max(0, deadline - ctx.now()),
           ),
           recheckMs: 250,
         }));
+  const savedId = found?.id;
   if (!savedId) return result;
   noteGeminiTempChatRequested(false);
   return { ...result, conversation: { conversationId: savedId, url: location.href } };
@@ -133,6 +123,11 @@ export async function runGeminiTurnsWaitReply(
 ): Promise<TurnsWaitReplyResult> {
   const startedAt = ctx.now();
   const timeoutMs = params.timeoutMs ?? WAIT_REPLY_DEFAULT_TIMEOUT_MS;
+  // The route a placeholder chat started on, without the id it may already have.
+  const startPath = location.pathname.replace(/\/$/, '');
+  const startRoute = readGeminiConversationId(startPath)
+    ? startPath.slice(0, startPath.lastIndexOf('/'))
+    : startPath;
   const stableMs = params.stableMs ?? WAIT_REPLY_DEFAULT_STABLE_MS;
   const stallMs = params.stallMs ?? WAIT_REPLY_DEFAULT_STALL_MS;
 
@@ -147,6 +142,7 @@ export async function runGeminiTurnsWaitReply(
   let contentKey = '';
   let changedAt = startedAt;
   let quietSince: number | null = null;
+  let lastVisibility = document.visibilityState;
   let lastProgressAt = startedAt;
   let activeAt = startedAt;
   let sawStop = false;
@@ -180,6 +176,7 @@ export async function runGeminiTurnsWaitReply(
       if (confirmBtn) {
         ctx.click(confirmBtn);
         researchConfirmed = true;
+        quietSince = null;
         activeAt = now;
         changedAt = now;
       }
@@ -197,13 +194,13 @@ export async function runGeminiTurnsWaitReply(
 
     const stop = hasGeminiStopControl();
     sawStop ||= stop;
-    const bodyText = reply ? extractBodyText(reply) : '';
-    const media = reply ? mediaSourcesInTurn(reply) : [];
+    const bodyText = reply ? readGeminiReplyBody(reply) : '';
+    const media = reply ? readGeminiReplyMedia(reply) : [];
     const hasBody = bodyText.length > 0 || media.length > 0;
     const actions = reply ? hasGeminiReplyFinishMarker(reply) : false;
     const thoughts = reply ? readGeminiThoughtsText(reply) : '';
     const nextKey = reply
-      ? `${bodyText.length}:${bodyText.slice(-80)}:${thoughts.length}:${media.join('|')}`
+      ? `${bodyText.length}:${bodyText.slice(-80)}:${thoughts.length}:${thoughts.slice(-80)}:${media.join('|')}`
       : '';
     const changed = nextKey !== contentKey;
 
@@ -213,6 +210,10 @@ export async function runGeminiTurnsWaitReply(
     }
     // A hidden tab may never show the finish marker: there a reply that has stayed quiet
     // and unchanged without a break is done.
+    // A frozen or re-shown tab, or a click, starts the quiet window over.
+    const visibility = document.visibilityState;
+    if (visibility !== lastVisibility) quietSince = null;
+    lastVisibility = visibility;
     if (!reply || !isGeminiReplyQuiet(reply)) quietSince = null;
     else if (changed || quietSince === null) quietSince = now;
     const loading =
@@ -267,6 +268,7 @@ export async function runGeminiTurnsWaitReply(
 
   const onResume = (): void => {
     activeAt = ctx.now();
+    quietSince = null;
   };
   document.addEventListener('resume', onResume);
   try {
@@ -286,7 +288,7 @@ export async function runGeminiTurnsWaitReply(
         scope: waitScope(watched),
       });
       if (found && found !== 'rescope')
-        return await handBackSavedId(ctx, params, found.result, startedAt + timeoutMs);
+        return await handBackSavedId(ctx, params, found.result, startedAt + timeoutMs, startRoute);
     }
   } finally {
     document.removeEventListener('resume', onResume);

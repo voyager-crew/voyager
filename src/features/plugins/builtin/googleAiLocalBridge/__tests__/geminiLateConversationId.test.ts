@@ -173,4 +173,21 @@ describe('Gemini late chat id hand-back limits', () => {
     expect(bridge.outcome()).toMatchObject({ ok: true, data: { status: 'complete' } });
     expect(bridge.outcome()).not.toHaveProperty('data.conversation');
   });
+
+  it('stops waiting once the tab leaves the chat', async () => {
+    mountFinishedReply('/app');
+    await vi.advanceTimersByTimeAsync(1_000);
+    history.pushState({}, '', '/gem/g9/other-chat');
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { status: 'complete' } });
+    expect(bridge.outcome()).not.toHaveProperty('data.conversation');
+  });
+
+  it('takes only an id under the Gem the chat started on', async () => {
+    mountFinishedReply('/gem/g1');
+    setTimeout(() => history.pushState({}, '', '/gem/g2/other-chat'), 300);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { status: 'complete' } });
+    expect(bridge.outcome()).not.toHaveProperty('data.conversation');
+  });
 });

@@ -97,8 +97,8 @@ describe('Gemini quiet finish in a background tab', () => {
     expect(bridge.outcome()).toMatchObject({ ok: true, data: { status: 'complete' } });
   });
 
-  it('does not read an empty answer while thoughts are still streaming', async () => {
-    const { reply } = mountUnmarkedReply('');
+  it('does not read a partial answer while its thoughts are still streaming', async () => {
+    const { reply } = mountUnmarkedReply('Partial');
     const thoughts = boxed(document.createElement('model-thoughts'));
     thoughts.textContent = 'Thinking';
     reply.prepend(thoughts);
@@ -114,8 +114,8 @@ describe('Gemini quiet finish in a background tab', () => {
     expect(await read()).toMatchObject(stillGenerating);
   });
 
-  it('turns.waitReply keeps waiting while thoughts grow under an empty answer', async () => {
-    const { reply } = mountUnmarkedReply('');
+  it('turns.waitReply keeps waiting while thoughts grow under a partial answer', async () => {
+    const { reply } = mountUnmarkedReply('Partial');
     const thoughts = boxed(document.createElement('model-thoughts'));
     reply.prepend(thoughts);
     setInterval(() => thoughts.append(' more'), 200);
@@ -141,5 +141,51 @@ describe('Gemini quiet finish is only for a background tab', () => {
     bridge.start('turns.read', { conversationId: 'conv-q', latest: true });
     await vi.advanceTimersByTimeAsync(300);
     expect(bridge.outcome()).toMatchObject(stillGenerating);
+  });
+});
+
+describe('Gemini quiet finish restarts and content checks', () => {
+  it('restarts the quiet window when the tab is shown and hidden again', async () => {
+    mountUnmarkedReply();
+    startWait();
+    await vi.advanceTimersByTimeAsync(2_000);
+    setVisibility('visible');
+    await vi.advanceTimersByTimeAsync(1_000);
+    setVisibility('hidden');
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(bridge.outcome()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { status: 'complete' } });
+  });
+
+  it('restarts the quiet window when a frozen tab resumes', async () => {
+    mountUnmarkedReply();
+    startWait();
+    await vi.advanceTimersByTimeAsync(2_500);
+    document.dispatchEvent(new Event('resume'));
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(bridge.outcome()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { status: 'complete' } });
+  });
+
+  it('reads an audio-only answer like turns.waitReply does', async () => {
+    const { content } = mountUnmarkedReply('');
+    const audio = boxed(document.createElement('audio'));
+    audio.setAttribute('src', 'https://example.test/a.mp3');
+    content.append(audio);
+    expect(await read()).toMatchObject({ ok: true });
+  });
+
+  it('does not take an image without a source for an answer', async () => {
+    const { content } = mountUnmarkedReply('');
+    content.append(boxed(document.createElement('img')));
+    expect(await read()).toMatchObject(stillGenerating);
+  });
+
+  it('does not read a reply that is removed while it waits', async () => {
+    const { reply } = mountUnmarkedReply();
+    setTimeout(() => reply.remove(), 1_000);
+    expect(await read()).toMatchObject(stillGenerating);
   });
 });
