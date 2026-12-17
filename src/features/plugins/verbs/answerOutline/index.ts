@@ -85,6 +85,10 @@ export const answerOutlinePrimitive: Primitive<Params> = {
       doc.head.append(style);
       const views = new Map<HTMLElement, ReturnType<typeof createOutlineView>>();
       const dirty = new Set<HTMLElement>();
+      // Bodies under a page wrapper whose attributes changed: reparsed only if
+      // that changed whether they are visible.
+      const recheck = new Set<HTMLElement>();
+      const lastVisible = new WeakMap<HTMLElement, boolean>();
       // The scope epoch a body was first seen in; a body from an earlier
       // account or conversation never renders in a later one.
       const origins = new WeakMap<HTMLElement, number>();
@@ -247,6 +251,10 @@ export const answerOutlinePrimitive: Primitive<Params> = {
         resetScope(false);
         const seen: VisibilityCache = new Map();
         if (marked && !visible(marked, seen)) clearMark();
+        for (const body of recheck)
+          if (body.isConnected && visible(body, seen) !== (lastVisible.get(body) ?? false))
+            dirty.add(body);
+        recheck.clear();
         // Release a shared action bar before mounting a newly visible sibling,
         // regardless of the order in which the host changed their visibility.
         for (const body of views.keys()) {
@@ -258,6 +266,7 @@ export const answerOutlinePrimitive: Primitive<Params> = {
             discard(body);
         }
         for (const body of dirty) {
+          lastVisible.set(body, visible(body, seen));
           // Record the owner before the reply becomes eligible to render.
           if (body.isConnected && body.matches(content) && body.closest(turn) && !origins.has(body))
             origins.set(body, epoch);
@@ -312,15 +321,21 @@ export const answerOutlinePrimitive: Primitive<Params> = {
           }
           if (body) dirty.add(body);
           else if (record.type === 'attributes') {
-            // The outline lives inside its turn, so page chrome (`body`, `main`)
-            // toggling classes or visibility needs no pass; data attributes a
-            // selector names and the version attribute still do.
-            if (
-              element.closest(turn) ||
+            // A change elsewhere in a turn (its action bar appearing) refreshes
+            // the turn. Above turns, data attributes a selector names refresh
+            // the subtree; other wrapper changes (page chrome, a revealed draft
+            // container) only recheck visibility.
+            const owner = element.closest(turn);
+            if (owner) enqueue(owner);
+            else if (
               record.attributeName === versionAttribute ||
               observed.includes(record.attributeName ?? '')
             )
               enqueue(element);
+            else
+              element.querySelectorAll<HTMLElement>(content).forEach((candidate) => {
+                if (!candidate.parentElement?.closest(content)) recheck.add(candidate);
+              });
           } else {
             const owner = element.closest(turn);
             if (owner) enqueue(owner);
@@ -339,7 +354,7 @@ export const answerOutlinePrimitive: Primitive<Params> = {
         }
         // Removed bodies are discarded above; a pass needs a dirty body or a
         // chrome change that may have switched the account.
-        if ((dirty.size || chromeChanged) && updateTimer === undefined)
+        if ((dirty.size || recheck.size || chromeChanged) && updateTimer === undefined)
           updateTimer = win!.setTimeout(refresh, 80);
       }
 

@@ -420,4 +420,20 @@ describe('answerOutline', () => {
       history.replaceState(null, '', original);
     }
   });
+
+  it('mounts when a hidden draft wrapper or the action bar is revealed', async () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = `<main><div class="draft" hidden><model-response>
+      <message-content>${questions}</message-content><message-actions></message-actions>
+      </model-response></div><model-response><message-content>${questions}</message-content>
+      <message-actions hidden></message-actions></model-response></main>`;
+    activate(scope);
+    expect(document.querySelector(outline)).toBeNull();
+    document.querySelector<HTMLElement>('.draft')!.hidden = false;
+    await flush();
+    expect(document.querySelectorAll(outline)).toHaveLength(1);
+    document.querySelector<HTMLElement>('message-actions[hidden]')!.hidden = false;
+    await flush();
+    expect(document.querySelectorAll(outline)).toHaveLength(2);
+  });
 });
