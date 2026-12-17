@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PluginScope } from '../../runtime/pluginScope';
-import { activate, flush, outline, questions } from './answerOutlineTestKit';
+import { activate, flush, outline, questions } from './__tests__/answerOutlineTestKit';
 
 const gemini = {
   content: 'message-content',

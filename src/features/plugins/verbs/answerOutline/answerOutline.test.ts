@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PluginScope } from '../../runtime/pluginScope';
-import { activate, flush, mark, outline, questions } from './answerOutlineTestKit';
+import { activate, flush, mark, outline, questions } from './__tests__/answerOutlineTestKit';
 import { answerOutlinePrimitive } from './index';
 
 const bodyContent =

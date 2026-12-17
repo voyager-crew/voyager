@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 
-import type { PluginScope } from '../../runtime/pluginScope';
-import { answerOutlinePrimitive } from './index';
+import type { PluginScope } from '../../../runtime/pluginScope';
+import { answerOutlinePrimitive } from '../index';
 
 export const outline = '.gv-answer-outline';
 export const mark = 'data-gv-answer-outline-target';
