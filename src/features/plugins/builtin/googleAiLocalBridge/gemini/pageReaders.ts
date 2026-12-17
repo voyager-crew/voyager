@@ -64,6 +64,17 @@ export function isGeminiTempChatActive(
   );
 }
 
+// Document-scoped: set by conversation.ready when the caller asked for Temporary Chat.
+let tempChatRequested = false;
+
+export function noteGeminiTempChatRequested(requested: boolean): void {
+  tempChatRequested = requested;
+}
+
+export function isGeminiTempChatRequested(): boolean {
+  return tempChatRequested;
+}
+
 /** Whether the active Gemini route matches `expectedId`, including Temporary Chat (`gemini-temp`). */
 export function geminiConversationMatches(
   expectedId: string,

@@ -16,6 +16,7 @@ import {
   hasGeminiLoginControl,
   isButtonClickable,
   isGeminiTempChatActive as isTempChatActive,
+  noteGeminiTempChatRequested,
   readGeminiConversationId,
   readGeminiMode,
 } from '../pageReaders';
@@ -55,6 +56,7 @@ export async function runGeminiConversationReady(
   checkConversation();
 
   let tempChatActivated = isTempChatActive(findTempChatButton());
+  let tempChatConfirmed = tempChatActivated;
   if (params.tempChat) {
     let tempBtn = findTempChatButton();
     if (!tempBtn) {
@@ -81,22 +83,24 @@ export async function runGeminiConversationReady(
     if (!isTempChatActive(tempBtn)) {
       ctx.allowRoute('/app');
       ctx.click(tempBtn);
-      const readyAfterTemp = await ctx.waitFor(
-        () => {
-          const field = findGeminiComposerField();
-          const btn = findTempChatButton();
-          return field && (isTempChatActive(btn) || location.pathname !== '') ? field : null;
-        },
-        { timeoutMs: budgetRemaining(ctx, TEMP_CHAT_TIMEOUT_MS) },
-      );
-      if (!readyAfterTemp) {
+      // Wait for a pressed Temporary Chat marker. Those markers are not proven on every Gemini
+      // UI, so a composer alone still continues; `tempChatConfirmed` reports which happened.
+      tempChatConfirmed =
+        (await ctx.waitFor(
+          () => (findGeminiComposerField() && isTempChatActive(findTempChatButton()) ? true : null),
+          { timeoutMs: budgetRemaining(ctx, TEMP_CHAT_TIMEOUT_MS) },
+        )) === true;
+      if (!tempChatConfirmed && !findGeminiComposerField()) {
         ctx.fail('mode-unavailable', 'Gemini did not confirm Temporary Chat activation.');
       }
       tempChatActivated = true;
     } else {
       tempChatActivated = true;
+      tempChatConfirmed = true;
     }
   }
+  // composer.send has no id to wait for in a Temporary Chat; carry the caller's intent to it.
+  if (!params.restore) noteGeminiTempChatRequested(params.tempChat === true && tempChatActivated);
 
   const target = params.ensureMode ?? (expected === undefined ? 'chat' : undefined);
   let mode = readGeminiMode();
@@ -104,6 +108,7 @@ export async function runGeminiConversationReady(
   const evidence: Record<string, unknown> = {
     lang: document.documentElement.lang,
     tempChat: tempChatActivated,
+    ...(params.tempChat ? { tempChatConfirmed } : {}),
   };
 
   if (target !== undefined && target !== 'chat' && target !== 'task') {

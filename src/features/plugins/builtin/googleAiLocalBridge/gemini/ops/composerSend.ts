@@ -28,6 +28,7 @@ import {
   isButtonClickable,
   isGeminiComposerSettling,
   isGeminiTempChatActive,
+  isGeminiTempChatRequested,
   readComposerDraft,
   readGeminiAttachmentChips,
   readGeminiConversationId,
@@ -179,6 +180,9 @@ export async function runGeminiComposerSend(
   const baseline = new Set(readGeminiUserTurns().map((el, i) => readUserTurnKey(el, i)));
   const wanted = normalizeForCompare(params.text);
   const startId = readGeminiConversationId();
+  // The caller's intent comes first: Gemini's Temporary Chat markers are only a fallback.
+  const tempIntended =
+    params.expect?.conversationId === GEMINI_TEMP_CONVERSATION_ID || isGeminiTempChatRequested();
 
   ctx.insertText(field, params.text);
   const takeBackPrompt = (): void => {
@@ -272,10 +276,7 @@ export async function runGeminiComposerSend(
           }
         }
         const holds = ours && key === userTurnKey;
-        const fresh =
-          startId !== null ||
-          params.expect?.conversationId === GEMINI_TEMP_CONVERSATION_ID ||
-          users.length === 1;
+        const fresh = startId !== null || tempIntended || users.length === 1;
         if (!holds || !fresh) return null;
         if (conversationId) {
           return { left: false as const, userTurnKey: key, conversationId };
@@ -286,8 +287,7 @@ export async function runGeminiComposerSend(
           startId === null &&
           firstOursAt !== null &&
           ctx.now() - firstOursAt >= TEMP_CHAT_SETTLE_MS &&
-          (params.expect?.conversationId === GEMINI_TEMP_CONVERSATION_ID ||
-            isGeminiTempChatActive())
+          (tempIntended || isGeminiTempChatActive())
         ) {
           return {
             left: false as const,

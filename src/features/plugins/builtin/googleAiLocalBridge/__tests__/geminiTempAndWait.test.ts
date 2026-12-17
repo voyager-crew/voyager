@@ -2,7 +2,11 @@
 // @vitest-environment-options { "url": "https://gemini.google.com/app" }
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GEMINI_TEMP_CONVERSATION_ID, geminiConversationMatches } from '../gemini/pageReaders';
+import {
+  GEMINI_TEMP_CONVERSATION_ID,
+  geminiConversationMatches,
+  noteGeminiTempChatRequested,
+} from '../gemini/pageReaders';
 import { type GeminiHarness, createGeminiHarness } from './geminiHarness';
 import { mountGeminiPage } from './geminiPageFixture';
 import { untilSettled } from './siteHarness';
@@ -19,6 +23,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  noteGeminiTempChatRequested(false);
   const running = bridge?.runtime.runningTaskId;
   if (running) bridge.runtime.abort(running);
   vi.restoreAllMocks();
@@ -41,6 +46,29 @@ describe('Gemini bridge ops: temporary chat & turns.waitReply edge cases', () =>
     bridge = createGeminiHarness();
     bridge.start('composer.send', { text: 'Reply with only PONG.' });
   }
+
+  it('composer.send keeps a Temporary Chat requested by conversation.ready even without a page marker', async () => {
+    const page = mountGeminiPage({ route: '/app' });
+    bridge = createGeminiHarness();
+    bridge.start('conversation.ready', { ensureMode: 'chat', tempChat: true });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { evidence: { tempChat: true } } });
+    // Gemini's pressed Temporary Chat button is not on every UI.
+    document.querySelector('temp-chat-button')!.remove();
+    page.setSendHandler(() => {
+      const promptText = (page.editor.textContent ?? '').trim();
+      page.editor.textContent = '';
+      page.editor.classList.add('ql-blank');
+      page.sendBtn.disabled = true;
+      page.appendTurn({ id: 'temp-intent', userText: promptText });
+    });
+    bridge.start('composer.send', { text: 'Temp by intent' });
+    await vi.advanceTimersByTimeAsync(4_500);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { conversationId: 'gemini-temp', userTurnKey: 'temp-intent:user', ephemeral: true },
+    });
+  });
 
   it('composer.send waits for a slow conversation id instead of calling a normal chat temporary', async () => {
     sendNormalChat(6_000);
