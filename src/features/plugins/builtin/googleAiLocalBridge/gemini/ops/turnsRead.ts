@@ -32,6 +32,12 @@ import {
   queryGeminiMediaImages,
   readGeminiConversationId,
 } from '../pageReaders';
+import {
+  hasGeminiReplyWorkInProgress,
+  isGeminiReplySettled,
+  waitForGeminiReplyQuiet,
+} from '../replyState';
+import { readGeminiSentPromptForReply } from '../sentPrompt';
 
 const TURN_HYDRATE_TIMEOUT_MS = 8_000;
 const MEDIA_HYDRATE_TIMEOUT_MS = 15_000;
@@ -165,12 +171,21 @@ export async function runGeminiTurnsRead(
   }
 
   const reader = createGeminiConversationReader();
+  // The reply turns.waitReply handed back for a prompt sent from this tab.
+  const sent = 'latest' in params ? null : readGeminiSentPromptForReply(params.assistantTurnKey);
   const findRequestedTurn = () => {
     const snapshot = reader.read();
     const turn = findGeminiAssistant(
       snapshot.messages,
       'latest' in params ? null : params.assistantTurnKey,
+      sent,
     );
+    if (turn === 'other-prompt') {
+      return ctx.fail('unverified', 'The tab no longer shows the prompt that was sent.', {
+        reason: 'prompt-changed',
+        conversationId: params.conversationId,
+      });
+    }
     return turn && { ...turn, generating: snapshot.generating };
   };
 
@@ -193,7 +208,11 @@ export async function runGeminiTurnsRead(
   }
   const { element: turn, turnKey } = matched;
 
-  if (matched.generating) {
+  if (
+    (matched.generating || hasGeminiReplyWorkInProgress(turn)) &&
+    !isGeminiReplySettled(turn) &&
+    !(await waitForGeminiReplyQuiet(ctx, turn))
+  ) {
     ctx.fail('unverified', 'The Gemini reply is still being written.', {
       reason: 'still-generating',
       turnKey,

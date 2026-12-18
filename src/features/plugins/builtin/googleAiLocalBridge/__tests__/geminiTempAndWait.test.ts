@@ -2,9 +2,13 @@
 // @vitest-environment-options { "url": "https://gemini.google.com/app" }
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GEMINI_TEMP_CONVERSATION_ID, geminiConversationMatches } from '../gemini/pageReaders';
+import {
+  GEMINI_TEMP_CONVERSATION_ID,
+  geminiConversationMatches,
+  noteGeminiTempChatRequested,
+} from '../gemini/pageReaders';
 import { type GeminiHarness, createGeminiHarness } from './geminiHarness';
-import { mountGeminiPage } from './geminiPageFixture';
+import { mountGeminiPage, stampGeminiTurn } from './geminiPageFixture';
 import { untilSettled } from './siteHarness';
 
 vi.mock('@/core/utils/userEvent', () => ({ isUserEvent: vi.fn(() => false) }));
@@ -19,6 +23,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  noteGeminiTempChatRequested(false);
   const running = bridge?.runtime.runningTaskId;
   if (running) bridge.runtime.abort(running);
   vi.restoreAllMocks();
@@ -26,8 +31,106 @@ afterEach(() => {
 });
 
 describe('Gemini bridge ops: temporary chat & turns.waitReply edge cases', () => {
+  // Live Chrome: a normal new chat can stay on /app for several seconds after its user turn.
+  function sendNormalChat(idAfterMs: number | null) {
+    const page = mountGeminiPage({ route: '/app' });
+    page.setSendHandler(() => {
+      const promptText = (page.editor.textContent ?? '').trim();
+      page.editor.textContent = '';
+      page.editor.classList.add('ql-blank');
+      page.sendBtn.disabled = true;
+      page.appendTurn({ id: 'slow-t1', userText: promptText });
+      if (idAfterMs !== null)
+        setTimeout(() => {
+          history.pushState({}, '', '/app/slow-conv');
+          stampGeminiTurn(document.getElementById('slow-t1')!, 'slow-conv');
+        }, idAfterMs);
+    });
+    bridge = createGeminiHarness();
+    bridge.start('composer.send', { text: 'Reply with only PONG.' });
+  }
+
+  it('composer.send refuses a requested Temporary Chat once no page marker says it is on', async () => {
+    const page = mountGeminiPage({ route: '/app' });
+    bridge = createGeminiHarness();
+    bridge.start('conversation.ready', { ensureMode: 'chat', tempChat: true });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { evidence: { tempChat: true } } });
+    // Gemini's pressed Temporary Chat button is not on every UI.
+    document.querySelector('temp-chat-button')!.remove();
+    page.setSendHandler(() => {
+      const promptText = (page.editor.textContent ?? '').trim();
+      page.editor.textContent = '';
+      page.editor.classList.add('ql-blank');
+      page.sendBtn.disabled = true;
+      page.appendTurn({ id: 'temp-intent', userText: promptText });
+    });
+    const clicks = page.events().clicks;
+    bridge.start('composer.send', { text: 'Temp by intent' });
+    await vi.advanceTimersByTimeAsync(4_500);
+    // A private prompt must not reach a saved chat on a guess.
+    expect(bridge.outcome()).toMatchObject({
+      ok: false,
+      error: { code: 'mode-unavailable', details: { reason: 'temp-chat-unconfirmed' } },
+    });
+    expect(page.events().clicks).toBe(clicks);
+  });
+
+  it('composer.send waits for a slow conversation id instead of calling a normal chat temporary', async () => {
+    sendNormalChat(6_000);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(bridge.outcome()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(bridge.outcome()).toEqual({
+      ok: true,
+      data: {
+        conversationId: 'slow-conv',
+        url: expect.stringContaining('/app/slow-conv'),
+        userTurnKey: 'slow-t1:user',
+      },
+    });
+  });
+
+  it('composer.send reports a placeholder near the end of its budget and turns.waitReply hands back the real id', async () => {
+    // Live Chrome, background tab: a code-block reply got /app/<id> after the send's lease.
+    sendNormalChat(null);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(bridge.outcome()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { conversationId: 'gemini-temp', userTurnKey: 'slow-t1:user', ephemeral: true },
+    });
+
+    history.pushState({}, '', '/app/late-conv');
+    const turn = document.querySelector('#slow-t1')!;
+    const reply = document.createElement('model-response');
+    reply.innerHTML =
+      '<message-content><p>PONG</p></message-content><message-actions><button aria-label="复制"></button></message-actions>';
+    turn.append(reply);
+    stampGeminiTurn(reply, 'late-conv');
+    bridge.start('turns.waitReply', {
+      conversationId: 'gemini-temp',
+      afterUserTurnKey: 'slow-t1:user',
+      stableMs: 200,
+    });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        assistantTurnKey: 'slow-t1:assistant',
+        conversation: {
+          conversationId: 'late-conv',
+          url: expect.stringContaining('/app/late-conv'),
+        },
+      },
+    });
+  });
+
   it('composer.send, turns.waitReply, and turns.read support Temporary Chat staying on /app with gemini-temp', async () => {
     const page = mountGeminiPage({ route: '/app' });
+    document.querySelector<HTMLButtonElement>('temp-chat-button button')!.click();
+    expect(page.isTempChatActive()).toBe(true);
     page.setSendHandler(() => {
       const promptText = (page.editor.textContent ?? '').trim();
       page.editor.textContent = '';
@@ -159,6 +262,7 @@ describe('Gemini bridge ops: temporary chat & turns.waitReply edge cases', () =>
       page.appendTurn({ id: 'slow-turn', userText: promptText });
       setTimeout(() => {
         history.pushState({}, '', '/app/conv-slow-real-id');
+        stampGeminiTurn(document.getElementById('slow-turn')!, 'conv-slow-real-id');
       }, 2_200);
     });
     bridge = createGeminiHarness();

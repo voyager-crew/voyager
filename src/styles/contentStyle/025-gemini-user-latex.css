@@ -1,0 +1,21 @@
+/* Gemini user LaTeX: a message whose own text fits Gemini's collapse threshold can grow past it
+   once its math renders. Gemini then collapses it, and Expand cannot help: it rebuilds the
+   message from the raw text, finds it fits and forgets the expansion, so the math collapses it
+   again (#1195). Such a message stays unclamped, the way Gemini shows its text, with no
+   expand control. Messages Gemini collapses for their own length keep their native toggle.
+   Every declaration is !important: Gemini's component-scoped rules are more specific. */
+user-query[data-gv-user-latex-fits] .query-text.collapsed {
+  display: block !important;
+  max-height: none !important;
+  -webkit-line-clamp: none !important;
+  line-clamp: none !important;
+  animation: none !important;
+}
+
+user-query[data-gv-user-latex-fits] .luminous-toggle-container {
+  display: none !important;
+}
+
+user-query[data-gv-user-latex-fits] .user-query-bubble-with-background.luminous-collapsed {
+  cursor: auto !important;
+}

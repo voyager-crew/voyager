@@ -2,6 +2,7 @@
 // @vitest-environment-options { "url": "https://gemini.google.com/app" }
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { noteGeminiTempChatRequested } from '../gemini/pageReaders';
 import { type GeminiHarness, createGeminiHarness, errorCode } from './geminiHarness';
 import { mountGeminiPage, mountLoggedOutGeminiPage } from './geminiPageFixture';
 
@@ -17,6 +18,7 @@ beforeEach(() => {
 afterEach(() => {
   const running = bridge?.runtime.runningTaskId;
   if (running) bridge.runtime.abort(running);
+  noteGeminiTempChatRequested(false);
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -205,5 +207,116 @@ describe('Gemini bridge ops: conversation.ready', () => {
     });
     await vi.advanceTimersByTimeAsync(500);
     expect(errorCode(bridge.outcome())).toBe('mode-unavailable');
+  });
+});
+
+describe('Gemini conversation.ready Temporary Chat activation', () => {
+  it('fails clearly when Gemini does not confirm Temporary Chat', async () => {
+    const page = mountGeminiPage();
+    // A Temporary Chat button whose press never shows: a send would go to a saved chat.
+    const wrap = document.querySelector('temp-chat-button')!;
+    const inert = document.createElement('button');
+    inert.setAttribute('aria-label', '临时对话');
+    inert.setAttribute('aria-pressed', 'false');
+    wrap.replaceChildren(inert);
+    bridge = createGeminiHarness();
+    bridge.start('conversation.ready', { ensureMode: 'chat', tempChat: true });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: false,
+      error: { code: 'mode-unavailable', details: { reason: 'temp-chat-unconfirmed' } },
+    });
+    expect(page.isTempChatActive()).toBe(false);
+  });
+
+  // Live Chrome 159: no aria-pressed; the label flips and the chat window gets a class.
+  // The label confirms the press; a button that still offers to turn it on vetoes the class.
+  it.each([
+    ['the button label', true, false, true],
+    ['the chat-window class under a button that still offers it', false, true, false],
+  ])('reads the live Temporary Chat markers: %s', async (_name, label, windowClass, on) => {
+    mountGeminiPage();
+    const chatWindow = document.createElement('chat-window');
+    document.body.append(chatWindow);
+    const wrap = document.querySelector('temp-chat-button')!;
+    const live = document.createElement('button');
+    live.setAttribute('aria-label', 'Turn on temporary chat');
+    live.addEventListener('click', () => {
+      if (label) live.setAttribute('aria-label', 'Turn off temporary chat');
+      if (windowClass) chatWindow.classList.add('is-temporary-chat');
+    });
+    wrap.replaceChildren(live);
+    bridge = createGeminiHarness();
+    bridge.start('conversation.ready', { ensureMode: 'chat', tempChat: true });
+    await vi.advanceTimersByTimeAsync(on ? 2_000 : 15_000);
+    expect(bridge.outcome()).toMatchObject(
+      on
+        ? { ok: true, data: { evidence: { tempChat: true } } }
+        : {
+            ok: false,
+            error: { code: 'mode-unavailable', details: { reason: 'temp-chat-unconfirmed' } },
+          },
+    );
+  });
+
+  it('opens the sidebar only after load and presses the button found then', async () => {
+    Object.defineProperty(document, 'readyState', { value: 'interactive', configurable: true });
+    try {
+      mountGeminiPage();
+      const wrap = document.querySelector('temp-chat-button')!;
+      wrap.replaceChildren();
+      const toggle = document.createElement('button');
+      toggle.setAttribute('aria-label', 'Open menu');
+      let toggled = 0;
+      toggle.addEventListener('click', () => {
+        toggled += 1;
+        const fresh = document.createElement('button');
+        fresh.setAttribute('aria-label', 'Turn on temporary chat');
+        fresh.addEventListener('click', () =>
+          fresh.setAttribute('aria-label', 'Turn off temporary chat'),
+        );
+        wrap.replaceChildren(fresh);
+      });
+      document.body.append(toggle);
+      bridge = createGeminiHarness();
+      bridge.start('conversation.ready', { ensureMode: 'chat', tempChat: true });
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(toggled).toBe(0);
+      Object.defineProperty(document, 'readyState', { value: 'complete', configurable: true });
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(toggled).toBe(1);
+      expect(bridge.outcome()).toMatchObject({ ok: true, data: { evidence: { tempChat: true } } });
+    } finally {
+      delete (document as { readyState?: DocumentReadyState }).readyState;
+    }
+  });
+
+  it('accepts a Temporary Chat that is already on without looking for the button', async () => {
+    mountGeminiPage();
+    document.querySelector('temp-chat-button')!.replaceChildren();
+    const chatWindow = document.createElement('chat-window');
+    chatWindow.className = 'is-temporary-chat';
+    document.body.append(chatWindow);
+    bridge = createGeminiHarness();
+    bridge.start('conversation.ready', { ensureMode: 'chat', tempChat: true });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { evidence: { tempChat: true } } });
+  });
+
+  it('waits for the page to finish loading before pressing Temporary Chat', async () => {
+    Object.defineProperty(document, 'readyState', { value: 'interactive', configurable: true });
+    try {
+      const page = mountGeminiPage();
+      bridge = createGeminiHarness();
+      bridge.start('conversation.ready', { ensureMode: 'chat', tempChat: true });
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(page.isTempChatActive()).toBe(false);
+      Object.defineProperty(document, 'readyState', { value: 'complete', configurable: true });
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(page.isTempChatActive()).toBe(true);
+      expect(bridge.outcome()).toMatchObject({ ok: true, data: { evidence: { tempChat: true } } });
+    } finally {
+      delete (document as { readyState?: DocumentReadyState }).readyState;
+    }
   });
 });

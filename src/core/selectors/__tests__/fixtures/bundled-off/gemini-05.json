@@ -255,6 +255,13 @@
   ["usage-packaged.json/reset", "[class*=\"reset-time\"]"],
   ["usage-packaged.json/header", ".usage-metrics-header"],
   ["usage.json/usage.root", ["usage-metrics-window", ".usage-metrics-container"]],
+  ["user-latex-packaged.json/userLatex.fitHost", "user-query"],
+  ["user-latex-packaged.json/userLatex.fitBubble", ".user-query-bubble-with-background"],
+  ["user-latex-packaged.json/userLatex.fitText", ".query-text"],
+  [
+    "user-latex-packaged.json/userLatex.fitCollapsed",
+    ".luminous-toggle-container, .query-text.collapsed"
+  ],
   [
     "user-latex.json/userLatex.lines",
     ["p.query-text-line", "[data-testid=\"user-prompt-content\"] > p"]
