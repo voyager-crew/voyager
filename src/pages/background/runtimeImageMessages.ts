@@ -1,3 +1,4 @@
+import { getVoyagerBuildTarget } from '@/core/utils/browser';
 import {
   MAX_RUNTIME_IMAGE_BYTES,
   RUNTIME_IMAGE_ALLOWED_HOSTS,
@@ -20,6 +21,21 @@ export function isRuntimeImageMessage(message: unknown): message is RuntimeImage
   if (!message || typeof message !== 'object') return false;
   const type = (message as { type?: unknown }).type;
   return type === 'gv.fetchImage' || type === 'gv.fetchImageViaPage';
+}
+
+/**
+ * Whether the background already holds access to the image's host. Safari asks
+ * the person before the background may reach a host it lacks ("would like to
+ * access lh3.google.com") and holds the tab's downloads, the export among them,
+ * until that is answered. Unknown answers count as held, as before this check.
+ */
+async function holdsImageHost(url: URL): Promise<boolean> {
+  if (!chrome.permissions?.contains) return true;
+  try {
+    return await chrome.permissions.contains({ origins: [`${url.origin}/*`] });
+  } catch {
+    return true;
+  }
 }
 
 function normalizeRuntimeImageContentType(value: string | null | undefined): string {
@@ -218,6 +234,11 @@ export async function handleRuntimeImageMessage(
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
+  }
+
+  // In Safari the page-world route below is asked next; it needs no new grant.
+  if (getVoyagerBuildTarget() === 'safari' && !(await holdsImageHost(parsedUrl))) {
+    return { ok: false, error: 'host_not_granted' };
   }
 
   const fetchWithFallback = async (credentials: RequestCredentials) => {

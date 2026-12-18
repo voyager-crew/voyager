@@ -4,6 +4,12 @@ import { MAX_RUNTIME_IMAGE_BYTES } from '@/core/utils/runtimeImageFetch';
 
 import { handleRuntimeImageMessage } from '../runtimeImageMessages';
 
+const target = vi.hoisted(() => ({ value: 'chrome' }));
+vi.mock('@/core/utils/browser', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/core/utils/browser')>()),
+  getVoyagerBuildTarget: () => target.value,
+}));
+
 const url = 'https://lh3.googleusercontent.com/private/image.png';
 const sender = {
   id: 'test-extension-id',
@@ -21,7 +27,10 @@ beforeEach(() => {
   fetchImage.mockReset();
   vi.stubGlobal('fetch', fetchImage);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  target.value = 'chrome';
+});
 
 describe('privileged runtime image relay', () => {
   it.each([
@@ -49,6 +58,29 @@ describe('privileged runtime image relay', () => {
       },
     );
     expect(fetchImage).not.toHaveBeenCalled();
+  });
+
+  it('leaves a host Safari has not granted to the page-world route, so Safari never prompts', async () => {
+    target.value = 'safari';
+    const contains = vi.fn(async () => false);
+    vi.stubGlobal('chrome', { ...chrome, permissions: { contains } });
+    expect(await handleRuntimeImageMessage({ type: 'gv.fetchImage', url }, sender)).toEqual({
+      ok: false,
+      error: 'host_not_granted',
+    });
+    expect(contains).toHaveBeenCalledWith({
+      origins: ['https://lh3.googleusercontent.com/*'],
+    });
+    expect(fetchImage).not.toHaveBeenCalled();
+  });
+
+  it('still fetches a host Safari has granted', async () => {
+    target.value = 'safari';
+    vi.stubGlobal('chrome', { ...chrome, permissions: { contains: vi.fn(async () => true) } });
+    fetchImage.mockResolvedValue(response(new Uint8Array([1, 2, 3])));
+    expect(await handleRuntimeImageMessage({ type: 'gv.fetchImage', url }, sender)).toMatchObject({
+      ok: true,
+    });
   });
 
   it('returns a bounded streamed image and normalizes its media type', async () => {
