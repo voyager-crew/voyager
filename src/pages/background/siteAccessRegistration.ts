@@ -8,6 +8,7 @@ import {
   customWebsitesIncludeHost,
   sanitizeCustomWebsites,
 } from '@/core/utils/customWebsites';
+import { readPendingCustomWebsites } from '@/core/utils/pendingCustomWebsites';
 import { isChatGptProUsageSupported } from '@/features/plugins/builtin/chatgptProUsage/manifest';
 import {
   partitionPluginOriginPatterns,
@@ -431,17 +432,21 @@ export function createSiteAccessRegistration() {
     const domains = extractDomainsFromOrigins(origins);
     if (domains.length) {
       try {
-        const current = await browser.storage.sync.get({ [CUSTOM_WEBSITE_KEY]: [] });
+        // Read before the list: the popup saves a site before it clears its mark.
+        // Unreadable, nothing is added, as a wider entry cannot be taken back.
+        const pending = await readPendingCustomWebsites();
+        const current = await browser.storage.sync.get({
+          [CUSTOM_WEBSITE_KEY]: [],
+        });
         const existing = Array.isArray(current[CUSTOM_WEBSITE_KEY])
           ? current[CUSTOM_WEBSITE_KEY]
           : [];
         // A grant never repeats or widens an entry for its host: `example.org:3000`
-        // keeps its port, and a parent domain already covers a subdomain. The
-        // popup saves what it adds back before the browser answers, so an entry
-        // it is restoring is already here.
+        // keeps its port, and a parent domain already covers a subdomain. A site
+        // the popup is still adding counts as there.
         const merged = [...existing];
         for (const domain of domains) {
-          if (!hasEntryForHost(merged, domain)) merged.push(domain);
+          if (!hasEntryForHost([...merged, ...pending], domain)) merged.push(domain);
         }
         if (merged.length !== existing.length) {
           await browser.storage.sync.set({ [CUSTOM_WEBSITE_KEY]: merged });

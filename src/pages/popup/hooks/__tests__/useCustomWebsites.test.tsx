@@ -15,8 +15,15 @@ const mocks = vi.hoisted(() => ({
   isFirefox: vi.fn<() => boolean>(),
   target: vi.fn<() => string>(),
   supported: vi.fn<() => boolean>(),
+  local: {
+    get: vi.fn<(key: string) => Promise<Record<string, unknown>>>(),
+    set: vi.fn<(items: Record<string, unknown>) => Promise<void>>(),
+    remove: vi.fn<(key: string) => Promise<void>>(),
+  },
 }));
-vi.mock('webextension-polyfill', () => ({ default: { permissions: mocks } }));
+vi.mock('webextension-polyfill', () => ({
+  default: { permissions: mocks, storage: { local: mocks.local } },
+}));
 vi.mock('@/core/utils/browser', () => ({
   isFirefox: mocks.isFirefox,
   getVoyagerBuildTarget: mocks.target,
@@ -214,6 +221,45 @@ describe('useCustomWebsites', () => {
     expect(stored[COVERAGE]).toEqual(['example.org:3000']);
     expect(settings.customWebsites).toEqual(['example.org:3000']);
   });
+
+  it.each(['safari', 'firefox'])(
+    'marks a site as being added in %s while the browser asks, so its grant cannot widen it',
+    async (target) => {
+      mocks.target.mockReturnValue(target);
+      mocks.isFirefox.mockReturnValue(target === 'firefox');
+      const local: Record<string, unknown> = {};
+      mocks.local.get.mockImplementation(async (key) =>
+        key in local ? { [key]: local[key] } : {},
+      );
+      mocks.local.set.mockImplementation(async (items) => void Object.assign(local, items));
+      mocks.local.remove.mockImplementation(async (key) => void delete local[key]);
+      // The save's read fails, so only the mark tells the background to keep out.
+      vi.mocked(chrome.storage.sync.get).mockImplementation(() =>
+        Promise.reject(new Error('storage unavailable')),
+      );
+      let answer!: (granted: boolean) => void;
+      mocks.request.mockImplementation(
+        () =>
+          new Promise<boolean>((resolve) => {
+            answer = resolve;
+          }),
+      );
+      act(() => settings.onWebsiteInputChange('example.org:3000'));
+      let pending!: Promise<void>;
+      act(() => {
+        pending = settings.handleAddWebsite();
+      });
+      await act(async () => {
+        await vi.waitFor(() =>
+          expect(Object.keys(local.gvPendingCustomWebsites ?? {})).toEqual(['example.org:3000']),
+        );
+      });
+
+      answer(true);
+      await act(async () => pending);
+      expect(local.gvPendingCustomWebsites).toBeUndefined();
+    },
+  );
 
   it('takes the saved site back when Safari is refused', async () => {
     mocks.target.mockReturnValue('safari');
