@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import browser from 'webextension-polyfill';
 
+import { getVoyagerBuildTarget } from '@/core/utils/browser';
 import type { PanelGrantTarget } from '@/features/panel/protocol';
 import { OFFICIAL_PLUGIN_IDS } from '@/features/plugins/sites/featureOwners';
 import { matchesAnyPattern } from '@/features/plugins/sites/matchPattern';
@@ -94,13 +95,19 @@ export function useSiteAccess({
   const recheck = useCallback(() => setChecks((count) => count + 1), []);
 
   // A grant made from a plugin row, or a site removed in the browser, shows here at once.
+  // The page grant looked up last stays a hint until the new answer: Safari's click asks
+  // for it again (usePromptSwitch), so a revoked one still prompts. Safari also looks
+  // again when the popup comes back into focus.
   useEffect(() => {
     const permissions = browser.permissions;
     permissions?.onAdded?.addListener(recheck);
     permissions?.onRemoved?.addListener(recheck);
+    const refocus = getVoyagerBuildTarget() === 'safari';
+    if (refocus) window.addEventListener('focus', recheck);
     return () => {
       permissions?.onAdded?.removeListener(recheck);
       permissions?.onRemoved?.removeListener(recheck);
+      window.removeEventListener('focus', recheck);
     };
   }, [recheck]);
 

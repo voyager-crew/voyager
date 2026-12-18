@@ -146,7 +146,7 @@ function hasVisuallyHiddenClass(element: Element): boolean {
   );
 }
 
-function getVisibleElementText(element: HTMLElement, remoteFallback = false): string {
+export function getVisibleElementText(element: HTMLElement, remoteFallback = false): string {
   try {
     const clone = element.cloneNode(true) as HTMLElement;
     if (remoteFallback) stripGeminiTurnNonContent(clone);
@@ -219,7 +219,12 @@ export function getLatestUserPromptText(): string {
 
 /** Display only: never use the truncated summary as a conversation identity. */
 export function getLatestUserPrompt(): string {
-  return normalizeNotificationText(getLatestUserPromptText(), MAX_NOTIFICATION_PROMPT_LENGTH);
+  return toNotificationPrompt(getLatestUserPromptText());
+}
+
+/** The display form of a prompt in a notification body. */
+export function toNotificationPrompt(text: string): string {
+  return normalizeNotificationText(text, MAX_NOTIFICATION_PROMPT_LENGTH);
 }
 
 export function normalizePromptIdentity(text: string): string {

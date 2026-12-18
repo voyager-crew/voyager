@@ -26,6 +26,7 @@ import {
   isGeminiTempChatUnconfirmed,
   wasGeminiTempChatRequested,
 } from '../pageReaders';
+import { createComposerExpander } from './collapsedComposer';
 import { RECENT_INPUT_MS } from './composerSend';
 import { waitForGeminiPageLoad } from './pageLoad';
 
@@ -110,12 +111,13 @@ export async function runGeminiComposerAttach(
     ctx.fail('bad-request', 'Attachment names must differ.', { names });
   }
 
+  const expander = createComposerExpander(ctx);
   const findField = async (): Promise<HTMLElement> => {
     const found = await ctx.waitFor(
-      () => {
+      expander.probe(() => {
         const candidate = findGeminiComposerField();
         return candidate && !isGeminiComposerSettling(candidate) ? candidate : null;
-      },
+      }),
       { timeoutMs: budgetRemaining(ctx, COMPOSER_TIMEOUT_MS) },
     );
     if (!found) return ctx.fail('selector-missing', 'The Gemini composer was not found.');

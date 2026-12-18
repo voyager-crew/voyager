@@ -3,6 +3,8 @@ import { CHATGPT_PRO_USAGE_PLUGIN_ID } from '@/features/plugins/builtin/chatgptP
 import { pluginsToOriginPatterns } from '@/features/plugins/runtime/siteRegistration';
 import type { PluginManifest } from '@/features/plugins/types';
 
+import { registerContentScripts } from './contentScriptRegistration';
+
 export const CHATGPT_PRO_USAGE_MAIN_SCRIPT_ID = 'gv-plugin-chatgpt-pro-usage-main';
 const OBSERVER_FILE = 'chatgpt-pro-usage-observer.js';
 
@@ -37,7 +39,7 @@ export async function syncChatGptProUsageObserver(options: ProUsageObserverOptio
   );
   if (!matches.length) return;
   try {
-    await options.scripting.registerContentScripts([
+    await registerContentScripts(options.scripting, [
       {
         id: CHATGPT_PRO_USAGE_MAIN_SCRIPT_ID,
         js: [OBSERVER_FILE],

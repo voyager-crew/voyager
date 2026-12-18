@@ -135,7 +135,10 @@ describe('Gemini Temporary Chat request does not outlive the temp chat', () => {
   });
 
   it('stops a send into a saved chat rather than saving a private prompt', async () => {
-    const page = mountGeminiPage({ route: '/app/old-chat' });
+    const page = mountGeminiPage({
+      route: '/app/old-chat',
+      turns: [{ userText: 'Earlier', assistantText: 'Earlier reply' }],
+    });
     noteGeminiTempChatRequested(true);
     document.querySelector('temp-chat-button')!.remove();
     page.setSendHandler(() => {

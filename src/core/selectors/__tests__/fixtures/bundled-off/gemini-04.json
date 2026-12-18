@@ -99,6 +99,15 @@
     ["[data-testid=\"chat-input\"][contenteditable=\"true\"]"]
   ],
   ["input-packaged.json/vim.mountChatRoot", ["fieldset"]],
+  ["mcp-approval-packaged.json/turn.mcpApprovalCard", "remy-confirmation-card-v2"],
+  [
+    "mcp-approval-packaged.json/turn.mcpApprovalCardButton",
+    "remy-confirmation-card-v2 .button-row button"
+  ],
+  [
+    "mcp-approval-packaged.json/turn.mcpApprovalCardHost",
+    ".attachment-container.action-card, action-card"
+  ],
   [
     "menu-overlay.json/exportOverlay.canvas",
     [

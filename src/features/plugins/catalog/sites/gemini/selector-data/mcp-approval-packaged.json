@@ -1,0 +1,5 @@
+{
+  "turn.mcpApprovalCard": "remy-confirmation-card-v2",
+  "turn.mcpApprovalCardButton": "remy-confirmation-card-v2 .button-row button",
+  "turn.mcpApprovalCardHost": ".attachment-container.action-card, action-card"
+}

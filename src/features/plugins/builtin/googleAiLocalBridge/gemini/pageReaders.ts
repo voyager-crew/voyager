@@ -7,6 +7,7 @@ import {
   createMenuConflictCheck,
   menuLabelIds,
 } from '@/core/conversation/menu';
+import { isNativeVoyagerDecoration } from '@/core/gemini/composer/voyagerOwner';
 import { readGeminiConversationId } from '@/core/gemini/conversationIdentity';
 import {
   createGeminiConversationReader,
@@ -232,6 +233,21 @@ export function readAssistantTurnKey(el: Element, index: number): string {
   return readGeminiMessageKey(el, 'assistant') ?? 'gemini-assistant-' + index;
 }
 
+// Live Chrome: an opening chat shows a progress bar, then a spinner, in the chat area
+// before its turns hydrate. The sidebar's own spinner and a reply's are not that load.
+const HISTORY_LOADING_SHAPES =
+  'mat-progress-bar, mat-progress-spinner, .loading-indicator, [role="progressbar"]';
+
+/** Gemini is still loading the open chat's history. */
+export function hasGeminiHistoryLoading(): boolean {
+  const area = document.querySelector('chat-window');
+  if (!area) return false;
+  const turns = [...readGeminiUserTurns(), ...readGeminiAssistantTurns()];
+  return Array.from(area.querySelectorAll(HISTORY_LOADING_SHAPES)).some(
+    (el) => !turns.some((turn) => turn.contains(el)) && isVisuallyVisible(el),
+  );
+}
+
 export function readGeminiAttachmentChips(root: HTMLElement): HTMLElement[] {
   return queryAll<HTMLElement>(
     root,
@@ -308,7 +324,7 @@ export function createGeminiOverlayMenuReader(): GeminiOverlayMenuReader {
   ].join(', ');
   const visible = (element: HTMLElement) =>
     isVisuallyVisible(element) &&
-    !isVoyagerUiElement(element) &&
+    !isVoyagerUiElement(element, isNativeVoyagerDecoration) &&
     !element.closest('[inert], [data-gv-plugin], [data-gv-layer]');
   const panelSelector = containerSelector + ', [role="listbox"]';
   const isPanel = (element: HTMLElement) =>

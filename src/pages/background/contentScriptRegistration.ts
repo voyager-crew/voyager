@@ -10,6 +10,8 @@
  * extension restarted.
  */
 
+import { getVoyagerBuildTarget } from '@/core/utils/browser';
+
 export type ContentScriptRegistry = Pick<
   typeof chrome.scripting,
   'getRegisteredContentScripts' | 'unregisterContentScripts'
@@ -52,4 +54,42 @@ export async function unregisterRegisteredContentScripts(
     console.warn('[Background] Failed to unregister content scripts', registered, error);
     return [];
   }
+}
+
+type ContentScriptRegistrar = Pick<typeof chrome.scripting, 'registerContentScripts'>;
+
+/**
+ * Register scripts, falling back in Safari to a registration for this session
+ * when the persistent one is refused.
+ *
+ * Safari saves persistent registrations in a table keyed by script id and adds
+ * them with a plain INSERT. When it cannot load that table back at startup (a
+ * saved script names a file the current build no longer ships), it lists no
+ * registered scripts while the rows remain. Every persistent registration of
+ * those ids then fails with "Failed to add content script.", and unregistering
+ * cannot reach a row it does not list. A session registration never touches
+ * the table, and the background registers again each time Safari starts it.
+ */
+export async function registerContentScripts(
+  scripting: ContentScriptRegistrar,
+  scripts: chrome.scripting.RegisteredContentScript[],
+  target: string = getVoyagerBuildTarget(),
+): Promise<void> {
+  try {
+    await scripting.registerContentScripts(scripts);
+    return;
+  } catch (error) {
+    // An omitted `persistAcrossSessions` means persistent, as the API defaults it to true.
+    if (target !== 'safari' || !scripts.some((script) => script.persistAcrossSessions !== false)) {
+      throw error;
+    }
+    console.warn(
+      '[Background] Safari refused a persistent content script; registering it for this session',
+      scripts.map((script) => script.id),
+      error,
+    );
+  }
+  await scripting.registerContentScripts(
+    scripts.map((script) => ({ ...script, persistAcrossSessions: false })),
+  );
 }

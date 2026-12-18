@@ -27,6 +27,8 @@ const {
   mockLanguage,
   mockMessages,
   supportsDynamicRegistration,
+  buildTarget,
+  permissionListeners,
 } = vi.hoisted(() => ({
   setPluginEnabled: vi.fn().mockResolvedValue(undefined),
   setPluginSetting: vi.fn().mockResolvedValue(undefined),
@@ -42,6 +44,10 @@ const {
   // a test that exercises a placeholder loads the real English template here.
   mockMessages: { current: {} as Record<string, string> },
   supportsDynamicRegistration: vi.fn(() => true),
+  /** The browser the build targets; Firefox and Safari ask for access only as the click's first await. */
+  buildTarget: { current: 'chrome' as 'chrome' | 'firefox' | 'safari' },
+  /** `permissions.onAdded` / `onRemoved` listeners, to fire a change made in the browser. */
+  permissionListeners: new Set<() => void>(),
 }));
 
 export {
@@ -57,6 +63,8 @@ export {
   mockLanguage,
   mockMessages,
   supportsDynamicRegistration,
+  buildTarget,
+  permissionListeners,
 };
 
 vi.mock('webextension-polyfill', () => ({
@@ -64,6 +72,14 @@ vi.mock('webextension-polyfill', () => ({
     permissions: {
       contains: permissionContains,
       request: permissionRequest,
+      onAdded: {
+        addListener: (listener: () => void) => permissionListeners.add(listener),
+        removeListener: (listener: () => void) => permissionListeners.delete(listener),
+      },
+      onRemoved: {
+        addListener: (listener: () => void) => permissionListeners.add(listener),
+        removeListener: (listener: () => void) => permissionListeners.delete(listener),
+      },
     },
     runtime: {
       sendMessage: runtimeSendMessage,
@@ -80,7 +96,8 @@ vi.mock('@/contexts/LanguageContext', () => ({
 }));
 
 vi.mock('@/core/utils/browser', () => ({
-  isFirefox: () => false,
+  isFirefox: () => buildTarget.current === 'firefox',
+  getVoyagerBuildTarget: () => buildTarget.current,
   browserSupportsDynamicContentScriptRegistration: () => true,
   supportsDynamicContentScriptRegistration: () => supportsDynamicRegistration(),
   supportsOptionalHostPermissions: () => true,
@@ -209,6 +226,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   mockLanguage.current = 'en';
   mockMessages.current = {};
+  buildTarget.current = 'chrome';
+  permissionListeners.clear();
   (chrome.storage.sync.get as unknown as Mock).mockReset().mockResolvedValue({});
   (chrome.storage.sync.set as unknown as Mock).mockReset().mockResolvedValue(undefined);
   (chrome.storage.local.get as unknown as Mock).mockReset().mockResolvedValue({});

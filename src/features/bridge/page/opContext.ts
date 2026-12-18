@@ -75,6 +75,8 @@ export interface OpContextOptions {
   /** Page answers and route reports wake an active wait. */
   readonly subscribe?: PageWakeSubscribe;
   readonly onProgress?: (event: Readonly<Record<string, unknown>>) => void;
+  /** Runs a synchronous programmatic composer edit (Firefox fires trusted `beforeinput` inside `execCommand`). */
+  readonly withOwnEdit?: <T>(fn: () => T) => T;
 }
 
 export interface OpContext {
@@ -245,11 +247,13 @@ export function createSiteOpContext(options: SiteOpContextOptions): OpContext {
     },
     insertText(field, text) {
       guard();
-      return insertIntoComposer(field, text, 'append');
+      const runEdit = options.withOwnEdit ?? (<T>(fn: () => T) => fn());
+      return runEdit(() => insertIntoComposer(field, text, 'append'));
     },
     clearText(field) {
       guard();
-      return insertIntoComposer(field, '', 'replace');
+      const runEdit = options.withOwnEdit ?? (<T>(fn: () => T) => fn());
+      return runEdit(() => insertIntoComposer(field, '', 'replace'));
     },
     endPageEvents() {
       pageEventsEnded = true;

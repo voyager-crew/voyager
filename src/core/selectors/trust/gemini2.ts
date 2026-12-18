@@ -287,6 +287,18 @@ export const GEMINI_TRUST_2 = {
   'turn.assistant': { tier: 'A' },
   'turn.assistantFallback': { tier: 'A' },
   'turn.assistantWithHosts': { tier: 'A' },
+  'turn.mcpApprovalCard': {
+    tier: 'A',
+    why: 'Decides which turns are MCP approvals, not prompts; arbitrary markup cannot prove a native approval card.',
+  },
+  'turn.mcpApprovalCardButton': {
+    tier: 'A',
+    why: 'Its labels decide which user turns are approval presses; another button could hide a real prompt.',
+  },
+  'turn.mcpApprovalCardHost': {
+    tier: 'A',
+    why: 'Bounds the card when deciding a reply is only an approval request; another wrapper could hide a finished reply.',
+  },
   'turn.user': { tier: 'A' },
   'turn.userWithHosts': { tier: 'A' },
   turns: { tier: 'B' },

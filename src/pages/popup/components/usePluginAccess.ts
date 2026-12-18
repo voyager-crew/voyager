@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import browser from 'webextension-polyfill';
 
-import { isFirefox } from '@/core/utils/browser';
+import { getVoyagerBuildTarget } from '@/core/utils/browser';
 import {
   partitionPluginOriginPatterns,
   pluginToOriginPatternsForActiveUrl,
@@ -12,6 +12,7 @@ import type { PluginManifest } from '@/features/plugins/types';
 import {
   browserGrantsPluginSiteAccess,
   canGrantPluginSiteAccess,
+  requestMustBeFirstAwait,
   requestPluginContentScriptSync,
   setPluginEnabledWithSiteAccess,
 } from '../utils/pluginEnablement';
@@ -43,14 +44,19 @@ export function usePluginAccess(
   const [missingPermissionIds, setMissingPermissionIds] = useState<Set<string>>(new Set());
   // A site revoked from the site access card, or granted elsewhere, rechecks the rows below.
   const [permissionChanges, setPermissionChanges] = useState(0);
+  // Page grants looked up before a click (below), kept as hints until the new answer:
+  // Safari's click asks for the page again, so a revoked grant still prompts.
+  const [pageGrantedIds, setPageGrantedIds] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     const permissions = browser.permissions;
     const recheck = () => setPermissionChanges((count) => count + 1);
     permissions?.onAdded?.addListener(recheck);
     permissions?.onRemoved?.addListener(recheck);
+    if (getVoyagerBuildTarget() === 'safari') window.addEventListener('focus', recheck);
     return () => {
       permissions?.onAdded?.removeListener(recheck);
       permissions?.onRemoved?.removeListener(recheck);
+      window.removeEventListener('focus', recheck);
     };
   }, []);
   // Plugin updates can add a narrowly-scoped companion origin after a user has
@@ -81,13 +87,12 @@ export function usePluginAccess(
     };
   }, [activeUrl, enabledMap, manifests, permissionChanges]);
 
-  // Firefox shows a prompt only as the gesture's first await, so the site
+  // Firefox and Safari show a prompt only as the gesture's first await, so the site
   // grant a later switch reuses is looked up beforehand: plugins whose page
   // origin is held while a companion frame's may still be missing.
-  const [pageGrantedIds, setPageGrantedIds] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     let active = true;
-    if (!isFirefox() || !browser.permissions?.contains) return;
+    if (!requestMustBeFirstAwait() || !browser.permissions?.contains) return;
     void Promise.all(
       manifests.map(async (plugin): Promise<string | null> => {
         const { topFrameOrigins, embeddedFrameOrigins } = partitionPluginOriginPatterns(
