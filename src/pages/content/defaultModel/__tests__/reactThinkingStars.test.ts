@@ -244,6 +244,23 @@ describe('Clicking a thinking-level star on the React submenu (#1113, 2.4.3 repo
     expect(isStarred(rows.Medium)).toBe(false);
   });
 
+  it('refuses a star from a submenu its opener no longer controls', async () => {
+    const { row, rows } = await openBoth();
+    // The old Low/Medium/High submenu stays mounted while the opener now names a new one.
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div role="menu" id="thinking-menu-2"><div role="menuitemradio">Low</div><div role="menuitemradio">High</div></div>',
+    );
+    row.setAttribute('aria-controls', 'thinking-menu-2');
+    row.setAttribute('aria-expanded', 'false');
+    starOf(rows.Medium)?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(chrome.storage.sync.set).not.toHaveBeenCalledWith(
+      { gvDefaultThinkingLevel: expect.anything() },
+      expect.anything(),
+    );
+  });
+
   it('still refuses a star whose row moved to another position in its submenu', async () => {
     const { submenu, rows } = await openBoth();
     const star = starOf(rows.High)!;
