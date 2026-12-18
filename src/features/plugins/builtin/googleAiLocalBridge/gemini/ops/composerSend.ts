@@ -39,7 +39,7 @@ import {
 } from '../pageReaders';
 import { isGeminiSentPrompt, noteGeminiSentPrompt } from '../sentPrompt';
 import { createComposerExpander } from './collapsedComposer';
-import { waitForGeminiHistory } from './historyReady';
+import { readGeminiSavedChatId, waitForGeminiHistory } from './historyReady';
 import { waitForGeminiPageLoad } from './pageLoad';
 
 export const RECENT_INPUT_MS = 8_000;
@@ -92,7 +92,7 @@ export async function runGeminiComposerSend(
   // A send clicked before `load` is dropped and the prompt stays in the composer.
   await waitForGeminiPageLoad(ctx);
   // A saved chat: its history must be on screen before the baseline below is taken.
-  const openChatId = readGeminiConversationId();
+  const openChatId = readGeminiSavedChatId();
   if (openChatId !== null) await waitForGeminiHistory(ctx, openChatId);
 
   const field = await ctx.waitFor(
@@ -141,7 +141,11 @@ export async function runGeminiComposerSend(
     ctx.fail('composer-busy', 'Gemini is still writing a reply.', { reason: 'generating' });
   }
 
-  const baseline = new Set(readGeminiUserTurns().map((el, i) => readUserTurnKey(el, i)));
+  const baselineTurns = readGeminiUserTurns();
+  const baseline = new Set(baselineTurns.map((el, i) => readUserTurnKey(el, i)));
+  // Older history can hydrate above and shift a positional key: a turn on screen before
+  // the send is never ours, whatever its key has become.
+  const baselineHosts = new WeakSet<HTMLElement>(baselineTurns);
   const wanted = normalizeForCompare(params.text);
   const startId = readGeminiConversationId();
   // Temporary Chat was asked for but has turned off (e.g. while the page loaded): a send
@@ -256,7 +260,11 @@ export async function runGeminiComposerSend(
           ? { host: prev, key: prevKey && !isSyntheticUserKey(prevKey) ? prevKey : null }
           : null;
         const ours = Boolean(
-          newest && key && !baseline.has(key) && isGeminiSentPrompt(newest, wanted),
+          newest &&
+          key &&
+          !baseline.has(key) &&
+          !baselineHosts.has(newest) &&
+          isGeminiSentPrompt(newest, wanted),
         );
         if (ours) {
           if (firstOursAt === null) {
@@ -282,7 +290,7 @@ export async function runGeminiComposerSend(
           const stamped = readGeminiTurnConversationId(newest);
           const owner = startId === null ? stamped : (stamped ?? conversationId);
           if (owner === conversationId) {
-            return { left: false as const, userTurnKey: key, before, conversationId };
+            return { left: false as const, userTurnKey: key, host: newest, before, conversationId };
           }
           if (owner !== null) return { left: true as const, owner };
         }
@@ -297,6 +305,7 @@ export async function runGeminiComposerSend(
           return {
             left: false as const,
             userTurnKey: key,
+            host: newest,
             before,
             conversationId: GEMINI_TEMP_CONVERSATION_ID,
           };
@@ -310,7 +319,7 @@ export async function runGeminiComposerSend(
       if (confirmed.conversationId !== GEMINI_TEMP_CONVERSATION_ID) {
         noteGeminiTempChatRequested(false);
       }
-      noteGeminiSentPrompt(confirmed.userTurnKey, wanted, confirmed.before);
+      noteGeminiSentPrompt(confirmed.userTurnKey, wanted, confirmed.before, confirmed.host);
       // A placeholder id cannot be reopened: callers must not pass it to conversation.open.
       return {
         conversationId: confirmed.conversationId,

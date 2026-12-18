@@ -15,9 +15,16 @@ import {
 
 const HISTORY_TIMEOUT_MS = 20_000;
 
+/** The saved chat a route opens (`/app/<id>`, `/gem/<gem>/<id>`); not a notebook. */
+export function readGeminiSavedChatId(pathname: string = location.pathname): string | null {
+  if (!/^\/(?:u\/\d+\/)?(?:app|gem\/[^/?#]+)\/[^/?#]+/.test(pathname)) return null;
+  return readGeminiConversationId(pathname);
+}
+
 /**
- * Ready once the chat shows a user and an assistant turn, no turn names another chat
- * and Gemini shows no history load. On timeout the op fails before anything is typed.
+ * Ready once the chat shows a user and an assistant turn, or a user turn Gemini stamped
+ * for this chat (a prompt saved without a reply), no turn names another chat and Gemini
+ * shows no history load. On timeout the op fails before anything is typed.
  */
 export async function waitForGeminiHistory(ctx: OpContext, conversationId: string): Promise<void> {
   let foreign: string | null = null;
@@ -34,7 +41,8 @@ export async function waitForGeminiHistory(ctx: OpContext, conversationId: strin
           return null;
         }
       }
-      if (users.length === 0 || assistants.length === 0) return null;
+      const stamped = users.some((turn) => readGeminiTurnConversationId(turn) === conversationId);
+      if (users.length === 0 || (assistants.length === 0 && !stamped)) return null;
       return hasGeminiHistoryLoading() ? null : true;
     },
     { timeoutMs: budgetRemaining(ctx, HISTORY_TIMEOUT_MS) },

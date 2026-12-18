@@ -19,6 +19,8 @@ import { normalizeForCompare } from '../shared/domUtils';
 export interface GeminiSentPrompt {
   readonly text: string;
   readonly before: { readonly host: HTMLElement; readonly key: string | null } | null;
+  /** The user turn `composer.send` confirmed; a re-render replaces it. */
+  readonly host?: HTMLElement | null;
 }
 
 interface SentRecord extends GeminiSentPrompt {
@@ -32,8 +34,9 @@ export function noteGeminiSentPrompt(
   userKey: string,
   text: string,
   before: GeminiSentPrompt['before'],
+  host: HTMLElement | null = null,
 ): void {
-  sent = { userKey, text, before, replyKey: null };
+  sent = { userKey, text, before, host, replyKey: null };
 }
 
 /** The reply key `turns.waitReply` handed back for the prompt sent as `userKey`. */
@@ -47,12 +50,16 @@ export function forgetGeminiSentPrompt(): void {
 
 /** The prompt sent as `userKey`, or null when this tab did not send it. */
 export function readGeminiSentPrompt(userKey: string): GeminiSentPrompt | null {
-  return sent?.userKey === userKey ? { text: sent.text, before: sent.before } : null;
+  return sent?.userKey === userKey
+    ? { text: sent.text, before: sent.before, host: sent.host }
+    : null;
 }
 
 /** The prompt whose reply was handed back as `replyKey`, or null. */
 export function readGeminiSentPromptForReply(replyKey: string): GeminiSentPrompt | null {
-  return sent?.replyKey === replyKey ? { text: sent.text, before: sent.before } : null;
+  return sent?.replyKey === replyKey
+    ? { text: sent.text, before: sent.before, host: sent.host }
+    : null;
 }
 
 const SPEAKER_LABEL = /^(?:你说|You said)\s*/;
@@ -119,6 +126,9 @@ export function findGeminiSentUser(
   prompt: GeminiSentPrompt,
 ): HTMLElement | null {
   const users = messages.filter((turn) => turn.role === 'user');
+  // The very turn the send confirmed, while Gemini has not replaced it.
+  const confirmed = users.find((turn) => turn.host === prompt.host);
+  if (confirmed) return confirmed.host;
   for (let i = users.length - 1; i >= sentFrom(users, prompt); i--) {
     if (isGeminiSentPrompt(users[i].host, prompt.text)) return users[i].host;
   }
@@ -132,6 +142,7 @@ export function isGeminiSentUser(
   prompt: GeminiSentPrompt,
 ): boolean {
   const users = messages.filter((turn) => turn.role === 'user');
+  if (prompt.host && users.some((turn) => turn.host === prompt.host)) return user === prompt.host;
   const index = users.findIndex((t) => t.host === user);
   return index >= sentFrom(users, prompt) && isGeminiSentPrompt(user, prompt.text);
 }
