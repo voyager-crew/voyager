@@ -3,6 +3,7 @@ import { detectAccountContextFromDocument } from '@/core/services/AccountIsolati
 import { createToaster } from '@/core/ui/toast/toaster';
 import { onCachedLanguageChange } from '@/utils/i18n';
 
+import { isSafeRegexSource, MAX_REGEX_INPUT_LENGTH } from '../../sites/safeRegex';
 import type { Primitive } from '../types';
 import { contract } from './contract';
 import css from './outline.css?inline';
@@ -28,7 +29,9 @@ const ACTIVATION = 'answer-outline';
 // Where account controls keep the signed-in email (AccountIsolationService).
 const ACCOUNT = '[data-email], [aria-label*="@"]';
 
+/** A plugin-supplied path pattern, or null when it is invalid or could backtrack badly. */
 function pathPattern(source: string): RegExp | null {
+  if (!isSafeRegexSource(source)) return null;
   try {
     return new RegExp(`^(?:${source})$`, 'u');
   } catch {
@@ -127,7 +130,8 @@ export const answerOutlinePrimitive: Primitive<Params> = {
       // (Gemini: `/app`, `/gem/<g>`) to that root plus one segment.
       const newChat = params.newChatPath ? pathPattern(params.newChatPath) : null;
       function gainsId(before: PageScope, after: PageScope): boolean {
-        if (!newChat?.test(before.path)) return false;
+        if (before.path.length > MAX_REGEX_INPUT_LENGTH || !newChat?.test(before.path))
+          return false;
         const rest = after.path.slice(before.path.length);
         return after.path.startsWith(before.path) && /^\/[^/]+$/.test(rest);
       }

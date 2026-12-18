@@ -236,6 +236,14 @@ describe('answerOutline', () => {
     );
   });
 
+  it('rejects a newChatPath that could backtrack badly, and keeps the bundled one', () => {
+    expect(answerOutlinePrimitive.validateParams({ newChatPath: '(a+)+' }).success).toBe(false);
+    expect(
+      answerOutlinePrimitive.validateParams({ newChatPath: '(?:/u/\\d+)?/(?:app|gem/[^/]+)' })
+        .success,
+    ).toBe(true);
+  });
+
   it('jumps while the answer is still streaming', async () => {
     vi.useFakeTimers();
     document.body.innerHTML = `<model-response><message-content>${questions}</message-content>
