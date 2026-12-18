@@ -244,6 +244,18 @@ describe('Clicking a thinking-level star on the React submenu (#1113, 2.4.3 repo
     expect(isStarred(rows.Medium)).toBe(false);
   });
 
+  it('stores the level after Gemini replaces the opener row with a copy', async () => {
+    const { row, rows } = await openBoth();
+    row.replaceWith(row.cloneNode(true));
+    await vi.advanceTimersByTimeAsync(500);
+    starOf(rows.Medium)?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(chrome.storage.sync.set).toHaveBeenLastCalledWith(
+      { gvDefaultThinkingLevel: { index: 1, label: 'Medium' } },
+      expect.anything(),
+    );
+  });
+
   it('refuses a star from a submenu its opener no longer controls', async () => {
     const { row, rows } = await openBoth();
     // The old Low/Medium/High submenu stays mounted while the opener now names a new one.

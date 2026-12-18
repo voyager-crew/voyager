@@ -480,8 +480,13 @@ export class ModelPicker {
   ): boolean {
     if (react) {
       const { pane } = react;
+      // Gemini may swap the opener row for a new one; then ask the row it shows now.
+      const opener = react.opener.isConnected
+        ? react.opener
+        : new ModelPickerDom(getBundledGeminiSelectorView()).findReactThinkingRow();
       return (
-        opensReactPane(react) &&
+        opener !== null &&
+        opensReactPane({ pane, opener }) &&
         item.closest('[role="menu"]') === pane &&
         this.reactThinkingRows(pane)[index] === item &&
         readReactItemLabel(item) === label
