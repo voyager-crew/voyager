@@ -169,6 +169,8 @@ describe('background runtime messages', () => {
     });
     const image = new Response(brokenBody, { headers: { 'Content-Type': 'image/png' } });
     vi.mocked(fetch).mockResolvedValue(image);
+    // Safari fetches from the background only for hosts it already holds.
+    vi.mocked(chrome.permissions.contains).mockImplementation(async () => true);
 
     const { open, reply } = send(
       { type: 'gv.fetchImage', url: 'https://lh3.googleusercontent.com/image.png' },

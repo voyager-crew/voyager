@@ -15,7 +15,10 @@ import {
   PREPARE_FIGURE_FRAMES_MESSAGE,
 } from '@/core/gemini/deepResearch/figureFrames';
 
-import { unregisterRegisteredContentScripts } from './contentScriptRegistration';
+import {
+  registerContentScripts,
+  unregisterRegisteredContentScripts,
+} from './contentScriptRegistration';
 
 const REPORT_HOSTS = new Set(['gemini.google.com', 'business.gemini.google']);
 
@@ -97,7 +100,7 @@ export function createDeepResearchFigureFrames() {
     await unregisterRegisteredContentScripts(scripting, [FIGURE_RESPONDER_SCRIPT_ID]);
     if (!wanted) return;
     try {
-      await scripting.registerContentScripts([
+      await registerContentScripts(scripting, [
         {
           id: FIGURE_RESPONDER_SCRIPT_ID,
           js: files,

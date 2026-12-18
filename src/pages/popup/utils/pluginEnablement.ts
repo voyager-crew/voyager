@@ -1,4 +1,4 @@
-import browser, { type Manifest } from 'webextension-polyfill';
+import browser, { type Manifest, type Permissions } from 'webextension-polyfill';
 
 import { markSiteIncluded } from '@/core/services/CloudSyncScope';
 import { logger } from '@/core/services/LoggerService';
@@ -48,6 +48,35 @@ export async function requestPluginContentScriptSync(): Promise<boolean> {
 }
 
 /**
+ * Whether the page's own grant was held before the click; a grant that comes
+ * new may put the site back in sync. Unknown counts as held, so an opt-out stays.
+ */
+function startPageHeldLookup(origins: readonly string[]): Promise<boolean> {
+  const { topFrameOrigins } = partitionPluginOriginPatterns(origins);
+  if (!topFrameOrigins.length) return Promise.resolve(true);
+  try {
+    const lookup = browser.permissions?.contains?.({
+      origins: topFrameOrigins,
+    });
+    return Promise.resolve(lookup ?? true).then(
+      (held) => held !== false,
+      () => true,
+    );
+  } catch {
+    return Promise.resolve(true);
+  }
+}
+
+/** Whether all of `access` is held; an unanswerable lookup counts as not. */
+async function holdsAccess(access: Permissions.Permissions): Promise<boolean> {
+  try {
+    return (await browser.permissions.contains(access)) === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * A site the person just granted access to joins cloud sync, even one turned
  * off there before, as when the panel turns it on. The background does the
  * same on `permissions.onAdded`, which covers a popup closed by the prompt;
@@ -74,6 +103,15 @@ export function browserGrantsPluginSiteAccess(): boolean {
   if (!browserSupportsDynamicContentScriptRegistration()) return false;
   if (!browser.permissions?.request) return isFirefox();
   return supportsDynamicContentScriptRegistration();
+}
+
+/**
+ * Firefox and Safari accept `permissions.request` only while the click's user
+ * gesture lasts, which the first await ends: Safari otherwise rejects with
+ * "Must be called during a user gesture" and the switch reads as denied.
+ */
+export function requestMustBeFirstAwait(): boolean {
+  return isFirefox() || getVoyagerBuildTarget() === 'safari';
 }
 
 /** Whether this frame can ask for that access itself: the popup can, Firefox's in-page panel cannot. */
@@ -131,6 +169,12 @@ export interface SiteGrantHint {
   readonly onActivePage?: boolean;
   /** The caller hands an `elsewhere` outcome to the popup; without it that is `unsupported`. */
   readonly handsOff?: boolean;
+  /**
+   * Something was awaited since the click (the panel's import), so Firefox and Safari
+   * would refuse a request: access already held turns the plugin on, and missing
+   * access is `elsewhere` (with `handsOff`) or `denied`, for a later click to ask.
+   */
+  readonly gestureSpent?: boolean;
 }
 
 /**
@@ -168,6 +212,16 @@ function reusesKnownSiteGrant(
 ): boolean {
   if (hint?.pageGranted !== true || permissions.length > 0) return false;
   return partitionPluginOriginPatterns(origins).embeddedFrameOrigins.length > 0;
+}
+
+/** Safari asks a page-and-companion-frame plugin for the page alone, never the frame first. */
+function asksSafariForPageOnly(
+  origins: readonly string[],
+  permissions: readonly Manifest.OptionalPermission[],
+): boolean {
+  if (getVoyagerBuildTarget() !== 'safari' || permissions.length > 0) return false;
+  const { topFrameOrigins, embeddedFrameOrigins } = partitionPluginOriginPatterns(origins);
+  return topFrameOrigins.length > 0 && embeddedFrameOrigins.length > 0;
 }
 
 /**
@@ -265,18 +319,26 @@ export async function setPluginEnabledWithSiteAccess(
       if (!browser.permissions?.request) {
         if (!heldByActivePage(origins, permissions, activeUrl, hint))
           return hint?.handsOff ? 'elsewhere' : 'unsupported';
+      } else if (hint?.gestureSpent && requestMustBeFirstAwait()) {
+        // A held page grant is enough; a missing companion frame is left to the row's repair.
+        if (!(await holdsAccess(access)) && !(await reusesSiteGrant(origins, permissions)))
+          return hint.handsOff ? 'elsewhere' : 'denied';
       } else {
+        // Set once the switch is saved before the prompt, so only that write is undone on failure.
+        let savedBeforeAsking = false;
         try {
-          // Firefox requires permissions.request to be the first await in the
-          // user gesture, so skip the contains() pre-check there.
-          if (!isFirefox() && browser.permissions.contains) {
+          // Firefox and Safari require permissions.request to be the first await
+          // in the user gesture, so skip the contains() pre-check there.
+          if (!requestMustBeFirstAwait() && browser.permissions.contains) {
             const alreadyGranted = await browser.permissions.contains(access);
             if (!alreadyGranted && !(await reusesSiteGrant(origins, permissions))) {
+              const pageHeld = await startPageHeldLookup(origins);
               // Chrome closes extension popups while showing an optional-host
               // prompt. Persist the user's intent BEFORE opening it so a
               // successful grant can be completed by the background even if
               // the popup is closed before permissions.request resolves.
               onEnabledChange(true);
+              savedBeforeAsking = true;
               const persisted = await persistEnabled(plugin, true);
               if (persisted !== 'saved') {
                 onEnabledChange(false);
@@ -288,7 +350,7 @@ export async function setPluginEnabledWithSiteAccess(
                 await writeEnabled(plugin, false);
                 return 'denied';
               }
-              includeGrantedSite(activeUrl);
+              if (!pageHeld) includeGrantedSite(activeUrl);
               // Edge can resolve the request without reliably delivering the
               // permissions.onAdded event that normally performs registration.
               // Reconcile explicitly while retaining onAdded as Chrome's
@@ -296,13 +358,30 @@ export async function setPluginEnabledWithSiteAccess(
               await requestPluginContentScriptSync();
               return 'enabled';
             }
-          } else if (!reusesKnownSiteGrant(origins, permissions, hint)) {
+          } else if (
+            !reusesKnownSiteGrant(origins, permissions, hint) &&
+            !asksSafariForPageOnly(origins, permissions)
+          ) {
+            // Looked up without awaiting, so the request stays the click's first await. These
+            // browsers answer a grant they already hold with true.
+            const heldBefore = startPageHeldLookup(origins);
             if (!(await browser.permissions.request(access))) return 'denied';
-            includeGrantedSite(activeUrl);
+            if (!(await heldBefore)) includeGrantedSite(activeUrl);
+          } else if (getVoyagerBuildTarget() === 'safari') {
+            // Safari asks for the page alone, held or not (a lookup may not have answered yet),
+            // and answers a grant it holds without a prompt; the companion frame is left to the
+            // row's repair once the lookups settle.
+            const { topFrameOrigins } = partitionPluginOriginPatterns(origins);
+            const heldBefore = startPageHeldLookup(origins);
+            if (!(await browser.permissions.request({ origins: topFrameOrigins }))) return 'denied';
+            if (!(await heldBefore)) includeGrantedSite(activeUrl);
           }
         } catch {
-          onEnabledChange(false);
-          await writeEnabled(plugin, false);
+          // A request that fails before anything was saved leaves the stored switch as it was.
+          if (savedBeforeAsking) {
+            onEnabledChange(false);
+            await writeEnabled(plugin, false);
+          }
           return 'denied';
         }
       }
