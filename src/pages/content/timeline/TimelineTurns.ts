@@ -1,5 +1,9 @@
 import { GEMINI_PACKAGED_CONTENT, GEMINI_NON_ANSWER_PANELS } from '@/core/gemini/content/packaged';
 import type { createGeminiMountedRead } from '@/core/gemini/conversationTurns';
+import {
+  findGeminiMcpApprovalTurns,
+  GEMINI_MCP_APPROVAL_CARD_HOSTS,
+} from '@/core/gemini/mcpApproval';
 import { getGeminiTurnView, type GeminiTurnView } from '@/core/gemini/selectors';
 import { isGeminiTurnMatch, readGeminiTurnMatches } from '@/core/gemini/turnIntegrity';
 import { indexGeminiReplies } from '@/core/gemini/turnPairs';
@@ -26,6 +30,8 @@ export interface TimelineTurnPlan {
   readonly markers: TimelineMarker[];
   readonly ids: readonly TimelineTurnIdAssignment[];
   readonly lastReply?: HTMLElement;
+  /** Mounted user turns that are MCP approval presses and get no marker. */
+  readonly approvalCount: number;
 }
 
 const PREVIEW_ARTIFACTS =
@@ -37,7 +43,7 @@ const PREVIEW_SKIP = `${PREVIEW_ARTIFACTS}, ${ARIA_HIDDEN}`;
 const USER_PREVIEW_SKIP = `${PREVIEW_ARTIFACTS}, ${ARIA_HIDDEN}:not(${GEMINI_PACKAGED_CONTENT['export.userLinesFallback']})`;
 const ASSISTANT_PREVIEW_CONTENT_SELECTOR =
   GEMINI_PACKAGED_CONTENT['content.timelinePreview'].join(',');
-const ASSISTANT_PREVIEW_SKIP_SELECTOR = `${GEMINI_NON_ANSWER_PANELS}, ${PREVIEW_SKIP}, button, [role="button"]:not(mark.gv-highlight-mark)`;
+const ASSISTANT_PREVIEW_SKIP_SELECTOR = `${GEMINI_NON_ANSWER_PANELS}, ${GEMINI_MCP_APPROVAL_CARD_HOSTS}, ${PREVIEW_SKIP}, button, [role="button"]:not(mark.gv-highlight-mark)`;
 const ASSISTANT_PREVIEW_CHAR_BUDGET = 600;
 
 // Only inline visibility matters inside an already selected, rendered host.
@@ -78,6 +84,8 @@ export class TimelineTurns {
   private previewRoot: HTMLElement | null = null;
   private previewObserver: MutationObserver | null = null;
   private lastReply?: WeakRef<HTMLElement>;
+  /** Approval presses in the last committed plan; they are mounted turns without a marker. */
+  approvalCount = 0;
   onPreviewChange?: (lastReplyOnly: boolean) => void;
 
   onlyLastReplyTextChanged(records: MutationRecord[]): boolean {
@@ -181,7 +189,7 @@ export class TimelineTurns {
       : Array.from(container.querySelectorAll<HTMLElement>(selector)).filter(isGeminiTurnMatch);
     const mountedCount = rawElements.length;
     const elements = this.filterTopLevel(rawElements);
-    if (!elements.length) return { mountedCount, markers: [], ids: [] };
+    if (!elements.length) return { mountedCount, markers: [], ids: [], approvalCount: 0 };
 
     // Repeated prompts can share an offsetParent-relative offsetTop. The
     // viewport delta between two bounding boxes is independent of scrolling.
@@ -204,7 +212,6 @@ export class TimelineTurns {
         existingId: element.dataset?.turnId?.trim() || '',
       });
     }
-    const span = Math.max(1, turns[turns.length - 1].offset);
     const assistants = readGeminiTurnMatches(
       container,
       [view.profiles['turn.assistant'].join(',')],
@@ -216,21 +223,46 @@ export class TimelineTurns {
       assistants,
     );
     const ids = planTimelineTurnIds(turns, { turnIdByIndex: this.turnIdByIndex, previousMarkers });
-    const markers = turns.map(({ element, summary, offset }, index) => {
-      const assistant = replies.get(element);
+    // MCP approval presses are user turns, but not prompts. They keep their
+    // place in id allocation so positional ids of later prompts stay stable,
+    // and their replies belong to the prompt that started the tool calls.
+    const approvals = findGeminiMcpApprovalTurns(
+      turns,
+      ({ element }) => replies.get(element),
+      ({ summary }) => summary,
+      container,
+    );
+    const shown: { index: number; replies: HTMLElement[] }[] = [];
+    turns.forEach((turn, index) => {
+      const reply = replies.get(turn.element);
+      if (!approvals.has(turn)) shown.push({ index, replies: reply ? [reply] : [] });
+      else if (reply) shown.at(-1)?.replies.push(reply);
+    });
+    const approvalCount = approvals.size;
+    if (!shown.length) return { mountedCount, markers: [], ids, approvalCount };
+    const first = turns[shown[0].index].offset;
+    const span = Math.max(1, turns[shown[shown.length - 1].index].offset - first);
+    const markers = shown.map(({ index, replies: owned }) => {
+      const { element, summary, offset } = turns[index];
+      let assistantSummary = '';
+      for (let at = owned.length - 1; at >= 0 && !assistantSummary; at -= 1)
+        assistantSummary = this.readPreview(owned[at], 'assistant');
       return {
         id: ids[index].id,
         element,
         summary,
-        assistantSummary: assistant ? this.readPreview(assistant, 'assistant') : '',
-        baseN: Math.max(0, Math.min(1, offset / span)),
+        assistantSummary,
+        baseN: Math.max(0, Math.min(1, (offset - first) / span)),
         starred: false,
       };
     });
-    return { mountedCount, markers, ids, lastReply: replies.get(turns[turns.length - 1].element) };
+    // Only the newest reply streams, and it belongs to the last marker.
+    const lastReply = shown[shown.length - 1].replies.at(-1);
+    return { mountedCount, markers, ids, lastReply, approvalCount };
   }
 
   commit(plan: TimelineTurnPlan): TimelineMarker[] {
+    this.approvalCount = plan.approvalCount;
     this.lastReply = plan.lastReply ? new WeakRef(plan.lastReply) : undefined;
     plan.ids.forEach(({ element, index, id, writeDom }) => {
       if (writeDom) {
