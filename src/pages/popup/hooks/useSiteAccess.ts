@@ -94,13 +94,21 @@ export function useSiteAccess({
   const recheck = useCallback(() => setChecks((count) => count + 1), []);
 
   // A grant made from a plugin row, or a site removed in the browser, shows here at once.
+  // The page grant a click reuses is forgotten until it is looked up again, as it is when
+  // the popup comes back into focus: access may have changed in the browser meanwhile.
   useEffect(() => {
     const permissions = browser.permissions;
-    permissions?.onAdded?.addListener(recheck);
-    permissions?.onRemoved?.addListener(recheck);
+    const changed = () => {
+      setPageGranted(null);
+      recheck();
+    };
+    permissions?.onAdded?.addListener(changed);
+    permissions?.onRemoved?.addListener(changed);
+    window.addEventListener('focus', changed);
     return () => {
-      permissions?.onAdded?.removeListener(recheck);
-      permissions?.onRemoved?.removeListener(recheck);
+      permissions?.onAdded?.removeListener(changed);
+      permissions?.onRemoved?.removeListener(changed);
+      window.removeEventListener('focus', changed);
     };
   }, [recheck]);
 

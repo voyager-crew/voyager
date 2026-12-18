@@ -1,5 +1,8 @@
 import { useMemo } from 'react';
 
+import browser from 'webextension-polyfill';
+
+import { getVoyagerBuildTarget } from '@/core/utils/browser';
 import { normalizeCustomWebsite } from '@/core/utils/customWebsites';
 import { promptCoverageBindingForUrl } from '@/features/plugins/storage/promptCoverageBinding';
 import type { TranslationKey } from '@/utils/translations';
@@ -15,6 +18,21 @@ export interface PromptSwitch {
   readonly enabled: boolean;
   /** Called from the switch's click: Firefox and Safari ask for access only inside the gesture. */
   readonly setEnabled: (enabled: boolean) => Promise<CoverageRefusal | null>;
+}
+
+/**
+ * Whether a page grant looked up before the click still holds. Safari's may
+ * have been revoked since, so it is asked for again, as the click's first
+ * await; Safari answers a grant it still holds without a prompt. Firefox keeps
+ * the lookup: its in-page panel cannot ask at all.
+ */
+async function stillGranted(origin: string): Promise<boolean> {
+  if (getVoyagerBuildTarget() !== 'safari') return true;
+  try {
+    return (await browser.permissions.request({ origins: [origin] })) === true;
+  } catch {
+    return false;
+  }
 }
 
 /** The switch's element, where focus returns after its undo offer. */
@@ -67,7 +85,9 @@ export function usePromptSwitch({
         const reachable =
           enabled &&
           origin !== null &&
-          (requestMustBeFirstAwait() ? pageGranted === true : await holdsOrigin(origin));
+          (requestMustBeFirstAwait()
+            ? pageGranted === true && (await stillGranted(origin))
+            : await holdsOrigin(origin));
         const { refusal, removed } = await setPromptCoverage(binding, enabled, reachable);
         if (removed.some(({ entry }) => entry !== own)) {
           onUndoOffer({

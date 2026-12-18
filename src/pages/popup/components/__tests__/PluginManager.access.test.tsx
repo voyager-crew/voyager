@@ -216,7 +216,47 @@ describe('PluginManager host permission flow', () => {
       await Promise.resolve();
     });
 
-    expect(permissionRequest).not.toHaveBeenCalled();
+    // Only the page grant is asked for again, which Safari answers without a prompt.
+    expect(permissionRequest).toHaveBeenCalledWith({ origins: ['https://claude.ai/*'] });
+    expect(permissionRequest).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        origins: expect.arrayContaining(['https://*.frame.claudeusercontent.com/*']),
+      }),
+    );
     expect(setPluginEnabled).toHaveBeenCalledWith(PLUGIN_ID, true);
+  });
+
+  it('asks Safari again for a claude.ai grant revoked after it was looked up', async () => {
+    buildTarget.current = 'safari';
+    permissionOrigins.mockReturnValue([
+      'https://claude.ai/*',
+      'https://*.frame.claudeusercontent.com/*',
+    ]);
+    // Held when the popup looked; revoked before the click, so Safari's request is refused.
+    permissionContains.mockImplementation(async ({ origins }: { origins: string[] }) =>
+      origins.every((origin) => origin === 'https://claude.ai/*'),
+    );
+    permissionRequest.mockResolvedValue(false);
+
+    await act(async () => {
+      root.render(
+        React.createElement(PluginManager, {
+          manifests: [widthPlugin],
+          activeUrl: 'https://claude.ai/chat/1',
+        }),
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const toggle = container.querySelector<HTMLInputElement>('input[aria-label="Test · Width"]');
+    if (!toggle) throw new Error('Expected plugin toggle');
+    await act(async () => {
+      toggle.click();
+      await Promise.resolve();
+    });
+
+    expect(permissionRequest).toHaveBeenCalledWith({ origins: ['https://claude.ai/*'] });
+    expect(setPluginEnabled).not.toHaveBeenCalledWith(PLUGIN_ID, true);
   });
 });

@@ -43,14 +43,21 @@ export function usePluginAccess(
   const [missingPermissionIds, setMissingPermissionIds] = useState<Set<string>>(new Set());
   // A site revoked from the site access card, or granted elsewhere, rechecks the rows below.
   const [permissionChanges, setPermissionChanges] = useState(0);
+  // Page grants looked up before a click (below); forgotten at once when access may have changed.
+  const [pageGrantedIds, setPageGrantedIds] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     const permissions = browser.permissions;
-    const recheck = () => setPermissionChanges((count) => count + 1);
+    const recheck = () => {
+      setPageGrantedIds(new Set());
+      setPermissionChanges((count) => count + 1);
+    };
     permissions?.onAdded?.addListener(recheck);
     permissions?.onRemoved?.addListener(recheck);
+    window.addEventListener('focus', recheck);
     return () => {
       permissions?.onAdded?.removeListener(recheck);
       permissions?.onRemoved?.removeListener(recheck);
+      window.removeEventListener('focus', recheck);
     };
   }, []);
   // Plugin updates can add a narrowly-scoped companion origin after a user has
@@ -84,7 +91,6 @@ export function usePluginAccess(
   // Firefox and Safari show a prompt only as the gesture's first await, so the site
   // grant a later switch reuses is looked up beforehand: plugins whose page
   // origin is held while a companion frame's may still be missing.
-  const [pageGrantedIds, setPageGrantedIds] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     let active = true;
     if (!requestMustBeFirstAwait() || !browser.permissions?.contains) return;

@@ -1,4 +1,4 @@
-import browser, { type Manifest } from 'webextension-polyfill';
+import browser, { type Manifest, type Permissions } from 'webextension-polyfill';
 
 import { markSiteIncluded } from '@/core/services/CloudSyncScope';
 import { logger } from '@/core/services/LoggerService';
@@ -54,6 +54,15 @@ export async function requestPluginContentScriptSync(): Promise<boolean> {
  * this covers Edge, which may not deliver that event. Best-effort and
  * idempotent: the grant stands whether or not the sync row could be written.
  */
+/** Starts a `contains` lookup in this turn without awaiting it; an unanswerable one counts as not held. */
+function startHeldLookup(access: Permissions.Permissions): Promise<boolean> {
+  try {
+    return Promise.resolve(browser.permissions?.contains?.(access) ?? false).catch(() => false);
+  } catch {
+    return Promise.resolve(false);
+  }
+}
+
 function includeGrantedSite(activeUrl: string | undefined): void {
   const site = activeUrl ? catalogSiteForUrl(activeUrl) : undefined;
   if (!site) return;
@@ -309,8 +318,17 @@ export async function setPluginEnabledWithSiteAccess(
               return 'enabled';
             }
           } else if (!reusesKnownSiteGrant(origins, permissions, hint)) {
+            // Looked up without awaiting, so the request stays the click's first await. These
+            // browsers answer a grant they already hold with true, and only a new grant may
+            // put a site the user took out of sync back in.
+            const heldBefore = startHeldLookup(access);
             if (!(await browser.permissions.request(access))) return 'denied';
-            includeGrantedSite(activeUrl);
+            if (!(await heldBefore)) includeGrantedSite(activeUrl);
+          } else if (getVoyagerBuildTarget() === 'safari') {
+            // The page grant was looked up before the click and may have been revoked since.
+            // Safari answers a grant it still holds without a prompt, so ask for it again.
+            const { topFrameOrigins } = partitionPluginOriginPatterns(origins);
+            if (!(await browser.permissions.request({ origins: topFrameOrigins }))) return 'denied';
           }
         } catch {
           // A request that fails before anything was saved leaves the stored switch as it was.

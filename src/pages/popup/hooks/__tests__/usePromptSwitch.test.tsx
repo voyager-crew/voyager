@@ -7,6 +7,9 @@ import { type PromptSwitch, type PromptSwitchOptions, usePromptSwitch } from '..
 
 const build = vi.hoisted(() => ({ target: 'chrome' }));
 const holdsOrigin = vi.hoisted(() => vi.fn(async () => true));
+const request = vi.hoisted(() => vi.fn(async (_: { origins: string[] }) => true));
+
+vi.mock('webextension-polyfill', () => ({ default: { permissions: { request } } }));
 
 vi.mock('@/core/utils/browser', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/core/utils/browser')>()),
@@ -69,18 +72,30 @@ describe('the Prompt Manager switch asks within the click where the browser requ
     act(() => root.unmount());
     build.target = 'chrome';
     holdsOrigin.mockClear();
+    request.mockReset().mockResolvedValue(true);
     setPromptCoverage.mockClear();
   });
 
-  it('reaches the coverage write in Safari without awaiting a permission lookup first', async () => {
+  it("asks Safari again for the page grant as the click's first await", async () => {
     build.target = 'safari';
     const control = await render(true);
 
-    // Not awaited: the write, and the request inside it, must start in the click's own turn.
+    // Not awaited: the request has to start in the click's own turn.
     const settled = control.setEnabled(true);
-    expect(setPromptCoverage).toHaveBeenCalledWith(expect.anything(), true, true);
+    expect(request).toHaveBeenCalledWith({ origins: ['https://chatgpt.com/*'] });
     expect(holdsOrigin).not.toHaveBeenCalled();
     await settled;
+    expect(setPromptCoverage).toHaveBeenCalledWith(expect.anything(), true, true);
+  });
+
+  it('does not reuse a page grant Safari no longer holds', async () => {
+    build.target = 'safari';
+    request.mockResolvedValue(false);
+    const control = await render(true);
+
+    await control.setEnabled(true);
+
+    expect(setPromptCoverage).toHaveBeenCalledWith(expect.anything(), true, false);
   });
 
   it('asks Safari for access when the page was not granted before the click', async () => {

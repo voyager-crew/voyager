@@ -226,6 +226,24 @@ describe('a site granted from a plugin switch joins cloud sync', () => {
     expect(await claudeIncluded()).toBe(included);
   });
 
+  it.each(['safari', 'firefox'] as const)(
+    'leaves what syncs alone in %s when the access it asks for first was already there',
+    async (browserName) => {
+      browserKind.safari = browserName === 'safari';
+      browserKind.firefox = browserName === 'firefox';
+      await importLocalPlugin(authored('.gv-wide{max-width:none}'));
+      containsMock.mockResolvedValue(true);
+      // Safari and Firefox answer a request for a grant they hold with true, without a prompt.
+      requestMock.mockResolvedValue(true);
+
+      const outcome = setPluginEnabledWithSiteAccess(await shownManifest(), true, CLAUDE, vi.fn());
+      expect(requestMock).toHaveBeenCalledOnce();
+
+      expect(await outcome).toBe('enabled');
+      expect(await claudeIncluded()).toBe(false);
+    },
+  );
+
   it('leaves what syncs alone when the access was already there', async () => {
     await importLocalPlugin(authored('.gv-wide{max-width:none}'));
     containsMock.mockResolvedValue(true);
@@ -253,7 +271,6 @@ describe('turning a site plugin on in Safari, which grants access only within th
     expect(requestMock).toHaveBeenCalledOnce();
 
     expect(await outcome).toBe('enabled');
-    expect(containsMock).not.toHaveBeenCalled();
     expect(writesWhenAsked).toBe(writesBeforeAsk);
     expect(enabled()).toBe(true);
   });
