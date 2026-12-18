@@ -296,6 +296,14 @@ export function mountGeminiPage(options: GeminiFixtureOptions = {}) {
   document.execCommand = (cmd: string, _ui?: boolean, val?: string): boolean => {
     execCommandCount += 1;
     if (cmd === 'insertText') {
+      // Inserting nothing over a selection, as a "replace with ''" does, deletes it.
+      const selection = window.getSelection();
+      if (!val && selection && !selection.isCollapsed && editor.contains(selection.anchorNode)) {
+        editor.textContent = '';
+        editor.classList.add('ql-blank');
+        syncSendEnabled();
+        return true;
+      }
       editor.classList.remove('ql-blank');
       editor.textContent = `${editor.textContent ?? ''}${val ?? ''}`;
       syncSendEnabled();
@@ -448,6 +456,9 @@ export function mountGeminiPage(options: GeminiFixtureOptions = {}) {
     setTimeout(() => {
       if (location.pathname === '/app') history.pushState({}, '', '/app/conv-gem-123');
       appendTurn({ id: 'turn-new', userText: promptText });
+      const chatId = /^\/app\/([^/]+)$/.exec(location.pathname)?.[1];
+      const sent = document.getElementById('turn-new');
+      if (chatId && sent) stampGeminiTurn(sent, chatId);
     }, 20);
   };
 
@@ -483,4 +494,13 @@ export function mountGeminiPage(options: GeminiFixtureOptions = {}) {
     },
     events: () => ({ execCommand: execCommandCount, clicks: clickCount }),
   };
+}
+
+/**
+ * Live Gemini: once a chat has its id, its turns' `jslog` carries
+ * `BardVeMetadataKey:<base64 JSON>` with `["r_<response>", "c_<conversation>", …]`.
+ */
+export function stampGeminiTurn(turn: Element, conversationId: string): void {
+  const meta = btoa(JSON.stringify([['r_fixture', 'c_' + conversationId, null, null, 1]]));
+  turn.setAttribute('jslog', `173904;track:generic_click,impression;BardVeMetadataKey:${meta}`);
 }

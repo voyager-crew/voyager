@@ -77,8 +77,10 @@ const ACTIVITY = LOADING + ', [data-thinking="true"]';
 export function hasGeminiReplyActivity(
   root: HTMLElement,
   assistants?: ReadonlySet<HTMLElement>,
+  ignore?: (element: HTMLElement) => boolean,
 ): boolean {
   const active = (element: HTMLElement) => {
+    if (ignore?.(element)) return false;
     if (assistants) {
       let owner: HTMLElement | null = element;
       while (owner && !assistants.has(owner)) owner = owner.parentElement;

@@ -6,9 +6,7 @@
  * (`/开始研究|start research/i`), and reports progress every 15 s.
  */
 import { findGeminiComposerField, geminiComposerRootOf } from '@/core/gemini/composer/controls';
-import { hasGeminiReplyActivity, readGeminiAssistantText } from '@/core/gemini/content/message';
 import { isDeepResearchReportOpen } from '@/core/gemini/deepResearch/reportSurface';
-import { getGeminiSelectorView } from '@/core/gemini/selectors';
 import type { WakeScope } from '@/features/bridge/page/wake';
 import {
   type TurnsWaitReplyParams,
@@ -20,52 +18,37 @@ import {
 } from '@/features/bridge/protocol';
 
 import { isEnabledButton, isRendered, normalizeForCompare, queryAll } from '../../shared/domUtils';
+import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
 import {
   findAssistantTurnAfterUserKey,
-  findDeepResearchPanel,
+  GEMINI_TEMP_CONVERSATION_ID,
   geminiConversationMatches,
   hasGeminiStopControl,
-  queryGeminiMediaImages,
+  isGeminiTempChatActive,
+  isGeminiTempChatRequested,
+  noteGeminiTempChatRequested,
   readAssistantTurnKey,
   readGeminiConversationId,
 } from '../pageReaders';
+import {
+  GEMINI_QUIET_FINISH_MS,
+  hasGeminiReplyFinishMarker,
+  hasGeminiReplyWorkInProgress,
+  isGeminiReplyQuiet,
+  readGeminiReplyBody,
+  readGeminiReplyMedia,
+  readGeminiReplyContentKey,
+} from '../replyState';
+import { type GeminiSentPrompt, noteGeminiSentReply, readGeminiSentPrompt } from '../sentPrompt';
+import { type GeminiReplyOwnership, createGeminiReplyOwnership } from './replyOwnership';
 
 export const PROGRESS_EVERY_MS = 15_000;
 const CYCLE_MS = 500;
+const SAVE_WAIT_MS = 15_000;
 const RESEARCH_CONFIRM_PATTERN = /开始研究|start\s*research/i;
 const ERROR_COPY_PATTERN =
   /something went wrong|unable to generate|an error occurred|出错了|出了点问题|无法生成/i;
-function hasActionRow(turn: HTMLElement): boolean {
-  const actionSelector = [
-    ...getGeminiSelectorView().profiles['responseActions.bars'],
-    '.response-footer',
-    'button[aria-label*="复制"]',
-    'button[aria-label*="Copy" i]',
-    'button[aria-label*="Good response" i]',
-    'button[aria-label*="赞同"]',
-  ].join(', ');
-  return queryAll<HTMLElement>(turn, actionSelector).some(isRendered);
-}
-
-function extractBodyText(turn: HTMLElement): string {
-  const body = normalizeForCompare(readGeminiAssistantText(turn));
-  if (body) return body;
-  if (isDeepResearchReportOpen()) {
-    const panel = findDeepResearchPanel();
-    if (panel) return normalizeForCompare(panel.textContent ?? '');
-  }
-  return '';
-}
-
-function mediaSourcesInTurn(turn: HTMLElement): string[] {
-  const mediaEls = [
-    ...queryGeminiMediaImages(turn),
-    ...queryAll<HTMLElement>(turn, 'audio, video, audio source, video source').filter(isRendered),
-  ];
-  return mediaEls.map((el) => el.getAttribute('src') ?? '').filter(Boolean);
-}
-
 function findResearchConfirmButton(turn: HTMLElement): HTMLButtonElement | null {
   for (const btn of queryAll<HTMLButtonElement>(turn, 'button')) {
     if (!isRendered(btn) || !isEnabledButton(btn)) continue;
@@ -97,16 +80,81 @@ function waitScope(host: HTMLElement | null): WakeScope[] | undefined {
   return scope;
 }
 
+/**
+ * composer.send's placeholder: a new chat that gets `/app/<id>` only after the send, maybe
+ * only after the reply. A Temporary Chat never gets one, so wait only for a saved chat.
+ */
+async function handBackSavedId(
+  ctx: SiteOpContext['ctx'],
+  params: TurnsWaitReplyParams,
+  result: TurnsWaitReplyResult,
+  deadline: number,
+  startRoute: string,
+  ownership: GeminiReplyOwnership,
+  sent: GeminiSentPrompt | null,
+): Promise<TurnsWaitReplyResult> {
+  if (params.conversationId !== GEMINI_TEMP_CONVERSATION_ID) return result;
+  // Only an id under the route the chat started on (`/app` or `/gem/<gemId>`); stop once
+  // the tab leaves it, since the person may have opened another page.
+  // An id is handed back only with Gemini's own proof that our reply belongs to it; a
+  // possibly wrong id is worse than none.
+  const read = (): { id: string | null } | null => {
+    const target = findAssistantTurnAfterUserKey(params.afterUserTurnKey, sent);
+    if (!target || target === 'other-prompt' || !ownership.follow(target)) return { id: null };
+    const path = location.pathname.replace(/\/$/, '');
+    if (path === startRoute) return null;
+    const rest = path.startsWith(startRoute + '/') ? path.slice(startRoute.length + 1) : null;
+    const id = rest && !rest.includes('/') ? readGeminiConversationId() : null;
+    if (!id || id !== rest) return { id: null };
+    return ownership.proves(id) ? { id } : null;
+  };
+  const initial = read();
+  const found =
+    initial ??
+    (isGeminiTempChatRequested() || isGeminiTempChatActive()
+      ? null
+      : await ctx.waitFor(read, {
+          timeoutMs: Math.min(
+            budgetRemaining(ctx, SAVE_WAIT_MS),
+            Math.max(0, deadline - ctx.now()),
+          ),
+          recheckMs: 250,
+        }));
+  const savedId = found?.id;
+  if (!savedId) return result;
+  noteGeminiTempChatRequested(false);
+  return { ...result, conversation: { conversationId: savedId, url: location.href } };
+}
+
 export async function runGeminiTurnsWaitReply(
   { ctx }: SiteOpContext,
   params: TurnsWaitReplyParams,
 ): Promise<TurnsWaitReplyResult> {
   const startedAt = ctx.now();
   const timeoutMs = params.timeoutMs ?? WAIT_REPLY_DEFAULT_TIMEOUT_MS;
+  // The route a placeholder chat started on, without the id it may already have.
+  const startPath = location.pathname.replace(/\/$/, '');
+  const startRoute = readGeminiConversationId(startPath)
+    ? startPath.slice(0, startPath.lastIndexOf('/'))
+    : startPath;
   const stableMs = params.stableMs ?? WAIT_REPLY_DEFAULT_STABLE_MS;
   const stallMs = params.stallMs ?? WAIT_REPLY_DEFAULT_STALL_MS;
 
   const onRoute = (): boolean => geminiConversationMatches(params.conversationId);
+  const placeholder = params.conversationId === GEMINI_TEMP_CONVERSATION_ID;
+  const ownership = createGeminiReplyOwnership();
+  // The prompt composer.send confirmed in this tab: the key must still name it.
+  const sent = readGeminiSentPrompt(params.afterUserTurnKey);
+  const findTarget = () => {
+    const found = findAssistantTurnAfterUserKey(params.afterUserTurnKey, sent);
+    if (found === 'other-prompt') {
+      return ctx.fail('unverified', 'The tab no longer shows the prompt that was sent.', {
+        reason: 'prompt-changed',
+        conversationId: params.conversationId,
+      });
+    }
+    return found;
+  };
   if (!onRoute()) {
     ctx.fail('unverified', 'The tab shows another conversation.', {
       expected: params.conversationId,
@@ -116,6 +164,8 @@ export async function runGeminiTurnsWaitReply(
 
   let contentKey = '';
   let changedAt = startedAt;
+  let quietSince: number | null = null;
+  let lastVisibility = document.visibilityState;
   let lastProgressAt = startedAt;
   let activeAt = startedAt;
   let sawStop = false;
@@ -124,7 +174,7 @@ export async function runGeminiTurnsWaitReply(
   let textLength = 0;
 
   // Reuse the first lookup for the initial synchronous probe.
-  let initial = findAssistantTurnAfterUserKey(params.afterUserTurnKey);
+  let initial = findTarget();
   let watched = initial?.assistant ?? initial?.user ?? null;
   const look = (): { readonly result: TurnsWaitReplyResult } | 'rescope' | null => {
     const now = ctx.now();
@@ -135,9 +185,16 @@ export async function runGeminiTurnsWaitReply(
       });
     }
 
-    const target = initial ?? findAssistantTurnAfterUserKey(params.afterUserTurnKey);
+    const target = initial ?? findTarget();
     initial = null;
     const reply = target?.assistant ?? null;
+    // A placeholder chat has no id to check the route against: follow our own reply.
+    if (placeholder && !ownership.follow(target)) {
+      ctx.fail('unverified', 'The tab shows another conversation.', {
+        reason: 'conversation-changed',
+        conversationId: params.conversationId,
+      });
+    }
     const host = reply ?? target?.user ?? null;
     if (host !== watched) {
       watched = host;
@@ -149,6 +206,7 @@ export async function runGeminiTurnsWaitReply(
       if (confirmBtn) {
         ctx.click(confirmBtn);
         researchConfirmed = true;
+        quietSince = null;
         activeAt = now;
         changedAt = now;
       }
@@ -166,22 +224,33 @@ export async function runGeminiTurnsWaitReply(
 
     const stop = hasGeminiStopControl();
     sawStop ||= stop;
-    const loading = reply ? hasGeminiReplyActivity(reply) : false;
-    const bodyText = reply ? extractBodyText(reply) : '';
-    const media = reply ? mediaSourcesInTurn(reply) : [];
+    const bodyText = reply ? readGeminiReplyBody(reply) : '';
+    const media = reply ? readGeminiReplyMedia(reply) : [];
     const hasBody = bodyText.length > 0 || media.length > 0;
-    const actions = reply ? hasActionRow(reply) : false;
-    const nextKey = reply ? `${bodyText.length}:${bodyText.slice(-80)}:${media.join('|')}` : '';
+    const actions = reply ? hasGeminiReplyFinishMarker(reply) : false;
+    const nextKey = reply ? readGeminiReplyContentKey(reply) : '';
     const changed = nextKey !== contentKey;
 
     if (changed) {
       contentKey = nextKey;
       changedAt = now;
     }
+    // A hidden tab may never show the finish marker: there a reply that has stayed quiet
+    // and unchanged without a break is done.
+    // A frozen or re-shown tab, or a click, starts the quiet window over.
+    const visibility = document.visibilityState;
+    if (visibility !== lastVisibility) quietSince = null;
+    lastVisibility = visibility;
+    if (!reply || !isGeminiReplyQuiet(reply)) quietSince = null;
+    else if (changed || quietSince === null) quietSince = now;
+    const loading =
+      !!reply &&
+      hasGeminiReplyWorkInProgress(reply) &&
+      !(quietSince !== null && now - quietSince >= GEMINI_QUIET_FINISH_MS);
     textLength = bodyText.length;
     if (changed || stop || loading) activeAt = now;
 
-    const quiet = !stop && (!loading || actions);
+    const quiet = !stop && !loading;
     if (reply && target && hasBody && quiet && now - changedAt >= stableMs) {
       const assistantTurnKey = readAssistantTurnKey(reply, target.assistantIndex);
       return {
@@ -226,6 +295,7 @@ export async function runGeminiTurnsWaitReply(
 
   const onResume = (): void => {
     activeAt = ctx.now();
+    quietSince = null;
   };
   document.addEventListener('resume', onResume);
   try {
@@ -244,7 +314,20 @@ export async function runGeminiTurnsWaitReply(
         recheckMs: CYCLE_MS,
         scope: waitScope(watched),
       });
-      if (found && found !== 'rescope') return found.result;
+      if (found && found !== 'rescope') {
+        const result = await handBackSavedId(
+          ctx,
+          params,
+          found.result,
+          startedAt + timeoutMs,
+          startRoute,
+          ownership,
+          sent,
+        );
+        // turns.read checks that this reply still answers our prompt.
+        noteGeminiSentReply(params.afterUserTurnKey, result.assistantTurnKey);
+        return result;
+      }
     }
   } finally {
     document.removeEventListener('resume', onResume);
