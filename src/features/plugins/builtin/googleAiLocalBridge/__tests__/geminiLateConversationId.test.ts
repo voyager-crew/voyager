@@ -112,6 +112,7 @@ describe('Gemini Temporary Chat request does not outlive the temp chat', () => {
   it('is vetoed when the page offers to turn Temporary Chat on', () => {
     mountGeminiPage({ route: '/app' });
     noteGeminiTempChatRequested(true);
+    document.querySelector('temp-chat-button button')!.setAttribute('aria-pressed', 'true');
     expect(isGeminiTempChatRequested()).toBe(true);
     const offer = document.createElement('button');
     offer.setAttribute('aria-label', 'Turn on temporary chat');
@@ -133,7 +134,7 @@ describe('Gemini Temporary Chat request does not outlive the temp chat', () => {
     expect(isGeminiTempChatRequested()).toBe(false);
   });
 
-  it('is cleared by a send that lands on a saved chat', async () => {
+  it('stops a send into a saved chat rather than saving a private prompt', async () => {
     const page = mountGeminiPage({ route: '/app/old-chat' });
     noteGeminiTempChatRequested(true);
     document.querySelector('temp-chat-button')!.remove();
@@ -145,13 +146,15 @@ describe('Gemini Temporary Chat request does not outlive the temp chat', () => {
       page.appendTurn({ id: 'again', userText: promptText });
     });
     bridge = createGeminiHarness();
+    const clicks = page.events().clicks;
     bridge.start('composer.send', { text: 'Reply with only PONG.' });
     await vi.advanceTimersByTimeAsync(3_000);
+    // Nothing on the page says Temporary Chat is on; conversation.ready clears a stale request.
     expect(bridge.outcome()).toMatchObject({
-      ok: true,
-      data: { conversationId: 'old-chat' },
+      ok: false,
+      error: { code: 'mode-unavailable', details: { reason: 'temp-chat-unconfirmed' } },
     });
-    expect(isGeminiTempChatRequested()).toBe(false);
+    expect(page.events().clicks).toBe(clicks);
   });
 });
 

@@ -50,7 +50,7 @@ describe('Gemini bridge ops: temporary chat & turns.waitReply edge cases', () =>
     bridge.start('composer.send', { text: 'Reply with only PONG.' });
   }
 
-  it('composer.send keeps a Temporary Chat requested by conversation.ready even without a page marker', async () => {
+  it('composer.send refuses a requested Temporary Chat once no page marker says it is on', async () => {
     const page = mountGeminiPage({ route: '/app' });
     bridge = createGeminiHarness();
     bridge.start('conversation.ready', { ensureMode: 'chat', tempChat: true });
@@ -65,12 +65,15 @@ describe('Gemini bridge ops: temporary chat & turns.waitReply edge cases', () =>
       page.sendBtn.disabled = true;
       page.appendTurn({ id: 'temp-intent', userText: promptText });
     });
+    const clicks = page.events().clicks;
     bridge.start('composer.send', { text: 'Temp by intent' });
     await vi.advanceTimersByTimeAsync(4_500);
+    // A private prompt must not reach a saved chat on a guess.
     expect(bridge.outcome()).toMatchObject({
-      ok: true,
-      data: { conversationId: 'gemini-temp', userTurnKey: 'temp-intent:user', ephemeral: true },
+      ok: false,
+      error: { code: 'mode-unavailable', details: { reason: 'temp-chat-unconfirmed' } },
     });
+    expect(page.events().clicks).toBe(clicks);
   });
 
   it('composer.send waits for a slow conversation id instead of calling a normal chat temporary', async () => {

@@ -12,16 +12,21 @@ import {
 
 import { normalizeForCompare } from '../shared/domUtils';
 
-interface SentPrompt {
-  readonly userKey: string;
+/** What was sent and where: its index among the user turns when the send was confirmed. */
+export interface GeminiSentPrompt {
   readonly text: string;
+  readonly index: number;
+}
+
+interface SentRecord extends GeminiSentPrompt {
+  readonly userKey: string;
   replyKey: string | null;
 }
 
-let sent: SentPrompt | null = null;
+let sent: SentRecord | null = null;
 
-export function noteGeminiSentPrompt(userKey: string, text: string): void {
-  sent = { userKey, text, replyKey: null };
+export function noteGeminiSentPrompt(userKey: string, text: string, index: number): void {
+  sent = { userKey, text, index, replyKey: null };
 }
 
 /** The reply key `turns.waitReply` handed back for the prompt sent as `userKey`. */
@@ -33,14 +38,14 @@ export function forgetGeminiSentPrompt(): void {
   sent = null;
 }
 
-/** The text sent as `userKey`, or null when this tab did not send it. */
-export function readGeminiSentText(userKey: string): string | null {
-  return sent?.userKey === userKey ? sent.text : null;
+/** The prompt sent as `userKey`, or null when this tab did not send it. */
+export function readGeminiSentPrompt(userKey: string): GeminiSentPrompt | null {
+  return sent?.userKey === userKey ? { text: sent.text, index: sent.index } : null;
 }
 
-/** The text whose reply was handed back as `replyKey`, or null. */
-export function readGeminiSentTextForReply(replyKey: string): string | null {
-  return sent?.replyKey === replyKey ? sent.text : null;
+/** The prompt whose reply was handed back as `replyKey`, or null. */
+export function readGeminiSentPromptForReply(replyKey: string): GeminiSentPrompt | null {
+  return sent?.replyKey === replyKey ? { text: sent.text, index: sent.index } : null;
 }
 
 const SPEAKER_LABEL = /^(?:你说|You said)\s*/;
@@ -89,14 +94,27 @@ export function readGeminiAuthoredText(turn: HTMLElement): string {
   return readAuthoredText(turn).replace(SPEAKER_LABEL, '');
 }
 
-/** The last user turn on the page whose authored text is `text`. */
+/**
+ * The sent prompt's user turn: the latest one with its text at or after where it was sent.
+ * Turns only hydrate above it, so an earlier match is an older prompt with the same text.
+ */
 export function findGeminiSentUser(
   messages: readonly ConversationMessage[],
-  text: string,
-): { readonly host: HTMLElement; readonly index: number } | null {
+  prompt: GeminiSentPrompt,
+): HTMLElement | null {
   const users = messages.filter((turn) => turn.role === 'user');
-  for (let i = users.length - 1; i >= 0; i--) {
-    if (isGeminiSentPrompt(users[i].host, text)) return { host: users[i].host, index: i };
+  for (let i = users.length - 1; i >= prompt.index; i--) {
+    if (isGeminiSentPrompt(users[i].host, prompt.text)) return users[i].host;
   }
   return null;
+}
+
+/** `user` is the sent prompt: its text, at or after where it was sent. */
+export function isGeminiSentUser(
+  messages: readonly ConversationMessage[],
+  user: HTMLElement,
+  prompt: GeminiSentPrompt,
+): boolean {
+  const index = messages.filter((turn) => turn.role === 'user').findIndex((t) => t.host === user);
+  return index >= prompt.index && isGeminiSentPrompt(user, prompt.text);
 }

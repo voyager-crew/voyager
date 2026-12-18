@@ -7,7 +7,6 @@ import {
   createMenuConflictCheck,
   menuLabelIds,
 } from '@/core/conversation/menu';
-import type { ConversationMessage } from '@/core/conversation/reader';
 import { readGeminiConversationId } from '@/core/gemini/conversationIdentity';
 import {
   createGeminiConversationReader,
@@ -26,9 +25,13 @@ import {
   normalizeForCompare,
   queryAll,
 } from '../shared/domUtils';
-import { findGeminiSentUser, isGeminiSentPrompt, readGeminiAuthoredText } from './sentPrompt';
 
 export { readGeminiConversationId };
+export {
+  findAssistantTurnAfterUserKey,
+  findAssistantTurnByKey,
+  findGeminiAssistant,
+} from './turnLookup';
 export {
   geminiComposerRootOf,
   isGeminiComposerElement,
@@ -80,12 +83,16 @@ export function noteGeminiTempChatRequested(requested: boolean): void {
   tempChatRequested = requested;
 }
 
-/** The page offers to turn Temporary Chat on, so it is off. */
+/**
+ * Temporary Chat is off: the button offers to turn it on, or shows `aria-pressed="false"`
+ * whatever its label says, and nothing else on the page says it is on.
+ */
 export function isGeminiTempChatOffered(): boolean {
   const btn = findGeminiTempChatButton();
   return (
     !!btn &&
-    TEMP_CHAT_ON_LABEL.test(btn.getAttribute('aria-label') ?? '') &&
+    (TEMP_CHAT_ON_LABEL.test(btn.getAttribute('aria-label') ?? '') ||
+      btn.getAttribute('aria-pressed') === 'false') &&
     !isGeminiTempChatActive(btn)
   );
 }
@@ -207,90 +214,6 @@ export function readUserTurnKey(el: Element, index: number): string {
 
 export function readAssistantTurnKey(el: Element, index: number): string {
   return readGeminiMessageKey(el, 'assistant') ?? 'gemini-assistant-' + index;
-}
-
-function findPrompt(messages: readonly ConversationMessage[], key: string): HTMLElement | null {
-  const users = messages.filter((turn) => turn.role === 'user');
-  const match = users.find((user, i) => (user.key ?? 'gemini-user-' + i) === key);
-  if (match) return match.host;
-  // A synthetic key can arrive before the page has attached its native id.
-  const synthetic = /^gemini-user-(\d+)$/.exec(key);
-  return synthetic ? (users[Number(synthetic[1])]?.host ?? null) : null;
-}
-
-/**
- * The prompt sent as `afterUserTurnKey` and its reply. With `sentText`, the prompt must
- * read as that text: after a re-render it is found again by its text, and a key that now
- * names another prompt gives `'other-prompt'`.
- */
-type PromptTurn = { user: HTMLElement; assistant: HTMLElement | null; assistantIndex: number };
-export function findAssistantTurnAfterUserKey(afterUserTurnKey: string): PromptTurn | null;
-export function findAssistantTurnAfterUserKey(
-  afterUserTurnKey: string,
-  sentText: string | null,
-): PromptTurn | 'other-prompt' | null;
-export function findAssistantTurnAfterUserKey(
-  afterUserTurnKey: string,
-  sentText: string | null = null,
-): PromptTurn | 'other-prompt' | null {
-  const messages = createGeminiConversationReader().messages();
-  let user = findPrompt(messages, afterUserTurnKey);
-  if (sentText !== null && (!user || !isGeminiSentPrompt(user, sentText))) {
-    const again = findGeminiSentUser(messages, sentText);
-    if (again) user = again.host;
-    else if (user && readGeminiAuthoredText(user)) return 'other-prompt' as const;
-    else return null;
-  }
-  if (!user) return null;
-  const assistants = messages.filter((turn) => turn.role === 'assistant');
-  const assistantIndex = assistants.findIndex((turn) => turn.prompt === user);
-  return { user, assistant: assistants[assistantIndex]?.host ?? null, assistantIndex };
-}
-
-type ReplyTurn = { element: HTMLElement; turnKey: string };
-export function findGeminiAssistant(
-  messages: readonly ConversationMessage[],
-  key: string | null,
-): ReplyTurn | null;
-export function findGeminiAssistant(
-  messages: readonly ConversationMessage[],
-  key: string | null,
-  sentText: string | null,
-): ReplyTurn | 'other-prompt' | null;
-export function findGeminiAssistant(
-  messages: readonly ConversationMessage[],
-  key: string | null,
-  sentText: string | null = null,
-): ReplyTurn | 'other-prompt' | null {
-  const assistants = messages.filter((turn) => turn.role === 'assistant');
-  if (sentText !== null) {
-    // The reply `turns.waitReply` handed back: it must still answer our prompt.
-    const byKey = assistants.find((turn, i) => (turn.key ?? 'gemini-assistant-' + i) === key);
-    if (byKey?.role === 'assistant' && byKey.prompt && isGeminiSentPrompt(byKey.prompt, sentText)) {
-      return { element: byKey.host, turnKey: key as string };
-    }
-    const again = findGeminiSentUser(messages, sentText);
-    const index = again ? assistants.findIndex((turn) => turn.prompt === again.host) : -1;
-    const message = assistants[index];
-    if (message)
-      return { element: message.host, turnKey: message.key ?? 'gemini-assistant-' + index };
-    return byKey ? ('other-prompt' as const) : null;
-  }
-  let index =
-    key === null
-      ? assistants.length - 1
-      : assistants.findIndex((turn, i) => (turn.key ?? 'gemini-assistant-' + i) === key);
-  if (index < 0 && key !== null) {
-    const prompt = findPrompt(messages, key);
-    if (prompt) index = assistants.findIndex((turn) => turn.prompt === prompt);
-  }
-  const message = assistants[index];
-  if (!message) return null;
-  return { element: message.host, turnKey: message.key ?? 'gemini-assistant-' + index };
-}
-
-export function findAssistantTurnByKey(key: string) {
-  return findGeminiAssistant(createGeminiConversationReader().messages(), key);
 }
 
 export function readGeminiAttachmentChips(root: HTMLElement): HTMLElement[] {

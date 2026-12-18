@@ -277,3 +277,162 @@ describe('Gemini turn metadata', () => {
     expect(readGeminiTurnConversationId(turnWith([['r_1', 'c_abc', null, null, 1]]))).toBe('abc');
   });
 });
+
+describe('Gemini Temporary Chat toggle with a generic label', () => {
+  async function requestTempChat() {
+    const page = mountGeminiPage({ route: '/app' });
+    bridge = createGeminiHarness();
+    bridge.start('conversation.ready', { ensureMode: 'chat', tempChat: true });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { evidence: { tempChat: true } } });
+    return page;
+  }
+
+  it('refuses to send once the toggle shows aria-pressed="false"', async () => {
+    const page = await requestTempChat();
+    const toggle = document.querySelector('temp-chat-button button')!;
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    // Gemini hydrates the page and Temporary Chat is off; the label never changes.
+    toggle.setAttribute('aria-pressed', 'false');
+    const clicks = page.events().clicks;
+    bridge.start('composer.send', { text: PROMPT });
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: false,
+      error: { code: 'mode-unavailable', details: { reason: 'temp-chat-unconfirmed' } },
+    });
+    expect(page.events().clicks).toBe(clicks);
+  });
+
+  it('refuses to send when nothing on the page says Temporary Chat is on', async () => {
+    const page = await requestTempChat();
+    document.querySelector('temp-chat-button')!.remove();
+    const clicks = page.events().clicks;
+    bridge.start('composer.send', { text: PROMPT });
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: false,
+      error: { code: 'mode-unavailable', details: { reason: 'temp-chat-unconfirmed' } },
+    });
+    expect(page.events().clicks).toBe(clicks);
+    expect((page.editor.textContent ?? '').trim()).toBe('');
+  });
+});
+
+describe('Gemini --chat with the same prompt twice', () => {
+  it('turns.read waits for the remounting reply instead of returning the earlier one', async () => {
+    const page = mountGeminiPage({
+      route: '/app/conv-c',
+      turns: [{ id: 'c1', userText: 'Continue', assistantText: 'First answer', actions: true }],
+    });
+    page.setSendHandler(() => {
+      page.editor.textContent = '';
+      page.editor.classList.add('ql-blank');
+      page.sendBtn.disabled = true;
+      page.appendTurn({ id: 'c2', userText: 'Continue' });
+    });
+    bridge = createGeminiHarness();
+    bridge.start('composer.send', { text: 'Continue' });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { userTurnKey: 'c2:user' } });
+
+    bridge.start('turns.waitReply', {
+      conversationId: 'conv-c',
+      afterUserTurnKey: 'c2:user',
+      stableMs: 200,
+    });
+    document.querySelector('#c2')!.remove();
+    page.appendTurn({
+      id: 'c2',
+      userText: 'Continue',
+      assistantText: 'Second answer',
+      actions: true,
+    });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { assistantTurnKey: 'c2:assistant' },
+    });
+
+    // The current turn remounts for 300 ms just as turns.read starts.
+    document.querySelector('#c2')!.remove();
+    setTimeout(
+      () =>
+        page.appendTurn({
+          id: 'c2',
+          userText: 'Continue',
+          assistantText: 'Second answer',
+          actions: true,
+        }),
+      300,
+    );
+    bridge.start('turns.read', { conversationId: 'conv-c', assistantTurnKey: 'c2:assistant' });
+    await vi.advanceTimersByTimeAsync(1_000);
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({ ok: true, data: { markdown: 'Second answer' } });
+  });
+});
+
+describe('Gemini thinking host around its thoughts content', () => {
+  function mountThinkingHost(sibling: boolean) {
+    setVisibility('hidden');
+    mountGeminiPage({
+      route: '/app/conv-h',
+      turns: [{ id: 'p', userText: 'Think first.', assistantText: 'Partial' }],
+    });
+    const reply = document.querySelector<HTMLElement>('#p model-response')!;
+    const footer = document.createElement('div');
+    footer.className = 'response-footer animated';
+    reply.append(footer);
+    // The flag sits on the host; Gemini's text sits in `.thoughts-content` inside it.
+    const host = boxed(document.createElement('model-thoughts'));
+    host.setAttribute('data-thinking', 'true');
+    const content = boxed(document.createElement('div'));
+    content.className = 'thoughts-content';
+    content.setAttribute('data-test-id', 'thoughts-content');
+    content.textContent = 'Thinking';
+    host.append(content);
+    if (sibling) reply.before(host);
+    else reply.prepend(host);
+  }
+
+  it.each([
+    ['beside the reply', true],
+    ['inside the reply', false],
+  ])('turns.read does not return the partial reply with the host %s', async (_label, sibling) => {
+    mountThinkingHost(sibling);
+    bridge = createGeminiHarness();
+    bridge.start('turns.read', { conversationId: 'conv-h', latest: true });
+    await vi.advanceTimersByTimeAsync(12_000);
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: false,
+      error: { code: 'unverified', details: { reason: 'still-generating' } },
+    });
+  });
+});
+
+describe('composer.send when Gemini swaps the pending turn key', () => {
+  it('follows the new native key at the same place', async () => {
+    const page = mountGeminiPage({ route: '/app' });
+    page.setSendHandler(() => {
+      page.editor.textContent = '';
+      page.editor.classList.add('ql-blank');
+      page.sendBtn.disabled = true;
+      page.appendTurn({ id: 'k1', userText: PROMPT });
+      setTimeout(() => {
+        const turn = document.querySelector('#k1')!;
+        turn.id = 'k2';
+        history.pushState({}, '', '/app/conv-k');
+        stampGeminiTurn(turn, 'conv-k');
+      }, 500);
+    });
+    bridge = createGeminiHarness();
+    bridge.start('composer.send', { text: PROMPT });
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { conversationId: 'conv-k', userTurnKey: 'k2:user' },
+    });
+  });
+});

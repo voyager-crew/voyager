@@ -37,7 +37,7 @@ import {
   isGeminiReplySettled,
   waitForGeminiReplyQuiet,
 } from '../replyState';
-import { readGeminiSentTextForReply } from '../sentPrompt';
+import { readGeminiSentPromptForReply } from '../sentPrompt';
 
 const TURN_HYDRATE_TIMEOUT_MS = 8_000;
 const MEDIA_HYDRATE_TIMEOUT_MS = 15_000;
@@ -172,13 +172,13 @@ export async function runGeminiTurnsRead(
 
   const reader = createGeminiConversationReader();
   // The reply turns.waitReply handed back for a prompt sent from this tab.
-  const sentText = 'latest' in params ? null : readGeminiSentTextForReply(params.assistantTurnKey);
+  const sent = 'latest' in params ? null : readGeminiSentPromptForReply(params.assistantTurnKey);
   const findRequestedTurn = () => {
     const snapshot = reader.read();
     const turn = findGeminiAssistant(
       snapshot.messages,
       'latest' in params ? null : params.assistantTurnKey,
-      sentText,
+      sent,
     );
     if (turn === 'other-prompt') {
       return ctx.fail('unverified', 'The tab no longer shows the prompt that was sent.', {

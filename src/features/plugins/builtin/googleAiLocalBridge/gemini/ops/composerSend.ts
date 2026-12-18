@@ -142,14 +142,17 @@ export async function runGeminiComposerSend(
   // now would be saved to history.
   const tempWanted =
     params.expect?.conversationId === GEMINI_TEMP_CONVERSATION_ID || wasGeminiTempChatRequested();
-  const checkTempChat = (): void => {
-    if (tempWanted && isGeminiTempChatOffered()) {
+  // `onSend`: the last look before the prompt leaves needs positive Temporary Chat
+  // evidence, since a private prompt must never reach a saved chat.
+  const checkTempChat = (onSend: boolean): void => {
+    if (!tempWanted) return;
+    if (isGeminiTempChatOffered() || (onSend && !isGeminiTempChatActive())) {
       ctx.fail('mode-unavailable', 'Gemini Temporary Chat turned off before the send.', {
         reason: 'temp-chat-unconfirmed',
       });
     }
   };
-  checkTempChat();
+  checkTempChat(false);
   // The caller's intent comes first: Gemini's Temporary Chat markers are only a fallback.
   const tempIntended =
     params.expect?.conversationId === GEMINI_TEMP_CONVERSATION_ID || isGeminiTempChatRequested();
@@ -208,7 +211,7 @@ export async function runGeminiComposerSend(
     }
     checkAttachments();
     // Last look before the prompt leaves: it must not go into saved history.
-    checkTempChat();
+    checkTempChat(true);
   } catch (error) {
     takeBackPrompt();
     throw error;
@@ -219,6 +222,7 @@ export async function runGeminiComposerSend(
 
   let userTurnKey: string | null = null;
   let firstOursAt: number | null = null;
+  let ourIndex = -1;
   let conversationId: string | null = null;
   const confirmMs = Math.min(
     CONFIRM_MAX_MS,
@@ -244,10 +248,15 @@ export async function runGeminiComposerSend(
           newest && key && !baseline.has(key) && isGeminiSentPrompt(newest, wanted),
         );
         if (ours) {
-          if (firstOursAt === null) firstOursAt = ctx.now();
+          if (firstOursAt === null) {
+            firstOursAt = ctx.now();
+            ourIndex = lastIdx;
+          }
+          // Gemini can swap a pending turn's native key for another as its metadata arrives:
+          // the same place in the list is the same turn, so follow the new key.
           if (
             userTurnKey === null ||
-            (isSyntheticUserKey(userTurnKey) && !isSyntheticUserKey(key))
+            (!isSyntheticUserKey(key) && (isSyntheticUserKey(userTurnKey) || lastIdx === ourIndex))
           ) {
             userTurnKey = key;
           }
@@ -260,7 +269,7 @@ export async function runGeminiComposerSend(
         if (conversationId && newest) {
           const owner = startId === null ? readGeminiTurnConversationId(newest) : conversationId;
           if (owner === conversationId) {
-            return { left: false as const, userTurnKey: key, conversationId };
+            return { left: false as const, userTurnKey: key, index: lastIdx, conversationId };
           }
           if (owner !== null) return { left: true as const };
         }
@@ -275,6 +284,7 @@ export async function runGeminiComposerSend(
           return {
             left: false as const,
             userTurnKey: key,
+            index: lastIdx,
             conversationId: GEMINI_TEMP_CONVERSATION_ID,
           };
         }
@@ -287,7 +297,7 @@ export async function runGeminiComposerSend(
       if (confirmed.conversationId !== GEMINI_TEMP_CONVERSATION_ID) {
         noteGeminiTempChatRequested(false);
       }
-      noteGeminiSentPrompt(confirmed.userTurnKey, wanted);
+      noteGeminiSentPrompt(confirmed.userTurnKey, wanted, confirmed.index);
       // A placeholder id cannot be reopened: callers must not pass it to conversation.open.
       return {
         conversationId: confirmed.conversationId,

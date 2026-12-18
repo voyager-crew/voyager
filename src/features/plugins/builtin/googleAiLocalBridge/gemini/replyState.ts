@@ -75,9 +75,26 @@ function hasReplyOrThoughtsActivity(
   ignore: (element: HTMLElement) => boolean,
 ): boolean {
   if (hasGeminiReplyActivity(reply, undefined, ignore)) return true;
-  return readGeminiThoughts(reply)
-    .map((el) => el.closest<HTMLElement>(GEMINI_THOUGHTS) ?? el)
-    .some((host) => !reply.contains(host) && hasGeminiReplyActivity(host, undefined, ignore));
+  return readGeminiThoughts(reply).some((el) => {
+    const host = thoughtsHost(el);
+    return (
+      (host.getAttribute('data-thinking') === 'true' && isRendered(host) && !ignore(host)) ||
+      (!reply.contains(host) && hasGeminiReplyActivity(host, undefined, ignore))
+    );
+  });
+}
+
+/**
+ * The outermost thoughts element around `el`: `readGeminiThoughts` hands back the inner
+ * `.thoughts-content`, which also matches the thoughts selector, while `data-thinking`
+ * sits on the `model-thoughts` host.
+ */
+function thoughtsHost(el: HTMLElement): HTMLElement {
+  let host = el;
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    if (node.matches(GEMINI_THOUGHTS)) host = node;
+  }
+  return host;
 }
 
 /**

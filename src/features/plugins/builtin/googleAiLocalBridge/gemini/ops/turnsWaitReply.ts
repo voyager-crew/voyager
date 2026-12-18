@@ -40,7 +40,7 @@ import {
   readGeminiReplyMedia,
   readGeminiReplyContentKey,
 } from '../replyState';
-import { noteGeminiSentReply, readGeminiSentText } from '../sentPrompt';
+import { type GeminiSentPrompt, noteGeminiSentReply, readGeminiSentPrompt } from '../sentPrompt';
 import { type GeminiReplyOwnership, createGeminiReplyOwnership } from './replyOwnership';
 
 export const PROGRESS_EVERY_MS = 15_000;
@@ -91,7 +91,7 @@ async function handBackSavedId(
   deadline: number,
   startRoute: string,
   ownership: GeminiReplyOwnership,
-  sentText: string | null,
+  sent: GeminiSentPrompt | null,
 ): Promise<TurnsWaitReplyResult> {
   if (params.conversationId !== GEMINI_TEMP_CONVERSATION_ID) return result;
   // Only an id under the route the chat started on (`/app` or `/gem/<gemId>`); stop once
@@ -99,7 +99,7 @@ async function handBackSavedId(
   // An id is handed back only with Gemini's own proof that our reply belongs to it; a
   // possibly wrong id is worse than none.
   const read = (): { id: string | null } | null => {
-    const target = findAssistantTurnAfterUserKey(params.afterUserTurnKey, sentText);
+    const target = findAssistantTurnAfterUserKey(params.afterUserTurnKey, sent);
     if (!target || target === 'other-prompt' || !ownership.follow(target)) return { id: null };
     const path = location.pathname.replace(/\/$/, '');
     if (path === startRoute) return null;
@@ -144,9 +144,9 @@ export async function runGeminiTurnsWaitReply(
   const placeholder = params.conversationId === GEMINI_TEMP_CONVERSATION_ID;
   const ownership = createGeminiReplyOwnership();
   // The prompt composer.send confirmed in this tab: the key must still name it.
-  const sentText = readGeminiSentText(params.afterUserTurnKey);
+  const sent = readGeminiSentPrompt(params.afterUserTurnKey);
   const findTarget = () => {
-    const found = findAssistantTurnAfterUserKey(params.afterUserTurnKey, sentText);
+    const found = findAssistantTurnAfterUserKey(params.afterUserTurnKey, sent);
     if (found === 'other-prompt') {
       return ctx.fail('unverified', 'The tab no longer shows the prompt that was sent.', {
         reason: 'prompt-changed',
@@ -322,7 +322,7 @@ export async function runGeminiTurnsWaitReply(
           startedAt + timeoutMs,
           startRoute,
           ownership,
-          sentText,
+          sent,
         );
         // turns.read checks that this reply still answers our prompt.
         noteGeminiSentReply(params.afterUserTurnKey, result.assistantTurnKey);
