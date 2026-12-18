@@ -1,3 +1,4 @@
+import { GEMINI_INPUT_COLLAPSED_CLASS } from '@/core/gemini/composer/voyagerInputCollapse';
 import composerPackaged from '@/features/plugins/catalog/sites/gemini/selector-data/composer-packaged.json';
 
 import { getTranslationSync } from '../../../utils/i18n';
@@ -8,7 +9,7 @@ import {
 } from './targets';
 
 export const STYLE_ID = 'gemini-voyager-input-collapse';
-export const COLLAPSED_CLASS = 'gv-input-collapsed';
+export const COLLAPSED_CLASS = GEMINI_INPUT_COLLAPSED_CLASS;
 export const PLACEHOLDER_CLASS = 'gv-collapse-placeholder';
 export const TRANSITION_CLASS = 'element-to-collapse';
 // Own marker: the old shared `gv-processed` let a stop strip other features' markers page-wide.

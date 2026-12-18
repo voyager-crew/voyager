@@ -20,6 +20,7 @@ import {
   readGeminiConversationId,
   readGeminiMode,
 } from '../pageReaders';
+import { createComposerExpander } from './collapsedComposer';
 import { waitForGeminiPageLoad } from './pageLoad';
 
 const SHELL_TIMEOUT_MS = 30_000;
@@ -32,12 +33,12 @@ export async function runGeminiConversationReady(
   params: ConversationReadyParams,
 ): Promise<ConversationReadyResult> {
   const shell = await ctx.waitFor(
-    () => {
+    createComposerExpander(ctx).probe(() => {
       const field = findGeminiComposerField();
       if (field) return { field };
       if (hasGeminiLoginControl()) return { field: null };
       return null;
-    },
+    }),
     { timeoutMs: budgetRemaining(ctx, SHELL_TIMEOUT_MS) },
   );
   if (!shell) return ctx.fail('timeout', 'The Gemini composer did not appear.');

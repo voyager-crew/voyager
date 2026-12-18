@@ -3,7 +3,7 @@
  * Grounded on `bard-mode-switcher` / `button[data-test-id="bard-mode-menu-button"]`
  * and `gem-menu-item[role="menuitemradio"]` (models + `思考等级` / `Thinking level`).
  */
-import { getGeminiSelectorView } from '@/core/gemini/selectors';
+import { getBundledGeminiSelectorView, getGeminiSelectorView } from '@/core/gemini/selectors';
 import type {
   ModelInspectResult,
   ModelSelectParams,
@@ -21,6 +21,7 @@ import {
   findGeminiModeButtons,
   readGeminiMode,
 } from '../pageReaders';
+import { createComposerExpander } from './collapsedComposer';
 
 const MENU_TIMEOUT_MS = 10_000;
 const RECLICK_INTERVAL_MS = 700;
@@ -43,6 +44,46 @@ const PRESET_TO_QUERY: Readonly<Record<string, { model: string; thinking?: strin
   carbon: { model: 'carbon' },
 };
 
+// `modelPicker.trigger` includes a generic Angular menu trigger that also matches
+// Tools, upload and Settings and help, and a remote override can add more. Every
+// match must prove it is the picker, with evidence that holds in every UI language.
+const PICKER_TEST_IDS = new Set(['bard-mode-menu-button', 'model-selector']);
+const PICKER_CLASSES = ['input-area-switch', 'input-area-switch-label'];
+const MODEL_OPTION_TEST_ID = 'bard-mode-option';
+
+function safeHas(root: Element, selector: string): boolean {
+  try {
+    return root.querySelector(selector) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function isModelItem(item: Element): boolean {
+  return (item.getAttribute('data-test-id') ?? '').startsWith(MODEL_OPTION_TEST_ID);
+}
+
+/** The picker's own ids, host or class, or an `aria-controls` menu that lists models. */
+function isProvenModelPickerTrigger(btn: HTMLButtonElement, match: HTMLElement): boolean {
+  if (
+    PICKER_TEST_IDS.has(btn.getAttribute('data-test-id') ?? '') ||
+    btn.closest('bard-mode-switcher') !== null ||
+    PICKER_CLASSES.some((name) => btn.classList.contains(name) || match.classList.contains(name))
+  ) {
+    return true;
+  }
+  const menuId = btn.getAttribute('aria-controls');
+  const menu = menuId ? btn.ownerDocument.getElementById(menuId) : null;
+  if (!menu) return false;
+  // Bundled, never remote: a remote override must not be able to forge the proof.
+  const modelIdItem = getBundledGeminiSelectorView().profiles['modelPicker.modelIdItem'].join(', ');
+  return (
+    (menu.getAttribute('role') === 'menu' || menu.querySelector('[role="menu"]') !== null) &&
+    ((!!modelIdItem && safeHas(menu, modelIdItem)) ||
+      Array.from(menu.querySelectorAll('[data-test-id]')).some(isModelItem))
+  );
+}
+
 function findPickerTrigger(): HTMLButtonElement | null {
   const selectors = [
     ...getGeminiSelectorView().profiles['modelPicker.trigger'],
@@ -51,7 +92,13 @@ function findPickerTrigger(): HTMLButtonElement | null {
   for (const selector of selectors) {
     for (const el of queryAll<HTMLElement>(document, selector)) {
       const btn = el.closest('button') ?? el;
-      if (btn instanceof HTMLButtonElement && isRendered(btn)) return btn;
+      if (
+        btn instanceof HTMLButtonElement &&
+        isRendered(btn) &&
+        isProvenModelPickerTrigger(btn, el)
+      ) {
+        return btn;
+      }
     }
   }
   return null;
@@ -248,8 +295,14 @@ export async function runGeminiModelSelect(
     }
   }
 
-  const trigger = findPickerTrigger();
-  if (!trigger) return ctx.fail('selector-missing', 'Gemini model picker button was not found.');
+  const expander = createComposerExpander(ctx);
+  const trigger = await ctx.waitFor(expander.probe(findPickerTrigger), {
+    timeoutMs: budgetRemaining(ctx, MENU_TIMEOUT_MS),
+  });
+  if (!trigger) {
+    return ctx.fail('selector-missing', 'Gemini model picker button was not found.');
+  }
+  await expander.settle();
 
   const readMenu = createGeminiOverlayMenuReader();
   let liveTrigger = await ensureMenuOpen(ctx, trigger, readMenu);

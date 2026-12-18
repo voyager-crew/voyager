@@ -1,9 +1,10 @@
+import { isNativeVoyagerDecoration } from '@/core/gemini/composer/voyagerOwner';
 import { isRendered, isVoyagerUiElement } from '@/core/utils/renderedElements';
 
 function available(element: Element): boolean {
   return (
     isRendered(element) &&
-    !isVoyagerUiElement(element) &&
+    !isVoyagerUiElement(element, isNativeVoyagerDecoration) &&
     !element.closest('[inert], [data-gv-plugin], [data-gv-layer]')
   );
 }

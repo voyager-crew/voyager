@@ -172,7 +172,17 @@ export function createBridgeRuntime(options: BridgeRuntimeOptions = {}): BridgeR
   let documentListenersInstalled = false;
   let running: RunningOp | null = null;
   let lastUserInputAt = Number.NEGATIVE_INFINITY;
+  let ownEditDepth = 0;
   let toaster: Toaster | null = null;
+
+  const withOwnEdit = <T>(fn: () => T): T => {
+    ownEditDepth += 1;
+    try {
+      return fn();
+    } finally {
+      ownEditDepth -= 1;
+    }
+  };
   const pageData = createPageDataStore(now);
   const pageDownload = createPageDownloader();
   const outcomes = new Map<string, BridgeOpOutcome>();
@@ -269,6 +279,7 @@ export function createBridgeRuntime(options: BridgeRuntimeOptions = {}): BridgeR
       interactive,
       env,
       subscribe: pageData.subscribe,
+      withOwnEdit,
       onProgress: (progress) =>
         void deliver(
           { type: 'gv.bridge.op.progress', taskId: task.taskId, docNonce: getDocNonce(), progress },
@@ -313,7 +324,7 @@ export function createBridgeRuntime(options: BridgeRuntimeOptions = {}): BridgeR
   };
 
   const noteUserInput = (event: Event): void => {
-    if (!isUserEvent(event) || !(event.target instanceof Element)) return;
+    if (ownEditDepth > 0 || !isUserEvent(event) || !(event.target instanceof Element)) return;
     if (chatgptComposerRootOf(event.target, adapter)?.querySelector(COMPOSER_FIELD_SELECTOR)) {
       lastUserInputAt = now();
     }
