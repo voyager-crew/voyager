@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import browser from 'webextension-polyfill';
 
 import { StorageKeys } from '@/core/types/common';
-import { isFirefox, supportsOptionalHostPermissions } from '@/core/utils/browser';
+import { supportsOptionalHostPermissions } from '@/core/utils/browser';
 import {
   customWebsiteOriginPatterns,
   normalizeCustomWebsite,
@@ -27,6 +27,7 @@ import {
   withoutEntries,
 } from '../utils/coverageEntries';
 import { heldPatterns, originPatternsForDomain } from '../utils/customWebsiteGrants';
+import { requestMustBeFirstAwait } from '../utils/pluginEnablement';
 
 export interface CustomWebsitesOptions {
   t: (key: TranslationKey) => string;
@@ -206,8 +207,8 @@ export function useCustomWebsites({
         return askElsewhere && (await askElsewhere()) ? 'elsewhere' : 'failed';
       }
       try {
-        // Firefox must request directly in the user gesture, before any awaited API.
-        if (!isFirefox()) {
+        // Firefox and Safari must request directly in the user gesture, before any awaited API.
+        if (!requestMustBeFirstAwait()) {
           const alreadyGranted = await browser.permissions.contains({ origins });
           if (alreadyGranted) {
             await refreshActiveTabContext();
@@ -248,7 +249,7 @@ export function useCustomWebsites({
         onSaved?.();
         return true;
       };
-      if (isFirefox()) {
+      if (requestMustBeFirstAwait()) {
         const answer = await requestAccess(domain);
         if (answer) return answer;
         return (await saved()) ? null : 'unsaved';
@@ -448,8 +449,8 @@ export function useCustomWebsites({
             return askElsewhere && (await askElsewhere()) ? 'elsewhere' : 'failed';
           }
         };
-        // Firefox keeps the gesture only for a request made before any other await.
-        const pending = isFirefox() ? ask() : null;
+        // Firefox and Safari keep the gesture only for a request made before any other await.
+        const pending = requestMustBeFirstAwait() ? ask() : null;
         await restoreEntries(entries);
         const answer = await (pending ?? ask());
         if (answer) {

@@ -13,11 +13,13 @@ const mocks = vi.hoisted(() => ({
   request: vi.fn<(permissions: { origins: string[] }) => Promise<boolean>>(),
   remove: vi.fn<(permissions: { origins: string[] }) => Promise<boolean>>(),
   isFirefox: vi.fn<() => boolean>(),
+  target: vi.fn<() => string>(),
   supported: vi.fn<() => boolean>(),
 }));
 vi.mock('webextension-polyfill', () => ({ default: { permissions: mocks } }));
 vi.mock('@/core/utils/browser', () => ({
   isFirefox: mocks.isFirefox,
+  getVoyagerBuildTarget: mocks.target,
   supportsOptionalHostPermissions: mocks.supported,
 }));
 
@@ -59,6 +61,7 @@ describe('useCustomWebsites', () => {
     vi.resetAllMocks();
     events = [];
     mocks.isFirefox.mockReturnValue(false);
+    mocks.target.mockReturnValue('chrome');
     mocks.supported.mockReturnValue(true);
     mocks.contains.mockImplementation(async () => {
       events.push('contains');
@@ -167,6 +170,39 @@ describe('useCustomWebsites', () => {
       if (action === 'add') expect(settings.newWebsiteInput).toBe('');
     },
   );
+
+  it.each(['add', 'quick'] as const)(
+    'requests Safari permission synchronously before %s persists, as Safari needs the click',
+    async (action) => {
+      mocks.target.mockReturnValue('safari');
+      act(() => settings.onWebsiteInputChange('example.com'));
+      let pending!: Promise<void>;
+      act(() => {
+        pending = start(action);
+      });
+      expect(events).toEqual(['request']);
+      await act(async () => pending);
+      expect(events).toEqual(['request', 'refresh', 'write']);
+      expect(mocks.contains).not.toHaveBeenCalled();
+      expect(settings.customWebsites).toEqual(['example.com']);
+    },
+  );
+
+  it('asks Safari before giving back removed entries on undo', async () => {
+    mocks.target.mockReturnValue('safari');
+    stored[COVERAGE] = ['keep.example'];
+    let pending!: Promise<boolean>;
+    act(() => {
+      pending = settings.restoreAccess(
+        ['https://*.example.com/*'],
+        [{ entry: 'example.com', index: 1 }],
+      );
+    });
+    expect(events).toEqual(['request']);
+    expect(await act(async () => pending)).toBe(true);
+    expect(events).toEqual(['request', 'write', 'refresh']);
+    expect(stored[COVERAGE]).toEqual(['keep.example', 'example.com']);
+  });
 
   it.each(['add', 'quick'] as const)('keeps Firefox denied %s out of storage', async (action) => {
     mocks.isFirefox.mockReturnValue(true);

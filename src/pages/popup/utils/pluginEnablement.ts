@@ -81,7 +81,7 @@ export function browserGrantsPluginSiteAccess(): boolean {
  * gesture lasts, which the first await ends: Safari otherwise rejects with
  * "Must be called during a user gesture" and the switch reads as denied.
  */
-function requestMustBeFirstAwait(): boolean {
+export function requestMustBeFirstAwait(): boolean {
   return isFirefox() || getVoyagerBuildTarget() === 'safari';
 }
 
