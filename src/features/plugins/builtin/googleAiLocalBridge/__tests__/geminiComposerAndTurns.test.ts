@@ -8,7 +8,7 @@ import { installGeminiSelectorPatch } from '@/pages/content/__tests__/geminiOnli
 
 import { encodeBase64, sha256OfBytes } from '../shared/blobRelay';
 import { type GeminiHarness, createGeminiHarness, errorCode } from './geminiHarness';
-import { mountGeminiPage } from './geminiPageFixture';
+import { mountGeminiPage, stampGeminiTurn } from './geminiPageFixture';
 import { untilSettled } from './siteHarness';
 
 vi.mock('@/core/utils/userEvent', () => ({ isUserEvent: vi.fn(() => false) }));
@@ -319,6 +319,7 @@ describe('Gemini bridge ops: composer, turns, and files.download', () => {
         uq.innerHTML = `<span class="cdk-visually-hidden">你说 </span><div class="query-text"><p class="query-text-line">${promptText}</p></div>`;
         container.appendChild(uq);
         page.historyEl.appendChild(container);
+        stampGeminiTurn(container, 'conv-prefix-1');
       }, 20);
     });
     bridge = createGeminiHarness();
@@ -471,6 +472,7 @@ describe('Gemini bridge ops: composer, turns, and files.download', () => {
       setTimeout(() => {
         container.id = 'deadbeef01';
         history.pushState({}, '', '/app/conv-upgraded-1');
+        stampGeminiTurn(container, 'conv-upgraded-1');
       }, 500);
     });
 

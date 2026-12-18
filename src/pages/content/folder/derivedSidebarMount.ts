@@ -12,6 +12,8 @@
 import { getBundledGeminiSelectorView, getGeminiSelectorView } from '@/core/gemini/selectors';
 import { geminiSidebarSelector } from '@/core/gemini/sidebar/queries';
 
+import { isShownDialog, nativeDialogs } from './nativeOwnership';
+
 const OUR_UI = '.gv-folder-container, [data-gv-shadow-surface]';
 const UNREACHABLE = '[aria-hidden="true"], [inert]';
 /** The packaged sidenav host (`bard-sidenav`) and open-sidebar marker; never an online profile. */
@@ -76,6 +78,27 @@ function commonAncestor(rows: readonly HTMLElement[]): HTMLElement | null {
   return candidate;
 }
 
+function hasOpenNativeDialogOutside(doc: Document, unreachable: Element): boolean {
+  return nativeDialogs(doc).some(
+    (dialog) =>
+      !unreachable.contains(dialog) &&
+      dialog.closest(UNREACHABLE) === null &&
+      isLaidOut(dialog) &&
+      isShownDialog(dialog),
+  );
+}
+
+function isListUnreachable(list: HTMLElement, sidenav: HTMLElement, doc: Document): boolean {
+  const unreachable = list.closest<HTMLElement>(UNREACHABLE);
+  if (!unreachable) return false;
+  // An unreachable wrapper strictly inside the sidenav is a preserved/hidden pane; never mount there.
+  if (unreachable !== sidenav && sidenav.contains(unreachable)) return true;
+  // Open Gemini dialogs (Base UI modals and Angular Material mat-dialog-container, which sets
+  // aria-modal="false" while marking #app-root aria-hidden="true") temporarily lock bard-sidenav
+  // or an ancestor. Keep the inline mount so folders do not degrade to the floating panel over it.
+  return !hasOpenNativeDialogOutside(doc, unreachable);
+}
+
 /**
  * Read the derived mount. With the sidebar open only laid-out rows count and the
  * list must be laid out; a closed sidebar lays nothing out, so there every row
@@ -110,7 +133,7 @@ export function readDerivedSidebarMount(doc: Document = document): DerivedSideba
     return result('list-in-row', list);
   }
   // A laid-out list can still be a pane kept out of reach (a preserved view); never mount there.
-  if (open && (!isLaidOut(list) || list.closest(UNREACHABLE) !== null)) {
+  if (open && (!isLaidOut(list) || isListUnreachable(list, sidenav, doc))) {
     return result('list-hidden', list);
   }
   return result(null, list);

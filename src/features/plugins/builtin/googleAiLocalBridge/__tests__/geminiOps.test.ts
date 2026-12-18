@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installGeminiSelectorPatch } from '@/pages/content/__tests__/geminiOnlineSelectorFixture';
 
+import { noteGeminiTempChatRequested } from '../gemini/pageReaders';
 import { type GeminiHarness, createGeminiHarness, errorCode } from './geminiHarness';
 import { mountGeminiPage } from './geminiPageFixture';
 
@@ -17,6 +18,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  noteGeminiTempChatRequested(false);
   const running = bridge?.runtime.runningTaskId;
   if (running) bridge.runtime.abort(running);
   vi.restoreAllMocks();
