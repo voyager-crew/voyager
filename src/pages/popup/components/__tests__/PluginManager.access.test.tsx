@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { PluginManager } from '../PluginManager';
 import {
+  buildTarget,
   container,
   root,
   widthPlugin,
@@ -185,5 +186,37 @@ describe('PluginManager host permission flow', () => {
 
     expect(runtimeSendMessage).toHaveBeenCalledWith({ type: 'gv.plugins.syncContentScripts' });
     expect(container.textContent).toContain('pluginGrantRequiredAccess');
+  });
+
+  it('reuses the claude.ai grant in Safari instead of asking for the artifact frame', async () => {
+    buildTarget.current = 'safari';
+    permissionOrigins.mockReturnValue([
+      'https://claude.ai/*',
+      'https://*.frame.claudeusercontent.com/*',
+    ]);
+    permissionContains.mockImplementation(async ({ origins }: { origins: string[] }) =>
+      origins.every((origin) => origin === 'https://claude.ai/*'),
+    );
+
+    await act(async () => {
+      root.render(
+        React.createElement(PluginManager, {
+          manifests: [widthPlugin],
+          activeUrl: 'https://claude.ai/chat/1',
+        }),
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const toggle = container.querySelector<HTMLInputElement>('input[aria-label="Test · Width"]');
+    if (!toggle) throw new Error('Expected plugin toggle');
+    await act(async () => {
+      toggle.click();
+      await Promise.resolve();
+    });
+
+    expect(permissionRequest).not.toHaveBeenCalled();
+    expect(setPluginEnabled).toHaveBeenCalledWith(PLUGIN_ID, true);
   });
 });

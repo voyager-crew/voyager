@@ -275,6 +275,8 @@ export async function setPluginEnabledWithSiteAccess(
         if (!heldByActivePage(origins, permissions, activeUrl, hint))
           return hint?.handsOff ? 'elsewhere' : 'unsupported';
       } else {
+        // Set once the switch is saved before the prompt, so only that write is undone on failure.
+        let savedBeforeAsking = false;
         try {
           // Firefox and Safari require permissions.request to be the first await
           // in the user gesture, so skip the contains() pre-check there.
@@ -286,6 +288,7 @@ export async function setPluginEnabledWithSiteAccess(
               // successful grant can be completed by the background even if
               // the popup is closed before permissions.request resolves.
               onEnabledChange(true);
+              savedBeforeAsking = true;
               const persisted = await persistEnabled(plugin, true);
               if (persisted !== 'saved') {
                 onEnabledChange(false);
@@ -310,8 +313,11 @@ export async function setPluginEnabledWithSiteAccess(
             includeGrantedSite(activeUrl);
           }
         } catch {
-          onEnabledChange(false);
-          await writeEnabled(plugin, false);
+          // A request that fails before anything was saved leaves the stored switch as it was.
+          if (savedBeforeAsking) {
+            onEnabledChange(false);
+            await writeEnabled(plugin, false);
+          }
           return 'denied';
         }
       }

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 
 import browser from 'webextension-polyfill';
 
-import { isFirefox } from '@/core/utils/browser';
 import {
   partitionPluginOriginPatterns,
   pluginToOriginPatternsForActiveUrl,
@@ -12,6 +11,7 @@ import type { PluginManifest } from '@/features/plugins/types';
 import {
   browserGrantsPluginSiteAccess,
   canGrantPluginSiteAccess,
+  requestMustBeFirstAwait,
   requestPluginContentScriptSync,
   setPluginEnabledWithSiteAccess,
 } from '../utils/pluginEnablement';
@@ -81,13 +81,13 @@ export function usePluginAccess(
     };
   }, [activeUrl, enabledMap, manifests, permissionChanges]);
 
-  // Firefox shows a prompt only as the gesture's first await, so the site
+  // Firefox and Safari show a prompt only as the gesture's first await, so the site
   // grant a later switch reuses is looked up beforehand: plugins whose page
   // origin is held while a companion frame's may still be missing.
   const [pageGrantedIds, setPageGrantedIds] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     let active = true;
-    if (!isFirefox() || !browser.permissions?.contains) return;
+    if (!requestMustBeFirstAwait() || !browser.permissions?.contains) return;
     void Promise.all(
       manifests.map(async (plugin): Promise<string | null> => {
         const { topFrameOrigins, embeddedFrameOrigins } = partitionPluginOriginPatterns(

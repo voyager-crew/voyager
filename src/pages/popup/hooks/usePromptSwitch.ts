@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 
-import { isFirefox } from '@/core/utils/browser';
 import { normalizeCustomWebsite } from '@/core/utils/customWebsites';
 import { promptCoverageBindingForUrl } from '@/features/plugins/storage/promptCoverageBinding';
 import type { TranslationKey } from '@/utils/translations';
 
+import { requestMustBeFirstAwait } from '../utils/pluginEnablement';
 import { holdsOrigin, pageOrigin } from '../utils/sitePermissions';
 import type { CoverageRefusal, useCustomWebsites } from './useCustomWebsites';
 import type { UndoOffer, WithdrawUndoOffer } from './useUndoToast';
@@ -13,7 +13,7 @@ import type { UndoOffer, WithdrawUndoOffer } from './useUndoToast';
 export interface PromptSwitch {
   readonly pluginId: string;
   readonly enabled: boolean;
-  /** Called from the switch's click: Firefox asks for access only inside the gesture. */
+  /** Called from the switch's click: Firefox and Safari ask for access only inside the gesture. */
   readonly setEnabled: (enabled: boolean) => Promise<CoverageRefusal | null>;
 }
 
@@ -26,7 +26,7 @@ export interface PromptSwitchOptions {
     ReturnType<typeof useCustomWebsites>,
     'customWebsites' | 'setPromptCoverage' | 'restoreEntries'
   >;
-  /** The page's own origin is granted, looked up before the click for Firefox. */
+  /** The page's own origin is granted, looked up before the click for Firefox and Safari. */
   readonly pageGranted: boolean | null;
   /** The plugin's name, for the undo offer. */
   readonly name: string;
@@ -63,11 +63,11 @@ export function usePromptSwitch({
       enabled: binding.read(customWebsites),
       setEnabled: async (enabled) => {
         const origin = pageOrigin(activeUrl);
-        // Firefox keeps the gesture only for a request made before any other await.
+        // Firefox and Safari keep the gesture only for a request made before any other await.
         const reachable =
           enabled &&
           origin !== null &&
-          (isFirefox() ? pageGranted === true : await holdsOrigin(origin));
+          (requestMustBeFirstAwait() ? pageGranted === true : await holdsOrigin(origin));
         const { refusal, removed } = await setPromptCoverage(binding, enabled, reachable);
         if (removed.some(({ entry }) => entry !== own)) {
           onUndoOffer({

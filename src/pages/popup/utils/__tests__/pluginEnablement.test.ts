@@ -275,6 +275,41 @@ describe('turning a site plugin on in Safari, which grants access only within th
     expect(outcome).toBe('denied');
     expect(enabled()).toBe(false);
   });
+
+  it('writes nothing when Safari refuses, so no switch entry appears', async () => {
+    browserKind.safari = true;
+    await importLocalPlugin(authored('.gv-wide{max-width:none}'));
+    const before = structuredClone(memory[STATE]);
+    const set = chrome.storage.local.set as unknown as Mock;
+    const writesBefore = set.mock.calls.length;
+    requestMock.mockRejectedValue(new Error('Must be called during a user gesture.'));
+
+    await setPluginEnabledWithSiteAccess(await shownManifest(), true, CLAUDE, vi.fn());
+
+    expect(set.mock.calls.length).toBe(writesBefore);
+    expect(memory[STATE]).toEqual(before);
+  });
+
+  it('keeps a switch that is already on when Safari refuses a repeated turn-on', async () => {
+    browserKind.safari = true;
+    await importLocalPlugin(authored('.gv-wide{max-width:none}'));
+    requestMock.mockResolvedValueOnce(true);
+    await setPluginEnabledWithSiteAccess(await shownManifest(), true, CLAUDE, vi.fn());
+    expect(enabled()).toBe(true);
+    requestMock.mockRejectedValueOnce(new Error('Must be called during a user gesture.'));
+    const onEnabledChange = vi.fn();
+
+    const outcome = await setPluginEnabledWithSiteAccess(
+      await shownManifest(),
+      true,
+      CLAUDE,
+      onEnabledChange,
+    );
+
+    expect(outcome).toBe('denied');
+    expect(enabled()).toBe(true);
+    expect(onEnabledChange).not.toHaveBeenCalledWith(false);
+  });
 });
 
 describe('enabling ChatGPT completion notifications from the popup', () => {
