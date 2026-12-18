@@ -34,6 +34,10 @@ export function createGeneratedUiCapture(reconcile: {
       ) {
         return true;
       }
+      // Safari grants only within a user gesture, and none reaches the background
+      // through a message: the request could only reject. Capture goes ahead
+      // with the access Voyager already holds on the page.
+      if (getVoyagerBuildTarget() === 'safari') return false;
       return await browser.permissions.request({
         origins: GENERATED_UI_CAPTURE_PERMISSION_ORIGINS,
       });

@@ -3,6 +3,8 @@ import { CHATGPT_LOCAL_BRIDGE_PLUGIN_ID } from '@/features/plugins/builtin/chatg
 import { pluginsToOriginPatterns } from '@/features/plugins/runtime/siteRegistration';
 import type { PluginManifest } from '@/features/plugins/types';
 
+import { registerContentScripts } from '../contentScriptRegistration';
+
 /**
  * Chrome, Edge and Firefox 128+ register MAIN-world scripts. Firefox 115–127
  * refuses the registration (logged); the bridge's ops then say the browser is
@@ -54,7 +56,7 @@ export async function syncBridgeAccountObserver(options: AccountObserverOptions)
   );
   if (!matches.length) return;
   try {
-    await options.scripting.registerContentScripts([
+    await registerContentScripts(options.scripting, [
       {
         id: BRIDGE_ACCOUNT_MAIN_SCRIPT_ID,
         js: OBSERVER_FILES,

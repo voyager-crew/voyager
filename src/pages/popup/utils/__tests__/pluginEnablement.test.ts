@@ -17,7 +17,7 @@ const { containsMock, requestMock, browserKind, polyfill } = vi.hoisted(() => {
   return {
     containsMock,
     requestMock,
-    browserKind: { firefox: false, dynamicRegistration: true },
+    browserKind: { firefox: false, safari: false, dynamicRegistration: true },
     polyfill: {
       permissions: { contains: containsMock, request: requestMock } as
         | { contains: typeof containsMock; request: typeof requestMock }
@@ -30,7 +30,8 @@ const { containsMock, requestMock, browserKind, polyfill } = vi.hoisted(() => {
 vi.mock('webextension-polyfill', () => ({ default: polyfill }));
 
 vi.mock('@/core/utils/browser', () => ({
-  getVoyagerBuildTarget: () => (browserKind.firefox ? 'firefox' : 'chrome'),
+  getVoyagerBuildTarget: () =>
+    browserKind.firefox ? 'firefox' : browserKind.safari ? 'safari' : 'chrome',
   isFirefox: () => browserKind.firefox,
   browserSupportsDynamicContentScriptRegistration: () => browserKind.dynamicRegistration,
   // A frame without the permissions API lacks scripting too, as Firefox's panel does.
@@ -88,6 +89,7 @@ afterEach(() => {
   containsMock.mockReset();
   requestMock.mockReset();
   browserKind.firefox = false;
+  browserKind.safari = false;
   browserKind.dynamicRegistration = true;
   polyfill.permissions = { contains: containsMock, request: requestMock };
 });
@@ -224,6 +226,30 @@ describe('a site granted from a plugin switch joins cloud sync', () => {
     expect(await claudeIncluded()).toBe(included);
   });
 
+  it.each([
+    ['safari', 'was already there', true],
+    ['firefox', 'was already there', true],
+    ['safari', 'cannot be looked up', false],
+    ['firefox', 'cannot be looked up', false],
+  ] as const)(
+    'leaves what syncs alone in %s when the access it asks for first %s',
+    async (browserName, _, lookedUp) => {
+      browserKind.safari = browserName === 'safari';
+      browserKind.firefox = browserName === 'firefox';
+      await importLocalPlugin(authored('.gv-wide{max-width:none}'));
+      if (lookedUp) containsMock.mockResolvedValue(true);
+      else containsMock.mockRejectedValue(new Error('lookup failed'));
+      // Safari and Firefox answer a request for a grant they hold with true, without a prompt.
+      requestMock.mockResolvedValue(true);
+
+      const outcome = setPluginEnabledWithSiteAccess(await shownManifest(), true, CLAUDE, vi.fn());
+      expect(requestMock).toHaveBeenCalledOnce();
+
+      expect(await outcome).toBe('enabled');
+      expect(await claudeIncluded()).toBe(false);
+    },
+  );
+
   it('leaves what syncs alone when the access was already there', async () => {
     await importLocalPlugin(authored('.gv-wide{max-width:none}'));
     containsMock.mockResolvedValue(true);
@@ -232,6 +258,80 @@ describe('a site granted from a plugin switch joins cloud sync', () => {
 
     expect(requestMock).not.toHaveBeenCalled();
     expect(await claudeIncluded()).toBe(false);
+  });
+});
+
+describe('turning a site plugin on in Safari, which grants access only within the click', () => {
+  it('asks for the site before any other await, then saves the switch', async () => {
+    browserKind.safari = true;
+    await importLocalPlugin(authored('.gv-wide{max-width:none}'));
+    const writesBeforeAsk = (chrome.storage.local.set as unknown as Mock).mock.calls.length;
+    let writesWhenAsked = -1;
+    requestMock.mockImplementation(async () => {
+      writesWhenAsked = (chrome.storage.local.set as unknown as Mock).mock.calls.length;
+      return true;
+    });
+
+    // Not awaited: the request has to start in the click's own synchronous turn.
+    const outcome = setPluginEnabledWithSiteAccess(await shownManifest(), true, CLAUDE, vi.fn());
+    expect(requestMock).toHaveBeenCalledOnce();
+
+    expect(await outcome).toBe('enabled');
+    expect(writesWhenAsked).toBe(writesBeforeAsk);
+    expect(enabled()).toBe(true);
+  });
+
+  it('leaves the switch off when Safari refuses', async () => {
+    browserKind.safari = true;
+    await importLocalPlugin(authored('.gv-wide{max-width:none}'));
+    requestMock.mockRejectedValue(
+      new Error('Invalid call to permissions.request(). Must be called during a user gesture.'),
+    );
+
+    const outcome = await setPluginEnabledWithSiteAccess(
+      await shownManifest(),
+      true,
+      CLAUDE,
+      vi.fn(),
+    );
+
+    expect(outcome).toBe('denied');
+    expect(enabled()).toBe(false);
+  });
+
+  it('writes nothing when Safari refuses, so no switch entry appears', async () => {
+    browserKind.safari = true;
+    await importLocalPlugin(authored('.gv-wide{max-width:none}'));
+    const before = structuredClone(memory[STATE]);
+    const set = chrome.storage.local.set as unknown as Mock;
+    const writesBefore = set.mock.calls.length;
+    requestMock.mockRejectedValue(new Error('Must be called during a user gesture.'));
+
+    await setPluginEnabledWithSiteAccess(await shownManifest(), true, CLAUDE, vi.fn());
+
+    expect(set.mock.calls.length).toBe(writesBefore);
+    expect(memory[STATE]).toEqual(before);
+  });
+
+  it('keeps a switch that is already on when Safari refuses a repeated turn-on', async () => {
+    browserKind.safari = true;
+    await importLocalPlugin(authored('.gv-wide{max-width:none}'));
+    requestMock.mockResolvedValueOnce(true);
+    await setPluginEnabledWithSiteAccess(await shownManifest(), true, CLAUDE, vi.fn());
+    expect(enabled()).toBe(true);
+    requestMock.mockRejectedValueOnce(new Error('Must be called during a user gesture.'));
+    const onEnabledChange = vi.fn();
+
+    const outcome = await setPluginEnabledWithSiteAccess(
+      await shownManifest(),
+      true,
+      CLAUDE,
+      onEnabledChange,
+    );
+
+    expect(outcome).toBe('denied');
+    expect(enabled()).toBe(true);
+    expect(onEnabledChange).not.toHaveBeenCalledWith(false);
   });
 });
 

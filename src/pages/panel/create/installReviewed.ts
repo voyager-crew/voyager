@@ -24,8 +24,9 @@ async function enableFromPanel(
   manifest: PluginManifest,
   pageUrl: string,
   askElsewhere: GrantElsewhere | undefined,
+  gestureSpent = false,
 ) {
-  const hint = { onActivePage: true, handsOff: !!askElsewhere };
+  const hint = { onActivePage: true, handsOff: !!askElsewhere, gestureSpent };
   const toggled = await setPluginEnabledWithSiteAccess(manifest, true, pageUrl, () => {}, hint);
   if (toggled === 'elsewhere') askElsewhere?.(manifest);
   return toggled;
@@ -78,9 +79,10 @@ export async function installReviewed(
       ? { kind: 'changed' }
       : { kind: 'failed', issues: imported.issues };
   // A scripted plugin turns on bound to the hash of what was reviewed, never of what was stored.
+  // The import was awaited, so Firefox and Safari can no longer ask: held access only.
   const toggled = isScriptedManifest(checked.manifest)
-    ? await enableScriptedWithSiteAccess(checked.manifest, pageUrl)
-    : await enableFromPanel(imported.manifest, pageUrl, askElsewhere);
+    ? await enableScriptedWithSiteAccess(checked.manifest, pageUrl, { gestureSpent: true })
+    : await enableFromPanel(imported.manifest, pageUrl, askElsewhere, true);
   if (toggled === 'changed') return { kind: 'changed' };
   return {
     kind: 'installed',
