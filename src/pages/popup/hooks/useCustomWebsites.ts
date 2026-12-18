@@ -3,13 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import browser from 'webextension-polyfill';
 
 import { StorageKeys } from '@/core/types/common';
-import { getVoyagerBuildTarget, supportsOptionalHostPermissions } from '@/core/utils/browser';
+import { isFirefox, supportsOptionalHostPermissions } from '@/core/utils/browser';
 import {
   customWebsiteOriginPatterns,
   normalizeCustomWebsite,
   sanitizeCustomWebsites,
 } from '@/core/utils/customWebsites';
-import { markCustomWebsitesPending } from '@/core/utils/pendingCustomWebsites';
 import { pluginsToOriginPatterns } from '@/features/plugins/runtime/siteRegistration';
 import { matchesAnyPattern, patternWithinAny } from '@/features/plugins/sites/matchPattern';
 import { promptManagerHostsCoveredBy } from '@/features/plugins/sites/siteAccessSites';
@@ -28,7 +27,6 @@ import {
   withoutEntries,
 } from '../utils/coverageEntries';
 import { heldPatterns, originPatternsForDomain } from '../utils/customWebsiteGrants';
-import { requestMustBeFirstAwait } from '../utils/pluginEnablement';
 
 export interface CustomWebsitesOptions {
   t: (key: TranslationKey) => string;
@@ -83,8 +81,11 @@ export interface PromptCoverageResult {
 
 /**
  * Prompt Manager website coverage (`gvPromptCustomWebsites`) and its shared
- * optional host permissions, for the popup and the panel. Each write applies
- * only its own change to the list as stored now; the shown list follows storage.
+ * optional host permissions. Every coverage read and write in the popup and
+ * the panel goes through here; a supported site's switch writes through its
+ * coverage binding. Either page may stay open while another changes the list,
+ * so each write applies only its own change to the list as stored now, and
+ * the shown list follows storage.
  */
 export function useCustomWebsites({
   t,
@@ -205,8 +206,8 @@ export function useCustomWebsites({
         return askElsewhere && (await askElsewhere()) ? 'elsewhere' : 'failed';
       }
       try {
-        // Firefox and Safari must request directly in the user gesture, before any awaited API.
-        if (!requestMustBeFirstAwait()) {
+        // Firefox must request directly in the user gesture, before any awaited API.
+        if (!isFirefox()) {
           const alreadyGranted = await browser.permissions.contains({ origins });
           if (alreadyGranted) {
             await refreshActiveTabContext();
@@ -227,9 +228,9 @@ export function useCustomWebsites({
   );
 
   /**
-   * Saves an entry and asks for its access. Chrome saves first (the prompt may
-   * close the popup) and takes it back if refused. Firefox asks first; Safari
-   * asks first and saves while the prompt waits.
+   * Saves an entry and asks for its access in the order each browser needs:
+   * Firefox asks first, inside the gesture; the others save first because the
+   * prompt may close the popup, and take the entry back if access is refused.
    */
   const addWithAccess = useCallback(
     async (
@@ -247,21 +248,10 @@ export function useCustomWebsites({
         onSaved?.();
         return true;
       };
-      if (getVoyagerBuildTarget() === 'safari' || requestMustBeFirstAwait()) {
-        // Not awaited: the request stays the first await. Stops the grant handler widening it.
-        const unmark = markCustomWebsitesPending([domain]);
-        try {
-          const asking = requestAccess(domain);
-          const early = getVoyagerBuildTarget() === 'safari' ? await saved() : null;
-          const answer = await asking;
-          if (answer) {
-            if (early) await takeBack().catch(() => undefined);
-            return answer;
-          }
-          return (early ?? (await saved())) ? null : 'unsaved';
-        } finally {
-          await unmark();
-        }
+      if (isFirefox()) {
+        const answer = await requestAccess(domain);
+        if (answer) return answer;
+        return (await saved()) ? null : 'unsaved';
       }
       if (!(await saved())) return 'unsaved';
       const answer = await requestAccess(domain);
@@ -434,8 +424,9 @@ export function useCustomWebsites({
   /**
    * Gives back removed entries and exactly the grants removed with them; false
    * when the browser refused or failed the grant, in which case the entries
-   * stay out. They are marked and saved before the browser answers, so its
-   * grant cannot add a wider `example.org` for `example.org:3000`.
+   * stay out. The entries are saved before the browser answers: its prompt may
+   * close the popup, and the background, hearing of the grant, must find them
+   * rather than add a broader entry of its own (`example.org` for `example.org:3000`).
    * Where this page cannot ask, the request goes to a page that can
    * (`askElsewhere`), which reports for itself: the entries stay out and the
    * answer is true, as there is nothing to report here.
@@ -457,18 +448,13 @@ export function useCustomWebsites({
             return askElsewhere && (await askElsewhere()) ? 'elsewhere' : 'failed';
           }
         };
-        const unmark = markCustomWebsitesPending(entries.map(({ entry }) => entry));
-        // Firefox and Safari keep the gesture only for a request made before any other await.
-        const pending = requestMustBeFirstAwait() ? ask() : null;
-        try {
-          await restoreEntries(entries);
-          const answer = await (pending ?? ask());
-          if (answer) {
-            await removeEntries(entries.map(({ entry }) => entry));
-            return answer === 'elsewhere';
-          }
-        } finally {
-          await unmark();
+        // Firefox keeps the gesture only for a request made before any other await.
+        const pending = isFirefox() ? ask() : null;
+        await restoreEntries(entries);
+        const answer = await (pending ?? ask());
+        if (answer) {
+          await removeEntries(entries.map(({ entry }) => entry));
+          return answer === 'elsewhere';
         }
       } catch {
         // The list could not be read: nothing was given back.

@@ -13,20 +13,11 @@ const mocks = vi.hoisted(() => ({
   request: vi.fn<(permissions: { origins: string[] }) => Promise<boolean>>(),
   remove: vi.fn<(permissions: { origins: string[] }) => Promise<boolean>>(),
   isFirefox: vi.fn<() => boolean>(),
-  target: vi.fn<() => string>(),
   supported: vi.fn<() => boolean>(),
-  local: {
-    get: vi.fn<(key: string) => Promise<Record<string, unknown>>>(),
-    set: vi.fn<(items: Record<string, unknown>) => Promise<void>>(),
-    remove: vi.fn<(key: string) => Promise<void>>(),
-  },
 }));
-vi.mock('webextension-polyfill', () => ({
-  default: { permissions: mocks, storage: { local: mocks.local } },
-}));
+vi.mock('webextension-polyfill', () => ({ default: { permissions: mocks } }));
 vi.mock('@/core/utils/browser', () => ({
   isFirefox: mocks.isFirefox,
-  getVoyagerBuildTarget: mocks.target,
   supportsOptionalHostPermissions: mocks.supported,
 }));
 
@@ -68,7 +59,6 @@ describe('useCustomWebsites', () => {
     vi.resetAllMocks();
     events = [];
     mocks.isFirefox.mockReturnValue(false);
-    mocks.target.mockReturnValue('chrome');
     mocks.supported.mockReturnValue(true);
     mocks.contains.mockImplementation(async () => {
       events.push('contains');
@@ -177,118 +167,6 @@ describe('useCustomWebsites', () => {
       if (action === 'add') expect(settings.newWebsiteInput).toBe('');
     },
   );
-
-  it.each(['add', 'quick'] as const)(
-    'requests Safari permission synchronously before %s persists, as Safari needs the click',
-    async (action) => {
-      mocks.target.mockReturnValue('safari');
-      act(() => settings.onWebsiteInputChange('example.com'));
-      let pending!: Promise<void>;
-      act(() => {
-        pending = start(action);
-      });
-      expect(events[0]).toBe('request');
-      await act(async () => pending);
-      expect([...events].sort()).toEqual(['refresh', 'request', 'write']);
-      expect(mocks.contains).not.toHaveBeenCalled();
-      expect(settings.customWebsites).toEqual(['example.com']);
-    },
-  );
-
-  it('saves a site with a port while Safari still asks, so the grant cannot widen it', async () => {
-    mocks.target.mockReturnValue('safari');
-    let answer!: (granted: boolean) => void;
-    mocks.request.mockImplementation(
-      () =>
-        new Promise<boolean>((resolve) => {
-          events.push('request');
-          answer = resolve;
-        }),
-    );
-    act(() => settings.onWebsiteInputChange('example.org:3000'));
-    let pending!: Promise<void>;
-    act(() => {
-      pending = settings.handleAddWebsite();
-    });
-    // Still waiting on the prompt, which is when the background hears of a grant.
-    await act(async () => {
-      await vi.waitFor(() => expect(stored[COVERAGE]).toEqual(['example.org:3000']));
-    });
-    expect(events).toEqual(['request', 'write']);
-
-    answer(true);
-    await act(async () => pending);
-    expect(stored[COVERAGE]).toEqual(['example.org:3000']);
-    expect(settings.customWebsites).toEqual(['example.org:3000']);
-  });
-
-  it.each(['safari', 'firefox'])(
-    'marks a site as being added in %s while the browser asks, so its grant cannot widen it',
-    async (target) => {
-      mocks.target.mockReturnValue(target);
-      mocks.isFirefox.mockReturnValue(target === 'firefox');
-      const local: Record<string, unknown> = {};
-      mocks.local.get.mockImplementation(async (key) =>
-        key in local ? { [key]: local[key] } : {},
-      );
-      mocks.local.set.mockImplementation(async (items) => void Object.assign(local, items));
-      mocks.local.remove.mockImplementation(async (key) => void delete local[key]);
-      // The save's read fails, so only the mark tells the background to keep out.
-      vi.mocked(chrome.storage.sync.get).mockImplementation(() =>
-        Promise.reject(new Error('storage unavailable')),
-      );
-      let answer!: (granted: boolean) => void;
-      mocks.request.mockImplementation(
-        () =>
-          new Promise<boolean>((resolve) => {
-            answer = resolve;
-          }),
-      );
-      act(() => settings.onWebsiteInputChange('example.org:3000'));
-      let pending!: Promise<void>;
-      act(() => {
-        pending = settings.handleAddWebsite();
-      });
-      await act(async () => {
-        await vi.waitFor(() =>
-          expect(Object.keys(local.gvPendingCustomWebsites ?? {})).toEqual(['example.org:3000']),
-        );
-      });
-
-      answer(true);
-      await act(async () => pending);
-      expect(local.gvPendingCustomWebsites).toBeUndefined();
-    },
-  );
-
-  it('takes the saved site back when Safari is refused', async () => {
-    mocks.target.mockReturnValue('safari');
-    mocks.request.mockImplementation(async () => {
-      events.push('request');
-      return false;
-    });
-    act(() => settings.onWebsiteInputChange('example.org:3000'));
-    await act(async () => settings.handleAddWebsite());
-    expect(stored[COVERAGE] ?? []).toEqual([]);
-    expect(settings.customWebsites).toEqual([]);
-    expect(settings.websiteError).toBe('permissionDenied');
-  });
-
-  it('asks Safari before giving back removed entries on undo', async () => {
-    mocks.target.mockReturnValue('safari');
-    stored[COVERAGE] = ['keep.example'];
-    let pending!: Promise<boolean>;
-    act(() => {
-      pending = settings.restoreAccess(
-        ['https://*.example.com/*'],
-        [{ entry: 'example.com', index: 1 }],
-      );
-    });
-    expect(events).toEqual(['request']);
-    expect(await act(async () => pending)).toBe(true);
-    expect(events).toEqual(['request', 'write', 'refresh']);
-    expect(stored[COVERAGE]).toEqual(['keep.example', 'example.com']);
-  });
 
   it.each(['add', 'quick'] as const)('keeps Firefox denied %s out of storage', async (action) => {
     mocks.isFirefox.mockReturnValue(true);
