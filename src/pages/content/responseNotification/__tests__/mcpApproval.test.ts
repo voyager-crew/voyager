@@ -125,6 +125,23 @@ describe('background notifications around Gemini MCP approvals', () => {
     await vi.waitFor(() => expect(notifications()).toEqual([PROMPT]));
   });
 
+  it('announces a reply that fills the empty placeholder mounted before the request', async () => {
+    await start(userTurn(PROMPT) + modelTurn(approvalCard(TWO_BUTTON)));
+    press('允许');
+    add('<model-response><div class="response-container"></div></model-response>');
+    post('request-start', 2, LINK);
+    post('request-complete', 2);
+    await flush();
+    expect(notifications()).toEqual([]);
+    // Gemini fills the same element rather than mounting a new one.
+    const replies = chat().querySelectorAll('model-response');
+    replies[replies.length - 1].innerHTML = modelTurn('<p>/tmp 下有 3 个文件</p>', true).replace(
+      /^\s*<model-response>|<\/model-response>\s*$/g,
+      '',
+    );
+    await vi.waitFor(() => expect(notifications()).toEqual([PROMPT]));
+  });
+
   it('does not announce the next card when the stream ends before it renders', async () => {
     await start(userTurn(PROMPT) + modelTurn(approvalCard(TWO_BUTTON)));
     press('允许');

@@ -39,9 +39,12 @@ function readTurns() {
   ).value;
 }
 
-/** Replies of the visible transcript, to tell a fresh reply from an earlier one. */
+/**
+ * Replies of the visible transcript, to tell a fresh reply from an earlier one. Empty
+ * placeholders are skipped: Gemini mounts one while a request is pending and fills it later.
+ */
 export function getTranscriptReplies(): HTMLElement[] {
-  return filterTopLevel(readTurns().assistants);
+  return filterTopLevel(readTurns().assistants).filter((reply) => reply.textContent?.trim());
 }
 
 function readVisibleTranscript(): VisibleTranscript {
