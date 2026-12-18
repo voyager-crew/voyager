@@ -1,3 +1,4 @@
+import { createGeminiMcpApprovalTest } from '@/core/gemini/mcpApproval';
 import { resolveGeminiTurnOperation, type GeminiTurnView } from '@/core/gemini/selectors';
 import {
   readGeminiTurnCollection,
@@ -217,9 +218,23 @@ export function getLatestUserPromptText(): string {
   return getLatestUserPromptSnapshot()?.text ?? '';
 }
 
-/** Display only: never use the truncated summary as a conversation identity. */
+/** Display only: never use the truncated summary as a conversation identity.
+ * MCP approval presses are skipped; the prompt that led to them is shown instead. */
 export function getLatestUserPrompt(): string {
-  return normalizeNotificationText(getLatestUserPromptText(), MAX_NOTIFICATION_PROMPT_LENGTH);
+  const isApproval = createGeminiMcpApprovalTest(document);
+  const prompts = resolveUserPrompts().value;
+  for (let index = prompts.length - 1; index >= 0; index -= 1) {
+    const { element, remoteFallback } = prompts[index];
+    const text = normalizePromptIdentity(getVisibleElementText(element, remoteFallback));
+    if (isApproval(text)) continue;
+    return normalizeNotificationText(text, MAX_NOTIFICATION_PROMPT_LENGTH);
+  }
+  return '';
+}
+
+/** The DOM prompt, or the request text, belongs to an MCP approval press. */
+export function isMcpApprovalPrompt(text: string | null | undefined): boolean {
+  return createGeminiMcpApprovalTest(document)(text);
 }
 
 export function normalizePromptIdentity(text: string): string {

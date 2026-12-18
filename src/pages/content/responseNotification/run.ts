@@ -1,3 +1,4 @@
+import { isAwaitingGeminiMcpApproval } from '@/core/gemini/mcpApproval';
 import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 import { detectAccountContextFromDocument } from '@/core/services/AccountIsolationService';
 import { StorageKeys } from '@/core/types/common';
@@ -17,6 +18,7 @@ import {
   getLatestUserPrompt,
   hasCompletionActions,
   hasGeneratingIndicator,
+  isMcpApprovalPrompt,
   isPromptInteractionTarget,
   normalizePromptIdentity,
 } from './pageSnapshot';
@@ -175,7 +177,8 @@ export function createResponseNotificationRun(
       (latestRequest.protocolPrompt && latestRequest.protocolPrompt !== turn.text)
     )
       return;
-    latestRequest.prompt = turn.text;
+    // An MCP approval press is not a prompt: show the one that led to it.
+    latestRequest.prompt = isMcpApprovalPrompt(turn.text) ? getLatestUserPrompt() : turn.text;
   };
 
   /** Every entry point checks identity before inspecting a completion on the live page. */
@@ -238,6 +241,8 @@ export function createResponseNotificationRun(
     if (current.owner === 'network' && completion.delivery.state.status !== 'streaming') return;
     const latestResponse = getLatestAssistantResponse();
     if (latestResponse && firstSend.isOldResponse(latestResponse)) return;
+    // Gemini stops at an MCP approval card to wait for the user; that is not a finished reply.
+    if (isAwaitingGeminiMcpApproval(latestResponse)) return;
     const decision = completion.observe(snapshot(latestResponse));
     if (decision.type !== 'notify') return;
 
@@ -260,6 +265,10 @@ export function createResponseNotificationRun(
       return false;
     if (shouldNotifyForBackgroundCompletion()) {
       hasPendingBackgroundCompletion = false;
+      if (isAwaitingGeminiMcpApproval(getLatestAssistantResponse())) {
+        completion.resetDetection();
+        return true;
+      }
       notifyBackgroundRequestCompletion();
       return true;
     }
@@ -296,10 +305,14 @@ export function createResponseNotificationRun(
         if (!session.conversationId) return;
         dropSessionWork();
       }
+      const protocolPrompt = normalizePromptIdentity(data.payload?.prompt ?? '');
+      // An MCP approval press sends an action_card_content link, never shown as the prompt.
+      const approval = isMcpApprovalPrompt(protocolPrompt);
       latestRequest = {
         epoch,
         previousPrompts: promptsBeforeInteraction ?? getUserPromptElements(),
-        protocolPrompt: normalizePromptIdentity(data.payload?.prompt ?? ''),
+        protocolPrompt: approval ? '' : protocolPrompt,
+        ...(approval ? { prompt: getLatestUserPrompt() } : {}),
       };
       promptsBeforeInteraction = null;
       pendingRequests.set(requestId, latestRequest);

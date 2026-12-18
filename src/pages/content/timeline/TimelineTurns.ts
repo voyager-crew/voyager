@@ -1,5 +1,6 @@
 import { GEMINI_PACKAGED_CONTENT, GEMINI_NON_ANSWER_PANELS } from '@/core/gemini/content/packaged';
 import type { createGeminiMountedRead } from '@/core/gemini/conversationTurns';
+import { createGeminiMcpApprovalTest } from '@/core/gemini/mcpApproval';
 import { getGeminiTurnView, type GeminiTurnView } from '@/core/gemini/selectors';
 import { isGeminiTurnMatch, readGeminiTurnMatches } from '@/core/gemini/turnIntegrity';
 import { indexGeminiReplies } from '@/core/gemini/turnPairs';
@@ -204,7 +205,10 @@ export class TimelineTurns {
         existingId: element.dataset?.turnId?.trim() || '',
       });
     }
-    const span = Math.max(1, turns[turns.length - 1].offset);
+    // MCP approval presses are user turns, but not prompts. They keep their
+    // place in id allocation so positional ids of later prompts stay stable.
+    const isApproval = createGeminiMcpApprovalTest(container.ownerDocument);
+    const shown = turns.flatMap((turn, index) => (isApproval(turn.summary) ? [] : [index]));
     const assistants = readGeminiTurnMatches(
       container,
       [view.profiles['turn.assistant'].join(',')],
@@ -216,18 +220,23 @@ export class TimelineTurns {
       assistants,
     );
     const ids = planTimelineTurnIds(turns, { turnIdByIndex: this.turnIdByIndex, previousMarkers });
-    const markers = turns.map(({ element, summary, offset }, index) => {
+    const lastReply = replies.get(turns[turns.length - 1].element);
+    if (!shown.length) return { mountedCount, markers: [], ids, lastReply };
+    const first = turns[shown[0]].offset;
+    const span = Math.max(1, turns[shown[shown.length - 1]].offset - first);
+    const markers = shown.map((index) => {
+      const { element, summary, offset } = turns[index];
       const assistant = replies.get(element);
       return {
         id: ids[index].id,
         element,
         summary,
         assistantSummary: assistant ? this.readPreview(assistant, 'assistant') : '',
-        baseN: Math.max(0, Math.min(1, offset / span)),
+        baseN: Math.max(0, Math.min(1, (offset - first) / span)),
         starred: false,
       };
     });
-    return { mountedCount, markers, ids, lastReply: replies.get(turns[turns.length - 1].element) };
+    return { mountedCount, markers, ids, lastReply };
   }
 
   commit(plan: TimelineTurnPlan): TimelineMarker[] {
