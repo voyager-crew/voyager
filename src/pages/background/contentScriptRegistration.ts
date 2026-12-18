@@ -79,7 +79,8 @@ export async function registerContentScripts(
     await scripting.registerContentScripts(scripts);
     return;
   } catch (error) {
-    if (target !== 'safari' || !scripts.some((script) => script.persistAcrossSessions)) {
+    // An omitted `persistAcrossSessions` means persistent, as the API defaults it to true.
+    if (target !== 'safari' || !scripts.some((script) => script.persistAcrossSessions !== false)) {
       throw error;
     }
     console.warn(

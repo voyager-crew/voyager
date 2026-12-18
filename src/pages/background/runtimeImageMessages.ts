@@ -32,7 +32,8 @@ export function isRuntimeImageMessage(message: unknown): message is RuntimeImage
 async function holdsImageHost(url: URL): Promise<boolean> {
   if (!chrome.permissions?.contains) return true;
   try {
-    return await chrome.permissions.contains({ origins: [`${url.origin}/*`] });
+    // Match patterns take no port, so the check names the host alone.
+    return await chrome.permissions.contains({ origins: [`${url.protocol}//${url.hostname}/*`] });
   } catch {
     return true;
   }

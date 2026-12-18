@@ -74,6 +74,21 @@ describe('privileged runtime image relay', () => {
     expect(fetchImage).not.toHaveBeenCalled();
   });
 
+  it('checks an image on a port by its host, as match patterns take no port', async () => {
+    target.value = 'safari';
+    const contains = vi.fn(async ({ origins }: { origins: string[] }) => {
+      if (origins.some((origin) => /:\d+\//.test(origin))) throw new Error('Invalid match pattern');
+      return false;
+    });
+    vi.stubGlobal('chrome', { ...chrome, permissions: { contains } });
+    const ported = 'https://lh3.googleusercontent.com:8443/image.png';
+    expect(await handleRuntimeImageMessage({ type: 'gv.fetchImage', url: ported }, sender)).toEqual(
+      { ok: false, error: 'host_not_granted' },
+    );
+    expect(contains).toHaveBeenCalledWith({ origins: ['https://lh3.googleusercontent.com/*'] });
+    expect(fetchImage).not.toHaveBeenCalled();
+  });
+
   it('still fetches a host Safari has granted', async () => {
     target.value = 'safari';
     vi.stubGlobal('chrome', { ...chrome, permissions: { contains: vi.fn(async () => true) } });
