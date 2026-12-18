@@ -395,7 +395,9 @@
           },
           finish: postComplete,
         })
-      : function () {};
+      : function () {
+          return function () {};
+        };
 
   // If usage is the only consumer, discard chunks as they arrive rather
   // than retaining a second full copy of a long reply in an ArrayBuffer.
@@ -533,7 +535,15 @@
         return open.apply(xhr, arguments);
       };
       xhr.send = function (body) {
-        observeSessionChannel(xhr, url, method, body);
+        const sessionSendThrew = observeSessionChannel(xhr, url, method, body);
+        try {
+          return sendObserved.apply(this, arguments);
+        } catch (error) {
+          sessionSendThrew();
+          throw error;
+        }
+      };
+      function sendObserved(body) {
         const watch = observe(url, typeof body === 'string' ? body : '', method);
         if (!watch) return send.apply(xhr, arguments);
         let finished = false;
@@ -578,7 +588,7 @@
           finish(errorOutcome(error));
           throw error;
         }
-      };
+      }
       return xhr;
     };
     Object.setPrototypeOf(window.XMLHttpRequest, Original);

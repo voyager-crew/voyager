@@ -76,9 +76,10 @@ describe('usage observer loader history configuration', () => {
 
     const injectedSources = appendChild.mock.calls
       .map(([node]) => (node as HTMLScriptElement).src)
-      .filter((src) => src.includes('-observer.js'));
+      .filter((src) => src.startsWith('chrome-extension://'));
     expect(injectedSources).toEqual([
       'chrome-extension://test-extension-id/usage-observer.js',
+      'chrome-extension://test-extension-id/gemini-session-channel.js',
       'chrome-extension://test-extension-id/gemini-network-observer.js',
     ]);
   });
