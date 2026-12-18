@@ -76,6 +76,15 @@ export function browserGrantsPluginSiteAccess(): boolean {
   return supportsDynamicContentScriptRegistration();
 }
 
+/**
+ * Firefox and Safari accept `permissions.request` only while the click's user
+ * gesture lasts, which the first await ends: Safari otherwise rejects with
+ * "Must be called during a user gesture" and the switch reads as denied.
+ */
+function requestMustBeFirstAwait(): boolean {
+  return isFirefox() || getVoyagerBuildTarget() === 'safari';
+}
+
 /** Whether this frame can ask for that access itself: the popup can, Firefox's in-page panel cannot. */
 export function canGrantPluginSiteAccess(): boolean {
   return !!browser.permissions?.request && browserGrantsPluginSiteAccess();
@@ -267,9 +276,9 @@ export async function setPluginEnabledWithSiteAccess(
           return hint?.handsOff ? 'elsewhere' : 'unsupported';
       } else {
         try {
-          // Firefox requires permissions.request to be the first await in the
-          // user gesture, so skip the contains() pre-check there.
-          if (!isFirefox() && browser.permissions.contains) {
+          // Firefox and Safari require permissions.request to be the first await
+          // in the user gesture, so skip the contains() pre-check there.
+          if (!requestMustBeFirstAwait() && browser.permissions.contains) {
             const alreadyGranted = await browser.permissions.contains(access);
             if (!alreadyGranted && !(await reusesSiteGrant(origins, permissions))) {
               // Chrome closes extension popups while showing an optional-host
