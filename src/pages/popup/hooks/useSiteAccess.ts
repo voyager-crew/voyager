@@ -95,23 +95,19 @@ export function useSiteAccess({
   const recheck = useCallback(() => setChecks((count) => count + 1), []);
 
   // A grant made from a plugin row, or a site removed in the browser, shows here at once.
-  // Safari forgets the page grant a click reuses until it is looked up again, also when the
-  // popup comes back into focus; its click asks for it again anyway (usePromptSwitch).
-  // Firefox cannot ask after the click, so it keeps the last answer until the new one.
+  // The page grant looked up last stays a hint until the new answer: Safari's click asks
+  // for it again (usePromptSwitch), so a revoked one still prompts. Safari also looks
+  // again when the popup comes back into focus.
   useEffect(() => {
     const permissions = browser.permissions;
-    const forgets = getVoyagerBuildTarget() === 'safari';
-    const changed = () => {
-      if (forgets) setPageGranted(null);
-      recheck();
-    };
-    permissions?.onAdded?.addListener(changed);
-    permissions?.onRemoved?.addListener(changed);
-    if (forgets) window.addEventListener('focus', changed);
+    permissions?.onAdded?.addListener(recheck);
+    permissions?.onRemoved?.addListener(recheck);
+    const refocus = getVoyagerBuildTarget() === 'safari';
+    if (refocus) window.addEventListener('focus', recheck);
     return () => {
-      permissions?.onAdded?.removeListener(changed);
-      permissions?.onRemoved?.removeListener(changed);
-      window.removeEventListener('focus', changed);
+      permissions?.onAdded?.removeListener(recheck);
+      permissions?.onRemoved?.removeListener(recheck);
+      window.removeEventListener('focus', recheck);
     };
   }, [recheck]);
 

@@ -315,9 +315,13 @@ describe('PluginManager host permission flow', () => {
     expect(markSiteIncluded).not.toHaveBeenCalled();
   });
 
-  it.each(['firefox', 'safari'] as const)(
-    'after another site is removed, %s reuses the Claude page grant only if it asks again',
-    async (target) => {
+  it.each([
+    ['firefox', true],
+    ['safari', true],
+    ['safari', false],
+  ] as const)(
+    'after another site is removed, %s reuses the Claude page grant (still held: %s)',
+    async (target, held) => {
       buildTarget.current = target;
       permissionOrigins.mockReturnValue([
         'https://claude.ai/*',
@@ -326,6 +330,8 @@ describe('PluginManager host permission flow', () => {
       permissionContains.mockImplementation(async ({ origins }: { origins: string[] }) =>
         origins.every((origin) => origin === 'https://claude.ai/*'),
       );
+      // Safari answers a grant it holds without a prompt; a revoked one is refused here.
+      permissionRequest.mockResolvedValue(held);
       await act(async () => {
         root.render(
           React.createElement(PluginManager, {
@@ -352,13 +358,14 @@ describe('PluginManager host permission flow', () => {
       if (target === 'firefox') {
         // Firefox cannot ask after the click, so it keeps the grant it looked up.
         expect(permissionRequest).not.toHaveBeenCalled();
-        expect(setPluginEnabled).toHaveBeenCalledWith(PLUGIN_ID, true);
       } else {
-        // Safari forgets it and asks for everything the plugin needs, as the click's first await.
-        expect(permissionRequest).toHaveBeenCalledWith({
-          origins: ['https://claude.ai/*', 'https://*.frame.claudeusercontent.com/*'],
+        // Safari asks for the page alone, as the click's first await, never the artifact frame.
+        expect(permissionRequest).toHaveBeenCalledExactlyOnceWith({
+          origins: ['https://claude.ai/*'],
         });
       }
+      if (held) expect(setPluginEnabled).toHaveBeenCalledWith(PLUGIN_ID, true);
+      else expect(setPluginEnabled).not.toHaveBeenCalledWith(PLUGIN_ID, true);
     },
   );
 });

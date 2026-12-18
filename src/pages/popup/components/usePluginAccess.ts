@@ -44,19 +44,15 @@ export function usePluginAccess(
   const [missingPermissionIds, setMissingPermissionIds] = useState<Set<string>>(new Set());
   // A site revoked from the site access card, or granted elsewhere, rechecks the rows below.
   const [permissionChanges, setPermissionChanges] = useState(0);
-  // Page grants looked up before a click (below). Safari forgets them at once when access may
-  // have changed, as its click asks again; Firefox keeps them until looked up again.
+  // Page grants looked up before a click (below), kept as hints until the new answer:
+  // Safari's click asks for the page again, so a revoked grant still prompts.
   const [pageGrantedIds, setPageGrantedIds] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     const permissions = browser.permissions;
-    const forgets = getVoyagerBuildTarget() === 'safari';
-    const recheck = () => {
-      if (forgets) setPageGrantedIds(new Set());
-      setPermissionChanges((count) => count + 1);
-    };
+    const recheck = () => setPermissionChanges((count) => count + 1);
     permissions?.onAdded?.addListener(recheck);
     permissions?.onRemoved?.addListener(recheck);
-    if (forgets) window.addEventListener('focus', recheck);
+    if (getVoyagerBuildTarget() === 'safari') window.addEventListener('focus', recheck);
     return () => {
       permissions?.onAdded?.removeListener(recheck);
       permissions?.onRemoved?.removeListener(recheck);

@@ -1,4 +1,4 @@
-import browser, { type Manifest } from 'webextension-polyfill';
+import browser, { type Manifest, type Permissions } from 'webextension-polyfill';
 
 import { markSiteIncluded } from '@/core/services/CloudSyncScope';
 import { logger } from '@/core/services/LoggerService';
@@ -64,6 +64,15 @@ function startPageHeldLookup(origins: readonly string[]): Promise<boolean> {
     );
   } catch {
     return Promise.resolve(true);
+  }
+}
+
+/** Whether all of `access` is held; an unanswerable lookup counts as not. */
+async function holdsAccess(access: Permissions.Permissions): Promise<boolean> {
+  try {
+    return (await browser.permissions.contains(access)) === true;
+  } catch {
+    return false;
   }
 }
 
@@ -160,6 +169,12 @@ export interface SiteGrantHint {
   readonly onActivePage?: boolean;
   /** The caller hands an `elsewhere` outcome to the popup; without it that is `unsupported`. */
   readonly handsOff?: boolean;
+  /**
+   * Something was awaited since the click (the panel's import), so Firefox and Safari
+   * would refuse a request: access already held turns the plugin on, and missing
+   * access is `elsewhere` (with `handsOff`) or `denied`, for a later click to ask.
+   */
+  readonly gestureSpent?: boolean;
 }
 
 /**
@@ -294,6 +309,8 @@ export async function setPluginEnabledWithSiteAccess(
       if (!browser.permissions?.request) {
         if (!heldByActivePage(origins, permissions, activeUrl, hint))
           return hint?.handsOff ? 'elsewhere' : 'unsupported';
+      } else if (hint?.gestureSpent && requestMustBeFirstAwait()) {
+        if (!(await holdsAccess(access))) return hint.handsOff ? 'elsewhere' : 'denied';
       } else {
         // Set once the switch is saved before the prompt, so only that write is undone on failure.
         let savedBeforeAsking = false;

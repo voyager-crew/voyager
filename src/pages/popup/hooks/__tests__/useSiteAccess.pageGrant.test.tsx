@@ -113,7 +113,7 @@ describe('the page grant Prompt Manager reuses after access changes elsewhere', 
     expect(setPromptCoverage).toHaveBeenCalledWith(expect.anything(), true, true);
   });
 
-  it('forgets it in Safari, which asks again in the click', async () => {
+  it('asks Safari again for the page alone, as the click starts, and turns on', async () => {
     build.target = 'safari';
     await openOnChatGpt();
 
@@ -121,7 +121,24 @@ describe('the page grant Prompt Manager reuses after access changes elsewhere', 
       await access.promptSwitch?.setEnabled(true);
     });
 
-    // Without the grant looked up again, the coverage hook asks for the site.
-    expect(setPromptCoverage).toHaveBeenCalledWith(expect.anything(), true, false);
+    expect(permissions.request).toHaveBeenCalledExactlyOnceWith({
+      origins: ['https://chatgpt.com/*'],
+    });
+    expect(setPromptCoverage).toHaveBeenCalledWith(expect.anything(), true, true);
+  });
+
+  it('stops in Safari when the page grant was revoked meanwhile', async () => {
+    build.target = 'safari';
+    permissions.request.mockResolvedValueOnce(false);
+    await openOnChatGpt();
+
+    let refusal: unknown;
+    await act(async () => {
+      refusal = await access.promptSwitch?.setEnabled(true);
+    });
+
+    expect(refusal).toBe('denied');
+    expect(permissions.request).toHaveBeenCalledOnce();
+    expect(setPromptCoverage).not.toHaveBeenCalled();
   });
 });
