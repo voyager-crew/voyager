@@ -176,6 +176,9 @@ describe('privileged runtime image relay', () => {
   it.each([
     { contentType: 'text/html', base64: 'AQID', finalUrl: url },
     { contentType: 'image/png', base64: 'AQID', finalUrl: 'https://accounts.google.com/private' },
+    { contentType: 'image/png', base64: 'AQID,<svg onload=x>', finalUrl: url },
+    { contentType: 'image/png', base64: 'AQI', finalUrl: url },
+    { contentType: 'image/png', base64: 123, finalUrl: url },
     {
       contentType: 'image/png',
       base64: 'A'.repeat(Math.ceil(((MAX_RUNTIME_IMAGE_BYTES + 1) * 4) / 3)),

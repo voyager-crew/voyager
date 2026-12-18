@@ -29,6 +29,13 @@ export function isRuntimeImageMessage(message: unknown): message is RuntimeImage
  * access lh3.google.com") and holds the tab's downloads, the export among them,
  * until that is answered. Unknown answers count as held, as before this check.
  */
+/** Plain padded base64, so the page realm cannot slip anything else into the data URL. */
+function isBase64(value: unknown): value is string {
+  return (
+    typeof value === 'string' && value.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(value)
+  );
+}
+
 async function holdsImageHost(url: URL): Promise<boolean> {
   if (!chrome.permissions?.contains) return true;
   try {
@@ -221,6 +228,7 @@ export async function handleRuntimeImageMessage(
       const estimatedBytes = result?.base64 ? Math.floor((result.base64.length * 3) / 4) : 0;
       if (
         !result?.base64 ||
+        !isBase64(result.base64) ||
         !parseAllowedRuntimeImageUrl(result.finalUrl, senderPageUrl) ||
         !isAllowedRuntimeImageBody(result.contentType, estimatedBytes)
       ) {
