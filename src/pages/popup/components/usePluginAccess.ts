@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import browser from 'webextension-polyfill';
 
+import { getVoyagerBuildTarget } from '@/core/utils/browser';
 import {
   partitionPluginOriginPatterns,
   pluginToOriginPatternsForActiveUrl,
@@ -43,17 +44,19 @@ export function usePluginAccess(
   const [missingPermissionIds, setMissingPermissionIds] = useState<Set<string>>(new Set());
   // A site revoked from the site access card, or granted elsewhere, rechecks the rows below.
   const [permissionChanges, setPermissionChanges] = useState(0);
-  // Page grants looked up before a click (below); forgotten at once when access may have changed.
+  // Page grants looked up before a click (below). Safari forgets them at once when access may
+  // have changed, as its click asks again; Firefox keeps them until looked up again.
   const [pageGrantedIds, setPageGrantedIds] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     const permissions = browser.permissions;
+    const forgets = getVoyagerBuildTarget() === 'safari';
     const recheck = () => {
-      setPageGrantedIds(new Set());
+      if (forgets) setPageGrantedIds(new Set());
       setPermissionChanges((count) => count + 1);
     };
     permissions?.onAdded?.addListener(recheck);
     permissions?.onRemoved?.addListener(recheck);
-    window.addEventListener('focus', recheck);
+    if (forgets) window.addEventListener('focus', recheck);
     return () => {
       permissions?.onAdded?.removeListener(recheck);
       permissions?.onRemoved?.removeListener(recheck);

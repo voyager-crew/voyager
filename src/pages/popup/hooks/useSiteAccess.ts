@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import browser from 'webextension-polyfill';
 
+import { getVoyagerBuildTarget } from '@/core/utils/browser';
 import type { PanelGrantTarget } from '@/features/panel/protocol';
 import { OFFICIAL_PLUGIN_IDS } from '@/features/plugins/sites/featureOwners';
 import { matchesAnyPattern } from '@/features/plugins/sites/matchPattern';
@@ -94,17 +95,19 @@ export function useSiteAccess({
   const recheck = useCallback(() => setChecks((count) => count + 1), []);
 
   // A grant made from a plugin row, or a site removed in the browser, shows here at once.
-  // The page grant a click reuses is forgotten until it is looked up again, as it is when
-  // the popup comes back into focus: access may have changed in the browser meanwhile.
+  // Safari forgets the page grant a click reuses until it is looked up again, also when the
+  // popup comes back into focus; its click asks for it again anyway (usePromptSwitch).
+  // Firefox cannot ask after the click, so it keeps the last answer until the new one.
   useEffect(() => {
     const permissions = browser.permissions;
+    const forgets = getVoyagerBuildTarget() === 'safari';
     const changed = () => {
-      setPageGranted(null);
+      if (forgets) setPageGranted(null);
       recheck();
     };
     permissions?.onAdded?.addListener(changed);
     permissions?.onRemoved?.addListener(changed);
-    window.addEventListener('focus', changed);
+    if (forgets) window.addEventListener('focus', changed);
     return () => {
       permissions?.onAdded?.removeListener(changed);
       permissions?.onRemoved?.removeListener(changed);

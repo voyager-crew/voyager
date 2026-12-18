@@ -13,6 +13,7 @@ import {
   pluginState,
   permissionOrigins,
   permissionContains,
+  permissionListeners,
   permissionRequest,
   runtimeSendMessage,
   setPluginEnabled,
@@ -313,4 +314,51 @@ describe('PluginManager host permission flow', () => {
     expect(setPluginEnabled).toHaveBeenCalledWith(PLUGIN_ID, true);
     expect(markSiteIncluded).not.toHaveBeenCalled();
   });
+
+  it.each(['firefox', 'safari'] as const)(
+    'after another site is removed, %s reuses the Claude page grant only if it asks again',
+    async (target) => {
+      buildTarget.current = target;
+      permissionOrigins.mockReturnValue([
+        'https://claude.ai/*',
+        'https://*.frame.claudeusercontent.com/*',
+      ]);
+      permissionContains.mockImplementation(async ({ origins }: { origins: string[] }) =>
+        origins.every((origin) => origin === 'https://claude.ai/*'),
+      );
+      await act(async () => {
+        root.render(
+          React.createElement(PluginManager, {
+            manifests: [widthPlugin],
+            activeUrl: 'https://claude.ai/chat/1',
+          }),
+        );
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      // ChatGPT's access is removed in the browser; the lookup that follows has not answered.
+      permissionContains.mockImplementation(() => new Promise<boolean>(() => {}));
+      await act(async () => {
+        for (const listener of permissionListeners) listener();
+      });
+      const toggle = container.querySelector<HTMLInputElement>('input[aria-label="Test · Width"]');
+      if (!toggle) throw new Error('Expected plugin toggle');
+      await act(async () => {
+        toggle.click();
+        await Promise.resolve();
+      });
+
+      if (target === 'firefox') {
+        // Firefox cannot ask after the click, so it keeps the grant it looked up.
+        expect(permissionRequest).not.toHaveBeenCalled();
+        expect(setPluginEnabled).toHaveBeenCalledWith(PLUGIN_ID, true);
+      } else {
+        // Safari forgets it and asks for everything the plugin needs, as the click's first await.
+        expect(permissionRequest).toHaveBeenCalledWith({
+          origins: ['https://claude.ai/*', 'https://*.frame.claudeusercontent.com/*'],
+        });
+      }
+    },
+  );
 });
