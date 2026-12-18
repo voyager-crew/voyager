@@ -1,7 +1,7 @@
 import './pluginManagerHarness';
 import React, { act } from 'react';
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PluginManager } from '../PluginManager';
 import {
@@ -18,6 +18,15 @@ import {
   setPluginEnabled,
   supportsDynamicRegistration,
 } from './pluginManagerHarness';
+
+const { markSiteIncluded } = vi.hoisted(() => ({
+  markSiteIncluded: vi.fn(async () => {}),
+}));
+
+vi.mock('@/core/services/CloudSyncScope', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/core/services/CloudSyncScope')>()),
+  markSiteIncluded,
+}));
 
 describe('PluginManager host permission flow', () => {
   beforeEach(() => {
@@ -258,5 +267,50 @@ describe('PluginManager host permission flow', () => {
 
     expect(permissionRequest).toHaveBeenCalledWith({ origins: ['https://claude.ai/*'] });
     expect(setPluginEnabled).not.toHaveBeenCalledWith(PLUGIN_ID, true);
+  });
+
+  it('keeps Claude out of sync in Safari when only the artifact frame is newly granted', async () => {
+    buildTarget.current = 'safari';
+    markSiteIncluded.mockClear();
+    permissionOrigins.mockReturnValue([
+      'https://claude.ai/*',
+      'https://*.frame.claudeusercontent.com/*',
+    ]);
+    // The page grant is held, but its lookup answers only after the click (the popup was refocused).
+    let answerPageLookup: (held: boolean) => void = () => {};
+    const pageLookup = new Promise<boolean>((resolve) => {
+      answerPageLookup = resolve;
+    });
+    permissionContains.mockImplementation(({ origins }: { origins: string[] }) =>
+      origins.every((origin) => origin === 'https://claude.ai/*')
+        ? pageLookup
+        : Promise.resolve(false),
+    );
+    permissionRequest.mockResolvedValue(true);
+
+    await act(async () => {
+      root.render(
+        React.createElement(PluginManager, {
+          manifests: [widthPlugin],
+          activeUrl: 'https://claude.ai/chat/1',
+        }),
+      );
+    });
+    const toggle = container.querySelector<HTMLInputElement>('input[aria-label="Test · Width"]');
+    if (!toggle) throw new Error('Expected plugin toggle');
+    await act(async () => {
+      toggle.click();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      answerPageLookup(true);
+      for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
+    });
+
+    expect(permissionRequest).toHaveBeenCalledWith({
+      origins: ['https://claude.ai/*', 'https://*.frame.claudeusercontent.com/*'],
+    });
+    expect(setPluginEnabled).toHaveBeenCalledWith(PLUGIN_ID, true);
+    expect(markSiteIncluded).not.toHaveBeenCalled();
   });
 });

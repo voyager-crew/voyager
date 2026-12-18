@@ -1,4 +1,4 @@
-import browser, { type Manifest, type Permissions } from 'webextension-polyfill';
+import browser, { type Manifest } from 'webextension-polyfill';
 
 import { markSiteIncluded } from '@/core/services/CloudSyncScope';
 import { logger } from '@/core/services/LoggerService';
@@ -48,21 +48,32 @@ export async function requestPluginContentScriptSync(): Promise<boolean> {
 }
 
 /**
+ * Whether the page's own grant was held before the click; a grant that comes
+ * new may put the site back in sync. Unknown counts as held, so an opt-out stays.
+ */
+function startPageHeldLookup(origins: readonly string[]): Promise<boolean> {
+  const { topFrameOrigins } = partitionPluginOriginPatterns(origins);
+  if (!topFrameOrigins.length) return Promise.resolve(true);
+  try {
+    const lookup = browser.permissions?.contains?.({
+      origins: topFrameOrigins,
+    });
+    return Promise.resolve(lookup ?? true).then(
+      (held) => held !== false,
+      () => true,
+    );
+  } catch {
+    return Promise.resolve(true);
+  }
+}
+
+/**
  * A site the person just granted access to joins cloud sync, even one turned
  * off there before, as when the panel turns it on. The background does the
  * same on `permissions.onAdded`, which covers a popup closed by the prompt;
  * this covers Edge, which may not deliver that event. Best-effort and
  * idempotent: the grant stands whether or not the sync row could be written.
  */
-/** Starts a `contains` lookup in this turn without awaiting it; an unanswerable one counts as not held. */
-function startHeldLookup(access: Permissions.Permissions): Promise<boolean> {
-  try {
-    return Promise.resolve(browser.permissions?.contains?.(access) ?? false).catch(() => false);
-  } catch {
-    return Promise.resolve(false);
-  }
-}
-
 function includeGrantedSite(activeUrl: string | undefined): void {
   const site = activeUrl ? catalogSiteForUrl(activeUrl) : undefined;
   if (!site) return;
@@ -292,6 +303,7 @@ export async function setPluginEnabledWithSiteAccess(
           if (!requestMustBeFirstAwait() && browser.permissions.contains) {
             const alreadyGranted = await browser.permissions.contains(access);
             if (!alreadyGranted && !(await reusesSiteGrant(origins, permissions))) {
+              const pageHeld = await startPageHeldLookup(origins);
               // Chrome closes extension popups while showing an optional-host
               // prompt. Persist the user's intent BEFORE opening it so a
               // successful grant can be completed by the background even if
@@ -309,7 +321,7 @@ export async function setPluginEnabledWithSiteAccess(
                 await writeEnabled(plugin, false);
                 return 'denied';
               }
-              includeGrantedSite(activeUrl);
+              if (!pageHeld) includeGrantedSite(activeUrl);
               // Edge can resolve the request without reliably delivering the
               // permissions.onAdded event that normally performs registration.
               // Reconcile explicitly while retaining onAdded as Chrome's
@@ -319,9 +331,8 @@ export async function setPluginEnabledWithSiteAccess(
             }
           } else if (!reusesKnownSiteGrant(origins, permissions, hint)) {
             // Looked up without awaiting, so the request stays the click's first await. These
-            // browsers answer a grant they already hold with true, and only a new grant may
-            // put a site the user took out of sync back in.
-            const heldBefore = startHeldLookup(access);
+            // browsers answer a grant they already hold with true.
+            const heldBefore = startPageHeldLookup(origins);
             if (!(await browser.permissions.request(access))) return 'denied';
             if (!(await heldBefore)) includeGrantedSite(activeUrl);
           } else if (getVoyagerBuildTarget() === 'safari') {

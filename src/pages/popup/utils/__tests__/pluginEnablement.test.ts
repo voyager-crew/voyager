@@ -226,13 +226,19 @@ describe('a site granted from a plugin switch joins cloud sync', () => {
     expect(await claudeIncluded()).toBe(included);
   });
 
-  it.each(['safari', 'firefox'] as const)(
-    'leaves what syncs alone in %s when the access it asks for first was already there',
-    async (browserName) => {
+  it.each([
+    ['safari', 'was already there', true],
+    ['firefox', 'was already there', true],
+    ['safari', 'cannot be looked up', false],
+    ['firefox', 'cannot be looked up', false],
+  ] as const)(
+    'leaves what syncs alone in %s when the access it asks for first %s',
+    async (browserName, _, lookedUp) => {
       browserKind.safari = browserName === 'safari';
       browserKind.firefox = browserName === 'firefox';
       await importLocalPlugin(authored('.gv-wide{max-width:none}'));
-      containsMock.mockResolvedValue(true);
+      if (lookedUp) containsMock.mockResolvedValue(true);
+      else containsMock.mockRejectedValue(new Error('lookup failed'));
       // Safari and Firefox answer a request for a grant they hold with true, without a prompt.
       requestMock.mockResolvedValue(true);
 

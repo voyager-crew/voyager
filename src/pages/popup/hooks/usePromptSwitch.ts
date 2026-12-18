@@ -23,15 +23,16 @@ export interface PromptSwitch {
 /**
  * Whether a page grant looked up before the click still holds. Safari's may
  * have been revoked since, so it is asked for again, as the click's first
- * await; Safari answers a grant it still holds without a prompt. Firefox keeps
- * the lookup: its in-page panel cannot ask at all.
+ * await; Safari answers a grant it still holds without a prompt. `denied` ends
+ * the click: by then the gesture is spent, so nothing else may be asked.
+ * Firefox keeps the lookup: its in-page panel cannot ask at all.
  */
-async function stillGranted(origin: string): Promise<boolean> {
-  if (getVoyagerBuildTarget() !== 'safari') return true;
+async function stillGranted(origin: string): Promise<'held' | 'denied' | 'unknown'> {
+  if (getVoyagerBuildTarget() !== 'safari') return 'held';
   try {
-    return (await browser.permissions.request({ origins: [origin] })) === true;
+    return (await browser.permissions.request({ origins: [origin] })) === true ? 'held' : 'denied';
   } catch {
-    return false;
+    return 'unknown';
   }
 }
 
@@ -82,12 +83,17 @@ export function usePromptSwitch({
       setEnabled: async (enabled) => {
         const origin = pageOrigin(activeUrl);
         // Firefox and Safari keep the gesture only for a request made before any other await.
+        const firstAwait = requestMustBeFirstAwait();
+        const known =
+          enabled && origin !== null && firstAwait && pageGranted === true
+            ? await stillGranted(origin)
+            : null;
+        if (known === 'denied') {
+          onSettled();
+          return 'denied';
+        }
         const reachable =
-          enabled &&
-          origin !== null &&
-          (requestMustBeFirstAwait()
-            ? pageGranted === true && (await stillGranted(origin))
-            : await holdsOrigin(origin));
+          enabled && origin !== null && (firstAwait ? known === 'held' : await holdsOrigin(origin));
         const { refusal, removed } = await setPromptCoverage(binding, enabled, reachable);
         if (removed.some(({ entry }) => entry !== own)) {
           onUndoOffer({

@@ -88,9 +88,21 @@ describe('the Prompt Manager switch asks within the click where the browser requ
     expect(setPromptCoverage).toHaveBeenCalledWith(expect.anything(), true, true);
   });
 
-  it('does not reuse a page grant Safari no longer holds', async () => {
+  it('stops when Safari refuses a page grant it no longer holds, asking nothing more', async () => {
     build.target = 'safari';
     request.mockResolvedValue(false);
+    const control = await render(true);
+
+    // The gesture is spent once Safari answers, so a second, wider request would fail too.
+    expect(await control.setEnabled(true)).toBe('denied');
+
+    expect(request).toHaveBeenCalledOnce();
+    expect(setPromptCoverage).not.toHaveBeenCalled();
+  });
+
+  it('lets the coverage hook ask when Safari cannot be asked from this page', async () => {
+    build.target = 'safari';
+    request.mockRejectedValue(new Error('no permissions API here'));
     const control = await render(true);
 
     await control.setEnabled(true);
