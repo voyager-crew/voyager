@@ -2,7 +2,7 @@
 
 Voyager is a browser extension for AI chat sites. A Voyager plugin is a JSON manifest plus CSS that changes the page reversibly; Voyager checks it strictly on import. It runs no code unless it is the scripted kind below.
 
-This page follows Voyager 2.4.3: the user’s message gives their request and their Voyager version.
+This page follows Voyager 2.4.4: the user’s message gives their request and their Voyager version.
 
 ## Target site: DeepSeek
 
@@ -69,7 +69,7 @@ Primitives (native ops) are allowed on DeepSeek.
 
 ## Primitives
 
-Primitives are behavior Voyager ships as code, called as { "op": "native", "handler": "<name>", "params": { … } }. On DeepSeek these run: codeCollapse, collapse, conversationExport, copyButton, counterBadge, draftSave, echarts, folders, formulaCopy, mermaid, promptManager, quoteReply, sendShortcut, siteCheck, tableCopy, turnNavigator, userLatex, vimInput, wavedrom.
+Primitives are behavior Voyager ships as code, called as { "op": "native", "handler": "<name>", "params": { … } }. On DeepSeek these run: answerOutline, codeCollapse, collapse, conversationExport, copyButton, counterBadge, draftSave, echarts, folders, formulaCopy, mermaid, promptManager, quoteReply, sendShortcut, siteCheck, tableCopy, turnNavigator, userLatex, vimInput, wavedrom.
 
 Read https://voyager.nagi.fun/skills/write-voyager-plugin/primitives.md when the request needs behavior that CSS and the page changes cannot give, such as one of these, and always before answering NOT POSSIBLE. It has each primitive’s params and engine floor.
 

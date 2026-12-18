@@ -1,5 +1,32 @@
 [
   [
+    "plugins/answer-outline/plugin.json",
+    {
+      "contributes": {
+        "domOps": [
+          {
+            "handler": "answerOutline",
+            "op": "native",
+            "params": {
+              "actions": "message-actions, .message-actions, [data-testid=\"chat-response-action-bar\"], .actions-container-v2, .buttons-container-v2",
+              "content": "message-content, .markdown, .markdown-main-panel",
+              "newChatPath": "(?:/u/\\d+)?/(?:app|gem/[^/]+)",
+              "versionAttribute": "data-message-id"
+            }
+          }
+        ]
+      },
+      "engine": ">=next",
+      "id": "voyager.gemini-answer-outline",
+      "matches": ["https://gemini.google.com/*"],
+      "requires": {
+        "handlers": ["answerOutline"],
+        "semantic": ["assistantTurn"]
+      },
+      "tier": "declarative"
+    }
+  ],
+  [
     "plugins/chat-font-size/plugin.json",
     {
       "id": "voyager.gemini-chat-font-size",

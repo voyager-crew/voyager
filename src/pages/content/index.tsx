@@ -147,8 +147,9 @@ async function initializeFeatures(): Promise<void> {
     if (entry !== 'start-points') return;
     admitSiteCheck(officialAdmission, location.href);
     admitPalette(officialAdmission, location.href);
-
-    if (nativeStartPointSiteForHost(location.hostname) === 'gemini') {
+    const nativeSite = nativeStartPointSiteForHost(location.hostname);
+    if (nativeSite === 'gemini') {
+      officialAdmission.admit(nativeSite, 'answerOutline');
       await startGeminiPage({
         settle,
         adopt,

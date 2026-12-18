@@ -1,0 +1,11 @@
+{
+  "answerOutlineTitle": {
+    "message": "目次"
+  },
+  "answerOutlineCount": {
+    "message": "{count} 項目"
+  },
+  "answerOutlineUnavailable": {
+    "message": "この箇所には移動できません。"
+  }
+}

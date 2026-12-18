@@ -264,6 +264,11 @@ export const OFFICIAL_PLUGIN_ENTRIES: readonly OfficialPluginEntry[] = [
     searchAliases: ['highlight marker color 高亮 标记 颜色'],
   },
   {
+    id: OFFICIAL_PLUGIN_IDS.geminiAnswerOutline,
+    topic: 'pluginsContent',
+    searchKeys: [],
+  },
+  {
     id: OFFICIAL_PLUGIN_IDS.geminiCodeCollapse,
     topic: 'pluginsContent',
     formerSectionTitle: 'generalOptions',

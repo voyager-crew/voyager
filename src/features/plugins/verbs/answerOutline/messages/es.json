@@ -1,0 +1,11 @@
+{
+  "answerOutlineTitle": {
+    "message": "Índice"
+  },
+  "answerOutlineCount": {
+    "message": "{count} secciones"
+  },
+  "answerOutlineUnavailable": {
+    "message": "Esta sección ya no está disponible."
+  }
+}

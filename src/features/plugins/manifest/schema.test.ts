@@ -37,6 +37,7 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { MAX_DOM_OPS, MAX_STYLE_LENGTH, PLUGIN_MANIFEST_FORMAT } from '../constants';
+import { resolveManifestEngine } from '../engineVersion';
 import { buildPluginContract } from '../local/authoring/pluginContract';
 import { buildPluginExample } from '../local/authoring/pluginExamples';
 import { validateLocalManifest } from '../local/validateLocalManifest';
@@ -235,7 +236,7 @@ describe('plugin.schema.json', () => {
     'accepts %s, and so does validateManifest',
     async (_label, plugin) => {
       expect(check(plugin.raw, pluginSchema)).toEqual([]);
-      const result = validateManifest(await inlineStyles(plugin));
+      const result = validateManifest(resolveManifestEngine(await inlineStyles(plugin)));
       expect(result.success ? [] : result.error).toEqual([]);
     },
   );

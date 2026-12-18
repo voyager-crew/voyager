@@ -1,0 +1,11 @@
+{
+  "answerOutlineTitle": {
+    "message": "목차"
+  },
+  "answerOutlineCount": {
+    "message": "{count}개 항목"
+  },
+  "answerOutlineUnavailable": {
+    "message": "이 섹션으로 이동할 수 없습니다."
+  }
+}

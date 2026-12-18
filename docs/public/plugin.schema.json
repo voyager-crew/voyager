@@ -110,6 +110,7 @@
             "maxLength": 100,
             "pattern": "^[a-z][a-zA-Z0-9]{1,39}$",
             "enum": [
+              "answerOutline",
               "codeCollapse",
               "collapse",
               "conversationExport",
@@ -348,6 +349,7 @@
               "type": "string",
               "pattern": "^[a-z][a-zA-Z0-9]{1,39}$",
               "enum": [
+                "answerOutline",
                 "codeCollapse",
                 "collapse",
                 "conversationExport",

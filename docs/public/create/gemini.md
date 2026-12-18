@@ -2,7 +2,7 @@
 
 Voyager is a browser extension for AI chat sites. A Voyager plugin is a JSON manifest plus CSS that changes the page reversibly; Voyager checks it strictly on import. It runs no code unless it is the scripted kind below.
 
-This page follows Voyager 2.4.3: the user’s message gives their request and their Voyager version.
+This page follows Voyager 2.4.4: the user’s message gives their request and their Voyager version.
 
 ## Target site: Gemini
 
@@ -72,7 +72,7 @@ No "theme" on Gemini.
 
 ## Primitives
 
-Primitives are behavior Voyager ships as code, called as { "op": "native", "handler": "<name>", "params": { … } }. On Gemini these run: codeCollapse, draftSave, echarts, formulaCopy, mermaid, sendShortcut, siteCheck, turnNavigator, userLatex, vimInput, wavedrom.
+Primitives are behavior Voyager ships as code, called as { "op": "native", "handler": "<name>", "params": { … } }. On Gemini these run: answerOutline, codeCollapse, draftSave, echarts, formulaCopy, mermaid, sendShortcut, siteCheck, turnNavigator, userLatex, vimInput, wavedrom.
 
 Read https://voyager.nagi.fun/skills/write-voyager-plugin/primitives.md when the request needs behavior that CSS and the page changes cannot give, such as one of these, and always before answering NOT POSSIBLE. It has each primitive’s params and engine floor.
 Before you call one, also read https://voyager.nagi.fun/skills/write-voyager-plugin/sites/gemini.md: how it shares the page with Voyager’s own setting, and its caveats on Gemini.

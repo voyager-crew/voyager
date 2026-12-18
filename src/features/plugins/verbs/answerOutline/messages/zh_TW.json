@@ -1,0 +1,11 @@
+{
+  "answerOutlineTitle": {
+    "message": "內容目錄"
+  },
+  "answerOutlineCount": {
+    "message": "{count} 項"
+  },
+  "answerOutlineUnavailable": {
+    "message": "此段落已更新，無法定位。"
+  }
+}

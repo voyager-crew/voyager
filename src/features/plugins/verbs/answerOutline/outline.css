@@ -1,0 +1,171 @@
+.gv-answer-outline {
+  box-sizing: border-box;
+  inline-size: min(100%, 24rem);
+  margin-block: 8px 4px;
+  border: 1px solid var(--gv-theme-border, color-mix(in srgb, currentColor 12%, transparent));
+  border-radius: 10px;
+  background: var(--gv-theme-surface, color-mix(in srgb, currentColor 3%, transparent));
+  color: var(--gv-theme-text, inherit);
+  /* Gemini sets its font on its own components, not on the turn, so an
+     inherited font falls back to the browser's serif. The outline sits inside
+     the answer, so it uses Gemini's own faces first. */
+  font-family:
+    'Google Sans Flex',
+    'Google Sans Text',
+    'Google Sans',
+    var(--gv-ui-font, ui-sans-serif),
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.gv-answer-outline button {
+  box-sizing: border-box;
+  display: flex;
+  inline-size: 100%;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: start;
+  overflow-wrap: anywhere;
+  transition: background-color 120ms ease-out;
+}
+
+.gv-answer-outline button:is(:hover, :active, :focus-visible) {
+  background: var(--gv-theme-hover, color-mix(in srgb, currentColor 8%, transparent));
+}
+
+.gv-answer-outline button:focus-visible {
+  outline: 2px solid var(--gv-pm-brand, var(--gv-theme-accent, currentColor));
+  outline-offset: -2px;
+}
+
+.gv-answer-outline .gv-answer-outline-toggle {
+  min-block-size: 30px;
+  border-radius: 9px;
+  font-weight: 600;
+}
+
+.gv-answer-outline svg {
+  flex: none;
+  color: var(--gv-theme-text-muted, color-mix(in srgb, currentColor 78%, transparent));
+  pointer-events: none;
+}
+
+.gv-answer-outline-count {
+  margin-inline-start: auto;
+  color: var(--gv-theme-text-muted, color-mix(in srgb, currentColor 72%, transparent));
+  font-weight: 400;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.gv-answer-outline-caret {
+  transition: transform 160ms ease-out;
+}
+
+.gv-answer-outline-caret:dir(rtl) {
+  transform: rotate(180deg);
+}
+
+.gv-answer-outline-toggle[aria-expanded='true'] .gv-answer-outline-caret {
+  transform: rotate(90deg);
+}
+
+.gv-answer-outline-list {
+  max-block-size: min(17rem, 44vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 4px;
+  margin: 0;
+  padding: 0 4px 4px;
+  list-style: none;
+  transition:
+    max-block-size 160ms ease-out,
+    padding-block-end 160ms ease-out,
+    opacity 160ms ease-out,
+    display 160ms allow-discrete;
+}
+
+.gv-answer-outline-list[hidden] {
+  display: none;
+  max-block-size: 0;
+  padding-block-end: 0;
+  opacity: 0;
+}
+
+@starting-style {
+  .gv-answer-outline-list:not([hidden]) {
+    max-block-size: 0;
+    padding-block-end: 0;
+    opacity: 0;
+  }
+}
+
+.gv-answer-outline-list button {
+  min-block-size: 28px;
+  /* Align the first level with the toggle label and the arrow with its caret. */
+  padding-inline: 28px 6px;
+  align-items: flex-start;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+
+.gv-answer-outline-list button span {
+  min-inline-size: 0;
+  white-space: normal;
+}
+
+.gv-answer-outline .gv-answer-outline-jump {
+  color: var(--gv-pm-brand, var(--gv-theme-accent, currentColor));
+  margin-block-start: 0.15em;
+  opacity: 0;
+  transform: scaleX(-1);
+  transition: opacity 120ms ease-out;
+}
+
+.gv-answer-outline-jump:dir(rtl) {
+  transform: none;
+}
+
+.gv-answer-outline-list button:hover .gv-answer-outline-jump,
+.gv-answer-outline-list button:focus-visible .gv-answer-outline-jump {
+  opacity: 1;
+}
+
+[data-gv-answer-outline-target] {
+  border-radius: 6px;
+  background: color-mix(
+    in srgb,
+    var(--gv-pm-brand, var(--gv-theme-accent, currentColor)) 12%,
+    transparent
+  );
+  box-shadow: -4px 0 var(--gv-pm-brand, var(--gv-theme-accent, currentColor));
+}
+
+[data-gv-answer-outline-target]:dir(rtl) {
+  box-shadow: 4px 0 var(--gv-pm-brand, var(--gv-theme-accent, currentColor));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gv-answer-outline button,
+  .gv-answer-outline-caret,
+  .gv-answer-outline-list,
+  .gv-answer-outline .gv-answer-outline-jump {
+    transition: none;
+  }
+}

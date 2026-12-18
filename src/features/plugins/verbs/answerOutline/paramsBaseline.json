@@ -1,0 +1,21 @@
+{
+  "sinceEngine": "next",
+  "params": {
+    "content": {
+      "type": "selector",
+      "required": false
+    },
+    "actions": {
+      "type": "selector",
+      "required": false
+    },
+    "versionAttribute": {
+      "type": "string",
+      "required": false
+    },
+    "newChatPath": {
+      "type": "string",
+      "required": false
+    }
+  }
+}

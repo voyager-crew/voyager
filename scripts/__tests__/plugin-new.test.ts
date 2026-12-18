@@ -8,7 +8,7 @@ import { LAST_SEPARATE_ENGINE } from '@/features/plugins/engineVersion';
 import { validateManifest } from '@/features/plugins/manifest/validate';
 import { engineSatisfied } from '@/features/plugins/semver';
 import { resolveStyleFileContributions } from '@/features/plugins/sources/styleFiles';
-import { PRIMITIVE_CONTRACTS } from '@/features/plugins/verbs/contracts';
+import { SOURCE_PRIMITIVE_CONTRACTS } from '@/features/plugins/verbs/contracts';
 
 import { DEFAULT_CATALOG_DIR, PLUGIN_I18N_LOCALES, parseArgs, scaffoldPlugin } from '../plugin-new';
 
@@ -71,7 +71,9 @@ describe('plugin:new scaffold', () => {
     expect(manifest.matches).toEqual(site.matches);
     const engine = manifest.engine as string;
     const floor = engine.replace(/^>=/, '');
-    for (const contract of PRIMITIVE_CONTRACTS) {
+    for (const contract of SOURCE_PRIMITIVE_CONTRACTS.filter(
+      ({ sinceEngine }) => sinceEngine !== 'next',
+    )) {
       expect(engineSatisfied(`>=${contract.sinceEngine}`, floor), contract.name).toBe(true);
     }
     expect(engineSatisfied(engine, PLUGIN_ENGINE_VERSION)).toBe(true);

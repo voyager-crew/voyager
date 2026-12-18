@@ -1,0 +1,69 @@
+{
+  "$schema": "https://voyager.nagi.fun/plugin.schema.json",
+  "id": "voyager.gemini-answer-outline",
+  "name": "Gemini · Answer outline",
+  "version": "1.0.0",
+  "description": "Add a collapsible directory to structured Gemini answers.",
+  "i18n": {
+    "zh": {
+      "name": "Gemini · 回答内目录",
+      "description": "为结构清晰的 Gemini 回答添加可折叠的内容目录。"
+    },
+    "zh_TW": {
+      "name": "Gemini · 回答內目錄",
+      "description": "為結構清楚的 Gemini 回答加入可摺疊的內容目錄。"
+    },
+    "ja": {
+      "name": "Gemini · 回答内の目次",
+      "description": "構造化された Gemini の回答に折りたたみ可能な目次を追加します。"
+    },
+    "ko": {
+      "name": "Gemini · 답변 목차",
+      "description": "구조화된 Gemini 답변에 접을 수 있는 목차를 추가합니다."
+    },
+    "fr": {
+      "name": "Gemini · Sommaire des réponses",
+      "description": "Ajoute un sommaire repliable aux réponses structurées de Gemini."
+    },
+    "es": {
+      "name": "Gemini · Índice de respuestas",
+      "description": "Añade un índice plegable a las respuestas estructuradas de Gemini."
+    },
+    "pt": {
+      "name": "Gemini · Índice de respostas",
+      "description": "Adiciona um índice recolhível às respostas estruturadas do Gemini."
+    },
+    "ru": {
+      "name": "Gemini · Оглавление ответа",
+      "description": "Добавляет сворачиваемое оглавление к структурированным ответам Gemini."
+    },
+    "ar": {
+      "name": "Gemini · فهرس الإجابة",
+      "description": "يضيف فهرسًا قابلًا للطي إلى إجابات Gemini المنظمة."
+    }
+  },
+  "author": "voyager-official",
+  "category": "readability",
+  "license": "GPL-3.0-or-later",
+  "engine": ">=next",
+  "tier": "declarative",
+  "matches": ["https://gemini.google.com/*"],
+  "requires": {
+    "handlers": ["answerOutline"],
+    "semantic": ["assistantTurn"]
+  },
+  "contributes": {
+    "domOps": [
+      {
+        "op": "native",
+        "handler": "answerOutline",
+        "params": {
+          "content": "message-content, .markdown, .markdown-main-panel",
+          "actions": "message-actions, .message-actions, [data-testid=\"chat-response-action-bar\"], .actions-container-v2, .buttons-container-v2",
+          "versionAttribute": "data-message-id",
+          "newChatPath": "(?:/u/\\d+)?/(?:app|gem/[^/]+)"
+        }
+      }
+    ]
+  }
+}
