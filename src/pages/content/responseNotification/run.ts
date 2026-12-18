@@ -1,8 +1,4 @@
-import {
-  hasGeminiMcpApprovalCard,
-  isAwaitingGeminiMcpApproval,
-  isGeminiMcpApprovalLink,
-} from '@/core/gemini/mcpApproval';
+import { isGeminiMcpApprovalLink } from '@/core/gemini/mcpApproval';
 import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 import { detectAccountContextFromDocument } from '@/core/services/AccountIsolationService';
 import { StorageKeys } from '@/core/types/common';
@@ -12,6 +8,13 @@ import { createResponseNotificationCore } from '@/features/plugins/responseNotif
 
 import type { StopNativeFeature } from '../featureLifecycle';
 import { FirstSendIdentity } from './firstSendIdentity';
+import {
+  createMcpCompletionGate,
+  getLatestTranscriptPrompt,
+  getLatestUserPrompt,
+  getTranscriptReplies,
+  isLatestUserTurnMcpApproval,
+} from './mcpTranscript';
 import { injectPageObserver } from './pageObserverInjection';
 import {
   getConversationTitle,
@@ -19,10 +22,8 @@ import {
   getUserPromptElements,
   getLatestUserPromptSnapshot,
   getLatestAssistantResponse,
-  getLatestUserPrompt,
   hasCompletionActions,
   hasGeneratingIndicator,
-  isLatestUserTurnMcpApproval,
   isPromptInteractionTarget,
   normalizePromptIdentity,
 } from './pageSnapshot';
@@ -73,7 +74,7 @@ interface PendingRequest {
   previousPrompts: HTMLElement[];
   protocolPrompt: string;
   prompt?: string;
-  /** Replies already on the page when the request started. */
+  /** Replies of the visible transcript when the request started. */
   previousResponses: HTMLElement[];
   /** The request answers a Gemini MCP approval card. */
   approval: boolean;
@@ -113,8 +114,7 @@ export function createResponseNotificationRun(
   let promptsBeforeInteraction: HTMLElement[] | null = null;
   let hasPendingBackgroundCompletion = false;
   const armedSessionKeys = new Set<string>();
-  // Turns that stopped for an MCP approval are never announced, not even once answered.
-  let approvalReplies = new WeakSet<HTMLElement>();
+  const mcp = createMcpCompletionGate();
   const firstSend = new FirstSendIdentity();
 
   let generation: Generation = { owner: 'page', turnsAtEnd: null };
@@ -172,19 +172,10 @@ export function createResponseNotificationRun(
     latestRequest = null;
     promptsBeforeInteraction = null;
     hasPendingBackgroundCompletion = false;
-    approvalReplies = new WeakSet();
+    mcp.reset();
     firstSend.clear();
     completion.reset();
     generation = { owner: 'page', turnsAtEnd: null };
-  };
-
-  /** Gemini stopped at an MCP approval card here and waits for the user. */
-  const holdsForApproval = (response: HTMLElement | null): boolean => {
-    if (!response) return false;
-    if (approvalReplies.has(response)) return true;
-    if (!isAwaitingGeminiMcpApproval(response)) return false;
-    approvalReplies.add(response);
-    return true;
   };
 
   const captureRequestPrompt = (): void => {
@@ -198,7 +189,7 @@ export function createResponseNotificationRun(
     )
       return;
     // An MCP approval press is not a prompt: show the one that led to it.
-    latestRequest.prompt = isLatestUserTurnMcpApproval() ? getLatestUserPrompt() : turn.text;
+    latestRequest.prompt = isLatestUserTurnMcpApproval() ? getLatestTranscriptPrompt() : turn.text;
   };
 
   /** Every entry point checks identity before inspecting a completion on the live page. */
@@ -263,7 +254,7 @@ export function createResponseNotificationRun(
     if (latestResponse && firstSend.isOldResponse(latestResponse)) return;
     // Gemini stops at an MCP approval card to wait for the user; that is not a finished reply.
     // Forget its progress so a later Allow or Deny cannot complete it.
-    if (holdsForApproval(latestResponse)) {
+    if (mcp.holdsLatest()) {
       completion.resetDetection();
       return;
     }
@@ -288,16 +279,13 @@ export function createResponseNotificationRun(
     if (firstSend.awaiting || pendingRequests.size > 0 || !hasPendingBackgroundCompletion)
       return false;
     if (shouldNotifyForBackgroundCompletion()) {
-      const latest = getLatestAssistantResponse();
-      const fresh = !!latest && !latestRequest?.previousResponses.includes(latest);
-      if (fresh && holdsForApproval(latest)) {
-        hasPendingBackgroundCompletion = false;
+      const verdict = latestRequest ? mcp.background(latestRequest) : 'notify';
+      if (verdict === 'wait') return false;
+      hasPendingBackgroundCompletion = false;
+      if (verdict === 'hold') {
         completion.resetDetection();
         return true;
       }
-      // In a tool-call chain the stream can end before its turn paints; a mutation flushes again.
-      if (!fresh && (latestRequest?.approval || hasGeminiMcpApprovalCard(latest))) return false;
-      hasPendingBackgroundCompletion = false;
       notifyBackgroundRequestCompletion();
       return true;
     }
@@ -341,9 +329,9 @@ export function createResponseNotificationRun(
         epoch,
         previousPrompts: promptsBeforeInteraction ?? getUserPromptElements(),
         protocolPrompt: approval ? '' : protocolPrompt,
-        previousResponses: getAssistantResponses(),
+        previousResponses: getTranscriptReplies(),
         approval,
-        ...(approval ? { prompt: getLatestUserPrompt() } : {}),
+        ...(approval ? { prompt: getLatestTranscriptPrompt() } : {}),
       };
       promptsBeforeInteraction = null;
       pendingRequests.set(requestId, latestRequest);

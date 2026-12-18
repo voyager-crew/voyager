@@ -57,8 +57,8 @@ function press(label: string): void {
   add(userTurn(label));
 }
 
-async function start(html: string, outer = '') {
-  document.body.innerHTML = `${outer}<main id="chat">${html}</main><textarea></textarea>`;
+async function start(html: string, before = '', after = '') {
+  document.body.innerHTML = `${before}<main id="chat">${html}</main>${after}<textarea></textarea>`;
   const { createResponseNotificationRun } = await import('../index');
   const run = createResponseNotificationRun();
   await run.ready;
@@ -153,6 +153,33 @@ describe('background notifications around Gemini MCP approvals', () => {
     add(modelTurn('<p>好的</p>', true));
     post('request-complete', 3);
     expect(notifications()).toEqual(['允许']);
+  });
+});
+
+describe('a hidden MCP chat mounted after the active chat', () => {
+  const HIDDEN = `<main hidden>${userTurn('隐藏对话的问题') + modelTurn(approvalCard(TWO_BUTTON))}</main>`;
+
+  it('does not hold back an ordinary reply in the active chat', async () => {
+    await start(userTurn('之前的问题') + modelTurn('<p>之前的回答</p>', true), '', HIDDEN);
+    type();
+    add(userTurn('普通问题'));
+    post('request-start', 1, '普通问题');
+    add(modelTurn('<p>普通回答</p>', true));
+    post('request-complete', 1);
+    // Announced at once, as on main. The body comes from the page-wide prompt read, which
+    // this change leaves alone.
+    expect(notifications()).toHaveLength(1);
+  });
+
+  it('shows the active chat prompt when an approval request starts before its bubble mounts', async () => {
+    await start(userTurn(PROMPT) + modelTurn(approvalCard(TWO_BUTTON)), '', HIDDEN);
+    chat()
+      .querySelectorAll('remy-confirmation-card-v2 .button-row button')
+      .forEach((button) => button.setAttribute('aria-disabled', 'true'));
+    post('request-start', 2, LINK);
+    add(userTurn('允许') + modelTurn('<p>/tmp 下有 3 个文件</p>', true));
+    post('request-complete', 2);
+    expect(notifications()).toEqual([PROMPT]);
   });
 });
 

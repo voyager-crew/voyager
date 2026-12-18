@@ -1,8 +1,3 @@
-import { readGeminiContentTurns } from '@/core/gemini/conversationTurns';
-import {
-  findGeminiMcpApprovalTurns,
-  hasGeminiMcpApprovalEvidence,
-} from '@/core/gemini/mcpApproval';
 import { resolveGeminiTurnOperation, type GeminiTurnView } from '@/core/gemini/selectors';
 import {
   readGeminiTurnCollection,
@@ -151,7 +146,7 @@ function hasVisuallyHiddenClass(element: Element): boolean {
   );
 }
 
-function getVisibleElementText(element: HTMLElement, remoteFallback = false): string {
+export function getVisibleElementText(element: HTMLElement, remoteFallback = false): string {
   try {
     const clone = element.cloneNode(true) as HTMLElement;
     if (remoteFallback) stripGeminiTurnNonContent(clone);
@@ -222,53 +217,14 @@ export function getLatestUserPromptText(): string {
   return getLatestUserPromptSnapshot()?.text ?? '';
 }
 
-interface McpApprovalTranscript {
-  /** The newest user turn of the visible transcript is an MCP approval press. */
-  readonly latestIsApproval: boolean;
-  /** The newest real prompt, for display. */
-  readonly prompt: string;
-}
-
-/** Null unless the visible transcript contains MCP approval presses. */
-function readMcpApprovalTranscript(): McpApprovalTranscript | null {
-  if (!hasGeminiMcpApprovalEvidence(document, getLatestUserPromptText())) return null;
-  const { value: turns } = resolveGeminiTurnOperation(
-    (view) => readGeminiContentTurns(view, document),
-    (candidate) => candidate.users.length > 0,
-  );
-  const users = filterTopLevel(turns.users);
-  const text = new Map(
-    users.map((user) => [user, normalizePromptIdentity(getVisibleElementText(user))]),
-  );
-  const approvals = findGeminiMcpApprovalTurns(
-    users,
-    (user) => turns.replies.get(user),
-    (user) => text.get(user) ?? '',
-    turns.root,
-  );
-  if (!approvals.size) return null;
-  const prompt = users.findLast((user) => !approvals.has(user) && text.get(user));
-  return {
-    latestIsApproval: approvals.has(users[users.length - 1]),
-    prompt: normalizeNotificationText(
-      prompt ? text.get(prompt) : '',
-      MAX_NOTIFICATION_PROMPT_LENGTH,
-    ),
-  };
-}
-
-/** Display only: never use the truncated summary as a conversation identity.
- * MCP approval presses are skipped; the prompt that led to them is shown instead. */
+/** Display only: never use the truncated summary as a conversation identity. */
 export function getLatestUserPrompt(): string {
-  return (
-    readMcpApprovalTranscript()?.prompt ??
-    normalizeNotificationText(getLatestUserPromptText(), MAX_NOTIFICATION_PROMPT_LENGTH)
-  );
+  return toNotificationPrompt(getLatestUserPromptText());
 }
 
-/** The newest user turn answers an MCP approval card in the turn before it. */
-export function isLatestUserTurnMcpApproval(): boolean {
-  return readMcpApprovalTranscript()?.latestIsApproval ?? false;
+/** The display form of a prompt in a notification body. */
+export function toNotificationPrompt(text: string): string {
+  return normalizeNotificationText(text, MAX_NOTIFICATION_PROMPT_LENGTH);
 }
 
 export function normalizePromptIdentity(text: string): string {
