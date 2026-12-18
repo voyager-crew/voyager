@@ -380,6 +380,23 @@
     });
   }
 
+  // gemini-session-channel.js runs first and leaves its factory here.
+  const createSessionChannel = window.__gvSessionChannel;
+  delete window.__gvSessionChannel;
+  const observeSessionChannel =
+    typeof createSessionChannel === 'function'
+      ? createSessionChannel({
+          enabled: () => window.__gvResponseCompleteObserverInstalled === true,
+          start(payload) {
+            const requestId = nextRequestId++;
+            activeRequests.set(requestId, false);
+            postNotification('request-start', { requestId, ...payload });
+            return requestId;
+          },
+          finish: postComplete,
+        })
+      : function () {};
+
   // If usage is the only consumer, discard chunks as they arrive rather
   // than retaining a second full copy of a long reply in an ArrayBuffer.
   async function drain(response) {
@@ -516,6 +533,7 @@
         return open.apply(xhr, arguments);
       };
       xhr.send = function (body) {
+        observeSessionChannel(xhr, url, method, body);
         const watch = observe(url, typeof body === 'string' ? body : '', method);
         if (!watch) return send.apply(xhr, arguments);
         let finished = false;

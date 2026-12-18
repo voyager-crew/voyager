@@ -1,3 +1,8 @@
+import { createGeminiMountedRead } from '@/core/gemini/conversationTurns';
+import {
+  geminiUserTurnSelectors,
+  readGeminiPromptPreferences,
+} from '@/core/gemini/promptSelectors';
 import { resolveGeminiTurnOperation, type GeminiTurnView } from '@/core/gemini/selectors';
 import {
   readGeminiTurnCollection,
@@ -180,6 +185,10 @@ function resolveUserPrompts() {
 }
 
 function readUserPromptElements(view: GeminiTurnView): NotificationPrompt[] {
+  // Gemini keeps earlier chats mounted in hidden mains, in any order; only the visible one counts.
+  const transcript = createGeminiMountedRead().root(
+    geminiUserTurnSelectors(view, readGeminiPromptPreferences(document)),
+  );
   const selector = USER_PROMPT_SELECTORS.join(', ');
   const bundled = view.remoteKeys.has('turn.userWithHosts')
     ? readGeminiTurnMatches(document.body, USER_PROMPT_SELECTORS, true)
@@ -195,6 +204,7 @@ function readUserPromptElements(view: GeminiTurnView): NotificationPrompt[] {
     : bundled.map((element) => ({ element, remoteFallback: false }));
   return candidates.filter(
     ({ element }) =>
+      transcript.contains(element) &&
       !isInsideAssistantResponse(element, view) &&
       !isPromptInteractionTarget(element) &&
       // Gemini's hidden "You said …" label is the last match in every turn; reading it emptied every prompt.

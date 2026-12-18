@@ -183,9 +183,18 @@ describe('a hidden MCP chat mounted after the active chat', () => {
     post('request-start', 1, '普通问题');
     add(modelTurn('<p>普通回答</p>', true));
     post('request-complete', 1);
-    // Announced at once, as on main. The body comes from the page-wide prompt read, which
-    // this change leaves alone.
-    expect(notifications()).toHaveLength(1);
+    // The hidden chat's later prompt must not veto this send's prompt and empty the body.
+    expect(notifications()).toEqual(['普通问题']);
+  });
+
+  it('shows the active chat prompt when a request carries no protocol prompt', async () => {
+    await start(userTurn('之前的问题') + modelTurn('<p>之前的回答</p>', true), '', HIDDEN);
+    type();
+    add(userTurn('普通问题'));
+    post('request-start', 1);
+    add(modelTurn('<p>普通回答</p>', true));
+    post('request-complete', 1);
+    expect(notifications()).toEqual(['普通问题']);
   });
 
   it('shows the active chat prompt when an approval request starts before its bubble mounts', async () => {
