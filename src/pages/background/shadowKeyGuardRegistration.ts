@@ -21,6 +21,7 @@ import { FOLDERS_PLUGIN_IDS } from '@/features/plugins/sources/bundledFolderPlug
 import type { PluginManifest } from '@/features/plugins/types';
 
 import {
+  registerContentScripts,
   type ContentScriptRegistry,
   unregisterRegisteredContentScripts,
 } from './contentScriptRegistration';
@@ -72,7 +73,7 @@ export async function syncShadowKeyGuardRegistration({
     const { topFrameOrigins } = partitionPluginOriginPatterns(pluginsToOriginPatterns(guarded));
     const matches = await filterGranted(topFrameOrigins);
     if (!matches.length) return;
-    await scripting.registerContentScripts([
+    await registerContentScripts(scripting, [
       {
         id: SHADOW_KEY_GUARD_SCRIPT_ID,
         js: js.map(toResource),

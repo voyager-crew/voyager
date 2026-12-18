@@ -26,7 +26,10 @@ import {
   CHATGPT_PRO_USAGE_MAIN_SCRIPT_ID,
   syncChatGptProUsageObserver,
 } from './chatgptProUsageRegistration';
-import { unregisterRegisteredContentScripts } from './contentScriptRegistration';
+import {
+  registerContentScripts,
+  unregisterRegisteredContentScripts,
+} from './contentScriptRegistration';
 import { loadEnabledPlugins } from './enabledPlugins';
 import { createPromptNudgeRegistration } from './promptNudgeRegistration';
 import { syncShadowKeyGuardRegistration } from './shadowKeyGuardRegistration';
@@ -196,7 +199,7 @@ export function createSiteAccessRegistration() {
       : manifestContentScript.css;
 
     try {
-      await chrome.scripting.registerContentScripts([
+      await registerContentScripts(chrome.scripting, [
         {
           id: CUSTOM_CONTENT_SCRIPT_ID,
           js: jsResources,
@@ -397,7 +400,7 @@ export function createSiteAccessRegistration() {
         });
       }
       if (registrations.length) {
-        await chrome.scripting.registerContentScripts(registrations);
+        await registerContentScripts(chrome.scripting, registrations);
       }
       // Inject into already-open matching tabs so the user sees the effect without
       // a manual reload.
