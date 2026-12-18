@@ -308,9 +308,8 @@ describe('PluginManager host permission flow', () => {
       for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
     });
 
-    expect(permissionRequest).toHaveBeenCalledWith({
-      origins: ['https://claude.ai/*', 'https://*.frame.claudeusercontent.com/*'],
-    });
+    // Safari asks for the page alone; the frame is left to the row's repair.
+    expect(permissionRequest).toHaveBeenCalledExactlyOnceWith({ origins: ['https://claude.ai/*'] });
     expect(setPluginEnabled).toHaveBeenCalledWith(PLUGIN_ID, true);
     expect(markSiteIncluded).not.toHaveBeenCalled();
   });
@@ -343,8 +342,12 @@ describe('PluginManager host permission flow', () => {
         await Promise.resolve();
       });
 
-      // ChatGPT's access is removed in the browser; the lookup that follows has not answered.
-      permissionContains.mockImplementation(() => new Promise<boolean>(() => {}));
+      // ChatGPT's access is removed in the browser; the lookups that follow answer after the click.
+      let answer: (value: boolean) => void = () => {};
+      const lookup = new Promise<boolean>((resolve) => {
+        answer = resolve;
+      });
+      permissionContains.mockImplementation(() => lookup);
       await act(async () => {
         for (const listener of permissionListeners) listener();
       });
@@ -353,6 +356,10 @@ describe('PluginManager host permission flow', () => {
       await act(async () => {
         toggle.click();
         await Promise.resolve();
+      });
+      await act(async () => {
+        answer(held);
+        for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
       });
 
       if (target === 'firefox') {
@@ -366,6 +373,50 @@ describe('PluginManager host permission flow', () => {
       }
       if (held) expect(setPluginEnabled).toHaveBeenCalledWith(PLUGIN_ID, true);
       else expect(setPluginEnabled).not.toHaveBeenCalledWith(PLUGIN_ID, true);
+    },
+  );
+
+  it.each([
+    ['has not answered', 'pending', true],
+    ['has not answered', 'pending', false],
+    ['said not granted before the page was granted', 'stale', true],
+  ] as const)(
+    'asks Safari for the Claude page alone when the lookup %s (%s, granted now: %s)',
+    async (_, lookup, granted) => {
+      buildTarget.current = 'safari';
+      permissionOrigins.mockReturnValue([
+        'https://claude.ai/*',
+        'https://*.frame.claudeusercontent.com/*',
+      ]);
+      permissionContains.mockImplementation(async () =>
+        lookup === 'pending' ? new Promise<boolean>(() => {}) : false,
+      );
+      permissionRequest.mockResolvedValue(granted);
+      await act(async () => {
+        root.render(
+          React.createElement(PluginManager, {
+            manifests: [widthPlugin],
+            activeUrl: 'https://claude.ai/chat/1',
+          }),
+        );
+        await Promise.resolve();
+      });
+      // A page granted now is no longer new by the time its lookup answers.
+      if (lookup === 'stale') permissionContains.mockResolvedValue(true);
+
+      const toggle = container.querySelector<HTMLInputElement>('input[aria-label="Test · Width"]');
+      if (!toggle) throw new Error('Expected plugin toggle');
+      await act(async () => {
+        toggle.click();
+        await Promise.resolve();
+      });
+
+      expect(permissionRequest).toHaveBeenCalledExactlyOnceWith({
+        origins: ['https://claude.ai/*'],
+      });
+      if (granted && lookup === 'stale')
+        expect(setPluginEnabled).toHaveBeenCalledWith(PLUGIN_ID, true);
+      if (!granted) expect(setPluginEnabled).not.toHaveBeenCalledWith(PLUGIN_ID, true);
     },
   );
 });

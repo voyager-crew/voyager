@@ -50,7 +50,7 @@ vi.mock('@/features/plugins/scripted/state', async (importOriginal) => ({
 
 const CLAUDE = 'https://claude.ai/chat/1';
 
-function creation(scripted: boolean): PluginManifest {
+function creation(scripted: boolean, withFrame = false): PluginManifest {
   return {
     id: 'local.me.wide',
     name: 'Wide',
@@ -61,7 +61,9 @@ function creation(scripted: boolean): PluginManifest {
     license: 'MIT',
     engine: '>=1.0.0',
     tier: scripted ? 'scripted' : 'declarative',
-    matches: ['https://claude.ai/*'],
+    matches: withFrame
+      ? ['https://claude.ai/*', 'https://*.frame.claudeusercontent.com/*']
+      : ['https://claude.ai/*'],
     contributes: scripted ? { script: { source: 'void 0' } } : { styles: [{ css: 'a{}' }] },
   } as unknown as PluginManifest;
 }
@@ -120,4 +122,18 @@ describe('turning a creation on in Safari after the panel imported it', () => {
 
     expect(askElsewhere).toHaveBeenCalledExactlyOnceWith(manifest);
   });
+
+  it.each([true, false])(
+    'with the Claude page held but not its artifact frame, turns on: %s when the page is held',
+    async (pageHeld) => {
+      mocks.contains.mockImplementation(async ({ origins }) =>
+        pageHeld ? origins.every((origin) => origin === 'https://claude.ai/*') : false,
+      );
+
+      const outcome = await installReviewed(reviewed(creation(false, true)), CLAUDE);
+
+      expect(outcome).toMatchObject({ kind: 'installed', enabled: pageHeld });
+      expect(mocks.request).not.toHaveBeenCalled();
+    },
+  );
 });

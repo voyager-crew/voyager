@@ -110,13 +110,27 @@ describe('the Prompt Manager switch asks within the click where the browser requ
     expect(setPromptCoverage).toHaveBeenCalledWith(expect.anything(), true, false);
   });
 
-  it('asks Safari for access when the page was not granted before the click', async () => {
+  it.each([false, null])(
+    'asks Safari for the page itself as the first await when the lookup said %s',
+    async (pageGranted) => {
+      build.target = 'safari';
+      const control = await render(pageGranted);
+
+      await control.setEnabled(true);
+
+      // The exact page origin, never the wildcard coverage asked for after a storage write.
+      expect(request).toHaveBeenCalledExactlyOnceWith({ origins: ['https://chatgpt.com/*'] });
+      expect(setPromptCoverage).toHaveBeenCalledWith(expect.anything(), true, true);
+    },
+  );
+
+  it('stops when Safari refuses the page while the lookup had not answered', async () => {
     build.target = 'safari';
-    const control = await render(false);
+    request.mockResolvedValue(false);
+    const control = await render(null);
 
-    await control.setEnabled(true);
-
-    expect(setPromptCoverage).toHaveBeenCalledWith(expect.anything(), true, false);
+    expect(await control.setEnabled(true)).toBe('denied');
+    expect(setPromptCoverage).not.toHaveBeenCalled();
   });
 
   it('still looks the grant up first in Chrome, whose prompt has no such limit', async () => {

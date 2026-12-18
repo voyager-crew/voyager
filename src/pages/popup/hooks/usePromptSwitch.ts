@@ -84,10 +84,10 @@ export function usePromptSwitch({
         const origin = pageOrigin(activeUrl);
         // Firefox and Safari keep the gesture only for a request made before any other await.
         const firstAwait = requestMustBeFirstAwait();
+        // Safari asks for the page whatever the lookup said, as it may not have answered yet.
+        const asks = pageGranted === true || getVoyagerBuildTarget() === 'safari';
         const known =
-          enabled && origin !== null && firstAwait && pageGranted === true
-            ? await stillGranted(origin)
-            : null;
+          enabled && origin !== null && firstAwait && asks ? await stillGranted(origin) : null;
         if (known === 'denied') {
           onSettled();
           return 'denied';

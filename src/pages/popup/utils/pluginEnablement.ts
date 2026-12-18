@@ -214,6 +214,16 @@ function reusesKnownSiteGrant(
   return partitionPluginOriginPatterns(origins).embeddedFrameOrigins.length > 0;
 }
 
+/** Safari asks a page-and-companion-frame plugin for the page alone, never the frame first. */
+function asksSafariForPageOnly(
+  origins: readonly string[],
+  permissions: readonly Manifest.OptionalPermission[],
+): boolean {
+  if (getVoyagerBuildTarget() !== 'safari' || permissions.length > 0) return false;
+  const { topFrameOrigins, embeddedFrameOrigins } = partitionPluginOriginPatterns(origins);
+  return topFrameOrigins.length > 0 && embeddedFrameOrigins.length > 0;
+}
+
 /**
  * Optional API permissions a builtin plugin needs beyond host access, asked in
  * the same gesture: Firefox allows one prompt as the gesture's first await.
@@ -310,7 +320,9 @@ export async function setPluginEnabledWithSiteAccess(
         if (!heldByActivePage(origins, permissions, activeUrl, hint))
           return hint?.handsOff ? 'elsewhere' : 'unsupported';
       } else if (hint?.gestureSpent && requestMustBeFirstAwait()) {
-        if (!(await holdsAccess(access))) return hint.handsOff ? 'elsewhere' : 'denied';
+        // A held page grant is enough; a missing companion frame is left to the row's repair.
+        if (!(await holdsAccess(access)) && !(await reusesSiteGrant(origins, permissions)))
+          return hint.handsOff ? 'elsewhere' : 'denied';
       } else {
         // Set once the switch is saved before the prompt, so only that write is undone on failure.
         let savedBeforeAsking = false;
@@ -346,17 +358,23 @@ export async function setPluginEnabledWithSiteAccess(
               await requestPluginContentScriptSync();
               return 'enabled';
             }
-          } else if (!reusesKnownSiteGrant(origins, permissions, hint)) {
+          } else if (
+            !reusesKnownSiteGrant(origins, permissions, hint) &&
+            !asksSafariForPageOnly(origins, permissions)
+          ) {
             // Looked up without awaiting, so the request stays the click's first await. These
             // browsers answer a grant they already hold with true.
             const heldBefore = startPageHeldLookup(origins);
             if (!(await browser.permissions.request(access))) return 'denied';
             if (!(await heldBefore)) includeGrantedSite(activeUrl);
           } else if (getVoyagerBuildTarget() === 'safari') {
-            // The page grant was looked up before the click and may have been revoked since.
-            // Safari answers a grant it still holds without a prompt, so ask for it again.
+            // Safari asks for the page alone, held or not (a lookup may not have answered yet),
+            // and answers a grant it holds without a prompt; the companion frame is left to the
+            // row's repair once the lookups settle.
             const { topFrameOrigins } = partitionPluginOriginPatterns(origins);
+            const heldBefore = startPageHeldLookup(origins);
             if (!(await browser.permissions.request({ origins: topFrameOrigins }))) return 'denied';
+            if (!(await heldBefore)) includeGrantedSite(activeUrl);
           }
         } catch {
           // A request that fails before anything was saved leaves the stored switch as it was.
