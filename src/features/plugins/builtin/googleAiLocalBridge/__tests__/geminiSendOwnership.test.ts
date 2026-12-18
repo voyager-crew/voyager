@@ -320,7 +320,10 @@ describe('Gemini Temporary Chat toggle with a generic label', () => {
 });
 
 describe('Gemini --chat with the same prompt twice', () => {
-  it('turns.read waits for the remounting reply instead of returning the earlier one', async () => {
+  it.each([
+    ['', false],
+    [' with older history hydrating above', true],
+  ])('turns.read waits for the remounting reply%s', async (_label, hydrate) => {
     const page = mountGeminiPage({
       route: '/app/conv-c',
       turns: [{ id: 'c1', userText: 'Continue', assistantText: 'First answer', actions: true }],
@@ -354,6 +357,7 @@ describe('Gemini --chat with the same prompt twice', () => {
       data: { assistantTurnKey: 'c2:assistant' },
     });
 
+    if (hydrate) hydrateOlder(page, 'Older history');
     // The current turn remounts for 300 ms just as turns.read starts.
     document.querySelector('#c2')!.remove();
     setTimeout(

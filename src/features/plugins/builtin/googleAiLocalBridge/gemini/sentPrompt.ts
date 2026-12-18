@@ -12,10 +12,13 @@ import {
 
 import { normalizeForCompare } from '../shared/domUtils';
 
-/** What was sent and where: its index among the user turns when the send was confirmed. */
+/**
+ * What was sent and where: the user turn just before it when the send was confirmed, by
+ * element and native key. History hydrates above, so a count from the top would shift.
+ */
 export interface GeminiSentPrompt {
   readonly text: string;
-  readonly index: number;
+  readonly before: { readonly host: HTMLElement; readonly key: string | null } | null;
 }
 
 interface SentRecord extends GeminiSentPrompt {
@@ -25,8 +28,12 @@ interface SentRecord extends GeminiSentPrompt {
 
 let sent: SentRecord | null = null;
 
-export function noteGeminiSentPrompt(userKey: string, text: string, index: number): void {
-  sent = { userKey, text, index, replyKey: null };
+export function noteGeminiSentPrompt(
+  userKey: string,
+  text: string,
+  before: GeminiSentPrompt['before'],
+): void {
+  sent = { userKey, text, before, replyKey: null };
 }
 
 /** The reply key `turns.waitReply` handed back for the prompt sent as `userKey`. */
@@ -40,12 +47,12 @@ export function forgetGeminiSentPrompt(): void {
 
 /** The prompt sent as `userKey`, or null when this tab did not send it. */
 export function readGeminiSentPrompt(userKey: string): GeminiSentPrompt | null {
-  return sent?.userKey === userKey ? { text: sent.text, index: sent.index } : null;
+  return sent?.userKey === userKey ? { text: sent.text, before: sent.before } : null;
 }
 
 /** The prompt whose reply was handed back as `replyKey`, or null. */
 export function readGeminiSentPromptForReply(replyKey: string): GeminiSentPrompt | null {
-  return sent?.replyKey === replyKey ? { text: sent.text, index: sent.index } : null;
+  return sent?.replyKey === replyKey ? { text: sent.text, before: sent.before } : null;
 }
 
 const SPEAKER_LABEL = /^(?:你说|You said)\s*/;
@@ -94,27 +101,37 @@ export function readGeminiAuthoredText(turn: HTMLElement): string {
   return readAuthoredText(turn).replace(SPEAKER_LABEL, '');
 }
 
+/** The first user index the sent prompt can be at: after the turn that preceded it. */
+function sentFrom(users: readonly ConversationMessage[], prompt: GeminiSentPrompt): number {
+  const before = prompt.before;
+  if (!before) return 0;
+  let at = users.findIndex((turn) => turn.host === before.host);
+  if (at < 0 && before.key) at = users.findIndex((turn) => turn.key === before.key);
+  return at + 1;
+}
+
 /**
- * The sent prompt's user turn: the latest one with its text at or after where it was sent.
- * Turns only hydrate above it, so an earlier match is an older prompt with the same text.
+ * The sent prompt's user turn: the latest one with its text after the turn that preceded
+ * it. History hydrates above, so a match before that is an older prompt with the same text.
  */
 export function findGeminiSentUser(
   messages: readonly ConversationMessage[],
   prompt: GeminiSentPrompt,
 ): HTMLElement | null {
   const users = messages.filter((turn) => turn.role === 'user');
-  for (let i = users.length - 1; i >= prompt.index; i--) {
+  for (let i = users.length - 1; i >= sentFrom(users, prompt); i--) {
     if (isGeminiSentPrompt(users[i].host, prompt.text)) return users[i].host;
   }
   return null;
 }
 
-/** `user` is the sent prompt: its text, at or after where it was sent. */
+/** `user` is the sent prompt: its text, after the turn that preceded it. */
 export function isGeminiSentUser(
   messages: readonly ConversationMessage[],
   user: HTMLElement,
   prompt: GeminiSentPrompt,
 ): boolean {
-  const index = messages.filter((turn) => turn.role === 'user').findIndex((t) => t.host === user);
-  return index >= prompt.index && isGeminiSentPrompt(user, prompt.text);
+  const users = messages.filter((turn) => turn.role === 'user');
+  const index = users.findIndex((t) => t.host === user);
+  return index >= sentFrom(users, prompt) && isGeminiSentPrompt(user, prompt.text);
 }

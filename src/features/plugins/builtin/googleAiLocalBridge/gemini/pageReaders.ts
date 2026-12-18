@@ -61,10 +61,24 @@ const TEMP_CHAT_WINDOW = 'chat-window.is-temporary-chat';
 const TEMP_CHAT_OFF_LABEL = /turn off temporary chat|关闭临时对话/i;
 const TEMP_CHAT_ON_LABEL = /turn on temporary chat|开启临时对话/i;
 
-/** Positive Temporary Chat evidence: route, chat window, or the button's pressed state. */
+/**
+ * The button says Temporary Chat is off: `aria-pressed="false"`, or with no pressed state
+ * (live Chrome 159), a label that offers to turn it on.
+ */
+function isTempChatButtonOff(btn: HTMLButtonElement): boolean {
+  const pressed = btn.getAttribute('aria-pressed');
+  if (pressed !== null) return pressed === 'false';
+  return TEMP_CHAT_ON_LABEL.test(btn.getAttribute('aria-label') ?? '');
+}
+
+/**
+ * Positive Temporary Chat evidence: route, chat window, or the button's pressed state.
+ * A button that says it is off vetoes the rest, which can outlive a remount.
+ */
 export function isGeminiTempChatActive(
   btn: HTMLButtonElement | null = findGeminiTempChatButton(),
 ): boolean {
+  if (btn && isTempChatButtonOff(btn)) return false;
   if (location.pathname.includes('/temp')) return true;
   if (queryAll<HTMLElement>(document, TEMP_CHAT_WINDOW).some(isRendered)) return true;
   if (!btn) return false;
@@ -84,22 +98,24 @@ export function noteGeminiTempChatRequested(requested: boolean): void {
 }
 
 /**
- * Temporary Chat is off: the button offers to turn it on, or shows `aria-pressed="false"`
- * whatever its label says, and nothing else on the page says it is on.
+ * Temporary Chat is off: its button says so, whatever else the page still shows.
  */
 export function isGeminiTempChatOffered(): boolean {
   const btn = findGeminiTempChatButton();
-  return (
-    !!btn &&
-    (TEMP_CHAT_ON_LABEL.test(btn.getAttribute('aria-label') ?? '') ||
-      btn.getAttribute('aria-pressed') === 'false') &&
-    !isGeminiTempChatActive(btn)
-  );
+  return !!btn && isTempChatButtonOff(btn);
 }
 
 /** conversation.ready confirmed Temporary Chat for this page, whatever the page shows now. */
 export function wasGeminiTempChatRequested(): boolean {
   return tempChatRequested;
+}
+
+/**
+ * Temporary Chat was asked for but the page does not show it on: the last look before
+ * a prompt or file reaches the page needs positive evidence.
+ */
+export function isGeminiTempChatUnconfirmed(requested: boolean): boolean {
+  return requested && !isGeminiTempChatActive();
 }
 
 /** The caller asked for Temporary Chat, unless the page now offers to turn it on. */

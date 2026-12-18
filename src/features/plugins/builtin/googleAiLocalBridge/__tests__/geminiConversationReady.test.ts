@@ -230,11 +230,11 @@ describe('Gemini conversation.ready Temporary Chat activation', () => {
   });
 
   // Live Chrome 159: no aria-pressed; the label flips and the chat window gets a class.
-  // Each marker alone confirms the press.
+  // The label confirms the press; a button that still offers to turn it on vetoes the class.
   it.each([
-    ['the button label', true, false],
-    ['the chat-window class', false, true],
-  ])('recognises the live Temporary Chat marker: %s', async (_name, label, windowClass) => {
+    ['the button label', true, false, true],
+    ['the chat-window class under a button that still offers it', false, true, false],
+  ])('reads the live Temporary Chat markers: %s', async (_name, label, windowClass, on) => {
     mountGeminiPage();
     const chatWindow = document.createElement('chat-window');
     document.body.append(chatWindow);
@@ -248,8 +248,15 @@ describe('Gemini conversation.ready Temporary Chat activation', () => {
     wrap.replaceChildren(live);
     bridge = createGeminiHarness();
     bridge.start('conversation.ready', { ensureMode: 'chat', tempChat: true });
-    await vi.advanceTimersByTimeAsync(2_000);
-    expect(bridge.outcome()).toMatchObject({ ok: true, data: { evidence: { tempChat: true } } });
+    await vi.advanceTimersByTimeAsync(on ? 2_000 : 15_000);
+    expect(bridge.outcome()).toMatchObject(
+      on
+        ? { ok: true, data: { evidence: { tempChat: true } } }
+        : {
+            ok: false,
+            error: { code: 'mode-unavailable', details: { reason: 'temp-chat-unconfirmed' } },
+          },
+    );
   });
 
   it('opens the sidebar only after load and presses the button found then', async () => {

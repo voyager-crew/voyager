@@ -23,6 +23,8 @@ import {
   hasGeminiUploadBusy,
   readComposerDraft,
   readGeminiAttachmentChips,
+  isGeminiTempChatUnconfirmed,
+  wasGeminiTempChatRequested,
 } from '../pageReaders';
 import { RECENT_INPUT_MS } from './composerSend';
 import { waitForGeminiPageLoad } from './pageLoad';
@@ -141,6 +143,12 @@ export async function runGeminiComposerAttach(
   await waitForGeminiPageLoad(ctx);
   const field = await findField();
   const root = geminiComposerRootOf(field);
+  // As for the send: a file for a Temporary Chat must not reach a saved chat.
+  if (isGeminiTempChatUnconfirmed(wasGeminiTempChatRequested())) {
+    ctx.fail('mode-unavailable', 'Gemini Temporary Chat turned off before the files went in.', {
+      reason: 'temp-chat-unconfirmed',
+    });
+  }
 
   const fileInput = params.method === 'paste' ? null : findGeminiFileInput(root);
   if (params.method === 'input' && !fileInput) {

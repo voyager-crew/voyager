@@ -26,6 +26,7 @@ import {
   isGeminiTempChatActive,
   isGeminiTempChatOffered,
   isGeminiTempChatRequested,
+  isGeminiTempChatUnconfirmed,
   noteGeminiTempChatRequested,
   wasGeminiTempChatRequested,
   readComposerDraft,
@@ -146,7 +147,7 @@ export async function runGeminiComposerSend(
   // evidence, since a private prompt must never reach a saved chat.
   const checkTempChat = (onSend: boolean): void => {
     if (!tempWanted) return;
-    if (isGeminiTempChatOffered() || (onSend && !isGeminiTempChatActive())) {
+    if (isGeminiTempChatOffered() || (onSend && isGeminiTempChatUnconfirmed(true))) {
       ctx.fail('mode-unavailable', 'Gemini Temporary Chat turned off before the send.', {
         reason: 'temp-chat-unconfirmed',
       });
@@ -244,6 +245,11 @@ export async function runGeminiComposerSend(
         const lastIdx = users.length - 1;
         const newest = lastIdx >= 0 ? users[lastIdx] : null;
         const key = newest ? readUserTurnKey(newest, lastIdx) : '';
+        const prev = lastIdx > 0 ? users[lastIdx - 1] : null;
+        const prevKey = prev ? readUserTurnKey(prev, lastIdx - 1) : null;
+        const before = prev
+          ? { host: prev, key: prevKey && !isSyntheticUserKey(prevKey) ? prevKey : null }
+          : null;
         const ours = Boolean(
           newest && key && !baseline.has(key) && isGeminiSentPrompt(newest, wanted),
         );
@@ -269,7 +275,7 @@ export async function runGeminiComposerSend(
         if (conversationId && newest) {
           const owner = startId === null ? readGeminiTurnConversationId(newest) : conversationId;
           if (owner === conversationId) {
-            return { left: false as const, userTurnKey: key, index: lastIdx, conversationId };
+            return { left: false as const, userTurnKey: key, before, conversationId };
           }
           if (owner !== null) return { left: true as const };
         }
@@ -284,7 +290,7 @@ export async function runGeminiComposerSend(
           return {
             left: false as const,
             userTurnKey: key,
-            index: lastIdx,
+            before,
             conversationId: GEMINI_TEMP_CONVERSATION_ID,
           };
         }
@@ -297,7 +303,7 @@ export async function runGeminiComposerSend(
       if (confirmed.conversationId !== GEMINI_TEMP_CONVERSATION_ID) {
         noteGeminiTempChatRequested(false);
       }
-      noteGeminiSentPrompt(confirmed.userTurnKey, wanted, confirmed.index);
+      noteGeminiSentPrompt(confirmed.userTurnKey, wanted, confirmed.before);
       // A placeholder id cannot be reopened: callers must not pass it to conversation.open.
       return {
         conversationId: confirmed.conversationId,

@@ -79,7 +79,8 @@ function hasReplyOrThoughtsActivity(
     const host = thoughtsHost(el);
     return (
       (host.getAttribute('data-thinking') === 'true' && isRendered(host) && !ignore(host)) ||
-      (!reply.contains(host) && hasGeminiReplyActivity(host, undefined, ignore))
+      (!reply.contains(host) &&
+        (hasGeminiReplyProgressBar(host) || hasGeminiReplyActivity(host, undefined, ignore)))
     );
   });
 }
