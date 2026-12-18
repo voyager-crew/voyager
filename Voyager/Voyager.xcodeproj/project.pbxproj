@@ -39,6 +39,7 @@
 		C7A1E0032FB8000000F3A4FD /* chatgpt-account-observer.js in Resources */ = {isa = PBXBuildFile; fileRef = C7A1E0042FB8000000F3A4FD /* chatgpt-account-observer.js */; };
 		C7A1E0052FB8000000F3A4FD /* chatgpt-bridge-data-observer.js in Resources */ = {isa = PBXBuildFile; fileRef = C7A1E0062FB8000000F3A4FD /* chatgpt-bridge-data-observer.js */; };
 		C7A1E0012FB8000000F3A4FD /* chatgpt-pro-usage-observer.js in Resources */ = {isa = PBXBuildFile; fileRef = C7A1E0022FB8000000F3A4FD /* chatgpt-pro-usage-observer.js */; };
+		12517018B8915AD19E2BB727 /* gemini-session-channel.js in Resources */ = {isa = PBXBuildFile; fileRef = 073572FEBD261BD2CF9F36C5 /* gemini-session-channel.js */; };
 		B60723F12FB752BD00F3A4FD /* gemini-network-observer.js in Resources */ = {isa = PBXBuildFile; fileRef = B60723F62FB752BD00F3A4FD /* gemini-network-observer.js */; };
 		B60723F22FB752BD00F3A4FD /* fable-verified-badge.png in Resources */ = {isa = PBXBuildFile; fileRef = B60723F72FB752BD00F3A4FD /* fable-verified-badge.png */; };
 		B60723F32FB752BD00F3A4FD /* response-complete-observer.js in Resources */ = {isa = PBXBuildFile; fileRef = B60723F82FB752BD00F3A4FD /* response-complete-observer.js */; };
@@ -127,6 +128,7 @@
 		C7A1E0042FB8000000F3A4FD /* chatgpt-account-observer.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "chatgpt-account-observer.js"; path = "../../dist_safari/chatgpt-account-observer.js"; sourceTree = "<group>"; };
 		C7A1E0062FB8000000F3A4FD /* chatgpt-bridge-data-observer.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "chatgpt-bridge-data-observer.js"; path = "../../dist_safari/chatgpt-bridge-data-observer.js"; sourceTree = "<group>"; };
 		C7A1E0022FB8000000F3A4FD /* chatgpt-pro-usage-observer.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "chatgpt-pro-usage-observer.js"; path = "../../dist_safari/chatgpt-pro-usage-observer.js"; sourceTree = "<group>"; };
+		073572FEBD261BD2CF9F36C5 /* gemini-session-channel.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "gemini-session-channel.js"; path = "../../dist_safari/gemini-session-channel.js"; sourceTree = "<group>"; };
 		B60723F62FB752BD00F3A4FD /* gemini-network-observer.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "gemini-network-observer.js"; path = "../../dist_safari/gemini-network-observer.js"; sourceTree = "<group>"; };
 		B60723F72FB752BD00F3A4FD /* fable-verified-badge.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = "fable-verified-badge.png"; path = "../../dist_safari/fable-verified-badge.png"; sourceTree = "<group>"; };
 		B60723F82FB752BD00F3A4FD /* response-complete-observer.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "response-complete-observer.js"; path = "../../dist_safari/response-complete-observer.js"; sourceTree = "<group>"; };
@@ -269,6 +271,7 @@
 				C7A1E0042FB8000000F3A4FD /* chatgpt-account-observer.js */,
 				C7A1E0062FB8000000F3A4FD /* chatgpt-bridge-data-observer.js */,
 				C7A1E0022FB8000000F3A4FD /* chatgpt-pro-usage-observer.js */,
+				073572FEBD261BD2CF9F36C5 /* gemini-session-channel.js */,
 				B60723F62FB752BD00F3A4FD /* gemini-network-observer.js */,
 				B60723F72FB752BD00F3A4FD /* fable-verified-badge.png */,
 				B60723F82FB752BD00F3A4FD /* response-complete-observer.js */,
@@ -436,6 +439,7 @@
 				C7A1E0032FB8000000F3A4FD /* chatgpt-account-observer.js in Resources */,
 				C7A1E0052FB8000000F3A4FD /* chatgpt-bridge-data-observer.js in Resources */,
 				C7A1E0012FB8000000F3A4FD /* chatgpt-pro-usage-observer.js in Resources */,
+				12517018B8915AD19E2BB727 /* gemini-session-channel.js in Resources */,
 				B60723F12FB752BD00F3A4FD /* gemini-network-observer.js in Resources */,
 				B60723F22FB752BD00F3A4FD /* fable-verified-badge.png in Resources */,
 				B60723F32FB752BD00F3A4FD /* response-complete-observer.js in Resources */,

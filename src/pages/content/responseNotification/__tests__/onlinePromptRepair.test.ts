@@ -80,3 +80,22 @@ it('a renamed prompt host excludes native action labels and thoughts from its no
   stop = await installGeminiTurnPatch({ 'turn.userWithHosts': ['.repair'] });
   expect(getLatestUserPromptText()).toBe('Sent prompt');
 });
+
+it('finds the bundled prompt in main when an empty chat-history root comes first', () => {
+  document.body.innerHTML =
+    '<div id="chat-history"></div><main><user-query>Hello</user-query><model-response>Hi</model-response></main>';
+  expect(getLatestUserPromptText()).toBe('Hello');
+});
+
+it('keeps a repaired user host prompt when an empty chat-history root comes first', async () => {
+  document.body.innerHTML =
+    '<div id="chat-history"></div><main><div class="conversation-container"><section class="repair">Sent prompt</section><model-response>Answer</model-response></div></main>';
+  stop = await installGeminiTurnPatch({ 'turn.userWithHosts': ['.repair'] });
+  expect(getLatestUserPromptText()).toBe('Sent prompt');
+});
+
+it('skips a hidden prompt mounted inside the visible chat', () => {
+  document.body.innerHTML =
+    '<main><user-query>Visible prompt</user-query><model-response>Answer</model-response><div hidden><user-query>Hidden prompt</user-query></div></main>';
+  expect(getLatestUserPromptText()).toBe('Visible prompt');
+});

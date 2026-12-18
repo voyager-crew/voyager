@@ -22,6 +22,7 @@
         "claude-usage-observer.js",
         "response-complete-observer.js",
         "usage-observer.js",
+        "gemini-session-channel.js",
         "gemini-network-observer.js",
         "prevent-auto-scroll.js",
         "assets/*.js",
