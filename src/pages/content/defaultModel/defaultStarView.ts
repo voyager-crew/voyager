@@ -142,8 +142,11 @@ export class DefaultStarView {
     const { container, title } = anchor;
     if (anchor.react) {
       btn.dataset.gvReactStar = '';
-      btn.addEventListener('pointerdown', (event) => event.stopPropagation());
-      btn.addEventListener('pointerup', (event) => event.stopPropagation());
+      // Base UI rows act on pointer and mouse presses as well as clicks
+      // (a mouseup can click the row): none of them may reach the row.
+      for (const type of ['pointerdown', 'pointerup', 'mouseup'] as const) {
+        btn.addEventListener(type, (event) => event.stopPropagation());
+      }
     }
     if (!container || !title) {
       (container ?? item).appendChild(btn);

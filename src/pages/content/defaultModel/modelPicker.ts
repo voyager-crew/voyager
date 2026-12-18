@@ -22,9 +22,9 @@ import {
   readNestedThinkingChoice,
   readThinkingChoice,
 } from './modelPickerOperations';
-import { isReactPickerTrigger } from './modelPickerReact';
+import { isReactPickerTrigger, readReactItemLabel } from './modelPickerReact';
 import { pickReactThinking } from './modelPickerReactPick';
-import { closeReactMenus } from './modelPickerReactThinking';
+import { closeReactMenus, reactThinkingItems } from './modelPickerReactThinking';
 import { pickerSelector, readPickerPill } from './modelPickerSelectors';
 import { DefaultModelPreferences } from './preferences';
 import type { DefaultModelSetting, DefaultThinkingLevel } from './preferences';
@@ -42,6 +42,9 @@ export type PickerInteraction = {
 
 const MENU_POLL_INTERVAL_MS = 50;
 export type ThinkingPickResult = 'switched' | 'unchanged' | 'cancelled';
+
+/** A React thinking submenu and the opener row that had it open when its stars went in. */
+export type ReactThinkingTarget = { pane: HTMLElement; opener: HTMLElement };
 
 function pause(ms: number): Promise<void> {
   return new Promise<void>((resolve) => window.setTimeout(resolve, ms));
@@ -450,7 +453,45 @@ export class ModelPicker {
     ).value;
   }
 
-  public isCurrentThinkingStar(item: HTMLElement, index: number, label: string): boolean {
+  /** `pane` with its opener when it is the thinking submenu the React picker has open now. */
+  public reactThinkingTarget(pane: HTMLElement): ReactThinkingTarget | null {
+    const dom = new ModelPickerDom(getBundledGeminiSelectorView());
+    const opener = dom.findReactThinkingRow();
+    return opener && dom.findReactThinkingSubmenu() === pane ? { pane, opener } : null;
+  }
+
+  /** The level rows of a React thinking submenu, read from the submenu alone. */
+  public reactThinkingRows(pane: HTMLElement): HTMLElement[] {
+    return pane.isConnected ? reactThinkingItems(pane) : [];
+  }
+
+  /**
+   * `react` is the React submenu the star went into, with its opener. Base UI
+   * can report the opener collapsed between the press and the click (#1113),
+   * so `aria-expanded` is not read. The row is checked against that submenu
+   * itself: still connected, still holding the row at the same place under
+   * the same name, and still the submenu the opener controls.
+   */
+  public isCurrentThinkingStar(
+    item: HTMLElement,
+    index: number,
+    label: string,
+    react?: ReactThinkingTarget,
+  ): boolean {
+    if (react) {
+      const { pane } = react;
+      // Gemini may swap the opener row for a new one; then ask the row it shows now.
+      const opener = react.opener.isConnected
+        ? react.opener
+        : new ModelPickerDom(getBundledGeminiSelectorView()).findReactThinkingRow();
+      return (
+        opener !== null &&
+        opensReactPane({ pane, opener }) &&
+        item.closest('[role="menu"]') === pane &&
+        this.reactThinkingRows(pane)[index] === item &&
+        readReactItemLabel(item) === label
+      );
+    }
     return readModelPicker(
       this.readView(),
       (dom) => {
@@ -470,4 +511,21 @@ export class ModelPicker {
       Boolean,
     ).value;
   }
+}
+
+/**
+ * Whether the opener still names `pane` as its submenu. An opener without
+ * `aria-controls` names nothing, so only the submenu checks apply; one that
+ * now controls another submenu, or an id that no longer resolves, does not.
+ */
+function opensReactPane({ pane, opener }: ReactThinkingTarget): boolean {
+  if (!opener.isConnected) return false;
+  const id = opener.getAttribute('aria-controls');
+  if (!id) return true;
+  const controlled = document.getElementById(id);
+  if (!controlled) return false;
+  const menu = controlled.matches('[role="menu"]')
+    ? controlled
+    : (controlled.querySelector('[role="menu"]') ?? controlled.closest('[role="menu"]'));
+  return menu === pane;
 }

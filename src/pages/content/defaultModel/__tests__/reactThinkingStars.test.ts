@@ -193,3 +193,96 @@ describe('Thinking-level stars on the React interface (#1113, unverified submenu
     expect(submenu.querySelector('.gv-default-star-btn')).toBeNull();
   });
 });
+
+describe('Clicking a thinking-level star on the React submenu (#1113, 2.4.3 report)', () => {
+  const { startStars } = setupModelLockerTests();
+
+  async function openBoth() {
+    const trigger = mountReactComposer();
+    await startStars();
+    const { menu, row } = openModelMenu(trigger);
+    await vi.advanceTimersByTimeAsync(200);
+    const opened = openThinkingSubmenu(row);
+    await vi.advanceTimersByTimeAsync(200);
+    return { trigger, menu, row, ...opened };
+  }
+
+  it('keeps every press of the star away from the native level row', async () => {
+    const { rows } = await openBoth();
+    const nativePress = vi.fn();
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+      rows.Low.addEventListener(type, nativePress);
+    }
+    const star = starOf(rows.Low)!;
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) {
+      star.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+    }
+    star.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(nativePress).not.toHaveBeenCalled();
+    expect(isStarred(rows.Low)).toBe(true);
+  });
+
+  it('stores the level and keeps the star when the opener reads collapsed at click time', async () => {
+    const { row, rows } = await openBoth();
+    // Base UI can commit the opener's state between the press and the click.
+    row.setAttribute('aria-expanded', 'false');
+    starOf(rows.Medium)?.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(chrome.storage.sync.set).toHaveBeenLastCalledWith(
+      { gvDefaultThinkingLevel: { index: 1, label: 'Medium' } },
+      expect.anything(),
+    );
+    expect(toastDriver.messages()).toContain('defaultThinkingLevelSet:Medium');
+    expect(starOf(rows.Medium)).not.toBeNull();
+    expect(isStarred(rows.Medium)).toBe(true);
+
+    starOf(rows.Low)?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(isStarred(rows.Low)).toBe(true);
+    expect(isStarred(rows.Medium)).toBe(false);
+  });
+
+  it('stores the level after Gemini replaces the opener row with a copy', async () => {
+    const { row, rows } = await openBoth();
+    row.replaceWith(row.cloneNode(true));
+    await vi.advanceTimersByTimeAsync(500);
+    starOf(rows.Medium)?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(chrome.storage.sync.set).toHaveBeenLastCalledWith(
+      { gvDefaultThinkingLevel: { index: 1, label: 'Medium' } },
+      expect.anything(),
+    );
+  });
+
+  it('refuses a star from a submenu its opener no longer controls', async () => {
+    const { row, rows } = await openBoth();
+    // The old Low/Medium/High submenu stays mounted while the opener now names a new one.
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div role="menu" id="thinking-menu-2"><div role="menuitemradio">Low</div><div role="menuitemradio">High</div></div>',
+    );
+    row.setAttribute('aria-controls', 'thinking-menu-2');
+    row.setAttribute('aria-expanded', 'false');
+    starOf(rows.Medium)?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(chrome.storage.sync.set).not.toHaveBeenCalledWith(
+      { gvDefaultThinkingLevel: expect.anything() },
+      expect.anything(),
+    );
+  });
+
+  it('still refuses a star whose row moved to another position in its submenu', async () => {
+    const { submenu, rows } = await openBoth();
+    const star = starOf(rows.High)!;
+    submenu.prepend(rows.High);
+    rows.Low.remove();
+    star.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(chrome.storage.sync.set).not.toHaveBeenCalledWith(
+      { gvDefaultThinkingLevel: expect.anything() },
+      expect.anything(),
+    );
+  });
+});

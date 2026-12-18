@@ -1,9 +1,9 @@
 /**
  * Gemini's React model menu (#1113) as the reporter's 2.4.0 snapshot showed
  * it (three radio model rows, a separator, then one submenu opener for the
- * thinking level), plus a thinking submenu that has NEVER been seen: a plain
- * Base UI / WAI-ARIA submenu portaled to the body with radio rows. Tests on
- * this fixture prove the generic path, not Gemini's real submenu.
+ * thinking level), plus the thinking submenu as the reporter's 2.4.3 site
+ * check showed it: a nested Base UI menu portaled to the body with three radio
+ * rows. Row contents below the first level are inferred from the outline.
  */
 
 /** The React composer: form > trigger + Lexical prompt input. */
@@ -59,12 +59,13 @@ export function openThinkingSubmenu(
   const rows = levels
     .map(
       ({ label, checked = false, role = 'menuitemradio', popup = false }) =>
-        `<div role="${role}" aria-checked="${checked}"${popup ? ' aria-haspopup="menu"' : ''} tabindex="-1"><div><span aria-hidden="true">check</span><div>${label}</div><div>About ${label}</div></div></div>`,
+        // The reporter's 2.4.3 rows: an icon slot (filled when checked), then name and description.
+        `<div role="${role}" aria-checked="${checked}"${popup ? ' aria-haspopup="menu"' : ''} data-ve-uid tabindex="-1"><div data-base-ui-tooltip-trigger><div>${checked ? '<span aria-hidden="true">check</span>' : ''}</div><div><div>${label}</div><div>About ${label}</div></div></div></div>`,
     )
     .join('');
   document.body.insertAdjacentHTML(
     'beforeend',
-    `<div data-base-ui-portal id="thinking-portal"><div id="thinking-menu" role="menu" data-side="right" data-open>${rows}</div></div>`,
+    `<div data-base-ui-portal id="thinking-portal"><div id="thinking-menu" role="menu" data-side="inline-start" data-align="end" data-open data-nested data-base-ui-focusable data-rootownerid>${rows}</div></div>`,
   );
   if (controls) row.setAttribute('aria-controls', 'thinking-menu');
   row.setAttribute('aria-expanded', 'true');

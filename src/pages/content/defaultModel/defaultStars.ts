@@ -3,6 +3,7 @@ import type { Toaster } from '@/core/ui/toast/types';
 
 import { DefaultStarView, sweepStars } from './defaultStarView';
 import { ModelPicker } from './modelPicker';
+import type { ReactThinkingTarget } from './modelPicker';
 import { readModelId } from './modelPickerMetadata';
 import { hasRemotePickerProfile } from './modelPickerSelectors';
 import { DefaultModelPreferences } from './preferences';
@@ -330,11 +331,17 @@ export class DefaultStars {
       if (!items.some((item) => item.contains(star))) star.remove();
     });
 
-    this.injectThinkingRowStars(items, view);
+    const react = this.picker.reactThinkingTarget(submenuPane) ?? undefined;
+    this.injectThinkingRowStars(items, view, react);
     return true;
   }
 
-  private injectThinkingRowStars(items: HTMLElement[], view: GeminiSelectorView): void {
+  /** `react`: the React submenu these rows were found in and its opener, which a star click re-checks. */
+  private injectThinkingRowStars(
+    items: HTMLElement[],
+    view: GeminiSelectorView,
+    react?: ReactThinkingTarget,
+  ): void {
     const labels = items.map((item) => this.picker.describeItem(item, view).thinkingLabel);
     // Resolve the single default row up front. Deciding per-item let a drifted
     // stored index light up a second star alongside the label match — the
@@ -362,6 +369,7 @@ export class DefaultStars {
           label,
           button,
           this.preferences.thinkingModeForRow(index, items.length),
+          react,
         ),
       );
 
@@ -382,6 +390,7 @@ export class DefaultStars {
     label: string,
     btn: HTMLElement,
     mode?: ThinkingMode,
+    react?: ReactThinkingTarget,
   ) {
     // Stale-click guard. Stars are normally swept the instant the user
     // toggles the kill switch off, but a star inside a detached overlay
@@ -397,7 +406,7 @@ export class DefaultStars {
     if (
       !item.isConnected ||
       !item.contains(btn) ||
-      !this.picker.isCurrentThinkingStar(item, index, label)
+      !this.picker.isCurrentThinkingStar(item, index, label, react)
     ) {
       btn.remove();
       return;
@@ -420,8 +429,14 @@ export class DefaultStars {
       this.showToast(chrome.i18n.getMessage('defaultThinkingLevelCleared'));
     }
 
-    const submenu = this.picker.findThinkingLevelSubmenuPane();
-    if (submenu) {
+    const submenu = react ? null : this.picker.findThinkingLevelSubmenuPane();
+    if (react) {
+      // Read from the submenu itself: Base UI may report its opener collapsed
+      // while the submenu is still up. Only the clicked row can be the default.
+      for (const row of this.picker.reactThinkingRows(react.pane)) {
+        if (row !== item) this.view.updateStarState(row, false, 'thinking');
+      }
+    } else if (submenu) {
       void this.injectThinkingLevelStars(submenu);
     } else {
       // Inline level rows share the model menu; refresh it so the previous default unstars.

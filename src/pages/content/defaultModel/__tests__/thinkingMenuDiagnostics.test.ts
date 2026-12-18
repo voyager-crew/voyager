@@ -94,8 +94,13 @@ describe('thinking submenu diagnostics', () => {
       'stars in menu': '0',
     });
     const thinking = section(THINKING_MENU_DIAGNOSTICS_NAME);
-    expect(thinking.structure?.[0]).toBe('div[role=menu][data-side=right][data-open]');
-    expect(thinking.structure).toContain('  div[role=menuitemradio][aria-checked=true]');
+    expect(thinking.structure?.[0]).toBe(
+      // As the reporter's 2.4.3 site check printed it.
+      'div[role=menu][data-side=inline-start][data-align=end][data-open][data-nested][data-base-ui-focusable][data-rootownerid]',
+    );
+    expect(thinking.structure).toContain(
+      '  div[role=menuitemradio][aria-checked=true][data-ve-uid]',
+    );
     // The model menu's own snapshot is still the model menu's.
     expect(rowsOf(MODEL_MENU_DIAGNOSTICS_NAME)).toMatchObject({ 'menu found by': 'controls' });
     const text = JSON.stringify(collectSiteCheckDiagnostics());
