@@ -1,10 +1,13 @@
 import { useMemo } from 'react';
 
-import { isFirefox } from '@/core/utils/browser';
+import browser from 'webextension-polyfill';
+
+import { getVoyagerBuildTarget } from '@/core/utils/browser';
 import { normalizeCustomWebsite } from '@/core/utils/customWebsites';
 import { promptCoverageBindingForUrl } from '@/features/plugins/storage/promptCoverageBinding';
 import type { TranslationKey } from '@/utils/translations';
 
+import { requestMustBeFirstAwait } from '../utils/pluginEnablement';
 import { holdsOrigin, pageOrigin } from '../utils/sitePermissions';
 import type { CoverageRefusal, useCustomWebsites } from './useCustomWebsites';
 import type { UndoOffer, WithdrawUndoOffer } from './useUndoToast';
@@ -13,8 +16,24 @@ import type { UndoOffer, WithdrawUndoOffer } from './useUndoToast';
 export interface PromptSwitch {
   readonly pluginId: string;
   readonly enabled: boolean;
-  /** Called from the switch's click: Firefox asks for access only inside the gesture. */
+  /** Called from the switch's click: Firefox and Safari ask for access only inside the gesture. */
   readonly setEnabled: (enabled: boolean) => Promise<CoverageRefusal | null>;
+}
+
+/**
+ * Whether a page grant looked up before the click still holds. Safari's may
+ * have been revoked since, so it is asked for again, as the click's first
+ * await; Safari answers a grant it still holds without a prompt. `denied` ends
+ * the click: by then the gesture is spent, so nothing else may be asked.
+ * Firefox keeps the lookup: its in-page panel cannot ask at all.
+ */
+async function stillGranted(origin: string): Promise<'held' | 'denied' | 'unknown'> {
+  if (getVoyagerBuildTarget() !== 'safari') return 'held';
+  try {
+    return (await browser.permissions.request({ origins: [origin] })) === true ? 'held' : 'denied';
+  } catch {
+    return 'unknown';
+  }
 }
 
 /** The switch's element, where focus returns after its undo offer. */
@@ -26,7 +45,7 @@ export interface PromptSwitchOptions {
     ReturnType<typeof useCustomWebsites>,
     'customWebsites' | 'setPromptCoverage' | 'restoreEntries'
   >;
-  /** The page's own origin is granted, looked up before the click for Firefox. */
+  /** The page's own origin is granted, looked up before the click for Firefox and Safari. */
   readonly pageGranted: boolean | null;
   /** The plugin's name, for the undo offer. */
   readonly name: string;
@@ -63,11 +82,18 @@ export function usePromptSwitch({
       enabled: binding.read(customWebsites),
       setEnabled: async (enabled) => {
         const origin = pageOrigin(activeUrl);
-        // Firefox keeps the gesture only for a request made before any other await.
+        // Firefox and Safari keep the gesture only for a request made before any other await.
+        const firstAwait = requestMustBeFirstAwait();
+        // Safari asks for the page whatever the lookup said, as it may not have answered yet.
+        const asks = pageGranted === true || getVoyagerBuildTarget() === 'safari';
+        const known =
+          enabled && origin !== null && firstAwait && asks ? await stillGranted(origin) : null;
+        if (known === 'denied') {
+          onSettled();
+          return 'denied';
+        }
         const reachable =
-          enabled &&
-          origin !== null &&
-          (isFirefox() ? pageGranted === true : await holdsOrigin(origin));
+          enabled && origin !== null && (firstAwait ? known === 'held' : await holdsOrigin(origin));
         const { refusal, removed } = await setPromptCoverage(binding, enabled, reachable);
         if (removed.some(({ entry }) => entry !== own)) {
           onUndoOffer({

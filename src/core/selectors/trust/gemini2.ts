@@ -17,6 +17,9 @@ import {
 import type { TrustMap } from './types';
 
 /** Gemini and Gemini Enterprise keys `gems.navEntry` to `widthIcon`; split alphabetically only for the commit size limit. */
+const USER_LATEX_FIT =
+  'Packaged read of whether Gemini collapses a raw user message; never travels online, and an unrecognised shape reads as not fitting.';
+
 export const GEMINI_TRUST_2 = {
   'gems.navEntry': {
     tier: 'A',
@@ -284,6 +287,18 @@ export const GEMINI_TRUST_2 = {
   'turn.assistant': { tier: 'A' },
   'turn.assistantFallback': { tier: 'A' },
   'turn.assistantWithHosts': { tier: 'A' },
+  'turn.mcpApprovalCard': {
+    tier: 'A',
+    why: 'Decides which turns are MCP approvals, not prompts; arbitrary markup cannot prove a native approval card.',
+  },
+  'turn.mcpApprovalCardButton': {
+    tier: 'A',
+    why: 'Its labels decide which user turns are approval presses; another button could hide a real prompt.',
+  },
+  'turn.mcpApprovalCardHost': {
+    tier: 'A',
+    why: 'Bounds the card when deciding a reply is only an approval request; another wrapper could hide a finished reply.',
+  },
   'turn.user': { tier: 'A' },
   'turn.userWithHosts': { tier: 'A' },
   turns: { tier: 'B' },
@@ -291,6 +306,10 @@ export const GEMINI_TRUST_2 = {
     tier: 'A',
     why: 'Supplies cached usage figures; native header/bucket evidence proves the complete owner.',
   },
+  'userLatex.fitBubble': { tier: 'S6', why: USER_LATEX_FIT },
+  'userLatex.fitCollapsed': { tier: 'S6', why: USER_LATEX_FIT },
+  'userLatex.fitHost': { tier: 'S6', why: USER_LATEX_FIT },
+  'userLatex.fitText': { tier: 'S6', why: USER_LATEX_FIT },
   'userLatex.lines': {
     tier: 'A',
     why: 'Transforms user formula content; independent native user-turn/source evidence is required.',

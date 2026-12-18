@@ -6,57 +6,39 @@
  */
 import type { ConversationReadyParams, ConversationReadyResult } from '@/features/bridge/protocol';
 
-import { isVisuallyVisible, queryAll } from '../../shared/domUtils';
 import { budgetRemaining } from '../../shared/opContext';
 import type { SiteOpContext } from '../../shared/runtime';
 import {
   findGeminiComposerField,
+  findGeminiTempChatButton as findTempChatButton,
   findGeminiModeButtons,
   findGeminiSidebarOpenToggle,
   hasGeminiLoginControl,
   isButtonClickable,
+  isGeminiTempChatActive as isTempChatActive,
+  noteGeminiTempChatRequested,
   readGeminiConversationId,
   readGeminiMode,
 } from '../pageReaders';
+import { createComposerExpander } from './collapsedComposer';
+import { waitForGeminiPageLoad } from './pageLoad';
 
 const SHELL_TIMEOUT_MS = 30_000;
 const MODE_SWITCHER_HYDRATE_TIMEOUT_MS = 4_000;
 const MODE_SWITCH_TIMEOUT_MS = 5_000;
 const TEMP_CHAT_TIMEOUT_MS = 5_000;
 
-function findTempChatButton(): HTMLButtonElement | null {
-  for (const btn of queryAll<HTMLButtonElement>(document, 'temp-chat-button button')) {
-    if (isVisuallyVisible(btn)) return btn;
-  }
-  for (const btn of queryAll<HTMLButtonElement>(document, 'button')) {
-    if (!isVisuallyVisible(btn)) continue;
-    const label = btn.getAttribute('aria-label') ?? '';
-    if (/临时对话|temporary\s*chat/i.test(label)) return btn;
-  }
-  return null;
-}
-
-function isTempChatActive(btn: HTMLButtonElement | null): boolean {
-  if (location.pathname.includes('/temp')) return true;
-  if (!btn) return false;
-  return (
-    btn.getAttribute('aria-pressed') === 'true' ||
-    btn.classList.contains('active') ||
-    btn.classList.contains('is-active')
-  );
-}
-
 export async function runGeminiConversationReady(
   { ctx }: SiteOpContext,
   params: ConversationReadyParams,
 ): Promise<ConversationReadyResult> {
   const shell = await ctx.waitFor(
-    () => {
+    createComposerExpander(ctx).probe(() => {
       const field = findGeminiComposerField();
       if (field) return { field };
       if (hasGeminiLoginControl()) return { field: null };
       return null;
-    },
+    }),
     { timeoutMs: budgetRemaining(ctx, SHELL_TIMEOUT_MS) },
   );
   if (!shell) return ctx.fail('timeout', 'The Gemini composer did not appear.');
@@ -76,48 +58,46 @@ export async function runGeminiConversationReady(
   checkConversation();
 
   let tempChatActivated = isTempChatActive(findTempChatButton());
-  if (params.tempChat) {
-    let tempBtn = findTempChatButton();
-    if (!tempBtn) {
-      let sidebarClicked = false;
-      tempBtn = await ctx.waitFor(
-        () => {
-          const btn = findTempChatButton();
-          if (btn) return btn;
-          if (!sidebarClicked) {
-            const toggle = findGeminiSidebarOpenToggle();
-            if (toggle && isButtonClickable(toggle)) {
-              sidebarClicked = true;
-              ctx.click(toggle);
-            }
+  if (params.tempChat && !tempChatActivated) {
+    // A click before `load` can be dropped, like the send button's: wait before any click.
+    await waitForGeminiPageLoad(ctx);
+    let sidebarClicked = false;
+    const tempBtn = await ctx.waitFor(
+      () => {
+        const btn = findTempChatButton();
+        if (btn || isTempChatActive(btn)) return { btn };
+        if (!sidebarClicked) {
+          const toggle = findGeminiSidebarOpenToggle();
+          if (toggle && isButtonClickable(toggle)) {
+            sidebarClicked = true;
+            ctx.click(toggle);
           }
-          return null;
-        },
-        { timeoutMs: budgetRemaining(ctx, TEMP_CHAT_TIMEOUT_MS) },
-      );
-    }
+        }
+        return null;
+      },
+      { timeoutMs: budgetRemaining(ctx, TEMP_CHAT_TIMEOUT_MS) },
+    );
     if (!tempBtn) {
       return ctx.fail('mode-unavailable', 'The Temporary Chat button was not found on Gemini.');
     }
-    if (!isTempChatActive(tempBtn)) {
+    if (tempBtn.btn && !isTempChatActive(tempBtn.btn)) {
       ctx.allowRoute('/app');
-      ctx.click(tempBtn);
-      const readyAfterTemp = await ctx.waitFor(
-        () => {
-          const field = findGeminiComposerField();
-          const btn = findTempChatButton();
-          return field && (isTempChatActive(btn) || location.pathname !== '') ? field : null;
-        },
+      ctx.click(tempBtn.btn);
+      const confirmed = await ctx.waitFor(
+        () => (findGeminiComposerField() && isTempChatActive(findTempChatButton()) ? true : null),
         { timeoutMs: budgetRemaining(ctx, TEMP_CHAT_TIMEOUT_MS) },
       );
-      if (!readyAfterTemp) {
-        ctx.fail('mode-unavailable', 'Gemini did not confirm Temporary Chat activation.');
+      // Continuing unconfirmed could send into a normal chat that is saved to history.
+      if (!confirmed) {
+        return ctx.fail('mode-unavailable', 'Gemini did not confirm Temporary Chat activation.', {
+          reason: 'temp-chat-unconfirmed',
+        });
       }
-      tempChatActivated = true;
-    } else {
-      tempChatActivated = true;
     }
+    tempChatActivated = true;
   }
+  // composer.send has no id to wait for in a Temporary Chat; carry the caller's intent to it.
+  if (!params.restore) noteGeminiTempChatRequested(params.tempChat === true && tempChatActivated);
 
   const target = params.ensureMode ?? (expected === undefined ? 'chat' : undefined);
   let mode = readGeminiMode();

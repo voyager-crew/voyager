@@ -45,8 +45,15 @@ export function isVisuallyVisible(element: Element): boolean {
 const VOYAGER_UI_SELECTOR =
   '#gv-pm-panel, .gv-pm-panel, .gv-panel, [data-gv-panel], [class*="gv-pm-"]';
 
-/** Whether an element belongs to Voyager's own injected UI overlay/panel. */
-export function isVoyagerUiElement(element: Element): boolean {
+/**
+ * Whether an element belongs to Voyager's own injected UI overlay/panel.
+ * `isNativeDecoration` exempts a `gv-` class Voyager put on a native element
+ * (such as Input Collapse's marker on the composer), which stays native.
+ */
+export function isVoyagerUiElement(
+  element: Element,
+  isNativeDecoration?: (node: Element, className: string) => boolean,
+): boolean {
   if (element.closest(VOYAGER_UI_SELECTOR)) return true;
   const doc = element.ownerDocument;
   for (
@@ -56,7 +63,7 @@ export function isVoyagerUiElement(element: Element): boolean {
   ) {
     if (node.id.startsWith('gv-')) return true;
     for (const cls of node.classList) {
-      if (cls.startsWith('gv-')) return true;
+      if (cls.startsWith('gv-') && !isNativeDecoration?.(node, cls)) return true;
     }
   }
   return false;

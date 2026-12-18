@@ -349,6 +349,13 @@ export class TimelineEngine {
       if (this.adapter.turns.navigation === 'virtualized') {
         this.state.replaceMarkers([]);
         this.onStateChange();
+      } else if (previousMarkers.length) {
+        // Mounted turns without markers (MCP approvals) clear stale ones.
+        this.intersectionObserver?.disconnect();
+        this.view.measureMarkers([]);
+        this.state.replaceMarkers([]);
+        this.timestamps?.update(previousMarkers, []);
+        this.onStateChange();
       }
       return;
     }

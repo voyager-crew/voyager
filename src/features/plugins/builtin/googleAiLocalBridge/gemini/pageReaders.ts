@@ -7,7 +7,7 @@ import {
   createMenuConflictCheck,
   menuLabelIds,
 } from '@/core/conversation/menu';
-import type { ConversationMessage } from '@/core/conversation/reader';
+import { isNativeVoyagerDecoration } from '@/core/gemini/composer/voyagerOwner';
 import { readGeminiConversationId } from '@/core/gemini/conversationIdentity';
 import {
   createGeminiConversationReader,
@@ -29,6 +29,11 @@ import {
 
 export { readGeminiConversationId };
 export {
+  findAssistantTurnAfterUserKey,
+  findAssistantTurnByKey,
+  findGeminiAssistant,
+} from './turnLookup';
+export {
   geminiComposerRootOf,
   isGeminiComposerElement,
   isGeminiStopButton,
@@ -39,6 +44,86 @@ export { queryGeminiMediaImages } from '@/core/gemini/content/message';
 /** Synthetic conversation id returned when Temporary Chat stays on `/app` or `/temp`. */
 export const GEMINI_TEMP_CONVERSATION_ID = 'gemini-temp';
 
+export function findGeminiTempChatButton(): HTMLButtonElement | null {
+  for (const btn of queryAll<HTMLButtonElement>(document, 'temp-chat-button button')) {
+    if (isVisuallyVisible(btn)) return btn;
+  }
+  for (const btn of queryAll<HTMLButtonElement>(document, 'button')) {
+    if (!isVisuallyVisible(btn)) continue;
+    const label = btn.getAttribute('aria-label') ?? '';
+    if (/临时对话|temporary\s*chat/i.test(label)) return btn;
+  }
+  return null;
+}
+
+// Live Chrome 159: on, the chat window gets `.is-temporary-chat` and the button's label
+// says "Turn off temporary chat" (off: "Turn on temporary chat").
+const TEMP_CHAT_WINDOW = 'chat-window.is-temporary-chat';
+const TEMP_CHAT_OFF_LABEL = /turn off temporary chat|关闭临时对话/i;
+const TEMP_CHAT_ON_LABEL = /turn on temporary chat|开启临时对话/i;
+
+/**
+ * The button says Temporary Chat is off: `aria-pressed="false"`, or with no pressed state
+ * (live Chrome 159), a label that offers to turn it on.
+ */
+function isTempChatButtonOff(btn: HTMLButtonElement): boolean {
+  const pressed = btn.getAttribute('aria-pressed');
+  if (pressed !== null) return pressed === 'false';
+  return TEMP_CHAT_ON_LABEL.test(btn.getAttribute('aria-label') ?? '');
+}
+
+/**
+ * Positive Temporary Chat evidence: route, chat window, or the button's pressed state.
+ * A button that says it is off vetoes the rest, which can outlive a remount.
+ */
+export function isGeminiTempChatActive(
+  btn: HTMLButtonElement | null = findGeminiTempChatButton(),
+): boolean {
+  if (btn && isTempChatButtonOff(btn)) return false;
+  if (location.pathname.includes('/temp')) return true;
+  if (queryAll<HTMLElement>(document, TEMP_CHAT_WINDOW).some(isRendered)) return true;
+  if (!btn) return false;
+  return (
+    btn.getAttribute('aria-pressed') === 'true' ||
+    TEMP_CHAT_OFF_LABEL.test(btn.getAttribute('aria-label') ?? '') ||
+    btn.classList.contains('active') ||
+    btn.classList.contains('is-active')
+  );
+}
+
+// Document-scoped: set by conversation.ready when the caller asked for Temporary Chat.
+let tempChatRequested = false;
+
+export function noteGeminiTempChatRequested(requested: boolean): void {
+  tempChatRequested = requested;
+}
+
+/**
+ * Temporary Chat is off: its button says so, whatever else the page still shows.
+ */
+export function isGeminiTempChatOffered(): boolean {
+  const btn = findGeminiTempChatButton();
+  return !!btn && isTempChatButtonOff(btn);
+}
+
+/** conversation.ready confirmed Temporary Chat for this page, whatever the page shows now. */
+export function wasGeminiTempChatRequested(): boolean {
+  return tempChatRequested;
+}
+
+/**
+ * Temporary Chat was asked for but the page does not show it on: the last look before
+ * a prompt or file reaches the page needs positive evidence.
+ */
+export function isGeminiTempChatUnconfirmed(requested: boolean): boolean {
+  return requested && !isGeminiTempChatActive();
+}
+
+/** The caller asked for Temporary Chat, unless the page now offers to turn it on. */
+export function isGeminiTempChatRequested(): boolean {
+  return tempChatRequested && !isGeminiTempChatOffered();
+}
+
 /** Whether the active Gemini route matches `expectedId`, including Temporary Chat (`gemini-temp`). */
 export function geminiConversationMatches(
   expectedId: string,
@@ -47,8 +132,9 @@ export function geminiConversationMatches(
   const actual = readGeminiConversationId(pathname);
   if (expectedId === GEMINI_TEMP_CONVERSATION_ID) {
     return (
-      (actual === null && /(?:^|\/)(?:app|temp)(?:\/|$)/.test(pathname)) ||
-      (actual !== null && /(?:^|\/)app\/[^/?#]+/.test(pathname))
+      // A Gem chat (`/gem/<gemId>`) gets `/gem/<gemId>/<id>` like `/app` gets `/app/<id>`.
+      (actual === null && /(?:^|\/)(?:app|temp|gem\/[^/?#]+)(?:\/|$)/.test(pathname)) ||
+      (actual !== null && /(?:^|\/)(?:app|gem\/[^/?#]+)\/[^/?#]+/.test(pathname))
     );
   }
   return actual === expectedId;
@@ -77,6 +163,14 @@ const LOGIN_CONTROL_SELECTOR = [
 
 export function findGeminiComposerField(): HTMLElement | null {
   return createGeminiConversationReader().composer();
+}
+
+/**
+ * Gemini's input area mounts a first editor under `.children-not-ready`, then replaces it
+ * (Chrome: about 300 ms later). Text or a click sent to that first editor is lost.
+ */
+export function isGeminiComposerSettling(field: HTMLElement): boolean {
+  return field.closest('.children-not-ready') !== null;
 }
 
 export function hasGeminiLoginControl(): boolean {
@@ -139,41 +233,19 @@ export function readAssistantTurnKey(el: Element, index: number): string {
   return readGeminiMessageKey(el, 'assistant') ?? 'gemini-assistant-' + index;
 }
 
-function findPrompt(messages: readonly ConversationMessage[], key: string): HTMLElement | null {
-  const users = messages.filter((turn) => turn.role === 'user');
-  const match = users.find((user, i) => (user.key ?? 'gemini-user-' + i) === key);
-  if (match) return match.host;
-  // A synthetic key can arrive before the page has attached its native id.
-  const synthetic = /^gemini-user-(\d+)$/.exec(key);
-  return synthetic ? (users[Number(synthetic[1])]?.host ?? null) : null;
-}
+// Live Chrome: an opening chat shows a progress bar, then a spinner, in the chat area
+// before its turns hydrate. The sidebar's own spinner and a reply's are not that load.
+const HISTORY_LOADING_SHAPES =
+  'mat-progress-bar, mat-progress-spinner, .loading-indicator, [role="progressbar"]';
 
-export function findAssistantTurnAfterUserKey(afterUserTurnKey: string) {
-  const messages = createGeminiConversationReader().messages();
-  const user = findPrompt(messages, afterUserTurnKey);
-  if (!user) return null;
-  const assistants = messages.filter((turn) => turn.role === 'assistant');
-  const assistantIndex = assistants.findIndex((turn) => turn.prompt === user);
-  return { user, assistant: assistants[assistantIndex]?.host ?? null, assistantIndex };
-}
-
-export function findGeminiAssistant(messages: readonly ConversationMessage[], key: string | null) {
-  const assistants = messages.filter((turn) => turn.role === 'assistant');
-  let index =
-    key === null
-      ? assistants.length - 1
-      : assistants.findIndex((turn, i) => (turn.key ?? 'gemini-assistant-' + i) === key);
-  if (index < 0 && key !== null) {
-    const prompt = findPrompt(messages, key);
-    if (prompt) index = assistants.findIndex((turn) => turn.prompt === prompt);
-  }
-  const message = assistants[index];
-  if (!message) return null;
-  return { element: message.host, turnKey: message.key ?? 'gemini-assistant-' + index };
-}
-
-export function findAssistantTurnByKey(key: string) {
-  return findGeminiAssistant(createGeminiConversationReader().messages(), key);
+/** Gemini is still loading the open chat's history. */
+export function hasGeminiHistoryLoading(): boolean {
+  const area = document.querySelector('chat-window');
+  if (!area) return false;
+  const turns = [...readGeminiUserTurns(), ...readGeminiAssistantTurns()];
+  return Array.from(area.querySelectorAll(HISTORY_LOADING_SHAPES)).some(
+    (el) => !turns.some((turn) => turn.contains(el)) && isVisuallyVisible(el),
+  );
 }
 
 export function readGeminiAttachmentChips(root: HTMLElement): HTMLElement[] {
@@ -252,7 +324,7 @@ export function createGeminiOverlayMenuReader(): GeminiOverlayMenuReader {
   ].join(', ');
   const visible = (element: HTMLElement) =>
     isVisuallyVisible(element) &&
-    !isVoyagerUiElement(element) &&
+    !isVoyagerUiElement(element, isNativeVoyagerDecoration) &&
     !element.closest('[inert], [data-gv-plugin], [data-gv-layer]');
   const panelSelector = containerSelector + ', [role="listbox"]';
   const isPanel = (element: HTMLElement) =>
@@ -338,4 +410,35 @@ export function createGeminiOverlayMenuReader(): GeminiOverlayMenuReader {
   }) as GeminiOverlayMenuReader;
   read.captureSubmenu = (trigger) => submenus.set(trigger, capture());
   return read;
+}
+
+const TURN_METADATA = /BardVeMetadataKey:([A-Za-z0-9+/=_-]+)/;
+const TURN_RESPONSE_ID = /^r_[A-Za-z0-9_-]+$/;
+const TURN_CONVERSATION_ID = /^c_[A-Za-z0-9_-]{1,128}$/;
+
+/**
+ * The saved chat a turn belongs to. Live Gemini: once a chat has its id, the `jslog` of a
+ * turn's controls carries `BardVeMetadataKey:<base64 JSON>` whose first entry is
+ * `["r_<response>", "c_<conversation>", …]`; before that both are empty.
+ */
+export function readGeminiTurnConversationId(turn: Element): string | null {
+  const scope = turn.closest('.conversation-container') ?? turn;
+  for (const el of [turn, scope, ...scope.querySelectorAll('[jslog]')]) {
+    const encoded = TURN_METADATA.exec(el.getAttribute('jslog') ?? '')?.[1];
+    if (!encoded) continue;
+    let decoded: unknown;
+    try {
+      decoded = JSON.parse(atob(encoded));
+    } catch {
+      continue;
+    }
+    // Exactly `[["r_<response>", "c_<conversation>", …], …]`; anything else proves nothing.
+    const entry = Array.isArray(decoded) ? (decoded[0] as unknown) : null;
+    if (!Array.isArray(entry) || entry.length < 2) continue;
+    const [response, conversation] = entry as unknown[];
+    if (typeof response !== 'string' || !TURN_RESPONSE_ID.test(response)) continue;
+    if (typeof conversation !== 'string' || !TURN_CONVERSATION_ID.test(conversation)) continue;
+    return conversation.slice(2);
+  }
+  return null;
 }

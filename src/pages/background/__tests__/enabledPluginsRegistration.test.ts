@@ -24,6 +24,12 @@ const browserGrants = vi.hoisted(() => {
   return { granted, holds: (origin: string) => [...granted].some((g) => covers(g, origin)) };
 });
 
+const build = vi.hoisted(() => ({ target: 'chrome' }));
+vi.mock('@/core/utils/browser', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/core/utils/browser')>()),
+  getVoyagerBuildTarget: () => build.target,
+}));
+
 vi.mock('webextension-polyfill', () => ({
   default: {
     permissions: {
@@ -53,6 +59,8 @@ const PLUGIN_SCRIPT = 'gv-plugin-content-script';
 let pluginState: Record<string, unknown>;
 let coverage: string[];
 const registered = new Map<string, chrome.scripting.RegisteredContentScript>();
+/** Saved rows Safari failed to load back: unlisted, yet they block a persistent re-add. */
+const staleSafariRows = new Set<string>();
 const storageListeners: ((changes: object, area: string) => void)[] = [];
 
 const pluginPages = () => registered.get(PLUGIN_SCRIPT)?.matches ?? [];
@@ -82,6 +90,8 @@ async function drain(siteAccess: ReturnType<typeof createSiteAccessRegistration>
 beforeEach(() => {
   browserGrants.granted.clear();
   registered.clear();
+  staleSafariRows.clear();
+  build.target = 'chrome';
   storageListeners.length = 0;
   pluginState = {};
   coverage = [];
@@ -119,6 +129,13 @@ beforeEach(() => {
     permissions: { onAdded: { addListener: vi.fn() }, onRemoved: { addListener: vi.fn() } },
     scripting: {
       registerContentScripts: vi.fn(async (scripts: chrome.scripting.RegisteredContentScript[]) => {
+        if (
+          scripts.some((script) => script.persistAcrossSessions && staleSafariRows.has(script.id))
+        ) {
+          throw new Error(
+            'Invalid call to scripting.registerContentScripts(). Failed to add content script.',
+          );
+        }
         for (const script of scripts) {
           if (registered.has(script.id)) throw new Error(`Duplicate script ID '${script.id}'`);
           registered.set(script.id, script);
@@ -186,5 +203,35 @@ describe('Prompt Manager on a supported site, through its coverage entry', () =>
     await startBackground();
 
     expect(pluginPages()).toEqual(['https://chat.openai.com/*']);
+  });
+});
+
+describe('ChatGPT export in Safari after Safari lost its saved registrations', () => {
+  beforeEach(() => {
+    browserGrants.granted.add('https://chatgpt.com/*');
+    pluginState = { 'voyager.chatgpt-export': { enabled: true, installedAt: 1 } };
+    staleSafariRows.add(PLUGIN_SCRIPT);
+  });
+
+  it('still runs on chatgpt.com when the background starts', async () => {
+    build.target = 'safari';
+
+    await startBackground();
+
+    expect(pluginPages()).toContain('https://chatgpt.com/*');
+    expect(registered.get(PLUGIN_SCRIPT)?.persistAcrossSessions).toBe(false);
+  });
+
+  it('is left unregistered in Chrome, which never keeps such rows', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await startBackground();
+
+    expect(registered.has(PLUGIN_SCRIPT)).toBe(false);
+    expect(error).toHaveBeenCalledWith(
+      '[Background] Failed to register plugin content scripts:',
+      expect.any(Error),
+    );
+    error.mockRestore();
   });
 });

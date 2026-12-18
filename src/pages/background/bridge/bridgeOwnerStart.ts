@@ -13,6 +13,7 @@ import {
 import { type BridgeOwner, createBridgeOwner } from './bridgeOwner';
 import { BRIDGE_POLICY_HOST } from './bridgePolicy';
 import { createBridgeRuntimeMessageHandler } from './bridgeRuntimeMessages';
+import { createBridgeTabOpener } from './bridgeTabCreate';
 import { type StorageAreaLike, createMemoryArea } from './bridgeTaskStore';
 
 function chromeArea(area: chrome.storage.StorageArea | undefined): StorageAreaLike | null {
@@ -40,18 +41,16 @@ export function startBridgeOwner(options: {
   if (getVoyagerBuildTarget() === 'safari') return createBridgeRuntimeMessageHandler(null);
   const local = chromeArea(chrome.storage?.local);
   if (!local) return createBridgeRuntimeMessageHandler(null);
+  const browser = detectBrowser();
   const owner = createBridgeOwner({
     session: chromeArea(chrome.storage?.session) ?? createMemoryArea(),
     local,
     tabs: {
-      create: async (props) => {
-        const tab = await chrome.tabs.create(props);
-        // A Pro reply can take hours in a background tab; Memory Saver would discard it mid-wait.
-        if (tab.id !== undefined) {
-          await chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => undefined);
-        }
-        return tab;
-      },
+      create: createBridgeTabOpener(browser, {
+        createTab: (props) => chrome.tabs.create(props),
+        updateTab: (tabId, props) => chrome.tabs.update(tabId, props),
+        activeTab: async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0],
+      }),
       remove: (tabId) => chrome.tabs.remove(tabId),
       get: (tabId) => chrome.tabs.get(tabId),
       sendMessage: (tabId, message, sendOptions) =>
@@ -74,7 +73,7 @@ export function startBridgeOwner(options: {
           clear: (name) => chrome.alarms.clear(name),
         }
       : undefined,
-    browser: detectBrowser(),
+    browser,
   });
   chrome.alarms?.onAlarm?.addListener((alarm) => owner.onAlarm(alarm.name));
   chrome.tabs?.onRemoved?.addListener((tabId) => owner.onTabRemoved(tabId));

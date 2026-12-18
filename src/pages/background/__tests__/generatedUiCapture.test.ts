@@ -11,6 +11,11 @@ const permissions = vi.hoisted(() => ({
   remove: vi.fn(),
 }));
 vi.mock('webextension-polyfill', () => ({ default: { permissions } }));
+const target = vi.hoisted(() => ({ value: 'chrome' }));
+vi.mock('@/core/utils/browser', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/core/utils/browser')>()),
+  getVoyagerBuildTarget: () => target.value,
+}));
 
 const query = vi.fn<(query: chrome.tabs.QueryInfo) => Promise<chrome.tabs.Tab[]>>();
 const capture =
@@ -35,7 +40,10 @@ beforeEach(() => {
   });
   capture.mockImplementation((_window, _options, callback) => callback(screenshot));
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  target.value = 'chrome';
+});
 
 function owner() {
   return createGeneratedUiCapture({ syncCustom: vi.fn(), syncPlugins: vi.fn() });
@@ -96,6 +104,15 @@ describe('generated UI capture authorization and active-tab ownership', () => {
       expect(permissions.request).toHaveBeenCalledWith({ origins: ['<all_urls>'] });
     },
   );
+
+  it('does not ask from the background in Safari, where no user gesture reaches it', async () => {
+    target.value = 'safari';
+    permissions.contains.mockResolvedValue(false);
+    expect(await owner().handle({ type: 'gv.generatedUi.ensureCapturePermission' }, {})).toEqual({
+      ok: false,
+    });
+    expect(permissions.request).not.toHaveBeenCalled();
+  });
 
   it('removes a legacy broad grant once, marks cleanup, then repairs custom and plugin registrations in order', async () => {
     const key = StorageKeys.GENERATED_UI_CAPTURE_PERMISSION_CLEANUP_DONE;

@@ -18,12 +18,17 @@ import {
   findGeminiComposerField,
   findGeminiSendControl,
   geminiComposerRootOf,
+  isGeminiComposerSettling,
   hasGeminiStopControl,
   hasGeminiUploadBusy,
   readComposerDraft,
   readGeminiAttachmentChips,
+  isGeminiTempChatUnconfirmed,
+  wasGeminiTempChatRequested,
 } from '../pageReaders';
+import { createComposerExpander } from './collapsedComposer';
 import { RECENT_INPUT_MS } from './composerSend';
+import { waitForGeminiPageLoad } from './pageLoad';
 
 const COMPOSER_TIMEOUT_MS = 10_000;
 const PREVIEW_TIMEOUT_MS = 25_000;
@@ -106,11 +111,21 @@ export async function runGeminiComposerAttach(
     ctx.fail('bad-request', 'Attachment names must differ.', { names });
   }
 
-  const field = await ctx.waitFor(() => findGeminiComposerField(), {
-    timeoutMs: budgetRemaining(ctx, COMPOSER_TIMEOUT_MS),
-  });
-  if (!field) return ctx.fail('selector-missing', 'The Gemini composer was not found.');
-  checkComposerFree(ctx, field, activity);
+  const expander = createComposerExpander(ctx);
+  const findField = async (): Promise<HTMLElement> => {
+    const found = await ctx.waitFor(
+      expander.probe(() => {
+        const candidate = findGeminiComposerField();
+        return candidate && !isGeminiComposerSettling(candidate) ? candidate : null;
+      }),
+      { timeoutMs: budgetRemaining(ctx, COMPOSER_TIMEOUT_MS) },
+    );
+    if (!found) return ctx.fail('selector-missing', 'The Gemini composer was not found.');
+    checkComposerFree(ctx, found, activity);
+    return found;
+  };
+  // Fail fast before the transfer; the composer is found again once the page has loaded.
+  await findField();
 
   const total = params.blobs.reduce((sum, b) => sum + b.size, 0);
   let done = 0;
@@ -125,9 +140,17 @@ export async function runGeminiComposerAttach(
     );
   }
 
+  // Like the send button's click, an input or paste before `load` can be dropped, and
+  // Gemini can replace the composer while it loads.
+  await waitForGeminiPageLoad(ctx);
+  const field = await findField();
   const root = geminiComposerRootOf(field);
-  if (!field.isConnected) ctx.fail('selector-missing', 'The Gemini composer went away.');
-  checkComposerFree(ctx, field, activity);
+  // As for the send: a file for a Temporary Chat must not reach a saved chat.
+  if (isGeminiTempChatUnconfirmed(wasGeminiTempChatRequested())) {
+    ctx.fail('mode-unavailable', 'Gemini Temporary Chat turned off before the files went in.', {
+      reason: 'temp-chat-unconfirmed',
+    });
+  }
 
   const fileInput = params.method === 'paste' ? null : findGeminiFileInput(root);
   if (params.method === 'input' && !fileInput) {

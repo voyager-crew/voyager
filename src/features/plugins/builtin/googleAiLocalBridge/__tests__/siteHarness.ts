@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { getDocNonce } from '@/features/bridge/page/docIdentity';
 import { timerDefer } from '@/features/bridge/page/wake';
@@ -45,6 +45,8 @@ export async function untilSettled(done: () => boolean, stepMs = 50): Promise<vo
     // to complete on the real event loop instead of exhausting fake ticks in <1ms.
     await new Promise<void>((resolve) => realSetTimeout(resolve, 1));
   }
+  // Running out of rounds is a failure here, not a silent return to a later, misleading check.
+  expect(done()).toBe(true);
 }
 
 export interface SiteHarness {

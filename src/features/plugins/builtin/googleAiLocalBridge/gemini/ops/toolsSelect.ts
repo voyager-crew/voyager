@@ -16,8 +16,11 @@ import {
   type GeminiOverlayMenuReader,
   geminiComposerRootOf,
 } from '../pageReaders';
+import { createComposerExpander } from './collapsedComposer';
 
 const MENU_TIMEOUT_MS = 5_000;
+// Covers a collapsed composer expanding; a hydrated page finds the trigger at once.
+const TRIGGER_TIMEOUT_MS = 2_000;
 
 const TOOL_SPECS: readonly { id: string; aliases: readonly string[]; pattern: RegExp }[] = [
   {
@@ -166,9 +169,13 @@ export async function runGeminiToolsSelect(
   { ctx }: SiteOpContext,
   params: ToolsSelectParams,
 ): Promise<ToolsSelectResult> {
-  const trigger = findToolsTrigger();
+  const expander = createComposerExpander(ctx);
+  const trigger = await ctx.waitFor(expander.probe(findToolsTrigger), {
+    timeoutMs: budgetRemaining(ctx, TRIGGER_TIMEOUT_MS),
+  });
   if (!trigger)
     return ctx.fail('selector-missing', 'Gemini upload and tools trigger was not found.');
+  await expander.settle();
 
   const readMenu = createGeminiOverlayMenuReader();
   const requested = [...new Set(params.tools.map(canonicalToolId))];

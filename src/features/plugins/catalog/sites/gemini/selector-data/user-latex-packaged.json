@@ -1,0 +1,6 @@
+{
+  "userLatex.fitHost": "user-query",
+  "userLatex.fitBubble": ".user-query-bubble-with-background",
+  "userLatex.fitText": ".query-text",
+  "userLatex.fitCollapsed": ".luminous-toggle-container, .query-text.collapsed"
+}

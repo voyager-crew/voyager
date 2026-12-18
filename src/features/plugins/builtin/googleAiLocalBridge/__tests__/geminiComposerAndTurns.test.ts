@@ -2,11 +2,12 @@
 // @vitest-environment-options { "url": "https://gemini.google.com/app" }
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { findGeminiComposerField } from '@/core/gemini/composer/controls';
 import { installGeminiSelectorPatch } from '@/pages/content/__tests__/geminiOnlineSelectorFixture';
 
 import { encodeBase64, sha256OfBytes } from '../shared/blobRelay';
 import { type GeminiHarness, createGeminiHarness, errorCode } from './geminiHarness';
-import { mountGeminiPage } from './geminiPageFixture';
+import { mountGeminiPage, stampGeminiTurn } from './geminiPageFixture';
 import { untilSettled } from './siteHarness';
 
 vi.mock('@/core/utils/userEvent', () => ({ isUserEvent: vi.fn(() => false) }));
@@ -111,6 +112,7 @@ describe('Gemini bridge ops: composer, turns, and files.download', () => {
     });
 
     // Draft in composer triggers composer-busy without touching page
+    page.appendTurn({ userText: 'Earlier', assistantText: 'Earlier reply' });
     page.editor.textContent = 'user typing';
     const beforeClicks = page.events().clicks;
     bridge.start('composer.send', { text: 'Overwrite?' });
@@ -317,6 +319,7 @@ describe('Gemini bridge ops: composer, turns, and files.download', () => {
         uq.innerHTML = `<span class="cdk-visually-hidden">你说 </span><div class="query-text"><p class="query-text-line">${promptText}</p></div>`;
         container.appendChild(uq);
         page.historyEl.appendChild(container);
+        stampGeminiTurn(container, 'conv-prefix-1');
       }, 20);
     });
     bridge = createGeminiHarness();
@@ -332,6 +335,8 @@ describe('Gemini bridge ops: composer, turns, and files.download', () => {
     });
 
     // Also handles fallback when .query-text is absent and "你说 " is prepended directly
+    page.appendTurn({ userText: 'Earlier', assistantText: 'Earlier reply' });
+    page.historyEl.prepend(page.historyEl.lastElementChild!);
     page.setSendHandler(() => {
       const promptText = (page.editor.textContent ?? '').trim();
       page.editor.textContent = '';
@@ -469,6 +474,7 @@ describe('Gemini bridge ops: composer, turns, and files.download', () => {
       setTimeout(() => {
         container.id = 'deadbeef01';
         history.pushState({}, '', '/app/conv-upgraded-1');
+        stampGeminiTurn(container, 'conv-upgraded-1');
       }, 500);
     });
 
@@ -483,5 +489,28 @@ describe('Gemini bridge ops: composer, turns, and files.download', () => {
         userTurnKey: 'deadbeef01:user',
       },
     });
+  });
+
+  it('composer.send ignores Gemini SSR .initial-input-area-container textarea skeleton', async () => {
+    const page = mountGeminiPage({ route: '/app' });
+    // Gemini's SSR skeleton renders first; the live composer hydrates after it.
+    page.inputArea.remove();
+    const skeleton = document.createElement('div');
+    skeleton.className = 'initial-input-area-container';
+    skeleton.innerHTML =
+      '<div class="initial-input-area"><div class="text-input-field"><textarea class="gds-body-l"></textarea></div></div>';
+    document.body.prepend(skeleton);
+    expect(findGeminiComposerField()).toBeNull();
+    setTimeout(() => skeleton.after(page.inputArea), 300);
+
+    bridge = createGeminiHarness();
+    bridge.start('composer.send', { text: 'Live composer prompt' });
+    await untilSettled(() => Boolean(bridge.outcome()));
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: { conversationId: expect.any(String) },
+    });
+    expect(skeleton.querySelector('textarea')?.value).toBe('');
+    expect(page.editor.textContent).toBe('');
   });
 });

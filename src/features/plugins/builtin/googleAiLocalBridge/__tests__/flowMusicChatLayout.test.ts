@@ -20,7 +20,30 @@ const SONG_ID = '582689cd-cbdd-489c-b53e-8ad9235367fb';
 
 let bridge: SiteHarness;
 
+/**
+ * jsdom has no `checkVisibility`, so every visibility check falls back to its
+ * getComputedStyle (~0.2 ms a call). These waits span up to 90 s of page time,
+ * looked at every 500 ms, which made one test cost seconds of CPU and time out
+ * on loaded CI runners. This page has no stylesheet, so `hidden` and inline
+ * styles up the tree decide visibility exactly as getComputedStyle would.
+ */
+function shownByMarkup(element: Element): boolean {
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    if (node.hasAttribute('hidden')) return false;
+    const style = (node as HTMLElement).style;
+    if (style?.display === 'none') return false;
+    if (style?.visibility === 'hidden' || style?.visibility === 'collapse') return false;
+  }
+  return true;
+}
+
 beforeEach(() => {
+  Object.defineProperty(Element.prototype, 'checkVisibility', {
+    value(this: Element) {
+      return shownByMarkup(this);
+    },
+    configurable: true,
+  });
   vi.useFakeTimers({
     toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
   });
@@ -32,6 +55,7 @@ afterEach(() => {
   if (running) bridge.runtime.abort(running);
   vi.restoreAllMocks();
   vi.useRealTimers();
+  Reflect.deleteProperty(Element.prototype, 'checkVisibility');
 });
 
 function producerPart(html: string, key?: string): string {
@@ -71,6 +95,18 @@ function loadChat(chat: HTMLElement, textarea: HTMLTextAreaElement): void {
   ].join('');
   // Loading the history resets the composer.
   textarea.value = '';
+}
+
+/** The loaded chat with one sent message, as `turns.waitReply` starts from it. */
+function mountSentChat(): { chat: HTMLElement; userKey: string } {
+  const { textarea, history: chat } = mountLoadingChat();
+  loadChat(chat, textarea);
+  const userKey = `${CHAT_ID}:user-msg-2`;
+  chat.insertAdjacentHTML(
+    'beforeend',
+    `<div class="chat-history-part user-part" data-quote-role="user" data-turn-key="${userKey}"><div data-user-bubble="true">bed</div></div>`,
+  );
+  return { chat, userKey };
 }
 
 describe('Flow Music redesigned single chat', () => {
@@ -167,19 +203,16 @@ describe('Flow Music redesigned single chat', () => {
     expect(markdown).toContain('Flash Grid');
     expect(markdown).not.toContain('Flow Music just got a new look');
   });
-  it('waits through a failed song Producer retries, and fails one it does not', async () => {
-    const { textarea, history: chat } = mountLoadingChat();
-    loadChat(chat, textarea);
-    const userKey = `${CHAT_ID}:user-msg-2`;
-    chat.insertAdjacentHTML(
-      'beforeend',
-      `<div class="chat-history-part user-part" data-quote-role="user" data-turn-key="${userKey}"><div data-user-bubble="true">bed</div></div>`,
-    );
-    const failing = producerPart('<p>On the way.</p><div>Generating song 4%</div>', 'p-fail');
+
+  it('waits through a failed song Producer retries', async () => {
+    const { chat, userKey } = mountSentChat();
     bridge = createSiteHarness(FLOWMUSIC_BRIDGE_CONFIG);
 
     bridge.start('turns.waitReply', { conversationId: CHAT_ID, afterUserTurnKey: userKey });
-    chat.insertAdjacentHTML('beforeend', failing);
+    chat.insertAdjacentHTML(
+      'beforeend',
+      producerPart('<p>On the way.</p><div>Generating song 4%</div>', 'p-fail'),
+    );
     await vi.advanceTimersByTimeAsync(2_000);
     chat.lastElementChild!.innerHTML =
       "<p>On the way.</p><div>Silicon Ascent didn't finish</div><div>Something went wrong</div>";
@@ -196,11 +229,12 @@ describe('Flow Music redesigned single chat', () => {
       ok: true,
       data: { assistantTurnKey: 'p-retry', status: 'complete' },
     });
+  });
 
-    // The same failure with no retry fails instead of waiting out the text-only window.
-    chat
-      .querySelectorAll('[data-turn-key="p-retry"], [data-turn-key="p-fail"]')
-      .forEach((p) => p.remove());
+  it('fails a failed song Producer does not retry instead of waiting out the text-only window', async () => {
+    const { chat, userKey } = mountSentChat();
+    bridge = createSiteHarness(FLOWMUSIC_BRIDGE_CONFIG);
+
     bridge.start('turns.waitReply', { conversationId: CHAT_ID, afterUserTurnKey: userKey });
     chat.insertAdjacentHTML(
       'beforeend',

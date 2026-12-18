@@ -19,13 +19,19 @@
  * waiting for KaTeX included: a whole turn over another's rendered leaf would
  * save that leaf's KaTeX text as its source.
  */
-import { resolveGeminiUserLatexLines } from '@/core/gemini/math/userLatex';
+import {
+  GEMINI_USER_LATEX_FITS_ATTRIBUTE,
+  clearGeminiUserLatexFit,
+  resolveGeminiUserLatexLines,
+  updateGeminiUserLatexFits,
+} from '@/core/gemini/math/userLatex';
 import { getGeminiSelectorView } from '@/core/gemini/selectors';
 import { hasPageSemanticFixes } from '@/core/selectors/semanticSnapshot';
 import { createUserLatexOwner } from '@/core/utils/userLatexSource';
 import {
   createUserLatexClaims,
   dropStaleUserLatex,
+  parseSegments,
   renderUserLatex,
 } from '@/pages/content/userLatex';
 
@@ -123,6 +129,25 @@ export const userLatexPrimitive: Primitive<UserLatexParams> = {
           };
     const owner = createUserLatexOwner(context.pluginId);
     const claims = createUserLatexClaims(owner);
+    /** Messages this activation marked as fitting raw, detached ones included, held weakly. */
+    const fitted = new Set<WeakRef<Element>>();
+    const fittedSeen = new WeakSet<Element>();
+    const fittedHosts = (): Element[] => {
+      const hosts: Element[] = [];
+      for (const ref of fitted) {
+        const host = ref.deref();
+        if (host?.getAttribute(GEMINI_USER_LATEX_FITS_ATTRIBUTE) === owner) hosts.push(host);
+        else {
+          fitted.delete(ref);
+          if (host) fittedSeen.delete(host);
+        }
+      }
+      return hosts;
+    };
+    const lineHasMath = (line: Element): boolean => {
+      const text = line.textContent ?? '';
+      return text.includes('$') && parseSegments(text).some((part) => part.kind === 'math');
+    };
     context.setTargetCounter(() => readMessages().value.length);
 
     const skipped = (element: HTMLElement, message: Element): boolean => {
@@ -171,6 +196,15 @@ export const userLatexPrimitive: Primitive<UserLatexParams> = {
       claims.prune();
       const operation = readMessages();
       const view = operation.view;
+      if (geminiLines) {
+        // Before any line in this pass renders: Gemini's collapse state still describes raw text.
+        fittedHosts();
+        for (const host of updateGeminiUserLatexFits(operation.value, owner, lineHasMath)) {
+          if (fittedSeen.has(host)) continue;
+          fittedSeen.add(host);
+          fitted.add(new WeakRef(host));
+        }
+      }
       for (const message of operation.value) {
         // A renamed line moved to another turn while KaTeX loaded is no longer this operation's line.
         const host = view?.remoteKeys.has('userLatex.lines') ? message.closest('user-query') : null;
@@ -192,6 +226,13 @@ export const userLatexPrimitive: Primitive<UserLatexParams> = {
     // Registered first so it runs last: the observer is gone and scope.signal has
     // cancelled pending renders before text goes back, detached lines included.
     scope.effect(() => () => claims.restoreAll(), 'user-latex:restore');
+    scope.effect(
+      () => () => {
+        for (const host of fittedHosts()) clearGeminiUserLatexFit(host, owner);
+        fitted.clear();
+      },
+      'user-latex:fits',
+    );
     let rescan: Dispose | null = null;
     scope.observe(doc.body, { childList: true, subtree: true }, () => {
       if (scope.isDisposed) return;
