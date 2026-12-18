@@ -39,6 +39,7 @@ import {
 } from '../pageReaders';
 import { isGeminiSentPrompt, noteGeminiSentPrompt } from '../sentPrompt';
 import { createComposerExpander } from './collapsedComposer';
+import { waitForGeminiHistory } from './historyReady';
 import { waitForGeminiPageLoad } from './pageLoad';
 
 export const RECENT_INPUT_MS = 8_000;
@@ -90,6 +91,9 @@ export async function runGeminiComposerSend(
 
   // A send clicked before `load` is dropped and the prompt stays in the composer.
   await waitForGeminiPageLoad(ctx);
+  // A saved chat: its history must be on screen before the baseline below is taken.
+  const openChatId = readGeminiConversationId();
+  if (openChatId !== null) await waitForGeminiHistory(ctx, openChatId);
 
   const field = await ctx.waitFor(
     createComposerExpander(ctx).probe(() => {
@@ -274,11 +278,13 @@ export async function runGeminiComposerSend(
         // A new chat's id needs Gemini's own proof on our turn: the URL can lead the page,
         // e.g. while the person opens another chat.
         if (conversationId && newest) {
-          const owner = startId === null ? readGeminiTurnConversationId(newest) : conversationId;
+          // A saved chat's URL counts unless Gemini's own stamp on our turn names another chat.
+          const stamped = readGeminiTurnConversationId(newest);
+          const owner = startId === null ? stamped : (stamped ?? conversationId);
           if (owner === conversationId) {
             return { left: false as const, userTurnKey: key, before, conversationId };
           }
-          if (owner !== null) return { left: true as const };
+          if (owner !== null) return { left: true as const, owner };
         }
         // A Temporary Chat never gets /app/<id>. A new chat can take longer than this op's
         // budget to get one (background tab, long reply): keep waiting, then report the
@@ -317,9 +323,15 @@ export async function runGeminiComposerSend(
       userTurnKey,
       conversationId,
       mode: readGeminiMode(),
-      ...(confirmed?.left ? { reason: 'conversation-changed' } : {}),
+      ...(confirmed?.left
+        ? 'owner' in confirmed
+          ? { reason: 'conversation-mismatch', turnConversationId: confirmed.owner }
+          : { reason: 'conversation-changed' }
+        : {}),
     });
   } catch (error) {
+    // Already the answer, with its reason: do not wrap it again.
+    if (error instanceof OpFailure && error.error.code === 'send-unverified') throw error;
     const cause = error instanceof OpTermination || error instanceof OpFailure ? error.error : null;
     return sendUnverified(cause, { userTurnKey, conversationId });
   }

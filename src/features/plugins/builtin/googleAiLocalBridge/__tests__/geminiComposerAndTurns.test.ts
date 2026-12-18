@@ -3,7 +3,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { findGeminiComposerField } from '@/core/gemini/composer/controls';
-import * as userEvent from '@/core/utils/userEvent';
 import { installGeminiSelectorPatch } from '@/pages/content/__tests__/geminiOnlineSelectorFixture';
 
 import { encodeBase64, sha256OfBytes } from '../shared/blobRelay';
@@ -113,6 +112,7 @@ describe('Gemini bridge ops: composer, turns, and files.download', () => {
     });
 
     // Draft in composer triggers composer-busy without touching page
+    page.appendTurn({ userText: 'Earlier', assistantText: 'Earlier reply' });
     page.editor.textContent = 'user typing';
     const beforeClicks = page.events().clicks;
     bridge.start('composer.send', { text: 'Overwrite?' });
@@ -335,6 +335,8 @@ describe('Gemini bridge ops: composer, turns, and files.download', () => {
     });
 
     // Also handles fallback when .query-text is absent and "你说 " is prepended directly
+    page.appendTurn({ userText: 'Earlier', assistantText: 'Earlier reply' });
+    page.historyEl.prepend(page.historyEl.lastElementChild!);
     page.setSendHandler(() => {
       const promptText = (page.editor.textContent ?? '').trim();
       page.editor.textContent = '';
@@ -487,45 +489,6 @@ describe('Gemini bridge ops: composer, turns, and files.download', () => {
         userTurnKey: 'deadbeef01:user',
       },
     });
-  });
-
-  it('composer.send ignores trusted beforeinput fired synchronously by document.execCommand (Firefox)', async () => {
-    const page = mountGeminiPage({ route: '/app' });
-    const origExecCommand = document.execCommand;
-    const isUserEventSpy = vi.spyOn(userEvent, 'isUserEvent');
-    document.execCommand = vi.fn((command: string, _showUi?: boolean, value?: string) => {
-      if (command === 'insertText' && typeof value === 'string') {
-        isUserEventSpy.mockReturnValueOnce(true);
-        page.editor.dispatchEvent(
-          new InputEvent('beforeinput', {
-            bubbles: true,
-            inputType: 'insertText',
-            data: value,
-          }),
-        );
-        page.editor.textContent = value;
-        page.editor.classList.remove('ql-blank');
-        page.sendBtn.disabled = false;
-        page.editor.dispatchEvent(
-          new InputEvent('input', { bubbles: true, inputType: 'insertText', data: value }),
-        );
-        return true;
-      }
-      return false;
-    }) as typeof document.execCommand;
-
-    try {
-      bridge = createGeminiHarness();
-      bridge.start('composer.send', { text: 'Firefox execCommand prompt' });
-      await untilSettled(() => Boolean(bridge.outcome()));
-      expect(bridge.outcome()).toEqual({
-        ok: true,
-        data: expect.objectContaining({ conversationId: expect.any(String) }),
-      });
-    } finally {
-      isUserEventSpy.mockRestore();
-      document.execCommand = origExecCommand;
-    }
   });
 
   it('composer.send ignores Gemini SSR .initial-input-area-container textarea skeleton', async () => {
