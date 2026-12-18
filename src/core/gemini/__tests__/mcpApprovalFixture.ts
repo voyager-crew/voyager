@@ -23,6 +23,7 @@ export function approvalCard(
         <remy-confirmation-card-v2 class="collapsible${draft}">
           <gem-banner class="remy-confirmation-card-v2"><section class="gem-banner-container">
             <div data-test-id="gem-banner-title-slot"><h3 class="header-text">${server}</h3></div>
+            <gem-button class="expand-button"><button aria-label="展开">展开</button></gem-button>
             <div data-test-id="gem-banner-description-slot">${args}</div>
             <div class="button-row"><div class="button-group">
               ${secondary.map((label) => button('secondary-button', label)).join('')}
@@ -43,6 +44,18 @@ export function userTurn(text: string, id = ''): string {
     </div></user-query>`;
 }
 
+/** The rewritten (React) frontend: sections without message-content. */
+export function reactUserTurn(text: string): string {
+  return `<section data-test-id="user-query"><div><p>${text}</p></div></section>`;
+}
+
+export function reactModelTurn(body: string, actions = true): string {
+  const bar = actions
+    ? '<div class="actions"><button aria-label="Copy"><svg></svg>Copy</button><button>More</button></div>'
+    : '';
+  return `<section data-test-id="model-response"><h6 class="visually-hidden">Gemini said</h6>${body}${bar}</section>`;
+}
+
 export function modelTurn(markdown: string, actions = false): string {
   const copy = actions ? '<button data-test-id="copy-button" aria-label="Copy">Copy</button>' : '';
   return `
@@ -50,8 +63,4 @@ export function modelTurn(markdown: string, actions = false): string {
       <message-content><div class="markdown">${markdown}</div></message-content>
       ${copy}
     </div></model-response>`;
-}
-
-export function exchange(user: string, model: string, id: string): string {
-  return `<div class="conversation-container" id="${id}">${user}${model}</div>`;
 }

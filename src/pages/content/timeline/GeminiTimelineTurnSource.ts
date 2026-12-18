@@ -69,10 +69,12 @@ export class GeminiTimelineTurnSource implements TimelineTurnSource {
     this.acceptSelection(selection);
     // Count the whole active conversation. A new sibling outside a narrow
     // observer is what tells the navigation engine it needs to refresh.
-    return createGeminiMountedRead(!!this.userOverride).prompts(
+    // MCP approval presses have no marker, so they must not look like new turns.
+    const mounted = createGeminiMountedRead(!!this.userOverride).prompts(
       selection.conversation,
       selection.selector,
     ).length;
+    return Math.max(0, mounted - this.text.approvalCount);
   }
   read(previous: TimelineMarker[]): TimelineTurnSnapshot {
     if (!this.selection) return { mountedCount: 0, markers: [] };
@@ -91,7 +93,8 @@ export class GeminiTimelineTurnSource implements TimelineTurnSource {
           plan: this.text.plan(readRoot(selection), selection.selector, previous, view, mounted),
         };
       },
-      ({ selection, plan }) => plan.markers.length > 0 && this.acceptsSelection(selection),
+      // A window of only MCP approval presses has turns but no markers.
+      ({ selection, plan }) => plan.ids.length > 0 && this.acceptsSelection(selection),
     );
     this.acceptSelection(accepted.selection);
     this.visibility = accepted.visibility;

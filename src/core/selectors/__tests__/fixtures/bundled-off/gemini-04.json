@@ -102,7 +102,7 @@
   ["mcp-approval-packaged.json/turn.mcpApprovalCard", "remy-confirmation-card-v2"],
   [
     "mcp-approval-packaged.json/turn.mcpApprovalCardButton",
-    "remy-confirmation-card-v2 .button-row button, remy-confirmation-card-v2 gem-button button"
+    "remy-confirmation-card-v2 .button-row button"
   ],
   [
     "mcp-approval-packaged.json/turn.mcpApprovalCardHost",
