@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import browser from 'webextension-polyfill';
 
 import { StorageKeys } from '@/core/types/common';
-import { supportsOptionalHostPermissions } from '@/core/utils/browser';
+import { getVoyagerBuildTarget, supportsOptionalHostPermissions } from '@/core/utils/browser';
 import {
   customWebsiteOriginPatterns,
   normalizeCustomWebsite,
@@ -229,9 +229,10 @@ export function useCustomWebsites({
   );
 
   /**
-   * Saves an entry and asks for its access in the order each browser needs:
-   * Firefox asks first, inside the gesture; the others save first because the
-   * prompt may close the popup, and take the entry back if access is refused.
+   * Saves an entry and asks for its access in each browser's order. Firefox
+   * asks first, in the gesture. Chrome saves first (the prompt may close the
+   * popup) and takes it back if refused. Safari asks first, then saves while
+   * the prompt waits, so the grant finds `example.org:3000`, not a wider entry.
    */
   const addWithAccess = useCallback(
     async (
@@ -249,6 +250,16 @@ export function useCustomWebsites({
         onSaved?.();
         return true;
       };
+      if (getVoyagerBuildTarget() === 'safari') {
+        const asking = requestAccess(domain);
+        const savedEntry = await saved();
+        const answer = await asking;
+        if (answer) {
+          if (savedEntry) await takeBack().catch(() => undefined);
+          return answer;
+        }
+        return savedEntry ? null : 'unsaved';
+      }
       if (requestMustBeFirstAwait()) {
         const answer = await requestAccess(domain);
         if (answer) return answer;

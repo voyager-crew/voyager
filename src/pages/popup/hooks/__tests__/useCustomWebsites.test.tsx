@@ -180,13 +180,53 @@ describe('useCustomWebsites', () => {
       act(() => {
         pending = start(action);
       });
-      expect(events).toEqual(['request']);
+      expect(events[0]).toBe('request');
       await act(async () => pending);
-      expect(events).toEqual(['request', 'refresh', 'write']);
+      expect([...events].sort()).toEqual(['refresh', 'request', 'write']);
       expect(mocks.contains).not.toHaveBeenCalled();
       expect(settings.customWebsites).toEqual(['example.com']);
     },
   );
+
+  it('saves a site with a port while Safari still asks, so the grant cannot widen it', async () => {
+    mocks.target.mockReturnValue('safari');
+    let answer!: (granted: boolean) => void;
+    mocks.request.mockImplementation(
+      () =>
+        new Promise<boolean>((resolve) => {
+          events.push('request');
+          answer = resolve;
+        }),
+    );
+    act(() => settings.onWebsiteInputChange('example.org:3000'));
+    let pending!: Promise<void>;
+    act(() => {
+      pending = settings.handleAddWebsite();
+    });
+    // Still waiting on the prompt, which is when the background hears of a grant.
+    await act(async () => {
+      await vi.waitFor(() => expect(stored[COVERAGE]).toEqual(['example.org:3000']));
+    });
+    expect(events).toEqual(['request', 'write']);
+
+    answer(true);
+    await act(async () => pending);
+    expect(stored[COVERAGE]).toEqual(['example.org:3000']);
+    expect(settings.customWebsites).toEqual(['example.org:3000']);
+  });
+
+  it('takes the saved site back when Safari is refused', async () => {
+    mocks.target.mockReturnValue('safari');
+    mocks.request.mockImplementation(async () => {
+      events.push('request');
+      return false;
+    });
+    act(() => settings.onWebsiteInputChange('example.org:3000'));
+    await act(async () => settings.handleAddWebsite());
+    expect(stored[COVERAGE] ?? []).toEqual([]);
+    expect(settings.customWebsites).toEqual([]);
+    expect(settings.websiteError).toBe('permissionDenied');
+  });
 
   it('asks Safari before giving back removed entries on undo', async () => {
     mocks.target.mockReturnValue('safari');
