@@ -3,8 +3,13 @@ import {
   accountIsolationService,
   detectAccountPlatformFromUrl,
 } from '@/core/services/AccountIsolationService';
+import { isContextSyncUrl } from '@/core/services/contextSyncEndpoint';
 import { FORM_FACTOR_MESSAGE, formFactorResponse } from '@/core/utils/formFactor';
+import { GEMINI_CONTEXT_SYNC_MANIFEST } from '@/features/plugins/builtin/geminiContextSyncManifest';
+import { matchesAnyPattern } from '@/features/plugins/sites/matchPattern';
 import { LIBRARY_OPEN_MESSAGE, LIBRARY_PAGE_PATH } from '@/features/savedLibrary/openLibraryPage';
+
+import { getSenderPageUrl } from './runtimeMessageRouting';
 
 async function openSettingsPageFallback(sourceTabId?: number): Promise<void> {
   if (typeof sourceTabId === 'number') {
@@ -92,47 +97,40 @@ export function handlePageRuntimeMessage(
       }
     }
 
-    // Handle sync to IDE (bypasses page CSP)
-    if (message?.type === 'gv.syncToIDE') {
-      const url = String(message.url || '');
-      const data = message.data || [];
-      try {
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          mode: 'cors',
-          body: JSON.stringify(data),
-        });
+    const url = message.url;
+    const page = getSenderPageUrl(sender);
+    if (
+      sender.id !== chrome.runtime.id ||
+      (sender.frameId !== undefined && sender.frameId !== 0) ||
+      !page ||
+      !matchesAnyPattern(page, GEMINI_CONTEXT_SYNC_MANIFEST.matches) ||
+      !isContextSyncUrl(url)
+    )
+      return { ok: false, error: 'Invalid CoBridge request' };
 
-        if (!response.ok) {
-          return { ok: false, error: `HTTP ${response.status}` };
-        } else {
-          const result = await response.json();
-          return { ok: true, data: result };
-        }
-      } catch (e) {
-        return { ok: false, error: e instanceof Error ? e.message : String(e) };
-      }
-    }
-
-    // Handle check sync server status (bypasses page CSP)
-    if (message?.type === 'gv.checkSyncStatus') {
-      const url = String(message.url || '');
-      const timeout = Number(message.timeout || 200);
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), timeout);
-
-      try {
-        const response = await fetch(url, {
-          method: 'GET',
-          signal: controller.signal,
-        });
-        return { ok: response.ok };
-      } catch {
-        return { ok: false };
-      } finally {
-        clearTimeout(timeoutId);
-      }
+    const probe = message.type === 'gv.checkSyncStatus';
+    if (!probe && !Array.isArray(message.data))
+      return { ok: false, error: 'Invalid CoBridge data' };
+    const controller = new AbortController();
+    const timeout = probe ? Math.min(2000, Math.max(1, Number(message.timeout) || 200)) : 15000;
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+      const response = await fetch(url, {
+        method: probe ? 'GET' : 'POST',
+        credentials: 'omit',
+        redirect: 'error',
+        signal: controller.signal,
+        ...(!probe
+          ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(message.data) }
+          : {}),
+      });
+      if (probe) return { ok: response.ok };
+      if (!response.ok) return { ok: false, error: `HTTP ${response.status}` };
+      return { ok: true, data: await response.json() };
+    } catch {
+      return probe ? { ok: false } : { ok: false, error: 'CoBridge is unavailable' };
+    } finally {
+      clearTimeout(timer);
     }
   })();
 }
