@@ -40,6 +40,13 @@ export class ImageExportService {
 
   private static readonly PRIMARY_RENDER_RETRY_DELAY_MS = 260;
 
+  // Long workspace URLs would otherwise widen the metadata grid beyond the PNG.
+  private static readonly LINK_STYLES = `
+      .gv-image-export-doc a {
+        color: #2563eb !important;
+        overflow-wrap: anywhere;
+      }`;
+
   static async export(
     turns: ChatTurn[],
     metadata: ConversationMetadata,
@@ -245,9 +252,7 @@ export class ImageExportService {
         gap: 8px;
       }
 
-      .gv-image-export-doc a {
-        color: #2563eb !important;
-      }
+      ${this.LINK_STYLES}
 
       .gv-image-export-turn {
         margin: 24px 0;
@@ -428,9 +433,7 @@ export class ImageExportService {
         gap: 0.4em;
       }
 
-      .gv-image-export-doc a {
-        color: #2563eb !important;
-      }
+      ${this.LINK_STYLES}
 
       .gv-image-export-report-content {
         margin: 0.9em 0 1.2em;
