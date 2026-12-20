@@ -1,10 +1,11 @@
 import { logger } from '@/core/services/LoggerService';
+import { contextSyncUrl, storedContextSyncPort } from '@/core/services/contextSyncEndpoint';
+import { StorageKeys } from '@/core/types/common';
 
 import { DialogNode, SyncResponse } from '../types';
 
 export class SyncService {
   private static instance: SyncService;
-  private readonly DEFAULT_PORT = 3030;
 
   private constructor() {}
 
@@ -16,25 +17,22 @@ export class SyncService {
   }
 
   private async getServerUrl(): Promise<string> {
-    return new Promise((resolve) => {
-      chrome.storage.sync.get(['contextSyncPort'], (result) => {
-        const port = result.contextSyncPort || this.DEFAULT_PORT;
-        resolve(`http://127.0.0.1:${port}/sync`);
-      });
-    });
+    const key = StorageKeys.CONTEXT_SYNC_PORT;
+    const result = await chrome.storage.sync.get(key);
+    const port = storedContextSyncPort(result[key]);
+    if (port === null) throw new Error('Invalid CoBridge port');
+    return contextSyncUrl(port);
   }
 
   async checkServerStatus(): Promise<boolean> {
     try {
       const url = await this.getServerUrl();
-      return new Promise((resolve) => {
-        chrome.runtime.sendMessage(
-          { type: 'gv.checkSyncStatus', url, timeout: 500 },
-          (response) => {
-            resolve(!!response?.ok);
-          },
-        );
+      const response = await chrome.runtime.sendMessage({
+        type: 'gv.checkSyncStatus',
+        url,
+        timeout: 500,
       });
+      return response?.ok === true;
     } catch {
       return false;
     }
@@ -42,19 +40,9 @@ export class SyncService {
 
   async syncToIDE(data: DialogNode[]): Promise<SyncResponse> {
     logger.debug('Syncing to the code editor server', { nodes: data.length });
-    try {
-      const url = await this.getServerUrl();
-      return new Promise((resolve, reject) => {
-        chrome.runtime.sendMessage({ type: 'gv.syncToIDE', url, data }, (response) => {
-          if (response && response.ok) {
-            resolve(response.data);
-          } else {
-            reject(new Error(response?.error || 'Code Editor Server not responding.'));
-          }
-        });
-      });
-    } catch (err) {
-      throw new Error((err as Error).message);
-    }
+    const url = await this.getServerUrl();
+    const response = await chrome.runtime.sendMessage({ type: 'gv.syncToIDE', url, data });
+    if (!response?.ok) throw new Error(response?.error || 'Code Editor Server not responding.');
+    return response.data;
   }
 }

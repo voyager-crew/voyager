@@ -2,6 +2,8 @@ import { type StorageKey, StorageKeys } from '@/core/types/common';
 import { DEFAULT_HIGHLIGHT_COLOR_PALETTE } from '@/core/types/highlight';
 import { DEFAULT_KEYBOARD_SHORTCUTS } from '@/core/types/keyboardShortcut';
 
+import { DEFAULT_CONTEXT_SYNC_PORT } from './contextSyncEndpoint';
+
 const DEFAULT_TIMELINE_SHORTCUTS = {
   shortcuts: DEFAULT_KEYBOARD_SHORTCUTS,
   enabled: true,
@@ -121,7 +123,7 @@ export const BACKUPABLE_SYNC_SETTINGS_DEFAULTS = {
   [StorageKeys.FOLDER_HIDE_ARCHIVED_CONVERSATIONS]: false,
   [StorageKeys.FOLDER_PROJECT_ENABLED]: false,
   [StorageKeys.CONTEXT_SYNC_ENABLED]: false,
-  [StorageKeys.CONTEXT_SYNC_PORT]: 3030,
+  [StorageKeys.CONTEXT_SYNC_PORT]: DEFAULT_CONTEXT_SYNC_PORT,
   [StorageKeys.ACCENT_COLORS]: {},
 } as const satisfies Partial<Record<StorageKey, unknown>>;
 
