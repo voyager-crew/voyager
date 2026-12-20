@@ -466,32 +466,38 @@ export class ModelPicker {
   }
 
   /**
-   * `react` is the React submenu the star went into, with its opener. Base UI
-   * can report the opener collapsed between the press and the click (#1113),
-   * so `aria-expanded` is not read. The row is checked against that submenu
-   * itself: still connected, still holding the row at the same place under
-   * the same name, and still the submenu the opener controls.
+   * The level a clicked star's row stands for now, read from the React
+   * submenu the star went into (`react`, with its opener), or null when the
+   * row no longer belongs there. Base UI can report the opener collapsed
+   * between the press and the click (#1113), so `aria-expanded` is not read.
+   * React also rewrites a row's text in place while keeping the row, so the
+   * name is read at click time rather than compared with the one seen when
+   * the star went in. The submenu must still hold the row and still be the
+   * one the opener controls.
    */
-  public isCurrentThinkingStar(
+  public readReactThinkingRow(
     item: HTMLElement,
-    index: number,
-    label: string,
-    react?: ReactThinkingTarget,
-  ): boolean {
-    if (react) {
-      const { pane } = react;
-      // Gemini may swap the opener row for a new one; then ask the row it shows now.
-      const opener = react.opener.isConnected
-        ? react.opener
-        : new ModelPickerDom(getBundledGeminiSelectorView()).findReactThinkingRow();
-      return (
-        opener !== null &&
-        opensReactPane({ pane, opener }) &&
-        item.closest('[role="menu"]') === pane &&
-        this.reactThinkingRows(pane)[index] === item &&
-        readReactItemLabel(item) === label
-      );
+    react: ReactThinkingTarget,
+  ): { index: number; label: string; count: number } | null {
+    const { pane } = react;
+    // Gemini may swap the opener row for a new one; then ask the row it shows now.
+    const opener = react.opener.isConnected
+      ? react.opener
+      : new ModelPickerDom(getBundledGeminiSelectorView()).findReactThinkingRow();
+    if (
+      !item.isConnected ||
+      opener === null ||
+      !opensReactPane({ pane, opener }) ||
+      item.closest('[role="menu"]') !== pane
+    ) {
+      return null;
     }
+    const rows = this.reactThinkingRows(pane);
+    const index = rows.indexOf(item);
+    return index === -1 ? null : { index, label: readReactItemLabel(item), count: rows.length };
+  }
+
+  public isCurrentThinkingStar(item: HTMLElement, index: number, label: string): boolean {
     return readModelPicker(
       this.readView(),
       (dom) => {

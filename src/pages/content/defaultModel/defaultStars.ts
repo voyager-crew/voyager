@@ -403,10 +403,21 @@ export class DefaultStars {
       return;
     }
     // A recycled or reparented row must not write a preference for another level.
-    if (
+    if (react) {
+      const row = item.contains(btn) ? this.picker.readReactThinkingRow(item, react) : null;
+      // A moved row would carry the wrong mode for its new place.
+      if (!row || row.index !== index) {
+        btn.remove();
+        return;
+      }
+      // React rewrites a row's text and the submenu's row count in place:
+      // save the name the row shows now and the mode its place has now.
+      label = row.label;
+      mode = this.preferences.thinkingModeForRow(row.index, row.count);
+    } else if (
       !item.isConnected ||
       !item.contains(btn) ||
-      !this.picker.isCurrentThinkingStar(item, index, label, react)
+      !this.picker.isCurrentThinkingStar(item, index, label)
     ) {
       btn.remove();
       return;

@@ -273,6 +273,52 @@ describe('Clicking a thinking-level star on the React submenu (#1113, 2.4.3 repo
     );
   });
 
+  it('stores the name a row shows now after React rewrites its label in place', async () => {
+    const { rows } = await openBoth();
+    // React keeps the row node and swaps its title text (the reporter's
+    // Czech labels); the star keeps its button and its first label.
+    const title = Array.from(rows.Medium.querySelectorAll('div')).find(
+      (node) => node.textContent === 'Medium',
+    )!;
+    title.textContent = 'Střední';
+    await vi.advanceTimersByTimeAsync(200);
+
+    starOf(rows.Medium)?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(chrome.storage.sync.set).toHaveBeenLastCalledWith(
+      { gvDefaultThinkingLevel: { index: 1, label: 'Střední' } },
+      expect.anything(),
+    );
+    expect(starOf(rows.Medium)).not.toBeNull();
+    expect(isStarred(rows.Medium)).toBe(true);
+  });
+
+  it('stores the mode a reused row has now when the submenu gains a level', async () => {
+    const trigger = mountReactComposer();
+    await startStars();
+    const { row } = openModelMenu(trigger);
+    await vi.advanceTimersByTimeAsync(200);
+    const { submenu, rows } = openThinkingSubmenu(row, [{ label: 'Low' }, { label: 'High' }]);
+    await vi.advanceTimersByTimeAsync(200);
+    // React reuses the second row for Medium and appends High after it.
+    const title = Array.from(rows.High.querySelectorAll('div')).find(
+      (node) => node.textContent === 'High',
+    )!;
+    title.textContent = 'Medium';
+    submenu.insertAdjacentHTML(
+      'beforeend',
+      '<div role="menuitemradio" aria-checked="false" tabindex="-1"><div><div>High</div></div></div>',
+    );
+    await vi.advanceTimersByTimeAsync(200);
+
+    starOf(rows.High)?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(chrome.storage.sync.set).toHaveBeenLastCalledWith(
+      { gvDefaultThinkingLevel: { index: 1, label: 'Medium' } },
+      expect.anything(),
+    );
+  });
+
   it('still refuses a star whose row moved to another position in its submenu', async () => {
     const { submenu, rows } = await openBoth();
     const star = starOf(rows.High)!;
