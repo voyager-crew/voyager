@@ -104,6 +104,9 @@ export function handlePageRuntimeMessage(
       (sender.frameId !== undefined && sender.frameId !== 0) ||
       !page ||
       !matchesAnyPattern(page, GEMINI_CONTEXT_SYNC_MANIFEST.matches) ||
+      // The tab URL wins in `page`; the sending frame itself must be Gemini too.
+      (sender.url !== undefined &&
+        !matchesAnyPattern(sender.url, GEMINI_CONTEXT_SYNC_MANIFEST.matches)) ||
       !isContextSyncUrl(url)
     )
       return { ok: false, error: 'Invalid CoBridge request' };

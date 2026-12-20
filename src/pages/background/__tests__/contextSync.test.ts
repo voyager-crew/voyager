@@ -26,8 +26,17 @@ it('only accepts messages from our top-frame Gemini conversations', async () => 
     { ...sender, url: 'https://example.org/' },
     { ...sender, url: undefined },
     { ...sender, tab: { url: 'https://example.org/' } as chrome.tabs.Tab },
+    // A Gemini tab does not vouch for a sending page that is not Gemini.
+    {
+      ...sender,
+      url: 'https://aistudio.google.com/prompts/new_chat',
+      tab: { url: 'https://gemini.google.com/app/test' } as chrome.tabs.Tab,
+    },
   ]) {
     expect(await handlePageRuntimeMessage(request, source)).toMatchObject({ ok: false });
+    expect(
+      await handlePageRuntimeMessage({ type: 'gv.checkSyncStatus', url }, source),
+    ).toMatchObject({ ok: false });
   }
   expect(fetcher).not.toHaveBeenCalled();
   expect(await handlePageRuntimeMessage(request, sender)).toMatchObject({ ok: true });
