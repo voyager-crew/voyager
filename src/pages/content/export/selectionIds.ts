@@ -4,11 +4,19 @@ import { hashString } from '@/core/utils/hash';
 
 import { isServerTurnId, makeStableTurnId, readServerTurnId } from '../fork/turnId';
 
+/**
+ * Ids given to React turns whose reply had no response id yet. A selection holds ids, so such a
+ * turn keeps its first one when the reply gets its response id while the user is selecting.
+ */
+const pendingTurnIds = new WeakMap<HTMLElement, string>();
+
 function readOrCreateTurnId(
   element: HTMLElement,
   index: number,
   readReplies: ReturnType<typeof createReactTurnReader>,
 ): string {
+  const pendingId = pendingTurnIds.get(element);
+  if (pendingId) return pendingId;
   const serverId = readServerTurnId(element, readReplies);
   if (serverId) return serverId;
   const cached = element.dataset.turnId?.trim();
@@ -56,13 +64,14 @@ export function resolveUniqueExportTurnIds(elements: HTMLElement[]): string[] {
   const preferredOwnerById = new Map<string, HTMLElement>();
   ownersById.forEach((owners, id) => {
     const activeOwner = owners.find((owner) => ownsActiveExportSelector(owner, id));
-    preferredOwnerById.set(id, activeOwner ?? owners[0]);
+    const pendingOwner = owners.find((owner) => pendingTurnIds.get(owner) === id);
+    preferredOwnerById.set(id, activeOwner ?? pendingOwner ?? owners[0]);
   });
 
   const reservedExistingIds = new Set(preferredOwnerById.keys());
   const usedIds = new Set<string>();
 
-  return elements.map((element, index) => {
+  const ids = elements.map((element, index) => {
     const existingId = readOrCreateTurnId(element, index, readReplies);
     if (existingId && preferredOwnerById.get(existingId) === element && !usedIds.has(existingId)) {
       usedIds.add(existingId);
@@ -80,4 +89,9 @@ export function resolveUniqueExportTurnIds(elements: HTMLElement[]): string[] {
     usedIds.add(candidate);
     return candidate;
   });
+  elements.forEach((element, index) => {
+    if (isServerTurnId(ids[index]) || !element.closest(GEMINI_REACT_EXCHANGE_OWNER)) return;
+    pendingTurnIds.set(element, ids[index]);
+  });
+  return ids;
 }
