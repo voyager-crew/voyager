@@ -1,4 +1,5 @@
 import { getTextOffset, setCaretPosition } from '@/core/services/composer/caret';
+import { insertLexicalLineBreak, isLexicalComposer } from '@/core/services/composer/lexical';
 import {
   sendButtonSelectors,
   isSendActionButton,
@@ -103,7 +104,8 @@ export function findSendButtonInContainer(container: HTMLElement | null): HTMLEl
 /**
  * Insert a newline in a contenteditable element
  *
- * Gemini uses Quill editor (identified by class "ql-editor").
+ * Gemini's Angular frontend uses Quill (class "ql-editor"); its React frontend
+ * uses Lexical, which only takes the line break through `beforeinput`.
  * Direct DOM manipulation with <br> elements doesn't work well with Quill
  * because it manages its own DOM state.
  *
@@ -112,6 +114,12 @@ export function findSendButtonInContainer(container: HTMLElement | null): HTMLEl
  * 2. If that fails, simulate a Shift+Enter keypress which Quill handles natively
  */
 function insertNewlineInContentEditable(target: HTMLElement): void {
+  // Lexical reverts execCommand's DOM split (#1212) and places the caret itself.
+  if (isLexicalComposer(target)) {
+    insertLexicalLineBreak(target);
+    return;
+  }
+
   // Method 1: Try execCommand (deprecated but still works in most browsers)
   // This is the most reliable method for contenteditable elements
   const currentOffset = getTextOffset(target);

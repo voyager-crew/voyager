@@ -10,6 +10,7 @@ import {
   type GeminiTurnView,
 } from '@/core/gemini/selectors';
 import { acceptsGeminiTurnView } from '@/core/gemini/turnIntegrity';
+import { REACT_TURN_ID_ATTRIBUTE } from '@/core/gemini/turnPairs';
 import {
   getGeminiTurnSelectors,
   getGeminiUserTurnObserverScope,
@@ -158,7 +159,10 @@ export class GeminiTimelineTurnSource implements TimelineTurnSource {
         !root.isConnected ||
         records.some((record) =>
           record.type === 'attributes'
-            ? this.changesPromptVisibility(record)
+            ? // A React reply can get its id with no other change to the page.
+              record.attributeName === REACT_TURN_ID_ATTRIBUTE
+              ? root.contains(record.target)
+              : this.changesPromptVisibility(record)
             : root.contains(record.target) || addsSiblingMain(record, root),
         )
       ) {
@@ -179,7 +183,7 @@ export class GeminiTimelineTurnSource implements TimelineTurnSource {
     this.observer.disconnect();
     const options = {
       childList: true,
-      attributeFilter: visibilityAttributes,
+      attributeFilter: [...visibilityAttributes, REACT_TURN_ID_ATTRIBUTE],
       attributeOldValue: true,
     };
     this.observer.observe(root, { ...options, subtree: true });

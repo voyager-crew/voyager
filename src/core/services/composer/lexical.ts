@@ -1,8 +1,9 @@
 /**
- * Lexical composers (Kimi's): the editor keeps its own document and reverts
- * DOM changes it did not make. `execCommand` fires no `beforeinput`, so a
- * native insert that opens new blocks (the blank line before a quote) lands
- * in nodes Lexical drops, and the composer is left as it was.
+ * Lexical composers (Kimi's, and Gemini's React frontend): the editor keeps its
+ * own document and reverts DOM changes it did not make. `execCommand` fires no
+ * `beforeinput`, so a native insert that opens new blocks (the blank line
+ * before a quote) lands in nodes Lexical drops, and the composer is left as it
+ * was.
  */
 
 /** Lexical marks its root element; nothing else on a host page carries this. */
@@ -44,4 +45,18 @@ export function insertLexicalText(field: HTMLElement, text: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Asks Lexical for a line break at its selection, as a native Shift+Enter would. */
+export function insertLexicalLineBreak(field: HTMLElement): void {
+  const view = field.ownerDocument.defaultView;
+  if (!view) return;
+  field.dispatchEvent(
+    new view.InputEvent('beforeinput', {
+      inputType: 'insertLineBreak',
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    }),
+  );
 }

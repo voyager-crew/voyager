@@ -9,6 +9,7 @@
 import browser from 'webextension-polyfill';
 
 import { GEMINI_PACKAGED_FORK } from '@/core/gemini/content/packaged';
+import { createReactTurnReader, REACT_TURN_ID_ATTRIBUTE } from '@/core/gemini/turnPairs';
 import { StorageKeys } from '@/core/types/common';
 import { onCachedLanguageChange } from '@/utils/i18n';
 
@@ -55,8 +56,12 @@ function getConversationTitle(): string {
   return document.title || 'Untitled';
 }
 
-function ensureTurnId(el: HTMLElement, index: number): string {
-  const stableId = makeTurnId(el, index);
+function ensureTurnId(
+  el: HTMLElement,
+  index: number,
+  readReplies?: ReturnType<typeof createReactTurnReader>,
+): string {
+  const stableId = makeTurnId(el, index, readReplies);
   const current = el.dataset?.turnId || '';
   if (normalizeTurnId(current) !== stableId) {
     el.dataset.turnId = stableId;
@@ -124,6 +129,8 @@ export function startFork(): () => void {
   observer.observe(document.body, {
     childList: true,
     subtree: true,
+    // A React reply can get its id with no other change to the page.
+    attributeFilter: [REACT_TURN_ID_ATTRIBUTE],
   });
 
   // Relabel once the new language has loaded, not when storage changes.

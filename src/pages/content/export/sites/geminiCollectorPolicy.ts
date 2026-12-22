@@ -13,7 +13,7 @@ import {
   type ExportReadProfiles,
 } from '@/features/export/services/exportSiteData';
 
-import { isServerTurnId } from '../../fork/turnId';
+import { isServerTurnId, readServerTurnId } from '../../fork/turnId';
 import { historyTimestampStore } from '../../timestamp/historyTimestamps';
 import { buildGeminiAdapter } from '../adapter/platform/gemini';
 import type { ExportPlatformAdapter } from '../adapter/platformAdapters';
@@ -93,12 +93,13 @@ export function readGeminiShapedPairs(
   return readPairedConversation(turns, (user, assistant, turnId) => {
     const userText = normalizeCollectedText(user.innerText || user.textContent || '');
     const assistantText = assistant ? extractAssistantText(assistant, profiles, turns.view) : '';
-    const aliases =
-      turnId && nativeConversationId && isServerTurnId(turnId)
-        ? historyTimestampStore.getTurnIdAliases(nativeConversationId, turnId)
-        : turnId && isServerTurnId(turnId)
-          ? [turnId]
-          : [];
+    // A turn first read while its reply was pending keeps its positional export id.
+    const serverId = isServerTurnId(turnId) ? turnId : readServerTurnId(user);
+    const aliases = !serverId
+      ? []
+      : nativeConversationId
+        ? historyTimestampStore.getTurnIdAliases(nativeConversationId, serverId)
+        : [serverId];
     const starred = aliases.some((alias) => starredIds.has(alias));
     if (!userText && !assistantText) return null;
     const assistantElement = assistant

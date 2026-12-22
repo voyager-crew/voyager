@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StorageKeys } from '@/core/types/common';
+import { mountFakeLexical } from '@/tests/fakeLexical';
 
 import { createSendKeyCoordinator } from '../sendKeyCoordinator';
 
@@ -36,6 +37,18 @@ function mountGeminiComposer(): { input: HTMLElement; button: HTMLButtonElement 
   container.append(input, button);
   document.body.append(container);
   return { input, button };
+}
+
+/** The composer of Gemini's React frontend, which only some Google accounts get. */
+function mountGeminiReactComposer(draft: string) {
+  document.body.innerHTML = `<div data-chat-composer-dock><form>
+    <div role="textbox" data-test-id="prompt-input" contenteditable="true"></div>
+    <button type="button" aria-label="Send message"></button>
+  </form></div>`;
+  const input = document.querySelector<HTMLElement>('[contenteditable]')!;
+  const button = document.querySelector('button')!;
+  Object.defineProperty(button, 'offsetParent', { configurable: true, value: document.body });
+  return { input, button, editor: mountFakeLexical(input, draft) };
 }
 
 function pressEnter(target: HTMLElement, modifiers: KeyboardEventInit = {}): KeyboardEvent {
@@ -91,6 +104,33 @@ describe('send key coordinator', () => {
       expect(click).not.toHaveBeenCalled();
       expect(document.execCommand).not.toHaveBeenCalled();
       coordinator.stop();
+    },
+  );
+
+  it.each([{}, { altKey: true }])(
+    'breaks the line at the caret in the React composer, which reverts native edits (#1212): %j',
+    async (modifiers) => {
+      const { input, button, editor } = mountGeminiReactComposer('helloworld');
+      const click = vi.spyOn(button, 'click');
+      // The browser's insertParagraph: split the DOM, fire `input` only, report success.
+      vi.mocked(document.execCommand).mockImplementation(() => {
+        input.append(document.createElement('p'));
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        return true;
+      });
+      getSelection()!.collapse(input.querySelector('span')!.firstChild, 5);
+      const coordinator = createSendKeyCoordinator('gemini');
+      coordinator.registerMainMode({ source: 'test', mode: 'ctrlEnterSends' });
+
+      expect(pressEnter(input, modifiers).defaultPrevented).toBe(true);
+      await Promise.resolve(); // the editor renders on its next commit
+
+      expect(editor.text()).toBe('hello\nworld');
+      expect(click).not.toHaveBeenCalled();
+      pressEnter(input, { ctrlKey: true });
+      expect(click).toHaveBeenCalledOnce();
+      coordinator.stop();
+      editor.restore();
     },
   );
 
