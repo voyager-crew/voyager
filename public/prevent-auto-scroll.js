@@ -40,7 +40,9 @@
   ].join(', ');
   // Gemini scrolls from the click handler; the margin covers a follow-up frame.
   const USER_SCROLL_TO_BOTTOM_ALLOW_MS = 1500;
-  const PAGE_SCROLLBAR_MAX_WIDTH_PX = 20;
+  // The vertical track Gemini's React page renders right beside its scroller, as site-check
+  // reports in #1113 show.
+  const PAGE_SCROLLBAR_SELECTOR = '[data-orientation="vertical"][data-id][aria-hidden="true"]';
   const SEND_BUTTON_TEXT_RE =
     /\b(send|submit|run|update)\b|发送|提交|傳送|送出|送信|전송|enviar|envoyer|senden|отправ|إرسال|运行|執行|実行|실행|更新/i;
 
@@ -102,26 +104,6 @@
   }
 
   /**
-   * The narrow, tall column over the inline-end edge of `scroller`: a scrollbar the page draws.
-   * Found by shape because its markers on Gemini are unconfirmed. Voyager's own 24px timeline
-   * rail is too wide to match.
-   */
-  function isOnPageScrollbar(target, scroller) {
-    if (!(target instanceof Element) || scroller.contains(target)) return false;
-    const area = scroller.getBoundingClientRect();
-    const rtl = getComputedStyle(scroller).direction === 'rtl';
-    for (let el = target; el && !el.contains(scroller); el = el.parentElement) {
-      const box = el.getBoundingClientRect();
-      if (box.width > PAGE_SCROLLBAR_MAX_WIDTH_PX) return false;
-      const gap = rtl ? box.left - area.left : area.right - box.right;
-      const atEdge = Math.abs(gap) <= PAGE_SCROLLBAR_MAX_WIDTH_PX;
-      const beside = box.top < area.bottom && box.bottom > area.top;
-      if (box.width > 0 && atEdge && beside && box.height >= area.height / 2) return true;
-    }
-    return false;
-  }
-
-  /**
    * Gemini's React page hides the native scrollbar and draws its own beside the scrollport, so a
    * person's drag, track press or wheel on it arrives as a page-script scroll (#1182). Those
    * writes run inside the pointer event itself. Automatic scrolls do not, so they stay blocked
@@ -132,7 +114,10 @@
     if (!event?.isTrusted || !(el instanceof Element)) return false;
     const pressed =
       (event.type === 'pointerdown' || event.type === 'pointermove') && event.buttons & 1;
-    return Boolean(pressed || event.type === 'wheel') && isOnPageScrollbar(event.target, el);
+    if ((!pressed && event.type !== 'wheel') || !(event.target instanceof Element)) return false;
+    // Any other scrollbar or splitter on the page has a different parent.
+    const track = event.target.closest(PAGE_SCROLLBAR_SELECTOR);
+    return Boolean(track) && track.parentElement === el.parentElement;
   }
 
   function handlePossibleRouteChange() {
