@@ -8,11 +8,6 @@
  * a placed token's DOM text is its whole prompt body, so slash parsing only
  * reads what was typed after the last token.
  */
-import {
-  deleteLexicalSelection,
-  insertLexicalText,
-  isLexicalComposer,
-} from '@/core/services/composer/lexical';
 import { type PromptItem } from '@/core/types/sync';
 
 export const TOKEN_CLASS = 'gv-pm-slash-token';
@@ -246,28 +241,6 @@ export function createQueryRange(query: PromptQuery): Range | null {
   return range;
 }
 
-/**
- * Swaps the typed `/query` for `text` through the editor itself, for a composer
- * that reverts DOM edits it did not make. Null when `input` is not one of those;
- * false when the editor refused, with its text left as it was.
- */
-export function replaceQueryInLexical(query: PromptQuery, text: string): boolean | null {
-  if (!isLexicalComposer(query.input)) return null;
-  const range = createQueryRange(query);
-  const selection = window.getSelection();
-  if (!range || !selection) return false;
-  query.input.focus();
-  selection.removeAllRanges();
-  selection.addRange(range);
-  return text ? insertLexicalText(query.input, text) : deleteLexicalSelection(query.input);
-}
-
-/** Runs `next` once an edit just made to `input` is on the page: Lexical renders in a microtask. */
-export function afterQueryRendered(input: HTMLElement, next: () => void): void {
-  if (isLexicalComposer(input)) queueMicrotask(next);
-  else next();
-}
-
 export function getQueryAnchorRect(query: PromptQuery, inputRect: DOMRect): DOMRect {
   const range = createQueryRange(query);
   if (!range || typeof range.getBoundingClientRect !== 'function') return inputRect;
@@ -280,40 +253,6 @@ export function getQueryAnchorRect(query: PromptQuery, inputRect: DOMRect): DOMR
     rect.right >= inputRect.left &&
     rect.left <= inputRect.right;
   return isVisibleInsideInput ? rect : inputRect;
-}
-
-/**
- * Grow the typed query into the whole name, the way the completion drawn past
- * the caret says it will. Only the query text changes: this is Tab as it works
- * in a shell, not a commit - Enter still places the token, and a template still
- * gets to ask for its values first.
- */
-export function completeQuery(
-  query: PromptQuery,
-  name: string,
-  /** Called for an editor that fires no `input` for this edit, once it has rendered. */
-  onSilentEdit?: () => void,
-): boolean {
-  const completed = `/${name.trim()}`;
-  if (query.input instanceof HTMLTextAreaElement) {
-    query.input.focus();
-    query.input.setRangeText(completed, query.start, query.end, 'end');
-    dispatchInput(query.input);
-    return true;
-  }
-  const replaced = replaceQueryInLexical(query, completed);
-  if (replaced !== null) {
-    if (replaced && onSilentEdit) afterQueryRendered(query.input, onSilentEdit);
-    return replaced;
-  }
-  const range = createQueryRange(query);
-  if (!range) return false;
-  range.deleteContents();
-  const text = document.createTextNode(completed);
-  range.insertNode(text);
-  setCaretAfter(query.input, text);
-  dispatchInput(query.input);
-  return true;
 }
 
 export function setCaretAfter(input: HTMLElement, node: Node): void {

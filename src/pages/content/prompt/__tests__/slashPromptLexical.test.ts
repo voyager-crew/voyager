@@ -5,12 +5,14 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { insertLexicalText } from '@/core/services/composer/lexical';
 import type { PromptItem } from '@/core/types/sync';
 import { mountFakeLexical } from '@/tests/fakeLexical';
 
 import { runSlashAction } from '../slashActions';
 import { getPromptQuery } from '../slashComposerText';
 import { startPromptSlashCommand } from '../slashPrompt';
+import { completeQuery } from '../slashTokenEditing';
 import { prompts, setRect } from './slashPromptTestHarness';
 
 const items: PromptItem[] = [
@@ -103,6 +105,50 @@ describe('slash prompts in a Lexical composer', () => {
     press('Tab');
     await flush();
     expect(editor.text()).toBe('/Translator');
+    expect(menuOpen()).toBe(true);
+    press('Enter');
+    await flush();
+    expect(editor.text()).toBe('Translate the following text into Chinese.');
+  });
+
+  it('keeps the text around a completion the reader undid', async () => {
+    openMenu('before /trans after', 'before /trans'.length);
+    press('Tab');
+    await flush();
+    // Undo puts the shorter query back without an `input` event.
+    const words = input.querySelector('span')!.firstChild!;
+    const selection = document.getSelection()!;
+    selection.setBaseAndExtent(words, 'before '.length, words, 'before /Translator'.length);
+    insertLexicalText(input, '/trans');
+    await flush();
+    press('Enter');
+    await flush();
+    expect(editor.text()).toBe('before Translate the following text into Chinese. after');
+  });
+
+  it('keeps the line break before the query', async () => {
+    type('hello \n/trans', 0);
+    const line = input.querySelectorAll('span')[1].firstChild!;
+    document.getSelection()!.collapse(line, '/trans'.length);
+    expect(completeQuery(getPromptQuery(input)!, 'Translator')).toBe(true);
+    await flush();
+    expect(editor.text()).toBe('hello \n/Translator');
+  });
+
+  it('opens on a lone slash, which fires no input event', async () => {
+    type(' ');
+    input.addEventListener('beforeinput', (event) => event.preventDefault(), { once: true });
+    input.dispatchEvent(
+      new InputEvent('beforeinput', {
+        inputType: 'insertText',
+        data: '/',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    input.querySelector('span')!.textContent = '/';
+    document.getSelection()!.collapse(input.querySelector('span')!.firstChild, 1);
+    await vi.waitFor(() => expect(menuOpen()).toBe(true));
   });
 
   it('opens a template on its completed name, without reopening the list', async () => {
@@ -111,14 +157,25 @@ describe('slash prompts in a Lexical composer', () => {
     await flush();
     expect(editor.text()).toBe('/Filled');
     expect(menuOpen()).toBe(false);
+    expect(document.querySelector('.gv-pm-slot')).not.toBeNull();
+  });
+
+  it('opens no template once the menu is torn down', async () => {
+    openMenu('/fill');
+    press('Enter');
+    controller!.destroy();
+    controller = null;
+    await flush();
+    expect(document.querySelector('.gv-pm-slot')).toBeNull();
   });
 
   it('takes the query out before running a menu entry', async () => {
     type('hi /');
-    const run = vi.fn();
+    // What the entry finds in the composer when it runs.
+    const run = vi.fn(() => input.textContent);
     runSlashAction({ label: 'Panel', run }, getPromptQuery(input)!);
     await flush();
     expect(editor.text()).toBe('hi ');
-    expect(run).toHaveBeenCalledOnce();
+    expect(run).toHaveReturnedWith('hi ');
   });
 });

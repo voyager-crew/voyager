@@ -10,12 +10,8 @@ import { getTranslationSync } from '@/utils/i18n';
 
 import { voyagerPanelOpener } from '../panelShell/opener';
 import { promptBall } from './promptBall';
-import {
-  type PromptQuery,
-  createQueryRange,
-  dispatchInput,
-  replaceQueryInLexical,
-} from './slashComposerText';
+import { type PromptQuery, createQueryRange, dispatchInput } from './slashComposerText';
+import { afterQueryRendered, replaceQueryInLexical } from './slashLexical';
 
 export interface SlashAction {
   readonly label: string;
@@ -50,7 +46,8 @@ export function slashActionsFor(query: string, promptsMatched: boolean): SlashAc
 /** Takes the typed `/query` back out of the composer, then runs the entry. */
 export function runSlashAction(action: SlashAction, query: PromptQuery): void {
   if (replaceQueryInLexical(query, '') !== null) {
-    action.run();
+    // The entry moves focus and remembers the caret, so the query has to be gone first.
+    afterQueryRendered(query.input, action.run);
     return;
   }
   if (query.input instanceof HTMLTextAreaElement) {

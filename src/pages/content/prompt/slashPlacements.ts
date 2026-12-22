@@ -23,11 +23,11 @@ import {
   getInputSelectionOffsets,
   getPromptAnchor,
   readText,
-  replaceQueryInLexical,
   restoreCaretAfterInput,
   restoreCaretAfterPrompt,
 } from './slashComposerText';
 import { findSlashTokenInput } from './slashInputTargets';
+import { replaceQueryInLexical } from './slashLexical';
 import {
   INPUT_PROMPT_SELECTION_CLASS,
   TEXTAREA_HAS_TOKEN_CLASS,

@@ -27,8 +27,6 @@ import {
 import {
   type PromptQuery,
   TOKEN_CLASS,
-  afterQueryRendered,
-  completeQuery,
   getPromptQuery,
   placeCaretAtInputStart,
   readText,
@@ -39,10 +37,12 @@ import {
   findSlashFormInput,
   isInsideSlashInput,
 } from './slashInputTargets';
+import { afterQueryRendered, afterSilentSlash, isQueryStale } from './slashLexical';
 import { ghostSuffix, isPromptItem, matchSlashPrompts } from './slashMatch';
 import { createPromptPlacements, syncEditedPromptText } from './slashPlacements';
 import { SLASH_PREVIEW_ID, createSlashPreview } from './slashPreview';
 import { hideGhost, placeResultList, removeGhost, showGhost } from './slashPromptView';
+import { completeQuery } from './slashTokenEditing';
 
 const ROOT_ID = 'gv-pm-slash-root';
 const LIST_ID = 'gv-pm-slash-list';
@@ -204,13 +204,14 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
           }
         : query;
       close();
-      afterQueryRendered(completed.input, () =>
+      afterQueryRendered(completed.input, () => {
+        if (!root.isConnected) return;
         openTemplateFillForQuery(
           completed,
           prompt,
           completed.start === 0 && completed.end === readText(completed.input).length,
-        ),
-      );
+        );
+      });
       return true;
     }
 
@@ -360,6 +361,7 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
       return;
     }
 
+    if (!root.hidden && activeQuery && isQueryStale(activeQuery)) refresh(input);
     if (!root.hidden && activeInput === input && count() > 0) {
       if (['ArrowDown', 'ArrowUp', 'Tab', 'Enter'].includes(event.key)) preview.cancelAim();
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -374,10 +376,8 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation();
-        // Tab takes the completion that is already drawn past the caret, and
-        // stops there. Pressing it used to place the token outright, which for
-        // a template meant the fill surface opened over a composer still
-        // reading `/a` - the completion it had just offered never arrived.
+        // Tab takes the completion drawn past the caret and stops there; placing the
+        // prompt outright opened a template's fill surface over a composer still reading `/a`.
         const selected = results[selectedIndex];
         if (
           event.key === 'Tab' &&
@@ -430,6 +430,7 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
     const input = inputFromTarget(event.target);
     if (!input) return;
     placements.noteEdit(input);
+    afterSilentSlash(event, input, () => root.isConnected && refresh(input));
     if (!event.inputType.startsWith('delete')) return;
     if (!root.hidden && activeInput === input) close();
     placements.removeSelected(input);
