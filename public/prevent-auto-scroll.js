@@ -40,6 +40,7 @@
   ].join(', ');
   // Gemini scrolls from the click handler; the margin covers a follow-up frame.
   const USER_SCROLL_TO_BOTTOM_ALLOW_MS = 1500;
+  const PAGE_SCROLLBAR_MAX_WIDTH_PX = 20;
   const SEND_BUTTON_TEXT_RE =
     /\b(send|submit|run|update)\b|发送|提交|傳送|送出|送信|전송|enviar|envoyer|senden|отправ|إرسال|运行|執行|実行|실행|更新/i;
 
@@ -101,6 +102,26 @@
   }
 
   /**
+   * The narrow, tall column over the inline-end edge of `scroller`: a scrollbar the page draws.
+   * Found by shape because its markers on Gemini are unconfirmed. Voyager's own 24px timeline
+   * rail is too wide to match.
+   */
+  function isOnPageScrollbar(target, scroller) {
+    if (!(target instanceof Element) || scroller.contains(target)) return false;
+    const area = scroller.getBoundingClientRect();
+    const rtl = getComputedStyle(scroller).direction === 'rtl';
+    for (let el = target; el && !el.contains(scroller); el = el.parentElement) {
+      const box = el.getBoundingClientRect();
+      if (box.width > PAGE_SCROLLBAR_MAX_WIDTH_PX) return false;
+      const gap = rtl ? box.left - area.left : area.right - box.right;
+      const atEdge = Math.abs(gap) <= PAGE_SCROLLBAR_MAX_WIDTH_PX;
+      const beside = box.top < area.bottom && box.bottom > area.top;
+      if (box.width > 0 && atEdge && beside && box.height >= area.height / 2) return true;
+    }
+    return false;
+  }
+
+  /**
    * Gemini's React page hides the native scrollbar and draws its own beside the scrollport, so a
    * person's drag, track press or wheel on it arrives as a page-script scroll (#1182). Those
    * writes run inside the pointer event itself. Automatic scrolls do not, so they stay blocked
@@ -111,11 +132,7 @@
     if (!event?.isTrusted || !(el instanceof Element)) return false;
     const pressed =
       (event.type === 'pointerdown' || event.type === 'pointermove') && event.buttons & 1;
-    if (!pressed && event.type !== 'wheel') return false;
-    const target = event.target;
-    // Presses on the messages, a button or the composer are not on a scrollbar.
-    if (!(target instanceof Element) || el.contains(target)) return false;
-    return !closestButton(target) && !isEditableTarget(target);
+    return Boolean(pressed || event.type === 'wheel') && isOnPageScrollbar(event.target, el);
   }
 
   function handlePossibleRouteChange() {

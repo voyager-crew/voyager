@@ -20,13 +20,17 @@ let message: HTMLElement;
 let track: HTMLElement;
 let thumb: HTMLElement;
 
+function place(el: Element, x: number, y: number, width: number, height: number): void {
+  el.getBoundingClientRect = () => new DOMRect(x, y, width, height);
+}
+
 function mountChat(): void {
-  document.body.innerHTML = `<div data-chat-container>
+  document.body.innerHTML = `<header>Gemini</header><div data-resize-handle></div><div data-chat-container>
     <div role="presentation">
       <div data-chat-scrollport data-id><div role="presentation"><article><p>answer</p></article></div></div>
       <div data-track aria-hidden="true"><div data-thumb></div></div>
     </div>
-    <div data-chat-composer-dock><button type="button">model</button></div>
+    <div data-chat-composer-dock><i>padding</i><button type="button">model</button></div>
   </div>`;
   scrollport = document.querySelector<HTMLElement>('[data-chat-scrollport]')!;
   message = scrollport.querySelector('p')!;
@@ -35,6 +39,13 @@ function mountChat(): void {
   Object.defineProperty(scrollport, 'scrollHeight', { value: SCROLL_HEIGHT });
   Object.defineProperty(scrollport, 'clientHeight', { value: CLIENT_HEIGHT });
   positions.set(scrollport, START);
+  place(scrollport, 60, 0, 1850, CLIENT_HEIGHT);
+  place(track, 1898, 0, 12, CLIENT_HEIGHT);
+  place(thumb, 1899, 300, 8, 48);
+  place(document.querySelector('header')!, 0, 0, 1910, 60);
+  place(document.querySelector('[data-resize-handle]')!, 56, 0, 8, CLIENT_HEIGHT);
+  place(document.querySelector('[data-chat-composer-dock]')!, 300, 700, 1300, 200);
+  place(document.querySelector('i')!, 1590, 700, 10, 200);
 
   // The arithmetic and write path of Base UI's ScrollAreaRoot and ScrollAreaScrollbar.
   let startY = 0;
@@ -161,6 +172,26 @@ describe("prevent-auto-scroll and the page's own scrollbar", () => {
     });
     expect(scrollport.scrollTop).toBe(START);
   });
+
+  it.each(['header', '[data-resize-handle]', '[data-chat-composer-dock]', 'i'])(
+    'still blocks a scroll the page makes while a person presses, drags or wheels on %s',
+    (selector) => {
+      const target = document.querySelector(selector)!;
+      for (const type of ['pointerdown', 'pointermove', 'wheel']) {
+        target.addEventListener(type, () => {
+          scrollport.scrollTop = SCROLL_HEIGHT;
+          scrollport.scrollTo(0, SCROLL_HEIGHT);
+          scrollport.scrollBy(0, SCROLL_HEIGHT);
+        });
+      }
+      asPerson(() => {
+        pointer(target, 'pointerdown', 300);
+        pointer(target, 'pointermove', 400);
+        target.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 120 }));
+      });
+      expect(scrollport.scrollTop).toBe(START);
+    },
+  );
 
   it('still blocks a scripted drag', () => {
     pointer(thumb, 'pointerdown', 300);
