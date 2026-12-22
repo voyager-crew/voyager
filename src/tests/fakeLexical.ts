@@ -66,6 +66,12 @@ export function mountFakeLexical(root: HTMLElement, initial = ''): FakeLexical {
   const placeCaret = (offset: number): void => {
     let left = offset;
     for (const node of root.querySelectorAll('span, br')) {
+      if (node.localName === 'br' && left === 0) {
+        root.ownerDocument
+          .getSelection()
+          ?.collapse(node.parentNode, [...node.parentNode!.childNodes].indexOf(node));
+        return;
+      }
       const length = node.localName === 'br' ? 1 : (node.textContent ?? '').length;
       if (node.localName === 'span' && left <= length) {
         root.ownerDocument.getSelection()?.collapse(node.firstChild, left);

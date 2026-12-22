@@ -37,7 +37,7 @@ import {
   findSlashFormInput,
   isInsideSlashInput,
 } from './slashInputTargets';
-import { afterQueryRendered, afterSilentSlash, isQueryStale } from './slashLexical';
+import { afterQueryRendered, afterSilentSlash, currentQuery, isQueryStale } from './slashLexical';
 import { ghostSuffix, isPromptItem, matchSlashPrompts } from './slashMatch';
 import { createPromptPlacements, syncEditedPromptText } from './slashPlacements';
 import { SLASH_PREVIEW_ID, createSlashPreview } from './slashPreview';
@@ -176,6 +176,7 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
   }
 
   function confirm(index: number, event: Event): boolean {
+    activeQuery &&= currentQuery(activeQuery);
     const action = actions[index - results.length];
     if (activeQuery && action) {
       // A synthetic Enter/Tab must not turn an untrusted slash query into a panel session.
@@ -192,9 +193,8 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
 
     if (isPromptTemplate(prompt.text)) {
       // Grow the query into the name first. A template collects its values
-      // before the token is placed, so without this the composer sat on the
-      // bare `/` for the whole time the fill surface was open and said nothing
-      // about what had just been chosen.
+      // before the token is placed, and until then a bare `/` said nothing about
+      // what had just been chosen.
       const name = prompt.name!.trim();
       const completed = completeQuery(query, name)
         ? {

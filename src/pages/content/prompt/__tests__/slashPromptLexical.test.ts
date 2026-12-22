@@ -126,6 +126,48 @@ describe('slash prompts in a Lexical composer', () => {
     expect(editor.text()).toBe('before Translate the following text into Chinese. after');
   });
 
+  it('takes a query that grew without an input event whole', async () => {
+    openMenu('/tr');
+    insertLexicalText(input, 'ans');
+    await flush();
+    press('Enter');
+    await flush();
+    expect(editor.text()).toBe('Translate the following text into Chinese.');
+  });
+
+  it('replaces only up to the caret when the text after it completes the name', async () => {
+    openMenu('/Code Review after', '/Code Review'.length);
+    document.getSelection()!.collapse(input.querySelector('span')!.firstChild, '/Code'.length);
+    press('Enter');
+    await flush();
+    expect(editor.text()).toBe('Review this code and report correctness issues. Review after');
+  });
+
+  it('takes a clicked row at the query the composer holds now', async () => {
+    openMenu('/trans');
+    press('Tab');
+    await flush();
+    document.getSelection()!.selectAllChildren(input);
+    insertLexicalText(input, '/tr');
+    await flush();
+    document
+      .querySelector('.gv-pm-slash-option')!
+      .dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }));
+    await flush();
+    expect(editor.text()).toBe('Translate the following text into Chinese.');
+  });
+
+  it('opens no template for an account that changed meanwhile', async () => {
+    openMenu('/fill');
+    press('Enter');
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<a aria-label="Google Account: Other (other@example.com)" href="https://accounts.google.com/SignOutOptions"></a>',
+    );
+    await flush();
+    expect(document.querySelector('.gv-pm-slot')).toBeNull();
+  });
+
   it('keeps the line break before the query', async () => {
     type('hello \n/trans', 0);
     const line = input.querySelectorAll('span')[1].firstChild!;

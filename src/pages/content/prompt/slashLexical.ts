@@ -9,12 +9,22 @@ import {
   isLexicalComposer,
 } from '@/core/services/composer/lexical';
 
-import { type PromptQuery, createQueryRange, findTextBoundary } from './slashComposerText';
+import { promptPageScope } from './promptPageScope';
+import {
+  type PromptQuery,
+  createQueryRange,
+  findTextBoundary,
+  getPromptQuery,
+} from './slashComposerText';
 
-/** Whether the composer no longer holds `query` where it was read, as after an undo. */
+/** The query at the caret now, which an undo or a paste may have changed without a word. */
+export function currentQuery(query: PromptQuery): PromptQuery | null {
+  return isLexicalComposer(query.input) ? getPromptQuery(query.input) : query;
+}
+
 export function isQueryStale(query: PromptQuery): boolean {
-  if (!isLexicalComposer(query.input)) return false;
-  return createQueryRange(query)?.toString() !== `/${query.query}`;
+  const current = currentQuery(query);
+  return current?.start !== query.start || current.end !== query.end;
 }
 
 /** The query's range without the line break before it, which a text offset cannot tell apart. */
@@ -34,7 +44,7 @@ export function replaceQueryInLexical(query: PromptQuery, text: string): boolean
   if (!isLexicalComposer(query.input)) return null;
   const range = queryRangeInLine(query);
   const selection = window.getSelection();
-  if (!range || !selection || isQueryStale(query)) return false;
+  if (!range || !selection || range.toString() !== `/${query.query}`) return false;
   query.input.focus();
   selection.removeAllRanges();
   selection.addRange(range);
@@ -43,16 +53,16 @@ export function replaceQueryInLexical(query: PromptQuery, text: string): boolean
 
 /**
  * Runs `next` once an edit just made to `input` is on the page. In Lexical it
- * is dropped if the reader has left the page by then.
+ * is dropped if the page or account has changed by then.
  */
 export function afterQueryRendered(input: HTMLElement, next: () => void): void {
   if (!isLexicalComposer(input)) {
     next();
     return;
   }
-  const { href } = window.location;
+  const scope = promptPageScope();
   queueMicrotask(() => {
-    if (input.isConnected && window.location.href === href) next();
+    if (input.isConnected && promptPageScope() === scope) next();
   });
 }
 
