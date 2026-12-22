@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * Gemini's React page hides the native scrollbar and draws a Base UI ScrollArea one beside the
@@ -82,9 +82,25 @@ function pointer(target: Element, type: string, clientY: number, buttons = 1): v
 }
 
 describe("prevent-auto-scroll and the page's own scrollbar", () => {
-  beforeEach(() => {
+  const wrapped: [object, string][] = [
+    [window, 'scrollTo'],
+    [window, 'scrollBy'],
+    [Element.prototype, 'scrollTo'],
+    [Element.prototype, 'scrollBy'],
+    [Element.prototype, 'scrollIntoView'],
+    [history, 'pushState'],
+    [history, 'replaceState'],
+  ];
+  const nativeMethods = wrapped.map(([owner, name]) => ({
+    owner,
+    name,
+    own: Object.getOwnPropertyDescriptor(owner, name),
+  }));
+  const listening = new AbortController();
+
+  // The page script installs once per page and cannot be uninstalled, so the file shares one copy.
+  beforeAll(() => {
     vi.useFakeTimers();
-    positions = new WeakMap();
     Object.defineProperty(Element.prototype, 'scrollTop', {
       configurable: true,
       enumerable: true,
@@ -96,21 +112,41 @@ describe("prevent-auto-scroll and the page's own scrollbar", () => {
         positions.set(this, Math.max(0, Math.min(value, max)));
       },
     });
+    const spies = [document, window].map((target: EventTarget) => {
+      const add = target.addEventListener.bind(target);
+      return vi.spyOn(target, 'addEventListener').mockImplementation((type, listener, options) => {
+        const given = typeof options === 'object' ? options : { capture: options };
+        add(type, listener, { ...given, signal: listening.signal });
+      });
+    });
+    new Function(readFileSync(resolve(process.cwd(), 'public/prevent-auto-scroll.js'), 'utf8'))();
+    for (const spy of spies) spy.mockRestore();
+    // Past the window in which Gemini may restore the latest turn.
+    vi.advanceTimersByTime(10_000);
+  });
+
+  beforeEach(() => {
+    positions = new WeakMap();
     mountChat();
     const bridge = document.createElement('div');
     bridge.id = 'gv-prevent-auto-scroll-bridge';
     bridge.dataset.enabled = 'true';
     document.body.appendChild(bridge);
-    delete (window as Window & { __gvPreventAutoScrollInstalled?: boolean })
-      .__gvPreventAutoScrollInstalled;
-    new Function(readFileSync(resolve(process.cwd(), 'public/prevent-auto-scroll.js'), 'utf8'))();
-    // Past the window in which Gemini may restore the latest turn.
-    vi.advanceTimersByTime(10_000);
   });
 
   afterEach(() => {
-    Object.defineProperty(Element.prototype, 'scrollTop', nativeScrollTop);
     document.body.innerHTML = '';
+  });
+
+  afterAll(() => {
+    listening.abort();
+    for (const { owner, name, own } of nativeMethods) {
+      if (own) Object.defineProperty(owner, name, own);
+      else Reflect.deleteProperty(owner, name);
+    }
+    Object.defineProperty(Element.prototype, 'scrollTop', nativeScrollTop);
+    delete (window as Window & { __gvPreventAutoScrollInstalled?: boolean })
+      .__gvPreventAutoScrollInstalled;
     vi.useRealTimers();
   });
 
