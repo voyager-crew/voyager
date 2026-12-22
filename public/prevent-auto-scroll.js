@@ -40,6 +40,9 @@
   ].join(', ');
   // Gemini scrolls from the click handler; the margin covers a follow-up frame.
   const USER_SCROLL_TO_BOTTOM_ALLOW_MS = 1500;
+  // The vertical track Gemini's React page renders right beside its scroller, as site-check
+  // reports in #1113 show.
+  const PAGE_SCROLLBAR_SELECTOR = '[data-orientation="vertical"][data-id][aria-hidden="true"]';
   const SEND_BUTTON_TEXT_RE =
     /\b(send|submit|run|update)\b|发送|提交|傳送|送出|送信|전송|enviar|envoyer|senden|отправ|إرسال|运行|執行|実行|실행|更新/i;
 
@@ -98,6 +101,23 @@
     if (!(el instanceof Element)) return false;
     if (isSidebarElement(el)) return false;
     return Boolean(el.matches(CHAT_SCROLL_SELECTOR) || el.closest(CHAT_SCROLL_SELECTOR));
+  }
+
+  /**
+   * Gemini's React page hides the native scrollbar and draws its own beside the scrollport, so a
+   * person's drag, track press or wheel on it arrives as a page-script scroll (#1182). Those
+   * writes run inside the pointer event itself. Automatic scrolls do not, so they stay blocked
+   * even while the thumb is held.
+   */
+  function isPageScrollbarGesture(el) {
+    const event = window.event;
+    if (!event?.isTrusted || !(el instanceof Element)) return false;
+    const pressed =
+      (event.type === 'pointerdown' || event.type === 'pointermove') && event.buttons & 1;
+    if ((!pressed && event.type !== 'wheel') || !(event.target instanceof Element)) return false;
+    // Any other scrollbar or splitter on the page has a different parent.
+    const track = event.target.closest(PAGE_SCROLLBAR_SELECTOR);
+    return Boolean(track) && track.parentElement === el.parentElement;
   }
 
   function handlePossibleRouteChange() {
@@ -265,7 +285,7 @@
   function shouldBlockScrollTo(el, args) {
     if (!shouldBlockAutoScroll()) return false;
     if (!isChatScrollElement(el)) return false;
-    if (isScrolledUp(el) && isScrollingDownTo(el, args)) {
+    if (isScrolledUp(el) && isScrollingDownTo(el, args) && !isPageScrollbarGesture(el)) {
       return true;
     }
     return false;
@@ -274,7 +294,7 @@
   function shouldBlockScrollBy(el, args) {
     if (!shouldBlockAutoScroll()) return false;
     if (!isChatScrollElement(el)) return false;
-    if (isScrolledUp(el) && isScrollingDownBy(args)) {
+    if (isScrolledUp(el) && isScrollingDownBy(args) && !isPageScrollbarGesture(el)) {
       return true;
     }
     return false;
@@ -390,7 +410,7 @@
       set: function (value) {
         if (shouldBlockAutoScroll() && isChatScrollElement(this) && isScrolledUp(this)) {
           const currentVal = originalScrollTopDescriptor.get.call(this);
-          if (value > currentVal) {
+          if (value > currentVal && !isPageScrollbarGesture(this)) {
             return;
           }
         }
