@@ -1,4 +1,5 @@
 import { readGeminiActiveSidebarTitle } from '@/core/gemini/sidebarTitles';
+import { GEMINI_REACT_EXCHANGE_OWNER } from '@/core/gemini/turnOwners';
 import {
   accountIsolationService,
   detectAccountContextFromDocument,
@@ -81,7 +82,15 @@ export function createGeminiTimelineStoragePolicy(
       const aliases = historyTimestampStore.getTurnIdAliases(nativeConversationId, id);
       return aliases.length > 0 ? aliases : [id];
     },
-    canEdit: (_marker, id) => getLegacyTurnIndex(id) === null,
+    // Streaming keeps postponing the rail's rescan, and React can give a prompt node to another
+    // turn meanwhile, so a mounted React turn must still prove the id its dot holds.
+    canEdit: (marker, id) =>
+      getLegacyTurnIndex(id) === null &&
+      !(
+        marker?.element.isConnected &&
+        marker.element.closest(GEMINI_REACT_EXCHANGE_OWNER) &&
+        readServerTurnId(marker.element) !== id
+      ),
     // A star press finishes on the conversation that owned its marker, even after navigation.
     isCurrent: () => true,
     getConversationTitle: (markers) => getConversationTitle(url, markers),

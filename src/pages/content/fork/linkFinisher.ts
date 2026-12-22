@@ -6,6 +6,7 @@ import {
   getGeminiSelectorView,
   resolveGeminiTurnOperation,
 } from '@/core/gemini/selectors';
+import { GEMINI_REACT_EXCHANGE_OWNER } from '@/core/gemini/turnOwners';
 import { getGeminiTurnSelectors } from '@/core/gemini/turnSelectors';
 import { watchRouteChanges } from '@/core/runtime/routeWatcher';
 import { ForkNodesService } from '@/core/services/ForkNodesService';
@@ -26,7 +27,7 @@ import {
 } from '../selectionToolbar/pageIdentity';
 import type { PendingForkData } from './forkLaunch';
 import { isCurrentForkReceiver } from './receiverIdentity';
-import { makeTurnId, readServerTurnId } from './turnId';
+import { getLegacyTurnIndex, makeTurnId, readServerTurnId } from './turnId';
 
 interface ForkLinkHandoff {
   readonly pendingFork: PendingForkData;
@@ -45,6 +46,9 @@ export interface ForkLinkReceipt {
 }
 
 const normalize = (text: string): string => text.replace(/\s+/g, ' ').trim();
+
+/** A thinking model can take minutes to give its reply an id. */
+const REPLY_ID_WAIT_MS = 10 * 60_000;
 
 function turnText(turn: Element): string {
   const lines = turn.querySelectorAll(GEMINI_PACKAGED_FORK['fork.sentTextLines'].join(','));
@@ -83,6 +87,7 @@ class PendingForkLink implements ForkLinkReceipt {
   constructor(
     private readonly handoff: ForkLinkHandoff,
     private readonly release: (writing: boolean) => void,
+    private readonly retired: () => boolean,
   ) {
     document.addEventListener('keydown', this.onKeydown, true);
     document.addEventListener('click', this.onClick, true);
@@ -152,7 +157,11 @@ class PendingForkLink implements ForkLinkReceipt {
     this.intent = {
       text: normalize(this.policy.readText(field)),
       turns,
-      ids: new Set(Array.from(turns, readServerTurnId).filter((id): id is string => id !== null)),
+      ids: new Set(
+        Array.from(turns, (turn) => readServerTurnId(turn)).filter(
+          (id): id is string => id !== null,
+        ),
+      ),
       // Earlier turns were recorded through this view; another view could pass one off as new.
       // With no earlier turns either view is safe, so the first send may still fall back.
       view: turns.size > 0 ? existing.view : null,
@@ -246,11 +255,10 @@ class PendingForkLink implements ForkLinkReceipt {
         const id = makeTurnId(turn, 0);
         return !intent.ids.has(id) && normalize(turnText(turn)) === intent.text;
       });
-    const firstUser = resolveGeminiTurnOperation(
-      findSent,
-      (turn) => turn !== undefined,
-      intent.view ?? undefined,
-    ).value;
+    const sent = () =>
+      resolveGeminiTurnOperation(findSent, (turn) => turn !== undefined, intent.view ?? undefined)
+        .value;
+    const firstUser = sent();
     if (!firstUser) return;
 
     const { pendingFork, getConversationTitle } = this.handoff;
@@ -274,16 +282,26 @@ class PendingForkLink implements ForkLinkReceipt {
       forkIndex: pendingFork.nextForkIndex,
       createdAt,
     };
+    // A React prompt is drawn before its reply has an id (#1113). Record the link now all the same.
+    const awaitsReplyId =
+      getLegacyTurnIndex(destination.turnId) !== null &&
+      firstUser.closest(GEMINI_REACT_EXCHANGE_OWNER) !== null;
     this.writing = true;
     this.finish();
     // Both payloads belong to the accepted send; feature/page retirement cannot split the writes.
-    void this.writePair(source, destination);
+    void this.writePair(source, destination, awaitsReplyId ? sent : null);
   };
 
-  private async writePair(source: ForkNode, destination: ForkNode): Promise<void> {
+  private async writePair(
+    source: ForkNode,
+    destination: ForkNode,
+    awaitingReply: (() => Element | undefined) | null,
+  ): Promise<void> {
     try {
       await ForkNodesService.addForkNode(source);
       await ForkNodesService.addForkNode(destination);
+      if (awaitingReply)
+        followReplyId(awaitingReply, destination, this.handoff.receiver, this.retired);
       if (this.uiAlive && isCurrentDestination(this.handoff.receiver, destination.conversationUrl))
         await this.handoff.onLinked();
     } catch (error) {
@@ -301,6 +319,43 @@ function isCurrentDestination(receiver: PageIdentity, href: string): boolean {
   return current.href === destination.href && !isDifferentAccount(receiver, current);
 }
 
+/** Move a destination stored under `u-0` to its reply's id, while this page still shows it. */
+function followReplyId(
+  sent: () => Element | undefined,
+  destination: ForkNode,
+  receiver: PageIdentity,
+  retired: () => boolean,
+): void {
+  const deadline = Date.now() + REPLY_ID_WAIT_MS;
+  const poll = window.setInterval(() => {
+    if (
+      retired() ||
+      Date.now() >= deadline ||
+      !isCurrentDestination(receiver, destination.conversationUrl)
+    ) {
+      clearInterval(poll);
+      return;
+    }
+    const turnId = readServerTurnId(sent());
+    if (!turnId) return;
+    clearInterval(poll);
+    void moveForkNode(destination, turnId);
+  }, 1000);
+}
+
+/** Adds before removing, so an interruption cannot lose the link. A deleted link stays deleted. */
+async function moveForkNode(node: ForkNode, turnId: string): Promise<void> {
+  try {
+    const stored = await ForkNodesService.getForConversation(node.conversationId);
+    if (!stored.some((n) => n.turnId === node.turnId && n.forkGroupId === node.forkGroupId)) return;
+    await ForkNodesService.addForkNode({ ...node, turnId });
+    await ForkNodesService.removeForkNode(node.conversationId, node.turnId, node.forkGroupId);
+  } catch (error) {
+    if (!isExtensionContextInvalidatedError(error))
+      logger.error('[Fork] Failed to move a fork node to its reply id', { error });
+  }
+}
+
 /** The page owns one finisher, independently of the fork feature's enabled setting. */
 class ForkLinkFinisher {
   private active: PendingForkLink | null = null;
@@ -313,10 +368,14 @@ class ForkLinkFinisher {
     // An accepted pair is one operation until both background writes settle.
     if (!this.active && this.accepted.size > 0) return null;
     this.active?.stop();
-    const operation = new PendingForkLink(options, (writing) => {
-      if (this.active === operation) this.active = null;
-      if (!writing) this.accepted.delete(operation);
-    });
+    const operation = new PendingForkLink(
+      options,
+      (writing) => {
+        if (this.active === operation) this.active = null;
+        if (!writing) this.accepted.delete(operation);
+      },
+      () => this.retired,
+    );
     this.active = operation;
     this.accepted.add(operation);
     return operation;

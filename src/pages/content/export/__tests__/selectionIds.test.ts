@@ -53,6 +53,14 @@ describe('export selection turn ids', () => {
     expect(resolveUniqueExportTurnIds([first])).toEqual(resolveUniqueExportTurnIds([replacement]));
   });
 
+  it('does not reuse a server id left on a React node that the page no longer gives one', () => {
+    document.body.innerHTML = '<div data-chat-scrollport><article></article></div>';
+    const turn = createTurn('s-b6eb23222c6b10a2', 'a node now showing a streaming turn');
+    document.querySelector('article')!.appendChild(turn);
+
+    expect(resolveUniqueExportTurnIds([turn])).toEqual(['u-0']);
+  });
+
   it('prefers Gemini response ids over stale positional datasets', () => {
     const container = document.createElement('div');
     container.className = 'conversation-container';

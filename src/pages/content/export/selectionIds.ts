@@ -1,9 +1,21 @@
+import { GEMINI_REACT_EXCHANGE_OWNER } from '@/core/gemini/turnOwners';
+import { createReactTurnReader } from '@/core/gemini/turnPairs';
 import { hashString } from '@/core/utils/hash';
 
-import { makeStableTurnId, readServerTurnId } from '../fork/turnId';
+import { isServerTurnId, makeStableTurnId, readServerTurnId } from '../fork/turnId';
 
-function readOrCreateTurnId(element: HTMLElement, index: number): string {
-  return readServerTurnId(element) ?? (element.dataset.turnId?.trim() || makeStableTurnId(index));
+function readOrCreateTurnId(
+  element: HTMLElement,
+  index: number,
+  readReplies: ReturnType<typeof createReactTurnReader>,
+): string {
+  const serverId = readServerTurnId(element, readReplies);
+  if (serverId) return serverId;
+  const cached = element.dataset.turnId?.trim();
+  if (!cached) return makeStableTurnId(index);
+  // A server id left on a React node by an earlier read may belong to another turn.
+  const stale = isServerTurnId(cached) && element.closest(GEMINI_REACT_EXCHANGE_OWNER) !== null;
+  return stale ? makeStableTurnId(index) : cached;
 }
 
 function normalizeTurnText(element: HTMLElement, index: number): string {
@@ -31,9 +43,10 @@ function ownsActiveExportSelector(element: HTMLElement, turnId: string): boolean
  */
 export function resolveUniqueExportTurnIds(elements: HTMLElement[]): string[] {
   const ownersById = new Map<string, HTMLElement[]>();
+  const readReplies = createReactTurnReader();
 
   elements.forEach((element, index) => {
-    const id = readOrCreateTurnId(element, index);
+    const id = readOrCreateTurnId(element, index, readReplies);
     if (!id) return;
     const owners = ownersById.get(id) ?? [];
     owners.push(element);
@@ -50,7 +63,7 @@ export function resolveUniqueExportTurnIds(elements: HTMLElement[]): string[] {
   const usedIds = new Set<string>();
 
   return elements.map((element, index) => {
-    const existingId = readOrCreateTurnId(element, index);
+    const existingId = readOrCreateTurnId(element, index, readReplies);
     if (existingId && preferredOwnerById.get(existingId) === element && !usedIds.has(existingId)) {
       usedIds.add(existingId);
       return existingId;

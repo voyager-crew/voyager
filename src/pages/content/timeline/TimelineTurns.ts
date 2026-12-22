@@ -6,7 +6,7 @@ import {
 } from '@/core/gemini/mcpApproval';
 import { getGeminiTurnView, type GeminiTurnView } from '@/core/gemini/selectors';
 import { isGeminiTurnMatch, readGeminiTurnMatches } from '@/core/gemini/turnIntegrity';
-import { indexGeminiReplies } from '@/core/gemini/turnPairs';
+import { createReactTurnReader, indexGeminiReplies } from '@/core/gemini/turnPairs';
 import { filterTopLevel } from '@/core/utils/array';
 import { messageText } from '@/core/utils/messageContent';
 import { USER_LATEX_ORIGINAL_ATTRIBUTE } from '@/core/utils/userLatexSource';
@@ -195,6 +195,7 @@ export class TimelineTurns {
     // viewport delta between two bounding boxes is independent of scrolling.
     const turns: (TimelineTurnIdentity & { offset: number })[] = [];
     const seen = new Set<string>();
+    const readReplies = createReactTurnReader();
     let firstTop = 0;
     for (const element of elements) {
       const top = element.getBoundingClientRect().top;
@@ -208,7 +209,7 @@ export class TimelineTurns {
         element,
         summary,
         offset,
-        serverId: readServerTurnId(element),
+        serverId: readServerTurnId(element, readReplies),
         existingId: element.dataset?.turnId?.trim() || '',
       });
     }

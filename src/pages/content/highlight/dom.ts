@@ -1,6 +1,7 @@
 import { GEMINI_PACKAGED_CONTENT, GEMINI_THOUGHTS } from '@/core/gemini/content/packaged';
 import { readGeminiContentTurns } from '@/core/gemini/conversationTurns';
 import { resolveGeminiTurnOperation, type GeminiTurnView } from '@/core/gemini/selectors';
+import { createReactTurnReader } from '@/core/gemini/turnPairs';
 import {
   buildConversationIdFromUrl,
   extractConversationIdFromUrl,
@@ -57,11 +58,12 @@ function getConversationTitle(users: HTMLElement[]): string | undefined {
 function readHighlightTurns(view: GeminiTurnView): HighlightTurnDom[] {
   const { users, replies } = readGeminiContentTurns(view, document, 'profile');
   const turns: HighlightTurnDom[] = [];
+  const readReplies = createReactTurnReader();
   users.forEach((userElement, index) => {
     const assistantHost = replies.get(userElement);
     if (!assistantHost) return;
 
-    const turnId = makeTurnId(userElement, index);
+    const turnId = makeTurnId(userElement, index, readReplies);
     const assistantRoots = listAssistantRoots(assistantHost);
     turns.push({
       turnId,

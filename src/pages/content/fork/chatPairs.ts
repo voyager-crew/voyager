@@ -1,3 +1,4 @@
+import { createReactTurnReader } from '@/core/gemini/turnPairs';
 import { createContentExtractor } from '@/features/export/services/DOMContentExtractor';
 
 import { buildGeminiAdapter } from '../export/adapter/platform/gemini';
@@ -34,9 +35,10 @@ export function collectForkChatPairs(): ForkChatPair[] {
   );
   const pairs: ForkChatPair[] = [];
   const replyAt = createAssistantLookup(turns);
+  const readReplies = createReactTurnReader();
   for (let i = 0; i < users.length; i++) {
     const userEl = users[i];
-    const turnId = makeTurnId(userEl, i);
+    const turnId = makeTurnId(userEl, i, readReplies);
     userEl.dataset.turnId = turnId;
 
     const userExtracted = extractor.extractUserContent(userEl).text;
