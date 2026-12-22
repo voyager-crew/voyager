@@ -74,6 +74,20 @@ function queryRangeInLine(query: PromptQuery): Range | null {
   return range;
 }
 
+const announced = new WeakSet<Event>();
+
+/** Lexical cancels the `input` of an edit it makes itself, and draft saving waits for one. */
+function announceEdit(input: HTMLElement): void {
+  const event = new Event('input', { bubbles: true });
+  announced.add(event);
+  input.dispatchEvent(event);
+}
+
+/** Whether `event` only announces the menu's own edit, which must not open the menu again. */
+export function announcesOwnEdit(event: Event): boolean {
+  return announced.has(event);
+}
+
 /**
  * Swaps the typed `/query` for `text` through the editor itself. Null when the
  * composer is not Lexical; false, with the text left as it was, when the query
@@ -88,7 +102,11 @@ export function replaceQueryInLexical(query: PromptQuery, text: string): boolean
   query.input.focus();
   selection.removeAllRanges();
   selection.addRange(range);
-  return text ? insertLexicalText(query.input, text) : deleteLexicalSelection(query.input);
+  const replaced = text
+    ? insertLexicalText(query.input, text)
+    : deleteLexicalSelection(query.input);
+  if (replaced) queueMicrotask(() => announceEdit(query.input));
+  return replaced;
 }
 
 /**

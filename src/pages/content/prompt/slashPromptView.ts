@@ -99,3 +99,20 @@ export function renderPromptRow(prompt: PromptItem, selected: boolean): HTMLButt
   row.appendChild(tags);
   return row;
 }
+
+/**
+ * Tells a pointer that moved onto a row from a row redrawn under a still one:
+ * the browser reports both as entering it, the second at the old position.
+ */
+export function watchPointer(list: HTMLElement): { rest(): void; isResting(): boolean } {
+  let resting = false;
+  let last = '';
+  const track = (event: MouseEvent) => {
+    const at = `${event.clientX},${event.clientY}`;
+    if (at !== last) resting = false;
+    last = at;
+  };
+  list.addEventListener('mouseover', track, true);
+  list.addEventListener('mousemove', track, true);
+  return { rest: () => (resting = true), isResting: () => resting };
+}

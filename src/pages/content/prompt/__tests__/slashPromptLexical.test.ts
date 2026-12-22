@@ -203,6 +203,11 @@ describe('slash prompts in a Lexical composer', () => {
       .querySelector('.gv-pm-slash-option')!
       .dispatchEvent(new MouseEvent('mouseenter', { clientX: 5, clientY: 5 }));
     expect(chosen()).toBe(name);
+    // Moving onto another row still selects it.
+    const row = document.querySelector('.gv-pm-slash-option')!;
+    row.dispatchEvent(new MouseEvent('mouseover', { clientX: 9, clientY: 9, bubbles: true }));
+    row.dispatchEvent(new MouseEvent('mouseenter', { clientX: 9, clientY: 9 }));
+    expect(chosen()).not.toBe(name);
   });
 
   it('keeps a highlighted menu entry when the query changes', async () => {
@@ -215,11 +220,22 @@ describe('slash prompts in a Lexical composer', () => {
     expect(chosen()).toBe(entry);
   });
 
+  it('announces its edit, for draft saving, without opening the menu again', async () => {
+    openMenu('/pat', 4, [{ id: 'p', name: 'Path', text: 'open /pat', tags: [], createdAt: 1 }]);
+    const seen: string[] = [];
+    document.body.addEventListener('input', () => seen.push(input.textContent!));
+    press('Enter');
+    await flush();
+    expect(seen).toEqual(['open /pat']);
+    expect(menuOpen()).toBe(false);
+  });
+
   it('stops following the composer once it is torn down', async () => {
     withQueryRect(() => openMenu('/tr'));
     controller!.destroy();
     controller = null;
     await paste(3, 3, 'a');
+    withQueryRect(() => document.dispatchEvent(new Event('selectionchange')));
     expect(document.getElementById('gv-pm-slash-ghost')).toBeNull();
   });
 

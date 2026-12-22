@@ -39,6 +39,7 @@ import {
 import {
   afterQueryRendered,
   afterSilentSlash,
+  announcesOwnEdit,
   isQueryStale,
   readPromptQuery,
   watchSilentEdits,
@@ -52,6 +53,7 @@ import {
   removeGhost,
   renderPromptRow,
   showGhost,
+  watchPointer,
 } from './slashPromptView';
 import { completeQuery } from './slashTokenEditing';
 
@@ -116,9 +118,7 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
   const sendReplay = createPromptSendReplay();
 
   let stopWatching: (() => void) | null = null;
-  /** Rows redrawn under a still pointer report it entering, which is no choice of the reader's. */
-  let pointerAtRest = false;
-  list.addEventListener('pointermove', () => (pointerAtRest = false));
+  const pointer = watchPointer(list);
 
   function close(): void {
     root.hidden = true;
@@ -271,7 +271,7 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
 
   function bindHover(row: HTMLElement, index: number, then: () => void): void {
     preview.bindRow(row, () => {
-      if (pointerAtRest) return;
+      if (pointer.isResting()) return;
       root.dataset.gvInteraction = 'pointer';
       selectedIndex = index;
       renderSelectionState();
@@ -323,7 +323,7 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
     if (!activeQuery || !isQueryStale(activeQuery)) return false;
     const rows = () => [...results.map((prompt) => prompt.id), ...actions.map((a) => a.label)];
     const chosen = rows()[selectedIndex];
-    pointerAtRest = true;
+    pointer.rest();
     refresh(activeQuery.input);
     selectedIndex = Math.max(0, rows().indexOf(chosen));
     renderSelectionState();
@@ -333,7 +333,7 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
   function onInput(event: Event): void {
     const input = inputFromTarget(event.target);
     if (!input) return;
-    if (slashRefreshSuppressedInputs.has(input)) return;
+    if (slashRefreshSuppressedInputs.has(input) || announcesOwnEdit(event)) return;
     placements.afterInput(input);
     refresh(event.target);
   }

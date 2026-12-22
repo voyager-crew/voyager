@@ -34,6 +34,7 @@ export function mountFakeLexical(root: HTMLElement, initial = ''): FakeLexical {
   const hadTransfer = 'DataTransfer' in view;
   if (!hadTransfer) Object.assign(view, { DataTransfer: TextTransfer });
   let text = initial;
+  let rendered = '';
   root.setAttribute('data-lexical-editor', 'true');
 
   const render = (): void => {
@@ -51,6 +52,7 @@ export function mountFakeLexical(root: HTMLElement, initial = ''): FakeLexical {
       });
     }
     root.replaceChildren(paragraph);
+    rendered = root.innerHTML;
   };
 
   /** The text offset of a DOM point inside the editor. */
@@ -109,7 +111,9 @@ export function mountFakeLexical(root: HTMLElement, initial = ''): FakeLexical {
     });
   });
   // A native edit never reaches Lexical's state: the next reconcile puts the DOM back.
-  root.addEventListener('input', render);
+  root.addEventListener('input', () => {
+    if (root.innerHTML !== rendered) render();
+  });
   render();
 
   return {
