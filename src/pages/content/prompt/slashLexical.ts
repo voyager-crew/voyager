@@ -15,16 +15,55 @@ import {
   createQueryRange,
   findTextBoundary,
   getPromptQuery,
+  parsePromptQuery,
 } from './slashComposerText';
 
-/** The query at the caret now, which an undo or a paste may have changed without a word. */
-export function currentQuery(query: PromptQuery): PromptQuery | null {
-  return isLexicalComposer(query.input) ? getPromptQuery(query.input) : query;
+/** The caret's range when it is in `input`; the reader may be filling a template instead. */
+function caretIn(input: HTMLElement): Range | null {
+  const selection = window.getSelection();
+  const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+  return range && input.contains(range.commonAncestorContainer) ? range : null;
 }
 
+/**
+ * The `/query` at the caret. Lexical draws a line break as `<br>`, which a
+ * range's text leaves out, so there only the caret's own line is read.
+ */
+export function readPromptQuery(input: HTMLElement): PromptQuery | null {
+  const caret = isLexicalComposer(input) ? caretIn(input) : null;
+  if (!caret) return getPromptQuery(input);
+  const prefix = document.createRange();
+  prefix.selectNodeContents(input);
+  prefix.setEnd(caret.endContainer, caret.endOffset);
+  const contents = prefix.cloneContents();
+  const paragraph = contents.lastElementChild ?? contents;
+  const line = document.createRange();
+  line.selectNodeContents(paragraph);
+  const lineBreak = Array.from(paragraph.querySelectorAll('br')).at(-1);
+  if (lineBreak) line.setStartAfter(lineBreak);
+  const text = line.toString();
+  return parsePromptQuery(input, text, prefix.toString().length - text.length, caret.cloneRange());
+}
+
+/** Whether the caret's query is no longer `query`, as after an undo, a paste or a caret move. */
 export function isQueryStale(query: PromptQuery): boolean {
-  const current = currentQuery(query);
-  return current?.start !== query.start || current.end !== query.end;
+  if (!isLexicalComposer(query.input) || !caretIn(query.input)) return false;
+  const current = readPromptQuery(query.input);
+  return (
+    current?.query !== query.query || current.start !== query.start || current.end !== query.end
+  );
+}
+
+/** Calls `onChange` when a Lexical composer's text or caret changes, which fires no `input`. */
+export function watchSilentEdits(input: HTMLElement, onChange: () => void): () => void {
+  if (!isLexicalComposer(input)) return () => {};
+  const observer = new MutationObserver(onChange);
+  observer.observe(input, { childList: true, characterData: true, subtree: true });
+  document.addEventListener('selectionchange', onChange);
+  return () => {
+    observer.disconnect();
+    document.removeEventListener('selectionchange', onChange);
+  };
 }
 
 /** The query's range without the line break before it, which a text offset cannot tell apart. */
@@ -44,7 +83,8 @@ export function replaceQueryInLexical(query: PromptQuery, text: string): boolean
   if (!isLexicalComposer(query.input)) return null;
   const range = queryRangeInLine(query);
   const selection = window.getSelection();
-  if (!range || !selection || range.toString() !== `/${query.query}`) return false;
+  if (!range || !selection || range.cloneContents().querySelector('br')) return false;
+  if (range.toString() !== `/${query.query}`) return false;
   query.input.focus();
   selection.removeAllRanges();
   selection.addRange(range);

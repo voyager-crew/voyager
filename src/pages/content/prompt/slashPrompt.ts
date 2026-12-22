@@ -27,7 +27,6 @@ import {
 import {
   type PromptQuery,
   TOKEN_CLASS,
-  getPromptQuery,
   placeCaretAtInputStart,
   readText,
 } from './slashComposerText';
@@ -37,11 +36,23 @@ import {
   findSlashFormInput,
   isInsideSlashInput,
 } from './slashInputTargets';
-import { afterQueryRendered, afterSilentSlash, currentQuery, isQueryStale } from './slashLexical';
+import {
+  afterQueryRendered,
+  afterSilentSlash,
+  isQueryStale,
+  readPromptQuery,
+  watchSilentEdits,
+} from './slashLexical';
 import { ghostSuffix, isPromptItem, matchSlashPrompts } from './slashMatch';
 import { createPromptPlacements, syncEditedPromptText } from './slashPlacements';
 import { SLASH_PREVIEW_ID, createSlashPreview } from './slashPreview';
-import { hideGhost, placeResultList, removeGhost, showGhost } from './slashPromptView';
+import {
+  hideGhost,
+  placeResultList,
+  removeGhost,
+  renderPromptRow,
+  showGhost,
+} from './slashPromptView';
 import { completeQuery } from './slashTokenEditing';
 
 const ROOT_ID = 'gv-pm-slash-root';
@@ -104,8 +115,12 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
   let templateFill: TemplateFillHandle | null = null;
   const sendReplay = createPromptSendReplay();
 
+  let stopWatching: (() => void) | null = null;
+
   function close(): void {
     root.hidden = true;
+    stopWatching?.();
+    stopWatching = null;
     activeInput = null;
     activeQuery = null;
     results = [];
@@ -176,7 +191,7 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
   }
 
   function confirm(index: number, event: Event): boolean {
-    activeQuery &&= currentQuery(activeQuery);
+    if (syncSilentEdit()) return false;
     const action = actions[index - results.length];
     if (activeQuery && action) {
       // A synthetic Enter/Tab must not turn an untrusted slash query into a panel session.
@@ -232,24 +247,7 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
     root.hidden = false;
     syncGhost();
     results.forEach((prompt, index) => {
-      const row = document.createElement('button');
-      row.type = 'button';
-      row.className = 'gv-pm-slash-option';
-      row.setAttribute('role', 'option');
-      row.setAttribute('aria-selected', index === selectedIndex ? 'true' : 'false');
-      const name = document.createElement('span');
-      name.className = 'gv-pm-slash-option-name';
-      name.textContent = prompt.name!.trim();
-      row.appendChild(name);
-      const tags = document.createElement('span');
-      tags.className = 'gv-pm-slash-option-tags';
-      for (const tag of prompt.tags || []) {
-        const tagEl = document.createElement('span');
-        tagEl.className = 'gv-pm-slash-option-tag';
-        tagEl.textContent = tag;
-        tags.appendChild(tagEl);
-      }
-      row.appendChild(tags);
+      const row = renderPromptRow(prompt, index === selectedIndex);
       preview.bindRow(row, () => {
         root.dataset.gvInteraction = 'pointer';
         selectedIndex = index;
@@ -301,18 +299,33 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
     showGhost(activeQuery, prompt.name, scheme());
   }
 
-  function refresh(target: EventTarget | null): void {
+  function refresh(target: EventTarget | null, keep?: PromptItem): void {
     const input = inputFromTarget(target);
     if (!input) return;
-    const query = getPromptQuery(input);
+    const query = readPromptQuery(input);
     if (!query) {
       close();
       return;
     }
+    if (activeInput !== input) {
+      stopWatching?.();
+      stopWatching = watchSilentEdits(input, syncSilentEdit);
+    }
     activeInput = input;
     activeQuery = query;
-    selectedIndex = 0;
-    render(matchSlashPrompts(items, query.query));
+    const matches = matchSlashPrompts(items, query.query);
+    selectedIndex = Math.max(
+      0,
+      matches.findIndex((item) => item === keep),
+    );
+    render(matches);
+  }
+
+  /** Follows a Lexical edit that fired no `input`. True when the list shown was out of date. */
+  function syncSilentEdit(): boolean {
+    if (!activeQuery || !isQueryStale(activeQuery)) return false;
+    refresh(activeQuery.input, results[selectedIndex]);
+    return true;
   }
 
   function onInput(event: Event): void {
@@ -361,7 +374,6 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
       return;
     }
 
-    if (!root.hidden && activeQuery && isQueryStale(activeQuery)) refresh(input);
     if (!root.hidden && activeInput === input && count() > 0) {
       if (['ArrowDown', 'ArrowUp', 'Tab', 'Enter'].includes(event.key)) preview.cancelAim();
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -376,6 +388,7 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation();
+        if (syncSilentEdit()) return;
         // Tab takes the completion drawn past the caret and stops there; placing the
         // prompt outright opened a template's fill surface over a composer still reading `/a`.
         const selected = results[selectedIndex];
@@ -384,7 +397,7 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
           activeQuery &&
           selected?.name &&
           ghostSuffix(activeQuery.query, selected.name) &&
-          completeQuery(activeQuery, selected.name, () => refresh(input))
+          completeQuery(activeQuery, selected.name)
         ) {
           return;
         }

@@ -11,7 +11,7 @@ import {
   setCaretAfter,
   dispatchInput,
 } from './slashComposerText';
-import { afterQueryRendered, replaceQueryInLexical } from './slashLexical';
+import { replaceQueryInLexical } from './slashLexical';
 import { applyPromptTokenColor } from './slashTheme';
 type BindPreview = (target: HTMLElement, text: string) => void;
 
@@ -129,12 +129,7 @@ export function isTextareaPromptOnlyValue(
  * in a shell, not a commit - Enter still places the token, and a template still
  * gets to ask for its values first.
  */
-export function completeQuery(
-  query: PromptQuery,
-  name: string,
-  /** Called for an editor that fires no `input` for this edit, once it has rendered. */
-  onSilentEdit?: () => void,
-): boolean {
+export function completeQuery(query: PromptQuery, name: string): boolean {
   const completed = `/${name.trim()}`;
   if (query.input instanceof HTMLTextAreaElement) {
     query.input.focus();
@@ -143,10 +138,7 @@ export function completeQuery(
     return true;
   }
   const replaced = replaceQueryInLexical(query, completed);
-  if (replaced !== null) {
-    if (replaced && onSilentEdit) afterQueryRendered(query.input, onSilentEdit);
-    return replaced;
-  }
+  if (replaced !== null) return replaced;
   const range = createQueryRange(query);
   if (!range) return false;
   range.deleteContents();

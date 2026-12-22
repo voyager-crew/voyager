@@ -11,6 +11,7 @@ import { mountFakeLexical } from '@/tests/fakeLexical';
 
 import { runSlashAction } from '../slashActions';
 import { getPromptQuery } from '../slashComposerText';
+import { readPromptQuery } from '../slashLexical';
 import { startPromptSlashCommand } from '../slashPrompt';
 import { completeQuery } from '../slashTokenEditing';
 import { prompts, setRect } from './slashPromptTestHarness';
@@ -138,9 +139,60 @@ describe('slash prompts in a Lexical composer', () => {
   it('replaces only up to the caret when the text after it completes the name', async () => {
     openMenu('/Code Review after', '/Code Review'.length);
     document.getSelection()!.collapse(input.querySelector('span')!.firstChild, '/Code'.length);
+    document.dispatchEvent(new Event('selectionchange'));
     press('Enter');
     await flush();
     expect(editor.text()).toBe('Review this code and report correctness issues. Review after');
+  });
+
+  /** Replaces the text between two offsets of the first line, as a paste over a selection would. */
+  async function paste(start: number, end: number, text: string): Promise<void> {
+    const words = input.querySelector('span')!.firstChild!;
+    document.getSelection()!.setBaseAndExtent(words, start, words, end);
+    insertLexicalText(input, text);
+    await flush();
+  }
+
+  it.each([
+    ['another paragraph', 3, 3, 'ans\nnotes'],
+    ['a text that is no query', 0, 3, 'draft for review'],
+  ])('closes when a paste leaves %s at the caret', async (_case, start, end, text) => {
+    openMenu('/tr');
+    await paste(start, end, text);
+    expect(menuOpen()).toBe(false);
+    expect(press('Enter').defaultPrevented).toBe(false);
+  });
+
+  it('lists what a paste of the same length asks for', async () => {
+    openMenu('/tr');
+    await paste(1, 3, 'co');
+    press('Tab');
+    await flush();
+    expect(editor.text()).toBe('/Code Review');
+  });
+
+  it('reads the query on its own line only', async () => {
+    type('/co\nde', 0);
+    document.getSelection()!.collapse(input.querySelectorAll('span')[1].firstChild, 2);
+    expect(readPromptQuery(input)).toBeNull();
+    // A line that starts with the slash needs no space before it.
+    controller!.destroy();
+    type('hello\n/tr', 0);
+    document.getSelection()!.collapse(input.querySelectorAll('span')[1].firstChild, 3);
+    expect(readPromptQuery(input)).toMatchObject({ query: 'tr', start: 5, end: 8 });
+  });
+
+  it('keeps the highlighted row after an undo', async () => {
+    openMenu('/l');
+    press('ArrowDown');
+    const chosen = () =>
+      document.querySelector('.gv-pm-slash-option[aria-selected="true"] .gv-pm-slash-option-name')!
+        .textContent;
+    const before = chosen();
+    press('Tab');
+    await flush();
+    await paste(1, editor.text().length, 'l');
+    expect(chosen()).toBe(before);
   });
 
   it('takes a clicked row at the query the composer holds now', async () => {

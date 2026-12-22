@@ -92,6 +92,16 @@ function getCaretOffset(input: HTMLElement): {
 
 export function getPromptQuery(input: HTMLElement): PromptQuery | null {
   const { prefix, range, baseOffset } = getCaretOffset(input);
+  return parsePromptQuery(input, prefix, baseOffset, range);
+}
+
+/** The `/query` that `prefix`, the text from `baseOffset` to the caret, ends with. */
+export function parsePromptQuery(
+  input: HTMLElement,
+  prefix: string,
+  baseOffset: number,
+  range: Range | null,
+): PromptQuery | null {
   const slashIndex = prefix.lastIndexOf('/');
   if (slashIndex < 0) return null;
   const previous = slashIndex === 0 ? '' : prefix[slashIndex - 1];
