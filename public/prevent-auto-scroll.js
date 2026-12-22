@@ -100,6 +100,24 @@
     return Boolean(el.matches(CHAT_SCROLL_SELECTOR) || el.closest(CHAT_SCROLL_SELECTOR));
   }
 
+  /**
+   * Gemini's React page hides the native scrollbar and draws its own beside the scrollport, so a
+   * person's drag, track press or wheel on it arrives as a page-script scroll (#1182). Those
+   * writes run inside the pointer event itself. Automatic scrolls do not, so they stay blocked
+   * even while the thumb is held.
+   */
+  function isPageScrollbarGesture(el) {
+    const event = window.event;
+    if (!event?.isTrusted || !(el instanceof Element)) return false;
+    const pressed =
+      (event.type === 'pointerdown' || event.type === 'pointermove') && event.buttons & 1;
+    if (!pressed && event.type !== 'wheel') return false;
+    const target = event.target;
+    // Presses on the messages, a button or the composer are not on a scrollbar.
+    if (!(target instanceof Element) || el.contains(target)) return false;
+    return !closestButton(target) && !isEditableTarget(target);
+  }
+
   function handlePossibleRouteChange() {
     setTimeout(() => {
       if (location.href === lastUrl) return;
@@ -265,7 +283,7 @@
   function shouldBlockScrollTo(el, args) {
     if (!shouldBlockAutoScroll()) return false;
     if (!isChatScrollElement(el)) return false;
-    if (isScrolledUp(el) && isScrollingDownTo(el, args)) {
+    if (isScrolledUp(el) && isScrollingDownTo(el, args) && !isPageScrollbarGesture(el)) {
       return true;
     }
     return false;
@@ -274,7 +292,7 @@
   function shouldBlockScrollBy(el, args) {
     if (!shouldBlockAutoScroll()) return false;
     if (!isChatScrollElement(el)) return false;
-    if (isScrolledUp(el) && isScrollingDownBy(args)) {
+    if (isScrolledUp(el) && isScrollingDownBy(args) && !isPageScrollbarGesture(el)) {
       return true;
     }
     return false;
@@ -390,7 +408,7 @@
       set: function (value) {
         if (shouldBlockAutoScroll() && isChatScrollElement(this) && isScrolledUp(this)) {
           const currentVal = originalScrollTopDescriptor.get.call(this);
-          if (value > currentVal) {
+          if (value > currentVal && !isPageScrollbarGesture(this)) {
             return;
           }
         }
