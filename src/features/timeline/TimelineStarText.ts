@@ -80,10 +80,10 @@ export class TimelineStarText {
       const marker = this.markers.find(
         (item) =>
           item.element.isConnected &&
-          this.policy.canEdit(item, item.id) &&
           this.policy.resolveMountedTurnId(item.id) === canonical &&
           (item.id === message.turnId ||
-            this.policy.getStoredTurnIdAliases(item.id).includes(message.turnId)),
+            this.policy.getStoredTurnIdAliases(item.id).includes(message.turnId)) &&
+          this.policy.canEdit(item, item.id),
       );
       if (!marker) return [];
       if (

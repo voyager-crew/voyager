@@ -1,9 +1,29 @@
+import { GEMINI_REACT_EXCHANGE_OWNER } from '@/core/gemini/turnOwners';
+import { createReactTurnReader } from '@/core/gemini/turnPairs';
 import { hashString } from '@/core/utils/hash';
 
-import { makeStableTurnId, readServerTurnId } from '../fork/turnId';
+import { isServerTurnId, makeStableTurnId, readServerTurnId } from '../fork/turnId';
 
-function readOrCreateTurnId(element: HTMLElement, index: number): string {
-  return readServerTurnId(element) ?? (element.dataset.turnId?.trim() || makeStableTurnId(index));
+/**
+ * Ids given to React turns whose reply had no response id yet. A selection holds ids, so such a
+ * turn keeps its first one when the reply gets its response id while the user is selecting.
+ */
+const pendingTurnIds = new WeakMap<HTMLElement, string>();
+
+function readOrCreateTurnId(
+  element: HTMLElement,
+  index: number,
+  readReplies: ReturnType<typeof createReactTurnReader>,
+): string {
+  const pendingId = pendingTurnIds.get(element);
+  if (pendingId) return pendingId;
+  const serverId = readServerTurnId(element, readReplies);
+  if (serverId) return serverId;
+  const cached = element.dataset.turnId?.trim();
+  if (!cached) return makeStableTurnId(index);
+  // A server id left on a React node by an earlier read may belong to another turn.
+  const stale = isServerTurnId(cached) && element.closest(GEMINI_REACT_EXCHANGE_OWNER) !== null;
+  return stale ? makeStableTurnId(index) : cached;
 }
 
 function normalizeTurnText(element: HTMLElement, index: number): string {
@@ -31,9 +51,10 @@ function ownsActiveExportSelector(element: HTMLElement, turnId: string): boolean
  */
 export function resolveUniqueExportTurnIds(elements: HTMLElement[]): string[] {
   const ownersById = new Map<string, HTMLElement[]>();
+  const readReplies = createReactTurnReader();
 
   elements.forEach((element, index) => {
-    const id = readOrCreateTurnId(element, index);
+    const id = readOrCreateTurnId(element, index, readReplies);
     if (!id) return;
     const owners = ownersById.get(id) ?? [];
     owners.push(element);
@@ -43,14 +64,15 @@ export function resolveUniqueExportTurnIds(elements: HTMLElement[]): string[] {
   const preferredOwnerById = new Map<string, HTMLElement>();
   ownersById.forEach((owners, id) => {
     const activeOwner = owners.find((owner) => ownsActiveExportSelector(owner, id));
-    preferredOwnerById.set(id, activeOwner ?? owners[0]);
+    const pendingOwner = owners.find((owner) => pendingTurnIds.get(owner) === id);
+    preferredOwnerById.set(id, activeOwner ?? pendingOwner ?? owners[0]);
   });
 
   const reservedExistingIds = new Set(preferredOwnerById.keys());
   const usedIds = new Set<string>();
 
-  return elements.map((element, index) => {
-    const existingId = readOrCreateTurnId(element, index);
+  const ids = elements.map((element, index) => {
+    const existingId = readOrCreateTurnId(element, index, readReplies);
     if (existingId && preferredOwnerById.get(existingId) === element && !usedIds.has(existingId)) {
       usedIds.add(existingId);
       return existingId;
@@ -67,4 +89,9 @@ export function resolveUniqueExportTurnIds(elements: HTMLElement[]): string[] {
     usedIds.add(candidate);
     return candidate;
   });
+  elements.forEach((element, index) => {
+    if (isServerTurnId(ids[index]) || !element.closest(GEMINI_REACT_EXCHANGE_OWNER)) return;
+    pendingTurnIds.set(element, ids[index]);
+  });
+  return ids;
 }

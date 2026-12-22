@@ -63,6 +63,17 @@ export function createReactTurnReader() {
   };
 }
 
+/** The prompt whose replies include `reply`, paired as `createReactTurnReader` pairs them. */
+export function findReactPrompt(
+  reply: HTMLElement,
+  readReplies = createReactTurnReader(),
+): HTMLElement | null {
+  const prompts = reply
+    .closest(GEMINI_REACT_EXCHANGE_OWNER)
+    ?.querySelectorAll<HTMLElement>(GEMINI_REACT_USER_TURN_HOST);
+  return Array.from(prompts ?? []).find((prompt) => readReplies(prompt)?.includes(reply)) ?? null;
+}
+
 export function readReactReplyIds(
   element: Element | null | undefined,
   readReplies = createReactTurnReader(),

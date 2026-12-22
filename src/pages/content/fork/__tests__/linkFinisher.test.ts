@@ -51,6 +51,20 @@ describe('the page-owned fork first-send finisher', () => {
       onFinished: finished,
     })!;
   const send = () => button().click();
+  /** The React frontend's sent prompt (#1113). The returned call adds its reply, id and all. */
+  const reactTurn = () => {
+    document.querySelector('main')!.innerHTML =
+      '<div data-chat-scrollport><article><section data-test-id="user-query">' +
+      '<p>First request</p></section></article></div>';
+    return () =>
+      document
+        .querySelector('article')!
+        .insertAdjacentHTML(
+          'beforeend',
+          '<section data-test-id="model-response">' +
+            '<div data-model-response-turn-id="r_2222222222222222">Answer</div></section>',
+        );
+  };
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -239,6 +253,58 @@ describe('the page-owned fork first-send finisher', () => {
       expect.objectContaining({ turnId: 'u-0' }),
     );
   });
+
+  it('links a React branch at once and moves it to the reply id when that arrives', async () => {
+    vi.spyOn(ForkNodesService, 'getForConversation').mockImplementation(async () => [
+      vi.mocked(ForkNodesService.addForkNode).mock.calls[1][0],
+    ]);
+    vi.spyOn(ForkNodesService, 'removeForkNode').mockResolvedValue(true);
+    handoff();
+    send();
+    go('/app/branch');
+    const reply = reactTurn();
+    await flush();
+    expect(ForkNodesService.addForkNode).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ conversationId: 'branch', turnId: 'u-0' }),
+    );
+
+    await vi.advanceTimersByTimeAsync(90_000);
+    reply();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(ForkNodesService.addForkNode).toHaveBeenNthCalledWith(
+      3,
+      expect.objectContaining({ conversationId: 'branch', turnId: 's-2222222222222222' }),
+    );
+    expect(ForkNodesService.removeForkNode).toHaveBeenCalledExactlyOnceWith(
+      'branch',
+      'u-0',
+      'group',
+    );
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(['the page moves on', 'the page is torn down', 'the link was deleted'])(
+    'writes nothing more for a React branch when %s before the reply id',
+    async (change) => {
+      vi.spyOn(ForkNodesService, 'getForConversation').mockResolvedValue([]);
+      vi.spyOn(ForkNodesService, 'removeForkNode').mockResolvedValue(true);
+      handoff();
+      send();
+      go('/app/branch');
+      const reply = reactTurn();
+      await flush();
+      if (change === 'the page moves on') go('/app/other');
+      if (change === 'the page is torn down') stopCore();
+      reply();
+      await vi.advanceTimersByTimeAsync(1000);
+
+      expect(ForkNodesService.addForkNode).toHaveBeenCalledTimes(2);
+      expect(ForkNodesService.removeForkNode).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
 
   it.each(['online host', 'bundled fallback'])(
     'links the same account-scoped first-send server id using the %s',

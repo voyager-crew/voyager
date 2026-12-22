@@ -65,7 +65,7 @@ export class MessageTimestampCollector {
   /** The turn source's own markers, which its identity planning needs back unchanged. */
   private sourceMarkers: TimelineMarker[] = [];
   private markers: TimelineMarker[] = [];
-  /** Ids `readReactTurnKey` gave turns that the source could only number. */
+  /** The ids `readReactTurnKey` gave React turns in the latest scan. */
   private reactKeys = new Set<string>();
   private needsBaseline = true;
   private readonly baseline = new WeakSet<Element>();

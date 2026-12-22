@@ -55,7 +55,8 @@ export class TimelineTimestamps {
     if (this.lifetime.signal.aborted || this.url.split('#')[0] !== location.href.split('#')[0])
       return null;
     const marker = this.context.getMarkers().find((item) => item.id === id);
-    // React rail ids are window positions. Labels and history use the paired reply instead.
+    // A React rail id is positional until the reply has a response id. Labels and history ask the
+    // paired reply, which can also carry the `rt-` form.
     const key = marker?.element.closest(GEMINI_REACT_EXCHANGE_OWNER)
       ? readReactTurnKey(marker.element)
       : id;

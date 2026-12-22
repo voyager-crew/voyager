@@ -1,7 +1,8 @@
+import { GEMINI_REACT_EXCHANGE_OWNER } from '@/core/gemini/turnOwners';
 import { hashString } from '@/core/utils/hash';
 import type { TimelineMarker } from '@/features/timeline/types';
 
-import { makeStableTurnId } from '../fork/turnId';
+import { isServerTurnId, makeStableTurnId } from '../fork/turnId';
 
 export interface TimelineTurnIdentity {
   readonly element: HTMLElement;
@@ -42,6 +43,10 @@ export function planTimelineTurnIds(
     else previousOwners.set(id, new Set([element]));
   });
   const usedIds = new Set<string>();
+  // On React a server id comes only from the page. One remembered by node or position may name
+  // another turn: nodes are reused, and a streaming reply has no id yet to overwrite it with.
+  const isStaleServerId = (id: string, element: HTMLElement): boolean =>
+    isServerTurnId(id) && element.closest(GEMINI_REACT_EXCHANGE_OWNER) !== null;
 
   const shouldKeepExisting = (id: string, element: HTMLElement): boolean => {
     if (usedIds.has(id)) return false;
@@ -53,7 +58,7 @@ export function planTimelineTurnIds(
     return !currentOwners.some((owner) => owner !== element && previous.has(owner));
   };
 
-  const allocate = ({ summary }: TimelineTurnIdentity, index: number): string => {
+  const allocate = ({ element, summary }: TimelineTurnIdentity, index: number): string => {
     const basis = summary || `user-${index}`;
     const candidates = [
       snapshot.turnIdByIndex.get(index) || '',
@@ -62,6 +67,7 @@ export function planTimelineTurnIds(
     ];
     for (const candidate of candidates) {
       if (!candidate || usedIds.has(candidate) || owners.has(candidate)) continue;
+      if (isStaleServerId(candidate, element)) continue;
       return candidate;
     }
     const base = `u-${index}-${hashString(`${basis}|dedupe`)}`;
@@ -81,7 +87,11 @@ export function planTimelineTurnIds(
     if (serverId && !usedIds.has(serverId)) {
       id = serverId;
       writeDom = true;
-    } else if (existingId && shouldKeepExisting(existingId, element)) {
+    } else if (
+      existingId &&
+      !isStaleServerId(existingId, element) &&
+      shouldKeepExisting(existingId, element)
+    ) {
       id = existingId;
       writeDom = false;
     } else {

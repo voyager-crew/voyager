@@ -16,21 +16,27 @@ export function makeServerTurnId(responseId: string): string | null {
   return null;
 }
 
-/** The server-derived id for a turn element, or null when Gemini exposes none. */
-export function readServerTurnId(el: Element | null | undefined): string | null {
-  // The React frontend's `data-model-response-turn-id` has no known value format yet, so its
-  // turns keep positional ids rather than risk an id that cannot round-trip (#1113). Timestamps
-  // key those turns by `readReactTurnKey` instead.
+/**
+ * The server-derived id for a turn element, or null when Gemini exposes none: the Angular
+ * container's id, or on the React frontend the response id on the prompt's reply (#1113), which a
+ * streaming reply may not have yet. Pass one `readReplies` across a loop to index a long chat once.
+ */
+export function readServerTurnId(
+  el: Element | null | undefined,
+  readReplies?: ReturnType<typeof createReactTurnReader>,
+): string | null {
   if (!el || typeof el.closest !== 'function') return null;
   const container = el.closest('.conversation-container');
-  return makeServerTurnId(container?.id ?? '');
+  if (container) return makeServerTurnId(container.id);
+  const key = readReactTurnKey(el, readReplies);
+  return key && isServerTurnId(key) ? key : null;
 }
 
 /**
  * A per-turn key for a React-frontend user prompt, from the turn id Gemini gives its reply: a value
  * in the response-id format becomes the `s-` id history uses, any other value is kept as
  * `rt-<value>`. Null unless the prompt's reply carries exactly one id, so a key never names another
- * turn. Timestamps alone key by it; timeline ids are unchanged.
+ * turn. Timestamps key by either form; every other feature takes only the `s-` one.
  */
 export function readReactTurnKey(
   el: Element | null | undefined,
@@ -48,8 +54,12 @@ export function isServerTurnId(turnId: string): boolean {
 }
 
 /** Server-derived id when Gemini exposes one, positional id otherwise. */
-export function makeTurnId(el: Element | null | undefined, index: number): string {
-  return readServerTurnId(el) ?? makeStableTurnId(index);
+export function makeTurnId(
+  el: Element | null | undefined,
+  index: number,
+  readReplies?: ReturnType<typeof createReactTurnReader>,
+): string {
+  return readServerTurnId(el, readReplies) ?? makeStableTurnId(index);
 }
 
 /** Index encoded by a legacy positional id, including its historical suffixes. */

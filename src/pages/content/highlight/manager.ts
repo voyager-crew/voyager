@@ -1,3 +1,4 @@
+import { REACT_TURN_ID_ATTRIBUTE } from '@/core/gemini/turnPairs';
 import {
   accountIsolationService,
   detectAccountContextFromDocument,
@@ -11,7 +12,6 @@ import {
   type HighlightUpdatePatch,
   normalizeHighlightColorPalette,
 } from '@/core/types/highlight';
-import { DARK_READER_SKIP_CLASS } from '@/core/ui/darkReader';
 import { buildConversationIdFromUrl } from '@/core/utils/conversationIdentity';
 
 import {
@@ -27,22 +27,21 @@ import { HighlightNavigation, type HighlightNavigationResult } from './Highlight
 import { HIGHLIGHT_EXACT_MAX_BYTES, buildHighlightAnchor } from './anchor';
 import { HighlightClient, highlightClient } from './client';
 import { getHighlightSelectionContext } from './dom';
-import highlightStyles from './highlight.css?inline';
 import { HighlightTimelineAnnotations } from './highlightTimelineAnnotations';
 import { getSaveFailureMessage, translate } from './messages';
 import { type MutationIdentity, isAccountSwitch, isSameMutationPage } from './mutationIdentity';
 import { followPageAccount, readPageAccountHints } from './pageAccount';
+import { injectHighlightStyles, removeHighlightStyles } from './pageStyles';
 
-const STYLE_ID = 'gv-highlight-style';
 const RENDER_DEBOUNCE_MS = 120;
 
-function injectStyles(): void {
-  if (document.getElementById(STYLE_ID)) return;
-  const style = document.createElement('style');
-  style.id = STYLE_ID;
-  style.classList.add(DARK_READER_SKIP_CLASS);
-  style.textContent = highlightStyles;
-  document.head.appendChild(style);
+/** A React reply that had a turn id now carries another one, or none. */
+function changesReplyId({ type, oldValue, target }: MutationRecord): boolean {
+  return (
+    type === 'attributes' &&
+    !!oldValue &&
+    (target as Element).getAttribute(REACT_TURN_ID_ATTRIBUTE) !== oldValue
+  );
 }
 
 export class HighlightManager {
@@ -133,7 +132,7 @@ export class HighlightManager {
 
   async init(): Promise<void> {
     if (this.destroyed) return;
-    injectStyles();
+    injectHighlightStyles();
     this.ensureLiveRegion();
     // Without a scope yet, still watch the page: an account named later loads its records.
     await this.refreshScopeForCurrentRoute();
@@ -145,7 +144,11 @@ export class HighlightManager {
     window.addEventListener('popstate', this.onRouteEvent);
     chrome.runtime.onMessage.addListener(this.onRuntimeMessage);
 
-    this.observer = new MutationObserver(() => this.scheduleRender());
+    this.observer = new MutationObserver((records) => {
+      // React can reuse a reply's nodes for another response, marks and all: place them again.
+      if (records.some(changesReplyId)) this.clearRenderedMarks();
+      this.scheduleRender();
+    });
     this.observeDocument();
     await this.reload();
   }
@@ -406,6 +409,9 @@ export class HighlightManager {
       childList: true,
       subtree: true,
       characterData: needCharacterData,
+      // A React reply can get its id after its text, and only then can its highlights be placed.
+      attributeFilter: [REACT_TURN_ID_ATTRIBUTE],
+      attributeOldValue: true,
     });
   }
 
@@ -508,7 +514,7 @@ export class HighlightManager {
     this.clearRenderedMarks();
     this.liveRegion?.remove();
     this.liveRegion = null;
-    document.getElementById(STYLE_ID)?.remove();
+    removeHighlightStyles();
     // Last: after an extension update this context is invalidated and the call can throw, which
     // must not leave the old marks, editor and listeners on the page.
     try {

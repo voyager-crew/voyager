@@ -1,4 +1,5 @@
 import { GEMINI_PACKAGED_FORK } from '@/core/gemini/content/packaged';
+import { createReactTurnReader } from '@/core/gemini/turnPairs';
 import { askConfirm } from '@/core/ui/confirm';
 
 import { getTranslationSync } from '../../../utils/i18n';
@@ -202,7 +203,11 @@ export function createForkControls({
   getConversationId,
   onFork,
 }: {
-  ensureTurnId: (element: HTMLElement, index: number) => string;
+  ensureTurnId: (
+    element: HTMLElement,
+    index: number,
+    readReplies?: ReturnType<typeof createReactTurnReader>,
+  ) => string;
   getConversationId: () => string | null;
   resolveUserMessageHost: (element: HTMLElement) => HTMLElement;
   onFork: (element: HTMLElement, index: number, mode: 'paste' | 'fileUpload') => Promise<void>;
@@ -223,10 +228,12 @@ export function createForkControls({
       if (!btn.isConnected) ownButtons.delete(btn);
     }
     const pairs = collectForkChatPairs();
+    // One index of a long React chat serves the whole pass.
+    const readReplies = createReactTurnReader();
 
     pairs.forEach((pair, index) => {
       const userEl = pair.userElement;
-      ensureTurnId(userEl, index);
+      ensureTurnId(userEl, index, readReplies);
       const hostEl = resolveForkButtonHost(userEl);
 
       const existingButton = userEl.querySelector<HTMLElement>(`.${FORK_BTN_CLASS}`);

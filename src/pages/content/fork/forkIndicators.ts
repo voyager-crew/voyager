@@ -291,7 +291,11 @@ export function createForkIndicators({
     if (conversationId) sidebarConversationIds.add(conversationId);
 
     for (let index = 0; index < pairs.length; index++) {
-      const userEl = pairs[index].userElement;
+      const { userElement: userEl, turnId: listedId } = pairs[index];
+      // The snapshot rules turns out: reading each one again would index a long React chat per turn.
+      if (getLegacyTurnIndex(listedId) !== null) continue;
+      if (!turnForkMap.has(resolveTurnId(listedId) ?? '')) continue;
+      // Earlier awaits may have let the page change, so a turn with a branch is read again.
       const mountedTurnId = ensureTurnId(userEl, index);
       if (getLegacyTurnIndex(mountedTurnId) !== null) continue;
       const turnId = resolveTurnId(mountedTurnId);
