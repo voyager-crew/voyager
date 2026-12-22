@@ -34,6 +34,7 @@ export function mountFakeLexical(root: HTMLElement, initial = ''): FakeLexical {
   const hadTransfer = 'DataTransfer' in view;
   if (!hadTransfer) Object.assign(view, { DataTransfer: TextTransfer });
   let text = initial;
+  let rendered = '';
   root.setAttribute('data-lexical-editor', 'true');
 
   const render = (): void => {
@@ -51,6 +52,7 @@ export function mountFakeLexical(root: HTMLElement, initial = ''): FakeLexical {
       });
     }
     root.replaceChildren(paragraph);
+    rendered = root.innerHTML;
   };
 
   /** The text offset of a DOM point inside the editor. */
@@ -62,14 +64,37 @@ export function mountFakeLexical(root: HTMLElement, initial = ''): FakeLexical {
     return (before.textContent ?? '').length + before.querySelectorAll('br').length;
   };
 
+  /** Lexical puts the caret after its edit when it commits. */
+  const placeCaret = (offset: number): void => {
+    let left = offset;
+    for (const node of root.querySelectorAll('span, br')) {
+      if (node.localName === 'br' && left === 0) {
+        root.ownerDocument
+          .getSelection()
+          ?.collapse(node.parentNode, [...node.parentNode!.childNodes].indexOf(node));
+        return;
+      }
+      const length = node.localName === 'br' ? 1 : (node.textContent ?? '').length;
+      if (node.localName === 'span' && left <= length) {
+        root.ownerDocument.getSelection()?.collapse(node.firstChild, left);
+        return;
+      }
+      left -= length;
+    }
+    root.ownerDocument.getSelection()?.selectAllChildren(root);
+    root.ownerDocument.getSelection()?.collapseToEnd();
+  };
+
   root.addEventListener('beforeinput', (event) => {
     const input = event as InputEvent;
     const inserted =
       input.inputType === 'insertLineBreak'
         ? '\n'
-        : input.inputType === 'insertText' && input.data === null
-          ? input.dataTransfer?.getData('text/plain')
-          : undefined;
+        : input.inputType === 'deleteContentBackward'
+          ? ''
+          : input.inputType === 'insertText' && input.data === null
+            ? input.dataTransfer?.getData('text/plain')
+            : undefined;
     const selection = root.ownerDocument.getSelection();
     if (inserted === undefined) return;
     if (!selection?.rangeCount || !root.contains(selection.getRangeAt(0).commonAncestorContainer))
@@ -79,10 +104,16 @@ export function mountFakeLexical(root: HTMLElement, initial = ''): FakeLexical {
     const start = text === '' ? 0 : offsetOf(range.startContainer, range.startOffset);
     const end = text === '' ? 0 : offsetOf(range.endContainer, range.endOffset);
     text = text.slice(0, start) + inserted + text.slice(end);
-    queueMicrotask(render);
+    const caret = start + inserted.length;
+    queueMicrotask(() => {
+      render();
+      placeCaret(caret);
+    });
   });
   // A native edit never reaches Lexical's state: the next reconcile puts the DOM back.
-  root.addEventListener('input', render);
+  root.addEventListener('input', () => {
+    if (root.innerHTML !== rendered) render();
+  });
   render();
 
   return {

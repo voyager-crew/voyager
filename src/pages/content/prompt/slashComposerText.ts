@@ -83,11 +83,25 @@ function getCaretOffset(input: HTMLElement): {
     };
   }
 
-  return { prefix: fullPrefix, range: selectionRange.cloneRange(), baseOffset: 0 };
+  return {
+    prefix: fullPrefix,
+    range: selectionRange.cloneRange(),
+    baseOffset: 0,
+  };
 }
 
 export function getPromptQuery(input: HTMLElement): PromptQuery | null {
   const { prefix, range, baseOffset } = getCaretOffset(input);
+  return parsePromptQuery(input, prefix, baseOffset, range);
+}
+
+/** The `/query` that `prefix`, the text from `baseOffset` to the caret, ends with. */
+export function parsePromptQuery(
+  input: HTMLElement,
+  prefix: string,
+  baseOffset: number,
+  range: Range | null,
+): PromptQuery | null {
   const slashIndex = prefix.lastIndexOf('/');
   if (slashIndex < 0) return null;
   const previous = slashIndex === 0 ? '' : prefix[slashIndex - 1];
@@ -251,30 +265,6 @@ export function getQueryAnchorRect(query: PromptQuery, inputRect: DOMRect): DOMR
   return isVisibleInsideInput ? rect : inputRect;
 }
 
-/**
- * Grow the typed query into the whole name, the way the completion drawn past
- * the caret says it will. Only the query text changes: this is Tab as it works
- * in a shell, not a commit - Enter still places the token, and a template still
- * gets to ask for its values first.
- */
-export function completeQuery(query: PromptQuery, name: string): boolean {
-  const completed = `/${name.trim()}`;
-  if (query.input instanceof HTMLTextAreaElement) {
-    query.input.focus();
-    query.input.setRangeText(completed, query.start, query.end, 'end');
-    dispatchInput(query.input);
-    return true;
-  }
-  const range = createQueryRange(query);
-  if (!range) return false;
-  range.deleteContents();
-  const text = document.createTextNode(completed);
-  range.insertNode(text);
-  setCaretAfter(query.input, text);
-  dispatchInput(query.input);
-  return true;
-}
-
 export function setCaretAfter(input: HTMLElement, node: Node): void {
   const range = document.createRange();
   range.selectNodeContents(node);
@@ -293,7 +283,11 @@ export function dispatchInput(input: HTMLElement): void {
 export function getPromptAnchor(
   input: HTMLElement,
   prompt: PromptOccurrence,
-): { nativeToken: HTMLElement | null; rect: DOMRect | null; styleSource: Element } {
+): {
+  nativeToken: HTMLElement | null;
+  rect: DOMRect | null;
+  styleSource: Element;
+} {
   const start = findTextBoundary(input, prompt.start);
   const end = findTextBoundary(input, prompt.start + prompt.name.length);
   if (!start || !end) return { nativeToken: null, rect: null, styleSource: input };
@@ -341,5 +335,8 @@ export function getInputSelectionOffsets(
   const endRange = document.createRange();
   endRange.selectNodeContents(input);
   endRange.setEnd(range.endContainer, range.endOffset);
-  return { start: startRange.toString().length, end: endRange.toString().length };
+  return {
+    start: startRange.toString().length,
+    end: endRange.toString().length,
+  };
 }
