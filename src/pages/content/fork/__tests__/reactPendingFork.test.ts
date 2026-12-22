@@ -17,6 +17,7 @@ vi.mock('webextension-polyfill', () => ({
   default: {
     storage: {
       local: { get: vi.fn(), remove: vi.fn().mockResolvedValue(undefined) },
+      sync: { get: vi.fn().mockResolvedValue({}) },
     },
   },
 }));
@@ -110,6 +111,24 @@ it('keeps a draft that reached the composer first', async () => {
   await vi.advanceTimersByTimeAsync(11_000);
 
   expect(editor.text()).toBe(`my draft\n\n${markdown}`);
+});
+
+it('brings in a saved draft that has not been restored yet', async () => {
+  const handoff = await vi.mocked(browser.storage.local.get)('gvPendingFork');
+  vi.mocked(browser.storage.local.get).mockResolvedValue({
+    ...handoff,
+    'gvDraft_/app': { content: 'saved draft' },
+  });
+  vi.mocked(browser.storage.sync.get).mockResolvedValueOnce({ gvDraftAutoSave: true });
+  stop = startPendingFork({
+    getConversationId: () => null,
+    getConversationTitle: () => 'New',
+    onLinked: async () => undefined,
+  });
+  await flush();
+  await vi.advanceTimersByTimeAsync(11_000);
+
+  expect(editor.text()).toBe(`saved draft\n\n${markdown}`);
 });
 
 it('waits for a composer that is drawn before it can be edited', async () => {

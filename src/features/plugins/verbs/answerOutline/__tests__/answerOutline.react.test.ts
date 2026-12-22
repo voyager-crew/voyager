@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { shouldSkipElement, stripExportArtifacts } from '@/core/utils/messageContent';
 import { requireBundledSiteAdapter } from '@/features/plugins/catalog/sites';
 import plugin from '@/features/plugins/catalog/sites/gemini/plugins/answer-outline/plugin.json';
 import { PluginScope } from '@/features/plugins/runtime/pluginScope';
@@ -58,4 +59,10 @@ it('outlines a structured reply of a React conversation', async () => {
   const outline = reply.querySelector('.gv-answer-outline');
   expect(outline).not.toBeNull();
   expect(outline?.nextElementSibling?.getAttribute('data-testid')).toBe('chat-response-action-bar');
+
+  // It repeats the headings, so exports and forks leave it out.
+  const copy = reply.cloneNode(true) as HTMLElement;
+  stripExportArtifacts(copy);
+  expect(copy.textContent!.match(/First/g)).toHaveLength(1);
+  expect(shouldSkipElement(outline!)).toBe(true);
 });

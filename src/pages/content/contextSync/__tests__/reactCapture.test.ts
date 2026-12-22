@@ -85,6 +85,15 @@ it('keeps the lines of a prompt apart', async () => {
   expect((await texts())[0]).toBe('line 1\nline 2');
 });
 
+it('syncs a formula Voyager rendered as it was typed', async () => {
+  mountConversation(chatArticle(turn('Evaluate', 'r_1111111111111111', null)));
+  const line = document.querySelector('[data-testid="user-prompt-content"] p')!;
+  line.setAttribute('data-user-latex-original', 'Evaluate $x^2$');
+  line.innerHTML = '<span class="gv-user-latex-line">Evaluate x2</span>';
+
+  expect((await texts())[0]).toBe('Evaluate $x^2$');
+});
+
 it('captures an uploaded image, which the page draws as a button', async () => {
   vi.stubGlobal(
     'fetch',

@@ -1,3 +1,8 @@
+import {
+  isReactMessage,
+  restoreTypedLatex,
+  separateLines,
+} from '@/core/gemini/content/reactPrompt';
 import { acceptsGeminiContextImages, readGeminiContextImages } from '@/core/gemini/content/reads';
 import { getBundledGeminiSelectorView, getGeminiSelectorView } from '@/core/gemini/selectors';
 import { stripGeminiTurnNonContent } from '@/core/gemini/turnIntegrity';
@@ -9,13 +14,9 @@ import { DialogNode } from '@/features/contextSync/types';
 import { getBrowserName } from '../../../core/utils/browser';
 import { readContextTurns } from './turnCapture';
 
-/** Gemini's React page wraps each prompt and reply in a `<section>`; the old page uses none. */
-function isReactMessage(element: Element): boolean {
-  return element.closest('section') !== null;
-}
-
 /** Drops the controls inside a React message, but keeps an uploaded image, which is a button. */
 function stripReactControls(root: HTMLElement): void {
+  restoreTypedLatex(root);
   for (const button of root.querySelectorAll('button')) {
     const uploads = Array.from(button.querySelectorAll('img')).filter((image) =>
       /lh3\.google|^blob:/.test(image.getAttribute('src') ?? ''),
@@ -26,14 +27,6 @@ function stripReactControls(root: HTMLElement): void {
     if (uploads.length) button.replaceWith(...uploads);
   }
   stripGeminiTurnNonContent(root);
-}
-
-/** A detached copy has no layout, so its text would run one paragraph into the next. */
-function separateLines(root: HTMLElement): void {
-  root.querySelectorAll('br').forEach((element) => element.replaceWith('\n'));
-  root
-    .querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, pre')
-    .forEach((element) => element.after('\n'));
 }
 
 interface PreparedContextNode {

@@ -2,9 +2,12 @@ import browser from 'webextension-polyfill';
 
 import { readComposer } from '@/core/services/composer';
 import { isLexicalComposer } from '@/core/services/composer/lexical';
+import { StorageKeys } from '@/core/types/common';
 import { createToaster } from '@/core/ui/toast/toaster';
 
 import { getTranslationSync } from '../../../utils/i18n';
+import { GEMINI_DRAFT_PREFIX } from '../draftSave/geminiDraftPolicy';
+import { stripInstructionBlock } from '../folderProject/instructionBlock';
 import { restoreInputText } from '../utils/inputHelper';
 import { createForkComposerRead } from './forkComposer';
 import { PENDING_FORK_KEY, type PendingForkData, type PendingForkMode } from './forkLaunch';
@@ -21,6 +24,21 @@ function formatTranslation(template: string, values: Record<string, string>): st
   return Object.entries(values).reduce((result, [key, value]) => {
     return result.split(`{${key}}`).join(value);
   }, template);
+}
+
+/** The unsent text saved for this new-chat page, when the reader keeps drafts. */
+async function readSavedDraft(): Promise<string> {
+  try {
+    const { [StorageKeys.DRAFT_AUTO_SAVE]: enabled } = await browser.storage.sync.get(
+      StorageKeys.DRAFT_AUTO_SAVE,
+    );
+    if (enabled !== true) return '';
+    const key = `${GEMINI_DRAFT_PREFIX}${location.pathname}`;
+    const saved = (await browser.storage.local.get(key))[key] as { content?: unknown } | undefined;
+    return typeof saved?.content === 'string' ? stripInstructionBlock(saved.content).trim() : '';
+  } catch {
+    return '';
+  }
 }
 
 export function startPendingFork({
@@ -195,8 +213,11 @@ export function startPendingFork({
       return;
     }
 
-    // The React page can restore a saved draft first; the fork goes below it, not over it.
-    const draft = isLexicalComposer(input) ? readComposer(input).trimEnd() : '';
+    // On the React page the fork goes below a draft, not over it. Draft restore may still be
+    // waiting for the composer; it leaves the text alone once the fork has brought the draft in.
+    const saved = isLexicalComposer(input) ? await readSavedDraft() : '';
+    if (!isCurrent() || !input.isConnected || getConversationId()) return;
+    const draft = isLexicalComposer(input) ? readComposer(input).trimEnd() || saved : '';
     restoreInputText(input, draft ? `${draft}\n\n${pendingFork.markdown}` : pendingFork.markdown);
 
     handoff(pendingFork);
