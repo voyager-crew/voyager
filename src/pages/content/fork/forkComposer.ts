@@ -31,7 +31,7 @@ export function createForkComposerRead(): ForkComposerRead {
             )) &&
         element.getBoundingClientRect().height > 0 &&
         // The React page draws its composer before it can be edited; wait for that.
-        (!isLexicalComposer(element) || isEditable(element)),
+        (!isLexicalComposer(element) || (isEditable(element) && !element.closest('dialog'))),
     ) ?? null;
   const bundled = () => find(bundledSelector);
   // A composer rename must recover paste and upload prefill without broadening bundled matching.

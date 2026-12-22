@@ -1,10 +1,12 @@
 import { USER_LATEX_ORIGINAL_ATTRIBUTE, textWithLatexSource } from '@/core/utils/userLatexSource';
 
+import { GEMINI_REACT_REPLY_HOST, GEMINI_REACT_USER_TURN_HOST } from '../turnOwners';
+
 const normalize = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
 /** Whether Gemini's React page drew `element`: it wraps each prompt and reply in a section. */
 export function isReactMessage(element: Element): boolean {
-  return element.closest('section[data-test-id]') !== null;
+  return element.closest(`${GEMINI_REACT_USER_TURN_HOST}, ${GEMINI_REACT_REPLY_HOST}`) !== null;
 }
 
 /** Puts formulas Voyager rendered in a detached prompt back to what the reader typed. */
@@ -28,7 +30,7 @@ export function separateLines(root: Element): void {
  * page's and Voyager's own controls inside the prompt are left out. False on the old page.
  */
 export function reactPromptSays(turn: Element, text: string): boolean {
-  const section = isReactMessage(turn) && turn.closest('section');
+  const section = turn.closest(GEMINI_REACT_USER_TURN_HOST);
   if (!section) return false;
   const clone = section.cloneNode(true) as Element;
   restoreTypedLatex(clone);

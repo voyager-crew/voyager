@@ -10,7 +10,7 @@ import browser from 'webextension-polyfill';
 
 import { mountFakeLexical } from '@/tests/fakeLexical';
 
-import { startForkLinkFinisher } from '../linkFinisher';
+import * as linkFinisher from '../linkFinisher';
 import { startPendingFork } from '../pendingFork';
 
 vi.mock('webextension-polyfill', () => ({
@@ -34,7 +34,7 @@ let editor: ReturnType<typeof mountFakeLexical>;
 beforeEach(() => {
   vi.useFakeTimers();
   history.replaceState({}, '', '/app');
-  stopCore = startForkLinkFinisher();
+  stopCore = linkFinisher.startForkLinkFinisher();
   // The React new-chat page: only the composer dock, as in the suite's React fixtures.
   document.body.innerHTML =
     '<div data-chat-container><div data-chat-composer-dock><form>' +
@@ -83,6 +83,7 @@ afterEach(() => {
   vi.clearAllTimers();
   vi.useRealTimers();
   document.body.replaceChildren();
+  document.body.className = '';
 });
 
 it('pastes the forked conversation into the React composer of the new chat', async () => {
@@ -113,10 +114,11 @@ it('keeps a draft that reached the composer first', async () => {
   expect(editor.text()).toBe(`my draft\n\n${markdown}`);
 });
 
-it('brings in a saved draft that has not been restored yet', async () => {
-  const handoff = await vi.mocked(browser.storage.local.get)('gvPendingFork');
+/** Starts the handoff with a draft saved for this page, and draft saving on. */
+async function startWithSavedDraft(mode: 'paste' | 'fileUpload' = 'paste'): Promise<void> {
+  const { gvPendingFork } = await vi.mocked(browser.storage.local.get)('gvPendingFork');
   vi.mocked(browser.storage.local.get).mockResolvedValue({
-    ...handoff,
+    gvPendingFork: { ...(gvPendingFork as object), mode, filename: 'fork.md' },
     'gvDraft_/app': { content: 'saved draft' },
   });
   vi.mocked(browser.storage.sync.get).mockResolvedValueOnce({ gvDraftAutoSave: true });
@@ -126,9 +128,48 @@ it('brings in a saved draft that has not been restored yet', async () => {
     onLinked: async () => undefined,
   });
   await flush();
+}
+
+it('brings in a saved draft that has not been restored yet', async () => {
+  await startWithSavedDraft();
   await vi.advanceTimersByTimeAsync(11_000);
 
   expect(editor.text()).toBe(`saved draft\n\n${markdown}`);
+});
+
+it('leaves the composer to a saved draft when the fork is a file to upload', async () => {
+  await startWithSavedDraft('fileUpload');
+  await vi.advanceTimersByTimeAsync(11_000);
+
+  expect(editor.text()).toBe('');
+});
+
+it('keeps a personal draft off a page that turns out to be Enterprise', async () => {
+  const input = document.querySelector<HTMLElement>('[data-lexical-editor="true"]')!;
+  input.setAttribute('contenteditable', 'false');
+  await startWithSavedDraft();
+  document.body.classList.add('enterprise-shell');
+  input.setAttribute('contenteditable', 'true');
+  await vi.advanceTimersByTimeAsync(1000);
+
+  expect(editor.text()).toBe(markdown);
+});
+
+it('links nothing when the composer refuses the fork', async () => {
+  const input = document.querySelector<HTMLElement>('[data-lexical-editor="true"]')!;
+  input.addEventListener('beforeinput', (event) => event.stopImmediatePropagation(), true);
+  const linked = vi.spyOn(linkFinisher, 'handoffPendingForkLink');
+  vi.spyOn(document, 'execCommand').mockReturnValue(false);
+  stop = startPendingFork({
+    getConversationId: () => null,
+    getConversationTitle: () => 'New',
+    onLinked: async () => undefined,
+  });
+  await flush();
+  await vi.advanceTimersByTimeAsync(1000);
+
+  expect(editor.text()).toBe('');
+  expect(linked).not.toHaveBeenCalled();
 });
 
 it('waits for a composer that is drawn before it can be edited', async () => {

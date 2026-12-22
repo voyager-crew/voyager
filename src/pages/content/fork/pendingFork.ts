@@ -6,7 +6,7 @@ import { StorageKeys } from '@/core/types/common';
 import { createToaster } from '@/core/ui/toast/toaster';
 
 import { getTranslationSync } from '../../../utils/i18n';
-import { GEMINI_DRAFT_PREFIX } from '../draftSave/geminiDraftPolicy';
+import { GEMINI_DRAFT_PREFIX, geminiDraftPolicy } from '../draftSave/geminiDraftPolicy';
 import { stripInstructionBlock } from '../folderProject/instructionBlock';
 import { restoreInputText } from '../utils/inputHelper';
 import { createForkComposerRead } from './forkComposer';
@@ -29,6 +29,8 @@ function formatTranslation(template: string, values: Record<string, string>): st
 /** The unsent text saved for this new-chat page, when the reader keeps drafts. */
 async function readSavedDraft(): Promise<string> {
   try {
+    // Personal drafts stay off Enterprise pages, as draft restore keeps them.
+    if (!geminiDraftPolicy().eligible(location, document)) return '';
     const { [StorageKeys.DRAFT_AUTO_SAVE]: enabled } = await browser.storage.sync.get(
       StorageKeys.DRAFT_AUTO_SAVE,
     );
@@ -205,6 +207,8 @@ export function startPendingFork({
       return;
     }
 
+    // Read before the wait, so nothing can change between finding the composer and writing to it.
+    const saved = await readSavedDraft();
     // Wait for the input field to be available
     const input = await waitForInput(10000);
     if (!isCurrent() || getPendingForkRemainingMs(pendingFork) <= 0) return;
@@ -215,18 +219,26 @@ export function startPendingFork({
 
     // On the React page the fork goes below a draft, not over it. Draft restore may still be
     // waiting for the composer; it leaves the text alone once the fork has brought the draft in.
-    const saved = isLexicalComposer(input) ? await readSavedDraft() : '';
-    if (!isCurrent() || !input.isConnected || getConversationId()) return;
-    const draft = isLexicalComposer(input) ? readComposer(input).trimEnd() || saved : '';
-    restoreInputText(input, draft ? `${draft}\n\n${pendingFork.markdown}` : pendingFork.markdown);
+    const mayUseSaved = geminiDraftPolicy().eligible(location, document);
+    const draft = isLexicalComposer(input)
+      ? readComposer(input).trimEnd() || (mayUseSaved ? saved : '')
+      : '';
+    const text = draft ? `${draft}\n\n${pendingFork.markdown}` : pendingFork.markdown;
+    if (!restoreInputText(input, text)) {
+      console.warn('[Fork] The composer refused the forked conversation');
+      return;
+    }
 
     handoff(pendingFork);
   }
 
   async function prefillManualUploadPrompt(pendingFork: PendingForkData): Promise<void> {
+    const saved = await readSavedDraft();
     const input = await waitForInput(10000);
     if (
       !isCurrent() ||
+      // On the React page a saved draft may still be on its way into the empty composer.
+      (saved && input && isLexicalComposer(input)) ||
       !receipt?.canPrefill() ||
       !input?.isConnected ||
       (hasRemote && findInput() !== input) ||

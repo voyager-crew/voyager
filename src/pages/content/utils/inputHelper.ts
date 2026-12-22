@@ -17,12 +17,13 @@ export function setInputText(input: HTMLElement, text: string): void {
  * Puts a whole draft or forked chat into `input`, line breaks included: Gemini's React composer
  * (Lexical) drops them from the single command `setInputText` sends. Lexical renders the text a
  * microtask later, so a caller that reads the composer back at once must not use this. Any other
- * Lexical editor on the page, such as one in a dialog, keeps the old write.
+ * Lexical editor on the page, such as one in a dialog, keeps the old write. False when the
+ * composer refused the text.
  */
-export function restoreInputText(input: HTMLElement, text: string): void {
+export function restoreInputText(input: HTMLElement, text: string): boolean {
   if (isLexicalComposer(input) && input.closest('[data-chat-composer-dock]')) {
-    insertIntoComposer(input, text, 'replace');
-  } else {
-    setInputText(input, text);
+    return insertIntoComposer(input, text, 'replace');
   }
+  setInputText(input, text);
+  return true;
 }
