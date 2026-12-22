@@ -45,7 +45,7 @@
   "author": "voyager-official",
   "category": "readability",
   "license": "GPL-3.0-or-later",
-  "engine": ">=next",
+  "engine": ">=2.4.4",
   "tier": "declarative",
   "matches": ["https://gemini.google.com/*"],
   "requires": {

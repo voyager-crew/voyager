@@ -16,7 +16,7 @@
           }
         ]
       },
-      "engine": ">=next",
+      "engine": ">=2.4.4",
       "id": "voyager.gemini-answer-outline",
       "matches": ["https://gemini.google.com/*"],
       "requires": {
