@@ -1,0 +1,124 @@
+// @vitest-environment-options { "url": "https://gemini.google.com/app/abc" }
+/**
+ * Slash prompts in Gemini's React composer, a Lexical editor that reverts DOM
+ * edits it did not make: a placed token used to come back as an empty composer.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { PromptItem } from '@/core/types/sync';
+import { mountFakeLexical } from '@/tests/fakeLexical';
+
+import { runSlashAction } from '../slashActions';
+import { getPromptQuery } from '../slashComposerText';
+import { startPromptSlashCommand } from '../slashPrompt';
+import { prompts, setRect } from './slashPromptTestHarness';
+
+const items: PromptItem[] = [
+  ...prompts,
+  { id: 'lines', name: 'Lines', text: 'one\n\ntwo', tags: [], createdAt: 4 },
+  {
+    id: 'filled',
+    name: 'Filled',
+    text: 'Write about {{topic}}',
+    tags: [],
+    createdAt: 5,
+  },
+];
+
+let editor: ReturnType<typeof mountFakeLexical>;
+let input: HTMLElement;
+let controller: { destroy: () => void } | null = null;
+
+const flush = async () => {
+  for (let n = 0; n < 4; n++) await Promise.resolve();
+};
+const menuOpen = () => !document.getElementById('gv-pm-slash-root')!.hidden;
+const press = (key: string) => {
+  const event = new KeyboardEvent('keydown', {
+    key,
+    bubbles: true,
+    cancelable: true,
+  });
+  input.dispatchEvent(event);
+  return event;
+};
+
+/** The composer holding `text`, with the caret at `caret`, as if the reader had just typed. */
+function type(text: string, caret = text.length): void {
+  document.body.innerHTML =
+    '<div data-chat-composer-dock><form><div role="textbox" data-test-id="prompt-input" contenteditable="true"></div></form></div>';
+  input = document.querySelector<HTMLElement>('[role="textbox"]')!;
+  editor = mountFakeLexical(input, text);
+  setRect(input);
+  input.focus();
+  controller = startPromptSlashCommand({
+    scheme: () => 'light',
+    initialItems: items,
+  });
+  document.getSelection()!.collapse(input.querySelector('span')!.firstChild, caret);
+  input.dispatchEvent(new Event('focusin', { bubbles: true }));
+}
+
+/** The menu opens on `input`, which makes the fake editor re-render and drop the caret. */
+function openMenu(text: string, caret = text.length): void {
+  type(text, caret);
+  input.addEventListener(
+    'input',
+    () => document.getSelection()!.collapse(input.querySelector('span')!.firstChild, caret),
+    { once: true },
+  );
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+beforeEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  controller?.destroy();
+  controller = null;
+  editor.restore();
+  document.body.replaceChildren();
+});
+
+describe('slash prompts in a Lexical composer', () => {
+  it('writes the whole prompt in place of the query, keeping the text around it', async () => {
+    openMenu('before /trans after', 'before /trans'.length);
+    expect(menuOpen()).toBe(true);
+    expect(press('Enter').defaultPrevented).toBe(true);
+    await flush();
+    expect(editor.text()).toBe('before Translate the following text into Chinese. after');
+    expect(input.textContent).toBe(editor.text());
+    expect(menuOpen()).toBe(false);
+    // Nothing is left to expand, so the send goes to the page untouched.
+    expect(press('Enter').defaultPrevented).toBe(false);
+  });
+
+  it('keeps the line breaks of a longer prompt', async () => {
+    openMenu('/lin');
+    press('Enter');
+    await flush();
+    expect(editor.text()).toBe('one\n\ntwo');
+  });
+
+  it('completes the name with Tab', async () => {
+    openMenu('/trans');
+    press('Tab');
+    await flush();
+    expect(editor.text()).toBe('/Translator');
+  });
+
+  it('opens a template on its completed name, without reopening the list', async () => {
+    openMenu('/fill');
+    press('Enter');
+    await flush();
+    expect(editor.text()).toBe('/Filled');
+    expect(menuOpen()).toBe(false);
+  });
+
+  it('takes the query out before running a menu entry', async () => {
+    type('hi /');
+    const run = vi.fn();
+    runSlashAction({ label: 'Panel', run }, getPromptQuery(input)!);
+    await flush();
+    expect(editor.text()).toBe('hi ');
+    expect(run).toHaveBeenCalledOnce();
+  });
+});

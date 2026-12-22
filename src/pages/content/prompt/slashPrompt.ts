@@ -27,6 +27,7 @@ import {
 import {
   type PromptQuery,
   TOKEN_CLASS,
+  afterQueryRendered,
   completeQuery,
   getPromptQuery,
   placeCaretAtInputStart,
@@ -92,7 +93,10 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
     onValuesEdited: syncEditedPromptText,
     scheme,
   });
-  const placements = createPromptPlacements({ bindPreview: preview.bind, scheme });
+  const placements = createPromptPlacements({
+    bindPreview: preview.bind,
+    scheme,
+  });
 
   /* Outlives `close()` on purpose: accepting a template closes the result list
    * and then opens this, so tearing it down here would dismiss it instantly.
@@ -200,10 +204,12 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
           }
         : query;
       close();
-      openTemplateFillForQuery(
-        completed,
-        prompt,
-        completed.start === 0 && completed.end === readText(completed.input).length,
+      afterQueryRendered(completed.input, () =>
+        openTemplateFillForQuery(
+          completed,
+          prompt,
+          completed.start === 0 && completed.end === readText(completed.input).length,
+        ),
       );
       return true;
     }
@@ -378,7 +384,7 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
           activeQuery &&
           selected?.name &&
           ghostSuffix(activeQuery.query, selected.name) &&
-          completeQuery(activeQuery, selected.name)
+          completeQuery(activeQuery, selected.name, () => refresh(input))
         ) {
           return;
         }
@@ -505,7 +511,10 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
   document.addEventListener('pointerover', onPointerOver, true);
   document.addEventListener('pointerout', onPointerOut, true);
   document.addEventListener('selectionchange', placements.syncSelection);
-  document.addEventListener('scroll', onScrollOrResize, { capture: true, passive: true });
+  document.addEventListener('scroll', onScrollOrResize, {
+    capture: true,
+    passive: true,
+  });
   window.addEventListener('resize', onScrollOrResize, { passive: true });
   browser.storage.onChanged.addListener(onStorageChanged);
 

@@ -1,6 +1,7 @@
 import { createPackageIcon } from '@/core/icons/promptManagerIcons';
 import type { PromptScheme } from '@/features/prompt/PromptSiteAdapter';
 
+import { insertTextIntoChatInput } from '../chatInput/index';
 import {
   type PromptQuery,
   type TokenPrompt,
@@ -60,6 +61,23 @@ export function replaceTextareaQuery(query: PromptQuery, prompt: TokenPrompt): b
   textarea.setRangeText(`${prompt.name!.trim()}${TOKEN_SPACER}`, query.start, query.end, 'end');
   dispatchInput(textarea);
   return true;
+}
+
+export function replaceRangeWithPromptBody(
+  input: HTMLElement,
+  range: Range,
+  body: string,
+): boolean {
+  if (!body.includes('\n')) {
+    range.deleteContents();
+    if (body.length > 0) range.insertNode(document.createTextNode(body));
+    return true;
+  }
+  const selection = window.getSelection();
+  if (!selection) return false;
+  selection.removeAllRanges();
+  selection.addRange(range);
+  return insertTextIntoChatInput(body, input);
 }
 
 export function getAtomicPromptGap(range: Range): string | null {

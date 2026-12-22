@@ -14,7 +14,6 @@
  */
 import type { PromptScheme } from '@/features/prompt/PromptSiteAdapter';
 
-import { insertTextIntoChatInput } from '../chatInput/index';
 import {
   TOKEN_CLASS,
   TOKEN_SPACER,
@@ -24,6 +23,7 @@ import {
   getInputSelectionOffsets,
   getPromptAnchor,
   readText,
+  replaceQueryInLexical,
   restoreCaretAfterInput,
   restoreCaretAfterPrompt,
 } from './slashComposerText';
@@ -38,6 +38,7 @@ import {
 } from './slashMarkers';
 import {
   replaceContentEditableQuery,
+  replaceRangeWithPromptBody,
   replaceTextareaQuery,
   isTextareaPromptOnlyValue,
   getAtomicPromptGap,
@@ -210,6 +211,9 @@ export function createPromptPlacements({
 
   return {
     place: (query, prompt, hideInputValue) => {
+      // Lexical keeps no foreign token, so the body goes in now and the send has nothing to expand.
+      const written = replaceQueryInLexical(query, prompt.text);
+      if (written !== null) return written;
       const inserted =
         query.input instanceof HTMLTextAreaElement
           ? replaceTextareaQuery(query, prompt)
@@ -273,7 +277,12 @@ export function createPromptPlacements({
 
 function rememberPrompt(input: HTMLElement, prompt: TokenPrompt, start: number): void {
   const selected = selectedPrompts.get(input) || [];
-  selected.push({ id: prompt.id, name: prompt.name!.trim(), start, text: prompt.text });
+  selected.push({
+    id: prompt.id,
+    name: prompt.name!.trim(),
+    start,
+    text: prompt.text,
+  });
   setPrompts(input, selected);
 }
 
@@ -305,19 +314,6 @@ export function syncEditedPromptText(previous: string, next: string): void {
       if (record.text === previous) record.text = next;
     }
   }
-}
-
-function replaceRangeWithPromptBody(input: HTMLElement, range: Range, body: string): boolean {
-  if (!body.includes('\n')) {
-    range.deleteContents();
-    if (body.length > 0) range.insertNode(document.createTextNode(body));
-    return true;
-  }
-  const selection = window.getSelection();
-  if (!selection) return false;
-  selection.removeAllRanges();
-  selection.addRange(range);
-  return insertTextIntoChatInput(body, input);
 }
 
 function expandPromptTokens(input?: HTMLElement | null): void {

@@ -67,9 +67,11 @@ export function mountFakeLexical(root: HTMLElement, initial = ''): FakeLexical {
     const inserted =
       input.inputType === 'insertLineBreak'
         ? '\n'
-        : input.inputType === 'insertText' && input.data === null
-          ? input.dataTransfer?.getData('text/plain')
-          : undefined;
+        : input.inputType === 'deleteContentBackward'
+          ? ''
+          : input.inputType === 'insertText' && input.data === null
+            ? input.dataTransfer?.getData('text/plain')
+            : undefined;
     const selection = root.ownerDocument.getSelection();
     if (inserted === undefined) return;
     if (!selection?.rangeCount || !root.contains(selection.getRangeAt(0).commonAncestorContainer))

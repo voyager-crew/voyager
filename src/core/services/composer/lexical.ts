@@ -47,6 +47,24 @@ export function insertLexicalText(field: HTMLElement, text: string): boolean {
   }
 }
 
+/**
+ * Asks Lexical to delete the selected text, as a native Backspace over it would.
+ * Inserting an empty string leaves the selection in place. Returns whether the
+ * editor took it; a bare caret is refused, since that would eat a character.
+ */
+export function deleteLexicalSelection(field: HTMLElement): boolean {
+  const view = field.ownerDocument.defaultView;
+  if (!view || field.ownerDocument.getSelection()?.isCollapsed !== false) return false;
+  const event = new view.InputEvent('beforeinput', {
+    inputType: 'deleteContentBackward',
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+  });
+  field.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
 /** Asks Lexical for a line break at its selection, as a native Shift+Enter would. */
 export function insertLexicalLineBreak(field: HTMLElement): void {
   const view = field.ownerDocument.defaultView;
