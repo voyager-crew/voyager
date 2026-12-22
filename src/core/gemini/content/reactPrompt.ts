@@ -2,8 +2,6 @@ import { USER_LATEX_ORIGINAL_ATTRIBUTE, textWithLatexSource } from '@/core/utils
 
 import { GEMINI_REACT_REPLY_HOST, GEMINI_REACT_USER_TURN_HOST } from '../turnOwners';
 
-const normalize = (text: string): string => text.replace(/\s+/g, ' ').trim();
-
 /** Whether Gemini's React page drew `element`: it wraps each prompt and reply in a section. */
 export function isReactMessage(element: Element): boolean {
   return element.closest(`${GEMINI_REACT_USER_TURN_HOST}, ${GEMINI_REACT_REPLY_HOST}`) !== null;
@@ -26,17 +24,17 @@ export function separateLines(root: Element): void {
 }
 
 /**
- * Whether a sent prompt on the React page says `text`, line breaks and spaces counted alike. The
- * page's and Voyager's own controls inside the prompt are left out. False on the old page.
+ * A sent prompt on the React page as it was typed, without the page's and Voyager's own controls
+ * inside it. Null on the old page.
  */
-export function reactPromptSays(turn: Element, text: string): boolean {
+export function readReactPrompt(turn: Element): string | null {
   const section = turn.closest(GEMINI_REACT_USER_TURN_HOST);
-  if (!section) return false;
+  if (!section) return null;
   const clone = section.cloneNode(true) as Element;
   restoreTypedLatex(clone);
   clone
     .querySelectorAll('button, .gv-fork-indicator-group, .gv-timestamp')
     .forEach((element) => element.remove());
   separateLines(clone);
-  return normalize(clone.textContent ?? '') === normalize(text);
+  return clone.textContent ?? '';
 }

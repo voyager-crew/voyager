@@ -1,5 +1,5 @@
 import { GEMINI_PACKAGED_FORK } from '@/core/gemini/content/packaged';
-import { isReactMessage, reactPromptSays } from '@/core/gemini/content/reactPrompt';
+import { readReactPrompt } from '@/core/gemini/content/reactPrompt';
 import { hasGeminiBoundaryConflict } from '@/core/gemini/domBoundary';
 import {
   type GeminiTurnView,
@@ -52,6 +52,8 @@ const normalize = (text: string): string => text.replace(/\s+/g, ' ').trim();
 const REPLY_ID_WAIT_MS = 10 * 60_000;
 
 function turnText(turn: Element): string {
+  const typed = readReactPrompt(turn);
+  if (typed !== null) return typed;
   const lines = turn.querySelectorAll(GEMINI_PACKAGED_FORK['fork.sentTextLines'].join(','));
   if (lines.length) return Array.from(lines, (line) => line.textContent ?? '').join('\n');
   const clone = turn.cloneNode(true) as Element;
@@ -254,12 +256,7 @@ class PendingForkLink implements ForkLinkReceipt {
       userTurns(view).find((turn) => {
         if (intent.turns.has(turn)) return false;
         const id = makeTurnId(turn, 0);
-        return (
-          !intent.ids.has(id) &&
-          (isReactMessage(turn)
-            ? reactPromptSays(turn, intent.text)
-            : normalize(turnText(turn)) === intent.text)
-        );
+        return !intent.ids.has(id) && normalize(turnText(turn)) === intent.text;
       });
     const sent = () =>
       resolveGeminiTurnOperation(findSent, (turn) => turn !== undefined, intent.view ?? undefined)

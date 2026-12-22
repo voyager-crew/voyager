@@ -6,11 +6,11 @@ import {
   turn,
 } from '@/pages/content/timestamp/__tests__/reactTimestampFixture';
 
-import { reactPromptSays } from '../content/reactPrompt';
+import { readReactPrompt } from '../content/reactPrompt';
 
 afterEach(() => document.body.replaceChildren());
 
-it('recognizes a sent prompt whose lines are paragraphs, without the controls in it', () => {
+it('reads a sent prompt whose lines are paragraphs, without the controls in it', () => {
   mountConversation(chatArticle(turn('# Source', 'r_1111111111111111', null)));
   const content = document.querySelector('[data-testid="user-prompt-content"]')!;
   content.insertAdjacentHTML('beforeend', '<p>Context</p>');
@@ -18,10 +18,7 @@ it('recognizes a sent prompt whose lines are paragraphs, without the controls in
   const prompt = document.querySelector('section[data-test-id="user-query"]')!;
 
   expect(prompt.textContent).toContain('Fork');
-  expect(reactPromptSays(prompt, '# Source\n\nContext')).toBe(true);
-  expect(reactPromptSays(prompt, '# Source\n\nOther')).toBe(false);
-  expect(reactPromptSays(prompt, '# So urce\n\nContext')).toBe(false);
-  expect(reactPromptSays(prompt, '# SourceContext')).toBe(false);
+  expect(readReactPrompt(prompt)!.trim()).toBe('# Source\nContext');
 });
 
 it('reads a formula Voyager rendered as it was typed', () => {
@@ -31,11 +28,11 @@ it('reads a formula Voyager rendered as it was typed', () => {
   line.innerHTML = '<span class="gv-user-latex-line">Evaluate x2</span>';
   const prompt = document.querySelector('section[data-test-id="user-query"]')!;
 
-  expect(reactPromptSays(prompt, 'Evaluate $x^2$')).toBe(true);
+  expect(readReactPrompt(prompt)!.trim()).toBe('Evaluate $x^2$');
   expect(line.textContent).toBe('Evaluate x2');
 });
 
 it('leaves the old page to its own reading', () => {
   document.body.innerHTML = '<user-query>Hello</user-query>';
-  expect(reactPromptSays(document.querySelector('user-query')!, 'Hello')).toBe(false);
+  expect(readReactPrompt(document.querySelector('user-query')!)).toBeNull();
 });

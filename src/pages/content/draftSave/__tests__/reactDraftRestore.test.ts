@@ -69,6 +69,9 @@ beforeEach(() => {
     },
   );
   scope = new PluginScope();
+});
+
+function activate(): void {
   void draftSavePrimitive.activate(
     scope,
     {},
@@ -80,7 +83,7 @@ beforeEach(() => {
       setTargetCounter: () => {},
     },
   );
-});
+}
 
 afterEach(async () => {
   await scope.dispose();
@@ -92,10 +95,23 @@ afterEach(async () => {
 });
 
 it('puts the saved draft back into the React composer and keeps it saved', async () => {
+  activate();
   // The restore writes at once, then once per 500 ms while it has not settled; a save follows
   // one second after the composer's last input event.
   await vi.advanceTimersByTimeAsync(1000);
 
   expect(editor.text()).toBe('first line\nsecond line');
   expect(records[KEY]).toMatchObject({ content: 'first line\nsecond line' });
+});
+
+it('tries again when the composer cannot be edited yet', async () => {
+  const input = document.querySelector<HTMLElement>('[data-lexical-editor="true"]')!;
+  input.setAttribute('contenteditable', 'false');
+  activate();
+  await vi.advanceTimersByTimeAsync(700);
+  expect(editor.text()).toBe('');
+  input.setAttribute('contenteditable', 'true');
+  await vi.advanceTimersByTimeAsync(1000);
+
+  expect(editor.text()).toBe('first line\nsecond line');
 });

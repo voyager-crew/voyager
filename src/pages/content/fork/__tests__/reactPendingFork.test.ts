@@ -137,6 +137,29 @@ it('brings in a saved draft that has not been restored yet', async () => {
   expect(editor.text()).toBe(`saved draft\n\n${markdown}`);
 });
 
+it('brings in the draft of the page the composer ends up on', async () => {
+  const input = document.querySelector<HTMLElement>('[data-lexical-editor="true"]')!;
+  input.setAttribute('contenteditable', 'false');
+  vi.mocked(browser.storage.sync.get).mockResolvedValue({ gvDraftAutoSave: true });
+  const { gvPendingFork } = await vi.mocked(browser.storage.local.get)('gvPendingFork');
+  vi.mocked(browser.storage.local.get).mockResolvedValue({
+    gvPendingFork,
+    'gvDraft_/u/0/app': { content: 'account draft' },
+  });
+  stop = startPendingFork({
+    getConversationId: () => null,
+    getConversationTitle: () => 'New',
+    onLinked: async () => undefined,
+  });
+  await flush();
+  history.replaceState({}, '', '/u/0/app');
+  input.setAttribute('contenteditable', 'true');
+  await vi.advanceTimersByTimeAsync(1000);
+  vi.mocked(browser.storage.sync.get).mockResolvedValue({});
+
+  expect(editor.text()).toBe(`account draft\n\n${markdown}`);
+});
+
 it('leaves the composer to a saved draft when the fork is a file to upload', async () => {
   await startWithSavedDraft('fileUpload');
   await vi.advanceTimersByTimeAsync(11_000);

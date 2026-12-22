@@ -67,7 +67,8 @@ export function geminiDraftPolicy(): DraftPolicy {
     readText: getInputText,
     isEmpty: isInputEffectivelyEmpty,
     write(field, text) {
-      restoreInputText(field, text);
+      // Only the React composer can refuse the text, while it is not editable yet.
+      if (!restoreInputText(field, text)) return false;
       // The native restore never checked the result; checking it would retry and keep the old baseline.
       return true;
     },
