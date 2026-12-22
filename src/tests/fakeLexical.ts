@@ -3,8 +3,9 @@
  * live 2026-10-24): `<p dir="ltr"><span data-lexical-text="true">…</span></p>`,
  * an empty `<p><br></p>`, line breaks as `<br>`. Like Lexical it keeps its own
  * text: it applies only the `beforeinput` edits it handles itself (text on a
- * `DataTransfer`, as Lexical's `insertRawText` path), rendering on the next
- * microtask as Lexical commits, and reverts any native DOM edit on `input`.
+ * `DataTransfer`, as Lexical's `insertRawText` path, and `insertLineBreak`),
+ * rendering on the next microtask as Lexical commits, and reverts any native
+ * DOM edit on `input`.
  */
 
 /** jsdom has no `DataTransfer`; the subset `beforeinput` needs. */
@@ -63,9 +64,14 @@ export function mountFakeLexical(root: HTMLElement, initial = ''): FakeLexical {
 
   root.addEventListener('beforeinput', (event) => {
     const input = event as InputEvent;
-    const inserted = input.dataTransfer?.getData('text/plain');
+    const inserted =
+      input.inputType === 'insertLineBreak'
+        ? '\n'
+        : input.inputType === 'insertText' && input.data === null
+          ? input.dataTransfer?.getData('text/plain')
+          : undefined;
     const selection = root.ownerDocument.getSelection();
-    if (input.inputType !== 'insertText' || input.data !== null || inserted === undefined) return;
+    if (inserted === undefined) return;
     if (!selection?.rangeCount || !root.contains(selection.getRangeAt(0).commonAncestorContainer))
       return;
     event.preventDefault();
