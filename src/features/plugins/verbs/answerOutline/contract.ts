@@ -2,7 +2,7 @@ import type { PrimitiveContract } from '../contractTypes';
 
 export const contract: PrimitiveContract = {
   name: 'answerOutline',
-  sinceEngine: 'next',
+  sinceEngine: '2.4.4',
   semantic: ['assistantTurn'],
   params: {
     content: {

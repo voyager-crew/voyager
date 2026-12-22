@@ -16,16 +16,21 @@
 import { GEMINI_QUOTE_REPLY_MANIFEST } from '../../../features/plugins/builtin/geminiQuoteReplyManifest';
 import { GEMINI_SIDEBAR_SWIPE_MANIFEST } from '../../../features/plugins/builtin/geminiSidebarSwipeManifest';
 import { GEMINI_USAGE_STATUS_MANIFEST } from '../../../features/plugins/builtin/geminiUsageStatusManifest';
+import answerOutline from '../../../features/plugins/catalog/sites/gemini/plugins/answer-outline/plugin.json';
 import type { PluginManifest, SettingField } from '../../../features/plugins/types';
 
 export interface SwitchTarget {
   /** The plugin's manifest: its id is the marker's, its localized name the switch's label. */
-  readonly manifest: PluginManifest;
+  readonly manifest: Pick<PluginManifest, 'id' | 'name' | 'i18n'> &
+    Partial<Pick<PluginManifest, 'contributes'>>;
   /** The manifest settings a `:choice:` marker may embed for this plugin. */
   readonly choices?: readonly string[];
 }
 
 export const CHANGELOG_SWITCH_TARGETS: Readonly<Record<string, SwitchTarget>> = {
+  [answerOutline.id]: {
+    manifest: { id: answerOutline.id, name: answerOutline.name, i18n: answerOutline.i18n },
+  },
   [GEMINI_QUOTE_REPLY_MANIFEST.id]: { manifest: GEMINI_QUOTE_REPLY_MANIFEST },
   [GEMINI_SIDEBAR_SWIPE_MANIFEST.id]: { manifest: GEMINI_SIDEBAR_SWIPE_MANIFEST },
   [GEMINI_USAGE_STATUS_MANIFEST.id]: {
@@ -70,7 +75,7 @@ export interface ChoiceTarget {
 export function choiceTargetFor(id: string, key: string): ChoiceTarget | null {
   const target = switchTargetFor(id);
   if (!target?.choices?.includes(key)) return null;
-  const settings = target.manifest.contributes.settings;
+  const settings = target.manifest.contributes?.settings;
   const field = settings && Object.hasOwn(settings, key) ? settings[key] : undefined;
   if (field?.type !== 'select' && field?.type !== 'boolean') return null;
   return { target, key, field: field as ChoiceTarget['field'] };
