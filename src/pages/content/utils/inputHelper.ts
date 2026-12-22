@@ -8,9 +8,20 @@ export function setInputText(input: HTMLElement, text: string): void {
   if (input instanceof HTMLTextAreaElement || input instanceof HTMLInputElement) {
     // Draft restore historically writes without stealing focus or resetting an unchanged caret.
     setTextFieldValue(input, text);
-  } else if (isLexicalComposer(input)) {
-    insertIntoComposer(input, text, 'replace');
   } else {
     replaceQuillText(input, text);
+  }
+}
+
+/**
+ * Puts a whole draft or forked chat into `input`, line breaks included: Gemini's React composer
+ * (Lexical) drops them from the single command `setInputText` sends. Lexical renders the text a
+ * microtask later, so a caller that reads the composer back at once must not use this.
+ */
+export function restoreInputText(input: HTMLElement, text: string): void {
+  if (isLexicalComposer(input) && !input.closest('[role="dialog"]')) {
+    insertIntoComposer(input, text, 'replace');
+  } else {
+    setInputText(input, text);
   }
 }

@@ -2,6 +2,6 @@
   "context.users": ["div.user-query-container", "section[data-test-id=\"user-query\"]"],
   "context.responses": [
     ".response-content",
-    "section[data-test-id=\"model-response\"] [data-model-response-turn-id]"
+    "section[data-test-id=\"model-response\"] [data-highlight-to-ask-host]"
   ]
 }

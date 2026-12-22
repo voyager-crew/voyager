@@ -1,4 +1,5 @@
 import { GEMINI_PACKAGED_FORK } from '@/core/gemini/content/packaged';
+import { reactPromptSays } from '@/core/gemini/content/reactPrompt';
 import { hasGeminiBoundaryConflict } from '@/core/gemini/domBoundary';
 import {
   type GeminiTurnView,
@@ -253,7 +254,10 @@ class PendingForkLink implements ForkLinkReceipt {
       userTurns(view).find((turn) => {
         if (intent.turns.has(turn)) return false;
         const id = makeTurnId(turn, 0);
-        return !intent.ids.has(id) && normalize(turnText(turn)) === intent.text;
+        return (
+          !intent.ids.has(id) &&
+          (normalize(turnText(turn)) === intent.text || reactPromptSays(turn, intent.text))
+        );
       });
     const sent = () =>
       resolveGeminiTurnOperation(findSent, (turn) => turn !== undefined, intent.view ?? undefined)

@@ -9,6 +9,33 @@ import { DialogNode } from '@/features/contextSync/types';
 import { getBrowserName } from '../../../core/utils/browser';
 import { readContextTurns } from './turnCapture';
 
+/** Gemini's React page wraps each prompt and reply in a `<section>`; the old page uses none. */
+function isReactMessage(element: Element): boolean {
+  return element.closest('section') !== null;
+}
+
+/** Drops the controls inside a React message, but keeps an uploaded image, which is a button. */
+function stripReactControls(root: HTMLElement): void {
+  for (const button of root.querySelectorAll('button')) {
+    const uploads = Array.from(button.querySelectorAll('img')).filter((image) =>
+      /lh3\.google|^blob:/.test(image.getAttribute('src') ?? ''),
+    );
+    // The class is how the capture knows an upload on the old page.
+    // oxlint-disable-next-line voyager/gv-class-prefix -- Gemini's own class, on a detached copy
+    uploads.forEach((image) => image.classList.add('preview-image'));
+    if (uploads.length) button.replaceWith(...uploads);
+  }
+  stripGeminiTurnNonContent(root);
+}
+
+/** A detached copy has no layout, so its text would run one paragraph into the next. */
+function separateLines(root: HTMLElement): void {
+  root.querySelectorAll('br').forEach((element) => element.replaceWith('\n'));
+  root
+    .querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, pre')
+    .forEach((element) => element.after('\n'));
+}
+
 interface PreparedContextNode {
   readonly element: HTMLElement;
   readonly clone: HTMLElement;
@@ -47,6 +74,14 @@ export class ContextCaptureService {
         ...(responses[index] ? [{ element: responses[index], role: 'assistant' as const }] : []),
       ],
     ).flat();
+    // Pairing by position gives a prompt the next one's answer when its own is missing. The
+    // React page lays every message out in one column, so there its order is the page's.
+    if (ordered.some(({ element }) => isReactMessage(element)))
+      ordered.sort((left, right) =>
+        left.element.compareDocumentPosition(right.element) & Node.DOCUMENT_POSITION_FOLLOWING
+          ? -1
+          : 1,
+      );
     const collect = () =>
       ordered.flatMap(({ element, role }) => {
         const prepared = this.prepareNode(element, role, fallbackHosts.has(element));
@@ -55,7 +90,7 @@ export class ContextCaptureService {
     if (!remote && !view.remoteKeys.has('context.images')) {
       // OFF retains the original per-message prepare/await ordering.
       for (const { element, role } of ordered) {
-        const node = this.prepareNode(element, role, fallbackHosts.has(element));
+        const node = this.prepareNode(element, role);
         if (!node) continue;
         const info = await this.extractNodeInfo({
           ...node,
@@ -249,12 +284,15 @@ export class ContextCaptureService {
     if (['SCRIPT', 'STYLE', 'NAV', 'HEADER', 'FOOTER', 'SVG', 'PATH'].includes(el.tagName))
       return null;
     const clone = el.cloneNode(true) as HTMLElement;
-    if (remoteFallback) stripGeminiTurnNonContent(clone);
+    const react = isReactMessage(el);
+    if (react) stripReactControls(clone);
+    else if (remoteFallback) stripGeminiTurnNonContent(clone);
     const tables = Array.from(clone.querySelectorAll('table')).reverse();
     tables.forEach((table) => {
       const md = this.convertTableToMarkdown(table as HTMLTableElement);
       table.replaceWith(document.createTextNode(md));
     });
+    if (react) separateLines(clone);
     return { element: el, clone, role };
   }
 

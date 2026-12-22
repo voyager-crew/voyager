@@ -96,3 +96,35 @@ it('pastes the forked conversation into the React composer of the new chat', asy
 
   expect(editor.text()).toBe(markdown);
 });
+
+it('keeps a draft that reached the composer first', async () => {
+  const input = document.querySelector<HTMLElement>('[data-lexical-editor="true"]')!;
+  editor.restore();
+  editor = mountFakeLexical(input, 'my draft');
+  stop = startPendingFork({
+    getConversationId: () => null,
+    getConversationTitle: () => 'New',
+    onLinked: async () => undefined,
+  });
+  await flush();
+  await vi.advanceTimersByTimeAsync(11_000);
+
+  expect(editor.text()).toBe(`my draft\n\n${markdown}`);
+});
+
+it('waits for a composer that is drawn before it can be edited', async () => {
+  const input = document.querySelector<HTMLElement>('[data-lexical-editor="true"]')!;
+  input.setAttribute('contenteditable', 'false');
+  stop = startPendingFork({
+    getConversationId: () => null,
+    getConversationTitle: () => 'New',
+    onLinked: async () => undefined,
+  });
+  await flush();
+  await vi.advanceTimersByTimeAsync(300);
+  expect(editor.text()).toBe('');
+  input.setAttribute('contenteditable', 'true');
+  await vi.advanceTimersByTimeAsync(1000);
+
+  expect(editor.text()).toBe(markdown);
+});

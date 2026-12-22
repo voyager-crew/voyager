@@ -146,7 +146,7 @@
   ["profiles/context.users", ["div.user-query-container", "section[data-test-id=\"user-query\"]"]],
   [
     "profiles/context.responses",
-    [".response-content", "section[data-test-id=\"model-response\"] [data-model-response-turn-id]"]
+    [".response-content", "section[data-test-id=\"model-response\"] [data-highlight-to-ask-host]"]
   ],
   [
     "profiles/responseActions.bars",

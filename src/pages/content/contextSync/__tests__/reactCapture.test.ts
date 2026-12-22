@@ -56,3 +56,51 @@ it('captures every prompt and reply of a React conversation', async () => {
     [false, true, 'latest answer'],
   ]);
 });
+
+const texts = async () =>
+  (await ContextCaptureService.getInstance().captureDialogue()).map((node) => node.text);
+
+it('keeps each answer under its own prompt when a reply has no id or is missing', async () => {
+  mountConversation(
+    chatArticle(
+      turn('stopped', 'r_1111111111111111', null),
+      turn('no id yet', null, null),
+      turn('last', 'r_2222222222222222', null, true),
+    ),
+  );
+  document.querySelector('section[data-test-id="model-response"]')!.remove();
+  document.querySelectorAll('[data-highlight-to-ask-host]').forEach((reply, index) => {
+    reply.textContent = `answer ${index + 1}`;
+  });
+
+  expect(await texts()).toEqual(['stopped', 'no id yet', 'answer 1', 'last', 'answer 2']);
+});
+
+it('keeps the lines of a prompt apart', async () => {
+  mountConversation(chatArticle(turn('line 1', 'r_1111111111111111', null)));
+  document
+    .querySelector('[data-testid="user-prompt-content"]')!
+    .insertAdjacentHTML('beforeend', '<p>line 2</p>');
+
+  expect((await texts())[0]).toBe('line 1\nline 2');
+});
+
+it('captures an uploaded image, which the page draws as a button', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ({ ok: true, blob: async () => new Blob(['image'], { type: 'image/png' }) })),
+  );
+  mountConversation(chatArticle(turn('', 'r_1111111111111111', null)));
+  document
+    .querySelector('section[data-test-id="user-query"]')!
+    .insertAdjacentHTML(
+      'afterbegin',
+      '<div><button><div><img src="https://lh3.google.com/gg/upload"></div></button></div>',
+    );
+
+  const [prompt] = await ContextCaptureService.getInstance().captureDialogue();
+  vi.unstubAllGlobals();
+
+  expect(prompt).toMatchObject({ is_user_likely: true });
+  expect(prompt.images).toHaveLength(1);
+});

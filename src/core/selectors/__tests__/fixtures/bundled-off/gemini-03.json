@@ -130,7 +130,7 @@
   ],
   [
     "context-text.json/context.responses",
-    [".response-content", "section[data-test-id=\"model-response\"] [data-model-response-turn-id]"]
+    [".response-content", "section[data-test-id=\"model-response\"] [data-highlight-to-ask-host]"]
   ],
   [
     "conversation.json/conversation.roots",

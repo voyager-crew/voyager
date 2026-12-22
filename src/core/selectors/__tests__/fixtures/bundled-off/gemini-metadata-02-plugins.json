@@ -9,7 +9,7 @@
             "op": "native",
             "params": {
               "actions": "message-actions, .message-actions, [data-testid=\"chat-response-action-bar\"], .actions-container-v2, .buttons-container-v2",
-              "content": "message-content, .markdown, .markdown-main-panel, section[data-test-id=\"model-response\"] [data-model-response-turn-id]",
+              "content": "message-content, .markdown, .markdown-main-panel, section[data-test-id=\"model-response\"] [data-highlight-to-ask-host]",
               "newChatPath": "(?:/u/\\d+)?/(?:app|gem/[^/]+)",
               "versionAttribute": "data-message-id"
             }

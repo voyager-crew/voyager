@@ -14,7 +14,7 @@ import type {
 } from '@/features/plugins/verbs/draftSave/draftPolicy';
 
 import { stripInstructionBlock } from '../folderProject/instructionBlock';
-import { setInputText } from '../utils/inputHelper';
+import { restoreInputText } from '../utils/inputHelper';
 
 /** Storage key prefix for Gemini draft entries in chrome.storage.local */
 export const GEMINI_DRAFT_PREFIX = 'gvDraft_';
@@ -67,7 +67,7 @@ export function geminiDraftPolicy(): DraftPolicy {
     readText: getInputText,
     isEmpty: isInputEffectivelyEmpty,
     write(field, text) {
-      setInputText(field, text);
+      restoreInputText(field, text);
       // The native restore never checked the result; checking it would retry and keep the old baseline.
       return true;
     },

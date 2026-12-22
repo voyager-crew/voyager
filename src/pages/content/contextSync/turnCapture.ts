@@ -67,13 +67,11 @@ export function readContextTurns(
 ): ContextTurns {
   const query = (selectors: readonly string[]) =>
     Array.from(doc.querySelectorAll<HTMLElement>(selectors.join(',')));
-  const queries = adapter.user_selector && adapter.ai_selector ? query(adapter.user_selector) : [];
   const bundled = {
-    queries,
+    queries: adapter.user_selector && adapter.ai_selector ? query(adapter.user_selector) : [],
     responses: adapter.user_selector && adapter.ai_selector ? query(adapter.ai_selector) : [],
     remote: false,
-    // The React page's prompt is a whole `<section>`, where Voyager's own controls sit too.
-    fallbackHosts: new Set(queries.filter((element) => element.localName === 'section')),
+    fallbackHosts: new Set<HTMLElement>(),
   };
   const repaired = (selected: GeminiSelectorView) =>
     [...GEMINI_TURN_PROFILE_KEYS, ...GEMINI_CONTEXT_TEXT_PROFILE_KEYS].some((key) =>

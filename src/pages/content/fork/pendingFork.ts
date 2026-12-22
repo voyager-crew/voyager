@@ -1,9 +1,11 @@
 import browser from 'webextension-polyfill';
 
+import { readComposer } from '@/core/services/composer';
+import { isLexicalComposer } from '@/core/services/composer/lexical';
 import { createToaster } from '@/core/ui/toast/toaster';
 
 import { getTranslationSync } from '../../../utils/i18n';
-import { setInputText } from '../utils/inputHelper';
+import { restoreInputText } from '../utils/inputHelper';
 import { createForkComposerRead } from './forkComposer';
 import { PENDING_FORK_KEY, type PendingForkData, type PendingForkMode } from './forkLaunch';
 import { handoffPendingForkLink, type ForkLinkReceipt } from './linkFinisher';
@@ -193,7 +195,9 @@ export function startPendingFork({
       return;
     }
 
-    setInputText(input, pendingFork.markdown);
+    // The React page can restore a saved draft first; the fork goes below it, not over it.
+    const draft = isLexicalComposer(input) ? readComposer(input).trimEnd() : '';
+    restoreInputText(input, draft ? `${draft}\n\n${pendingFork.markdown}` : pendingFork.markdown);
 
     handoff(pendingFork);
   }
@@ -208,7 +212,7 @@ export function startPendingFork({
       getInputText(input).trim()
     )
       return;
-    setInputText(input, buildManualUploadPrompt(pendingFork));
+    restoreInputText(input, buildManualUploadPrompt(pendingFork));
   }
 
   function showManualUploadHint(pendingFork: PendingForkData, remainingMs: number): void {
