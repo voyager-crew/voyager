@@ -116,6 +116,9 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
   const sendReplay = createPromptSendReplay();
 
   let stopWatching: (() => void) | null = null;
+  /** Rows redrawn under a still pointer report it entering, which is no choice of the reader's. */
+  let pointerAtRest = false;
+  list.addEventListener('pointermove', () => (pointerAtRest = false));
 
   function close(): void {
     root.hidden = true;
@@ -149,11 +152,9 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
   }
 
   /*
-   * A template collects its values before the token is placed, so the token
-   * carries an already-resolved body. That keeps `expandTokensForSend` and the
-   * textarea overlay markers untouched: they still see one prompt with one
-   * text. "Keep as is" is the deferred path — it stores the body with its
-   * placeholders intact, which then expands literally at send time.
+   * A template collects its values before the token is placed, so the token and
+   * everything after it see one prompt with one resolved text. "Keep as is"
+   * stores the body with its placeholders as they are.
    */
   function openTemplateFillForQuery(
     query: PromptQuery,
@@ -248,12 +249,7 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
     syncGhost();
     results.forEach((prompt, index) => {
       const row = renderPromptRow(prompt, index === selectedIndex);
-      preview.bindRow(row, () => {
-        root.dataset.gvInteraction = 'pointer';
-        selectedIndex = index;
-        renderSelectionState();
-        preview.show(row, prompt.text);
-      });
+      bindHover(row, index, () => preview.show(row, prompt.text));
       row.addEventListener('mousedown', (event) => {
         if (event.button !== 0) return;
         event.preventDefault();
@@ -267,15 +263,20 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
       const row = renderSlashAction(action, index === selectedIndex, (event) =>
         confirm(index, event),
       );
-      preview.bindRow(row, () => {
-        root.dataset.gvInteraction = 'pointer';
-        selectedIndex = index;
-        renderSelectionState();
-        preview.hide();
-      });
+      bindHover(row, index, preview.hide);
       list.appendChild(row);
     });
     position();
+  }
+
+  function bindHover(row: HTMLElement, index: number, then: () => void): void {
+    preview.bindRow(row, () => {
+      if (pointerAtRest) return;
+      root.dataset.gvInteraction = 'pointer';
+      selectedIndex = index;
+      renderSelectionState();
+      then();
+    });
   }
 
   function renderSelectionState(): void {
@@ -299,7 +300,7 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
     showGhost(activeQuery, prompt.name, scheme());
   }
 
-  function refresh(target: EventTarget | null, keep?: PromptItem): void {
+  function refresh(target: EventTarget | null): void {
     const input = inputFromTarget(target);
     if (!input) return;
     const query = readPromptQuery(input);
@@ -313,18 +314,19 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
     }
     activeInput = input;
     activeQuery = query;
-    const matches = matchSlashPrompts(items, query.query);
-    selectedIndex = Math.max(
-      0,
-      matches.findIndex((item) => item === keep),
-    );
-    render(matches);
+    selectedIndex = 0;
+    render(matchSlashPrompts(items, query.query));
   }
 
   /** Follows a Lexical edit that fired no `input`. True when the list shown was out of date. */
   function syncSilentEdit(): boolean {
     if (!activeQuery || !isQueryStale(activeQuery)) return false;
-    refresh(activeQuery.input, results[selectedIndex]);
+    const rows = () => [...results.map((prompt) => prompt.id), ...actions.map((a) => a.label)];
+    const chosen = rows()[selectedIndex];
+    pointerAtRest = true;
+    refresh(activeQuery.input);
+    selectedIndex = Math.max(0, rows().indexOf(chosen));
+    renderSelectionState();
     return true;
   }
 
@@ -550,7 +552,7 @@ export function startPromptSlashCommand(options: SlashPromptOptions): SlashPromp
       document.removeEventListener('scroll', onScrollOrResize, true);
       window.removeEventListener('resize', onScrollOrResize);
       browser.storage.onChanged.removeListener(onStorageChanged);
-      preview.hide();
+      close();
       placements.destroy();
       root.remove();
       preview.destroy();

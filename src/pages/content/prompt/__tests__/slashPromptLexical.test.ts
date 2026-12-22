@@ -9,12 +9,13 @@ import { insertLexicalText } from '@/core/services/composer/lexical';
 import type { PromptItem } from '@/core/types/sync';
 import { mountFakeLexical } from '@/tests/fakeLexical';
 
+import { voyagerPanelOpener } from '../../panelShell/opener';
 import { runSlashAction } from '../slashActions';
 import { getPromptQuery } from '../slashComposerText';
 import { readPromptQuery } from '../slashLexical';
 import { startPromptSlashCommand } from '../slashPrompt';
 import { completeQuery } from '../slashTokenEditing';
-import { prompts, setRect } from './slashPromptTestHarness';
+import { prompts, setRect, withQueryRect } from './slashPromptTestHarness';
 
 const items: PromptItem[] = [
   ...prompts,
@@ -47,7 +48,7 @@ const press = (key: string) => {
 };
 
 /** The composer holding `text`, with the caret at `caret`, as if the reader had just typed. */
-function type(text: string, caret = text.length): void {
+function type(text: string, caret = text.length, saved = items): void {
   document.body.innerHTML =
     '<div data-chat-composer-dock><form><div role="textbox" data-test-id="prompt-input" contenteditable="true"></div></form></div>';
   input = document.querySelector<HTMLElement>('[role="textbox"]')!;
@@ -56,15 +57,15 @@ function type(text: string, caret = text.length): void {
   input.focus();
   controller = startPromptSlashCommand({
     scheme: () => 'light',
-    initialItems: items,
+    initialItems: saved,
   });
   document.getSelection()!.collapse(input.querySelector('span')!.firstChild, caret);
   input.dispatchEvent(new Event('focusin', { bubbles: true }));
 }
 
 /** The menu opens on `input`, which makes the fake editor re-render and drop the caret. */
-function openMenu(text: string, caret = text.length): void {
-  type(text, caret);
+function openMenu(text: string, caret = text.length, saved = items): void {
+  type(text, caret, saved);
   input.addEventListener(
     'input',
     () => document.getSelection()!.collapse(input.querySelector('span')!.firstChild, caret),
@@ -182,17 +183,44 @@ describe('slash prompts in a Lexical composer', () => {
     expect(readPromptQuery(input)).toMatchObject({ query: 'tr', start: 5, end: 8 });
   });
 
-  it('keeps the highlighted row after an undo', async () => {
-    openMenu('/l');
+  const chosen = () => {
+    expect(menuOpen()).toBe(true);
+    return document.querySelector('.gv-pm-slash-option[aria-selected="true"]')!.textContent;
+  };
+
+  it('keeps the highlighted prompt after an undo, whatever row the pointer rests on', async () => {
+    openMenu('/co', 3, [
+      { id: 'a', name: 'Code Review', text: 'review', tags: [], createdAt: 1 },
+      { id: 'b', name: 'Coder', text: 'coder', tags: [], createdAt: 2 },
+    ]);
     press('ArrowDown');
-    const chosen = () =>
-      document.querySelector('.gv-pm-slash-option[aria-selected="true"] .gv-pm-slash-option-name')!
-        .textContent;
-    const before = chosen();
+    const name = chosen()!;
     press('Tab');
     await flush();
-    await paste(1, editor.text().length, 'l');
-    expect(chosen()).toBe(before);
+    expect(editor.text()).toBe(`/${name}`);
+    await paste(1, name.length + 1, 'co');
+    document
+      .querySelector('.gv-pm-slash-option')!
+      .dispatchEvent(new MouseEvent('mouseenter', { clientX: 5, clientY: 5 }));
+    expect(chosen()).toBe(name);
+  });
+
+  it('keeps a highlighted menu entry when the query changes', async () => {
+    vi.spyOn(voyagerPanelOpener, 'available').mockReturnValue(true);
+    openMenu('/');
+    press('ArrowUp');
+    const entry = chosen();
+    expect(items.map((item) => item.name)).not.toContain(entry);
+    await paste(0, 1, ' /');
+    expect(chosen()).toBe(entry);
+  });
+
+  it('stops following the composer once it is torn down', async () => {
+    withQueryRect(() => openMenu('/tr'));
+    controller!.destroy();
+    controller = null;
+    await paste(3, 3, 'a');
+    expect(document.getElementById('gv-pm-slash-ghost')).toBeNull();
   });
 
   it('takes a clicked row at the query the composer holds now', async () => {
