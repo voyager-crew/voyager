@@ -124,8 +124,14 @@
       ".attachment-container.generated-images img"
     ]
   ],
-  ["context-text.json/context.users", ["div.user-query-container"]],
-  ["context-text.json/context.responses", [".response-content"]],
+  [
+    "context-text.json/context.users",
+    ["div.user-query-container", "section[data-test-id=\"user-query\"]"]
+  ],
+  [
+    "context-text.json/context.responses",
+    [".response-content", "section[data-test-id=\"model-response\"] [data-model-response-turn-id]"]
+  ],
   [
     "conversation.json/conversation.roots",
     [
@@ -345,13 +351,20 @@
   ["extended.json/generatedImage.container", ["generated-image,.generated-image-container"]],
   ["extended.json/canvas.documentEditors", ["immersive-editor"]],
   ["extended.json/canvasEntry.menus", ["gem-menu[role=\"menu\"]"]],
-  ["fork-packaged.json/fork.input", ["rich-textarea [contenteditable=\"true\"]"]],
+  [
+    "fork-packaged.json/fork.input",
+    [
+      "rich-textarea [contenteditable=\"true\"]",
+      "[data-chat-composer-dock] [data-test-id=\"prompt-input\"][data-lexical-editor=\"true\"]"
+    ]
+  ],
   [
     "fork-packaged.json/fork.userHost",
     [
       ".user-query-bubble-with-background",
       "user-query-content .user-query-bubble-with-background",
-      ".user-query-bubble-container"
+      ".user-query-bubble-container",
+      "[data-testid=\"user-prompt-bubble\"]"
     ]
   ],
   ["fork-packaged.json/fork.copyButton", ["button[data-test-id=\"copy-button\"]"]],

@@ -62,10 +62,12 @@ function injectStyles(): void {
 .user-query-container:hover .gv-fork-btn,
 user-query:hover .gv-fork-btn,
 user-query-content:hover .gv-fork-btn,
+section[data-test-id="user-query"]:hover .gv-fork-btn,
 .user-query-bubble-with-background:focus-within .gv-fork-btn,
 .user-query-container:focus-within .gv-fork-btn,
 user-query:focus-within .gv-fork-btn,
 user-query-content:focus-within .gv-fork-btn,
+section[data-test-id="user-query"]:focus-within .gv-fork-btn,
 .gv-fork-btn:hover,
 .gv-fork-btn:focus-visible {
   opacity: 1;
@@ -275,7 +277,11 @@ export function createForkControls({
       side: 'above',
       tone: 'neutral',
       choices: [
-        { id: 'fileUpload', label: getTranslationSync('forkMarkdownBtn'), emphasis: 'secondary' },
+        {
+          id: 'fileUpload',
+          label: getTranslationSync('forkMarkdownBtn'),
+          emphasis: 'secondary',
+        },
         { id: 'paste', label: getTranslationSync('forkConfirmBtn') },
       ],
       signal: lifetime.signal,

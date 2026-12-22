@@ -1,9 +1,13 @@
 {
-  "fork.input": ["rich-textarea [contenteditable=\"true\"]"],
+  "fork.input": [
+    "rich-textarea [contenteditable=\"true\"]",
+    "[data-chat-composer-dock] [data-test-id=\"prompt-input\"][data-lexical-editor=\"true\"]"
+  ],
   "fork.userHost": [
     ".user-query-bubble-with-background",
     "user-query-content .user-query-bubble-with-background",
-    ".user-query-bubble-container"
+    ".user-query-bubble-container",
+    "[data-testid=\"user-prompt-bubble\"]"
   ],
   "fork.copyButton": ["button[data-test-id=\"copy-button\"]"],
   "fork.copyIcon": [

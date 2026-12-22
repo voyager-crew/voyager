@@ -55,7 +55,7 @@ export class ContextCaptureService {
     if (!remote && !view.remoteKeys.has('context.images')) {
       // OFF retains the original per-message prepare/await ordering.
       for (const { element, role } of ordered) {
-        const node = this.prepareNode(element, role);
+        const node = this.prepareNode(element, role, fallbackHosts.has(element));
         if (!node) continue;
         const info = await this.extractNodeInfo({
           ...node,
@@ -263,7 +263,9 @@ export class ContextCaptureService {
     clone,
     role: forceRole,
     images: imgElements,
-  }: PreparedContextNode & { images: HTMLImageElement[] }): Promise<DialogNode | null> {
+  }: PreparedContextNode & {
+    images: HTMLImageElement[];
+  }): Promise<DialogNode | null> {
     const imgBase64List: string[] = [];
     if (imgElements.length > 0) {
       logger.debug(`[ContextSync] Found ${imgElements.length} image(s)`);
