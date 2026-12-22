@@ -1,4 +1,5 @@
 import { findGeminiSendButton } from '@/core/gemini/composer/send';
+import { readReactPrompt } from '@/core/gemini/content/reactPrompt';
 import { getBundledGeminiTurnSelectors } from '@/core/gemini/turnSelectors';
 import { isSendKeyboardEvent } from '@/core/services/composer/sendButton';
 import { getSendKeyCoordinator } from '@/core/services/composer/sendKeys/sendKeyCoordinator';
@@ -76,7 +77,7 @@ export function startGeminiDraftSendDetection({ doc, policy, onSent, onIntent, s
         const lines = turn.querySelectorAll('.query-text-line');
         const text = lines.length
           ? Array.from(lines, (line) => line.textContent ?? '').join('\n')
-          : (turn.textContent ?? '');
+          : (readReactPrompt(turn) ?? turn.textContent ?? '');
         return normalize(text) === pending.text;
       });
     }

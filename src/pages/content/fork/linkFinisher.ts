@@ -1,4 +1,5 @@
 import { GEMINI_PACKAGED_FORK } from '@/core/gemini/content/packaged';
+import { readReactPrompt } from '@/core/gemini/content/reactPrompt';
 import { hasGeminiBoundaryConflict } from '@/core/gemini/domBoundary';
 import {
   type GeminiTurnView,
@@ -51,6 +52,8 @@ const normalize = (text: string): string => text.replace(/\s+/g, ' ').trim();
 const REPLY_ID_WAIT_MS = 10 * 60_000;
 
 function turnText(turn: Element): string {
+  const typed = readReactPrompt(turn);
+  if (typed !== null) return typed;
   const lines = turn.querySelectorAll(GEMINI_PACKAGED_FORK['fork.sentTextLines'].join(','));
   if (lines.length) return Array.from(lines, (line) => line.textContent ?? '').join('\n');
   const clone = turn.cloneNode(true) as Element;

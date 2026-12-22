@@ -1,9 +1,14 @@
 import browser from 'webextension-polyfill';
 
+import { readComposer } from '@/core/services/composer';
+import { isLexicalComposer } from '@/core/services/composer/lexical';
+import { StorageKeys } from '@/core/types/common';
 import { createToaster } from '@/core/ui/toast/toaster';
 
 import { getTranslationSync } from '../../../utils/i18n';
-import { setInputText } from '../utils/inputHelper';
+import { GEMINI_DRAFT_PREFIX, geminiDraftPolicy } from '../draftSave/geminiDraftPolicy';
+import { stripInstructionBlock } from '../folderProject/instructionBlock';
+import { restoreInputText } from '../utils/inputHelper';
 import { createForkComposerRead } from './forkComposer';
 import { PENDING_FORK_KEY, type PendingForkData, type PendingForkMode } from './forkLaunch';
 import { handoffPendingForkLink, type ForkLinkReceipt } from './linkFinisher';
@@ -19,6 +24,23 @@ function formatTranslation(template: string, values: Record<string, string>): st
   return Object.entries(values).reduce((result, [key, value]) => {
     return result.split(`{${key}}`).join(value);
   }, template);
+}
+
+/** The unsent text saved for this new-chat page, when the reader keeps drafts. */
+async function readSavedDraft(): Promise<string> {
+  try {
+    // Personal drafts stay off Enterprise pages, as draft restore keeps them.
+    if (!geminiDraftPolicy().eligible(location, document)) return '';
+    const { [StorageKeys.DRAFT_AUTO_SAVE]: enabled } = await browser.storage.sync.get(
+      StorageKeys.DRAFT_AUTO_SAVE,
+    );
+    if (enabled !== true) return '';
+    const key = `${GEMINI_DRAFT_PREFIX}${location.pathname}`;
+    const saved = (await browser.storage.local.get(key))[key] as { content?: unknown } | undefined;
+    return typeof saved?.content === 'string' ? stripInstructionBlock(saved.content).trim() : '';
+  } catch {
+    return '';
+  }
 }
 
 export function startPendingFork({
@@ -186,29 +208,38 @@ export function startPendingFork({
     }
 
     // Wait for the input field to be available
-    const input = await waitForInput(10000);
+    const { input, saved } = await waitForComposer();
     if (!isCurrent() || getPendingForkRemainingMs(pendingFork) <= 0) return;
     if (!input?.isConnected || (hasRemote && findInput() !== input)) {
       console.warn('[Fork] Input field not found');
       return;
     }
 
-    setInputText(input, pendingFork.markdown);
+    // On the React page the fork goes below a draft, not over it. Draft restore may still be
+    // waiting for the composer; it leaves the text alone once the fork has brought the draft in.
+    const draft = isLexicalComposer(input) ? readComposer(input).trimEnd() || saved : '';
+    const text = draft ? `${draft}\n\n${pendingFork.markdown}` : pendingFork.markdown;
+    if (!restoreInputText(input, text)) {
+      console.warn('[Fork] The composer refused the forked conversation');
+      return;
+    }
 
     handoff(pendingFork);
   }
 
   async function prefillManualUploadPrompt(pendingFork: PendingForkData): Promise<void> {
-    const input = await waitForInput(10000);
+    const { input, saved } = await waitForComposer();
     if (
       !isCurrent() ||
+      // On the React page a saved draft may still be on its way into the empty composer.
+      saved ||
       !receipt?.canPrefill() ||
       !input?.isConnected ||
       (hasRemote && findInput() !== input) ||
       getInputText(input).trim()
     )
       return;
-    setInputText(input, buildManualUploadPrompt(pendingFork));
+    restoreInputText(input, buildManualUploadPrompt(pendingFork));
   }
 
   function showManualUploadHint(pendingFork: PendingForkData, remainingMs: number): void {
@@ -234,6 +265,20 @@ export function startPendingFork({
       }
       hint.update({ detail: formatCountdown(nextRemainingMs) });
     }, 1000);
+  }
+
+  /** The composer, and on the React page the draft saved for the page it ended up on. */
+  async function waitForComposer(): Promise<{ input: HTMLElement | null; saved: string }> {
+    for (;;) {
+      const input = await waitForInput(10000);
+      if (!input || !isLexicalComposer(input)) return { input, saved: '' };
+      // Gemini can rewrite `/app` to `/u/0/app` or swap the composer during the read; that is
+      // another draft.
+      const { pathname } = location;
+      const saved = await readSavedDraft();
+      if (pathname !== location.pathname || (isCurrent() && findInput() !== input)) continue;
+      return { input, saved: geminiDraftPolicy().eligible(location, document) ? saved : '' };
+    }
   }
 
   function waitForInput(timeoutMs: number): Promise<HTMLElement | null> {

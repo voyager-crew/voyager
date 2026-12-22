@@ -1,4 +1,7 @@
 {
-  "context.users": ["div.user-query-container"],
-  "context.responses": [".response-content"]
+  "context.users": ["div.user-query-container", "section[data-test-id=\"user-query\"]"],
+  "context.responses": [
+    ".response-content",
+    "section[data-test-id=\"model-response\"] [data-highlight-to-ask-host]"
+  ]
 }

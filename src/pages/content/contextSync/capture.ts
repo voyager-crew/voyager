@@ -1,3 +1,8 @@
+import {
+  isReactMessage,
+  restoreTypedLatex,
+  separateLines,
+} from '@/core/gemini/content/reactPrompt';
 import { acceptsGeminiContextImages, readGeminiContextImages } from '@/core/gemini/content/reads';
 import { getBundledGeminiSelectorView, getGeminiSelectorView } from '@/core/gemini/selectors';
 import { stripGeminiTurnNonContent } from '@/core/gemini/turnIntegrity';
@@ -8,6 +13,21 @@ import { DialogNode } from '@/features/contextSync/types';
 
 import { getBrowserName } from '../../../core/utils/browser';
 import { readContextTurns } from './turnCapture';
+
+/** Drops the controls inside a React message, but keeps an uploaded image, which is a button. */
+function stripReactControls(root: HTMLElement): void {
+  restoreTypedLatex(root);
+  for (const button of root.querySelectorAll('button')) {
+    const uploads = Array.from(button.querySelectorAll('img')).filter((image) =>
+      /lh3\.google|^blob:/.test(image.getAttribute('src') ?? ''),
+    );
+    // The class is how the capture knows an upload on the old page.
+    // oxlint-disable-next-line voyager/gv-class-prefix -- Gemini's own class, on a detached copy
+    uploads.forEach((image) => image.classList.add('preview-image'));
+    if (uploads.length) button.replaceWith(...uploads);
+  }
+  stripGeminiTurnNonContent(root);
+}
 
 interface PreparedContextNode {
   readonly element: HTMLElement;
@@ -47,6 +67,14 @@ export class ContextCaptureService {
         ...(responses[index] ? [{ element: responses[index], role: 'assistant' as const }] : []),
       ],
     ).flat();
+    // Pairing by position gives a prompt the next one's answer when its own is missing. The
+    // React page lays every message out in one column, so there its order is the page's.
+    if (ordered.some(({ element }) => isReactMessage(element)))
+      ordered.sort((left, right) =>
+        left.element.compareDocumentPosition(right.element) & Node.DOCUMENT_POSITION_FOLLOWING
+          ? -1
+          : 1,
+      );
     const collect = () =>
       ordered.flatMap(({ element, role }) => {
         const prepared = this.prepareNode(element, role, fallbackHosts.has(element));
@@ -249,12 +277,15 @@ export class ContextCaptureService {
     if (['SCRIPT', 'STYLE', 'NAV', 'HEADER', 'FOOTER', 'SVG', 'PATH'].includes(el.tagName))
       return null;
     const clone = el.cloneNode(true) as HTMLElement;
-    if (remoteFallback) stripGeminiTurnNonContent(clone);
+    const react = isReactMessage(el);
+    if (react) stripReactControls(clone);
+    else if (remoteFallback) stripGeminiTurnNonContent(clone);
     const tables = Array.from(clone.querySelectorAll('table')).reverse();
     tables.forEach((table) => {
       const md = this.convertTableToMarkdown(table as HTMLTableElement);
       table.replaceWith(document.createTextNode(md));
     });
+    if (react) separateLines(clone);
     return { element: el, clone, role };
   }
 
@@ -263,7 +294,9 @@ export class ContextCaptureService {
     clone,
     role: forceRole,
     images: imgElements,
-  }: PreparedContextNode & { images: HTMLImageElement[] }): Promise<DialogNode | null> {
+  }: PreparedContextNode & {
+    images: HTMLImageElement[];
+  }): Promise<DialogNode | null> {
     const imgBase64List: string[] = [];
     if (imgElements.length > 0) {
       logger.debug(`[ContextSync] Found ${imgElements.length} image(s)`);
