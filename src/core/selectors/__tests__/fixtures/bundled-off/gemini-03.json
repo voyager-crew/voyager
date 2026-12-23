@@ -81,8 +81,11 @@
     "content-packaged.json/export.thoughts",
     "model-thoughts, .thoughts-container, .thoughts-content"
   ],
-  ["content-packaged.json/export.rawCode", "pre > code, [data-test-id=\"code-content\"]"],
-  ["content-packaged.json/export.codeOwner", "code-block"],
+  [
+    "content-packaged.json/export.rawCode",
+    "pre > code, [data-test-id=\"code-content\"], [data-testid=\"code-content\"]"
+  ],
+  ["content-packaged.json/export.codeOwner", "code-block, [data-testid=\"code-block\"]"],
   [
     "content-packaged.json/export.responseOwner",
     "model-response, .model-response, .presented-response-container, .response-container, response-container, section[data-test-id=\"model-response\"]"

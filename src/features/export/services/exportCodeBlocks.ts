@@ -16,7 +16,12 @@ import {
   matchesExportCodeHost,
   type ExportCodeProfile,
 } from './exportCodeProfile';
-import { escapeHtml, normalizeText, stripExportArtifacts } from './exportDomPolicy';
+import {
+  escapeHtml,
+  escapeHtmlAttribute,
+  normalizeText,
+  stripExportArtifacts,
+} from './exportDomPolicy';
 
 const MERMAID_WRAPPER_SELECTOR = '.gv-mermaid-wrapper';
 const MERMAID_RENDERED_SVG_SELECTOR = '.gv-mermaid-diagram svg';
@@ -30,6 +35,7 @@ const ECHARTS_WRAPPER_SELECTOR = '.gv-echarts-wrapper';
 const ECHARTS_RENDERED_DIAGRAM_SELECTOR = '.gv-echarts-diagram';
 const ECHARTS_RENDERED_CANVAS_SELECTOR = '.gv-echarts-diagram canvas';
 const ECHARTS_EXPORT_CLASS = 'gv-export-echarts';
+const REACT_CODE_BLOCK_SELECTOR = '[data-testid="code-block"]';
 
 /*
  * Export markup of a drawn diagram. The image and print pipelines style and
@@ -173,6 +179,22 @@ export function findExportCodeBlocks(
   });
 }
 
+function readCodeBlockLanguage(element: HTMLElement): string {
+  const langLabel = element.querySelector('.code-block-decoration');
+  if (langLabel) {
+    return normalizeText(langLabel.textContent || '').toLowerCase();
+  }
+  // Gemini's React UI wraps code blocks in [data-testid="code-block"] without .code-block-decoration.
+  if (element.matches(REACT_CODE_BLOCK_SELECTOR)) {
+    const label =
+      element.querySelector('[role="region"][aria-label]')?.getAttribute('aria-label') ||
+      element.querySelector(':scope > div > span')?.textContent ||
+      '';
+    return normalizeText(label).toLowerCase();
+  }
+  return '';
+}
+
 export function extractCodeBlock(
   element: HTMLElement,
   languageOverride?: string,
@@ -181,14 +203,10 @@ export function extractCodeBlock(
   const code = codeElement?.textContent || '';
 
   // Try to detect language from class or label
-  let language = languageOverride ?? '';
-  const langLabel = languageOverride ? null : element.querySelector('.code-block-decoration');
-  if (langLabel) {
-    language = normalizeText(langLabel.textContent || '').toLowerCase();
-  }
+  const language = languageOverride ?? readCodeBlockLanguage(element);
 
   return {
-    html: `<pre><code class="language-${language}">${escapeHtml(code)}</code></pre>`,
+    html: `<pre><code class="language-${escapeHtmlAttribute(language)}">${escapeHtml(code)}</code></pre>`,
     text: `\`\`\`${language}\n${code}\n\`\`\``,
   };
 }
@@ -208,14 +226,11 @@ export function extractCodeFromCodeElement(
     // Try to find a nearby header label inside a surrounding code-block component
     const parentBlock = closestExportCodeHost(codeEl, profile, true);
     if (parentBlock) {
-      const label = parentBlock.querySelector('.code-block-decoration');
-      if (label) {
-        language = normalizeText(label.textContent || '').toLowerCase();
-      }
+      language = readCodeBlockLanguage(parentBlock);
     }
   }
   return {
-    html: `<pre><code class="language-${language}">${escapeHtml(code)}</code></pre>`,
+    html: `<pre><code class="language-${escapeHtmlAttribute(language)}">${escapeHtml(code)}</code></pre>`,
     text: `\`\`\`${language}\n${code}\n\`\`\``,
   };
 }
