@@ -23,6 +23,37 @@ function baselineFor(target, count) {
 }
 
 describe('file/rule count baseline through the real linter', () => {
+  it('measures every file when the paths together exceed the Windows command-line limit', () => {
+    const target = fixture('');
+    const files = Array.from({ length: 256 }, (_, index) => {
+      const name = `prompt fixture ${index} ${'x'.repeat(72)}.test.ts`;
+      const file = path.join(target.workspace, name);
+      writeFileSync(file, index % 3 === 0 ? sleep : 'export {};');
+      return file;
+    });
+    const counts = measureViolations(files).rules[sleepRule];
+    expect(
+      Object.entries(counts)
+        .map(([file, count]) => [path.basename(file), count])
+        .sort(),
+    ).toEqual(
+      files
+        .filter((_, index) => index % 3 === 0)
+        .map((file) => [path.basename(file), 1])
+        .sort(),
+    );
+  });
+
+  it('tightens only the measured files during a partial update', () => {
+    const first = fixture('export {};');
+    const other = fixture(sleep);
+    const filename = baselineFor(first, 1);
+    const previous = readBaseline(filename);
+    previous.rules[sleepRule][other.relative] = 1;
+    writeFileSync(filename, JSON.stringify(previous));
+    expect(updateBaseline(filename, [first.file])).toEqual({ errors: [], shrunk: [] });
+    expect(readBaseline(filename).rules[sleepRule]).toEqual({ [other.relative]: 1 });
+  });
   it('allows recorded counts and reports every added sleep beyond the allowance', () => {
     const target = fixture(`it('waits', async () => { ${sleep}\n${sleep} });`);
     const baseline = baselineFor(target, 2);
