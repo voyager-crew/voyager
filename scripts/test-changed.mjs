@@ -9,7 +9,7 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, join, posix } from 'node:path';
 
 const git = (...args) => execFileSync('git', args, { cwd: process.cwd(), encoding: 'utf8' });
 const root = git('rev-parse', '--show-toplevel').trim();
@@ -18,7 +18,8 @@ const vitest = (...args) =>
 
 function walk(dir) {
   return readdirSync(join(root, dir), { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
+    // Vitest filters use repository paths even when the checkout is on Windows.
+    const path = posix.join(dir, entry.name);
     if (entry.isDirectory()) return entry.name === 'node_modules' ? [] : walk(path);
     return /\.test\.[cm]?[jt]sx?$/.test(entry.name) ? [path] : [];
   });

@@ -157,7 +157,8 @@ export function unreleasedPluginEngineIssues(root: string): string[] {
   for (const file of engineFiles(root)) {
     for (const field of versionFields(file)) {
       if (isNext(field.value)) {
-        issues.push(`${relative(root, file.path)}: ${field.name}: ${field.value}`);
+        const label = relative(root, file.path).split(sep).join('/');
+        issues.push(`${label}: ${field.name}: ${field.value}`);
       }
     }
   }
