@@ -10,6 +10,7 @@
  *     extension version).
  */
 import { isLocalPluginId } from '../local/localPluginId';
+import { ENTERPRISE_HOST, enterpriseEnabled } from '../sites/enterprise';
 import { OFFICIAL_PLUGIN_IDS } from '../sites/featureOwners';
 import { matchesAnyPattern } from '../sites/matchPattern';
 import type { PluginStateMap } from '../storage/pluginState';
@@ -62,6 +63,7 @@ export function hostCatalogBackoffMs(failureCount: number): number {
  * The same host rule covers pages, popup and background checks.
  */
 export function isEligibleCatalogHost(host: string): boolean {
+  if (!enterpriseEnabled && host === ENTERPRISE_HOST) return false;
   if (typeof host !== 'string' || host.length === 0 || host.length > 253) return false;
   if (
     !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(host)

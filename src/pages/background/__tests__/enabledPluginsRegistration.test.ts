@@ -152,6 +152,24 @@ beforeEach(() => {
   });
 });
 
+it('registers Enterprise only while Chat Font Size is enabled and its host is granted', async () => {
+  const page = 'https://vertexaisearch.cloud.google.com/*';
+  const id = 'voyager.gemini-enterprise-chat-font-size';
+  browserGrants.granted.add(page);
+  const background = await startBackground();
+  expect(pluginPages()).not.toContain(page);
+  browserGrants.granted.clear();
+  pluginState = { [id]: { enabled: true, installedAt: 1 } };
+  await background.syncPlugins();
+  expect(pluginPages()).not.toContain(page);
+  browserGrants.granted.add(page);
+  await background.syncPlugins();
+  expect(pluginPages()).toContain(page);
+  pluginState = {};
+  await background.syncPlugins();
+  expect(pluginPages()).not.toContain(page);
+});
+
 describe('Prompt Manager on a supported site, through its coverage entry', () => {
   it.each([
     ['Claude', 'claude.ai', 'https://claude.ai/*'],

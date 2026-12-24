@@ -6,6 +6,8 @@
  * `plugin.json` and `*.css` files (~454 KB) into the shared `registry` chunk.
  */
 
+import { includeSite } from '../../sites/enterprise';
+
 const pluginModules = import.meta.glob('./*/plugins/*/plugin.json', {
   query: '?raw',
   import: 'default',
@@ -53,7 +55,7 @@ export function listBundledPluginEntries(): readonly BundledPluginEntry[] {
     .sort()
     .flatMap((path) => {
       const match = PLUGIN_PATH.exec(path);
-      if (!match) return [];
+      if (!match || !includeSite(match[1])) return [];
       return [
         {
           siteDir: match[1],

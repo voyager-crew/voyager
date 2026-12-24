@@ -13,6 +13,7 @@ import {
   isSemanticSelectorKey,
 } from '../sites/semanticKeys';
 import type { PluginManifest, SiteAdapter } from '../types';
+import { querySiteElements } from './enterpriseRoots';
 import { resolveSemanticElements } from './semanticElements';
 import { type TargetedOperation, isTargetedOp } from './targetedOps';
 
@@ -67,7 +68,7 @@ function diagnoseOp(
   try {
     count =
       (semantic ? resolveSemanticElements(doc, adapter, target.key)?.length : undefined) ??
-      doc.querySelectorAll(selector).length;
+      querySiteElements(doc, adapter, selector).length;
   } catch {
     return { ...base, count: 0, state: 'invalid-selector' };
   }

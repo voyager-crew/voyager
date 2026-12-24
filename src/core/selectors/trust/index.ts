@@ -22,6 +22,7 @@ export const GEMINI_TRUST_PARTS: readonly TrustMap[] = [GEMINI_TRUST_1, GEMINI_T
 /** Keyed by catalog site directory (`src/features/plugins/catalog/sites/<site>`). */
 export const SITE_TRUST = {
   gemini: { ...GEMINI_TRUST_1, ...GEMINI_TRUST_2 },
+  'gemini-enterprise': { assistantTurn: { tier: 'A' }, userTurn: { tier: 'A' } },
   aistudio: AISTUDIO_TRUST,
   chatgpt: CHATGPT_TRUST,
   claude: CLAUDE_TRUST,
@@ -36,4 +37,5 @@ export const SITE_TRUST = {
  * adapter. Grok shipped without online locators; give it a contract (and remove it here) to
  * admit any.
  */
-export const NO_ONLINE_LOCATORS: readonly string[] = ['grok'];
+// Enterprise uses packaged turn selectors and has no online repair contract.
+export const NO_ONLINE_LOCATORS: readonly string[] = ['grok', 'gemini-enterprise'];

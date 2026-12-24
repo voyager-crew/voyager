@@ -4,6 +4,12 @@ import type { SiteKnowledgeOwner } from './siteKnowledgeTypes';
 export const SITE_KNOWLEDGE_OWNERS: readonly SiteKnowledgeOwner[] = [
   {
     kind: 'file',
+    path: 'src/features/plugins/sites/enterprise.ts',
+    site: 'gemini-enterprise',
+    reason: 'Community site identity and release switch for Gemini Enterprise.',
+  },
+  {
+    kind: 'file',
     path: 'src/pages/background/geminiTimestampMessages.ts',
     site: 'gemini',
     reason: 'Only Gemini top frames may submit native timestamp changes.',
@@ -149,7 +155,16 @@ export const SITE_KNOWLEDGE_OWNERS: readonly SiteKnowledgeOwner[] = [
   {
     kind: 'table',
     path: 'src/core/selectors/trust/index.ts',
-    sites: ['gemini', 'aistudio', 'chatgpt', 'claude', 'deepseek', 'kimi', 'grok'],
+    sites: [
+      'gemini',
+      'gemini-enterprise',
+      'aistudio',
+      'chatgpt',
+      'claude',
+      'deepseek',
+      'kimi',
+      'grok',
+    ],
     reason: 'Per-site packaged selector trust tiers.',
   },
   {

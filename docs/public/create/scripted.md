@@ -76,6 +76,9 @@ The user needs desktop Chrome or Edge 133 or later, with "Allow User Scripts" tu
   - scrollContainer: `.ds-virtual-list.ds-scroll-area`
   - composerRoot: `div:has(> div > textarea.ds-scroll-area)`
   - sendButton: `div:has(> div > textarea.ds-scroll-area) div.ds-button--primary.ds-button--circle[role="button"]`
+- Gemini Enterprise:
+  - userTurn: `.question-wrapper`
+  - reply (one per AI reply): `ucs-summary`
 - Grok:
   - userTurn: `div[data-testid="user-message"]`
   - reply (one per AI reply): `div[data-testid="assistant-message"]`

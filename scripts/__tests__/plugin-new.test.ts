@@ -167,7 +167,7 @@ describe('plugin:new scaffold', () => {
   it('rejects an unknown site and lists the ones that exist', () => {
     const catalogDir = makeCatalogCopy();
     expect(() => scaffoldPlugin({ catalogDir, site: 'qwen', segment: 'reading-guide' })).toThrow(
-      /Unknown site "qwen".*aistudio, chatgpt, claude, deepseek, gemini, grok, kimi/s,
+      /Unknown site "qwen".*aistudio, chatgpt, claude, deepseek, gemini, gemini-enterprise, grok, kimi/s,
     );
   });
 

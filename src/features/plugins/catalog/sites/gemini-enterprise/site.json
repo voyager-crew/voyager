@@ -1,0 +1,19 @@
+{
+  "$schema": "https://voyager.nagi.fun/site.schema.json",
+  "id": "gemini-enterprise",
+  "label": "Gemini Enterprise",
+  "matches": ["https://vertexaisearch.cloud.google.com/*"],
+  "selectors": {
+    "userTurn": ".question-wrapper",
+    "assistantTurn": "ucs-summary"
+  },
+  "theme": {
+    "hostSelector": "body",
+    "lightSelector": "body:not(.dark-theme)",
+    "darkSelector": "body.dark-theme"
+  },
+  "brandColor": "#4285f4",
+  "capabilities": ["chat", "darkMode"],
+  "conversationIdPattern": "^/u/[0-9]+/[^/]+/home/cid/[^/]+/r/session/([^/?#]+)",
+  "routeWords": ["home", "cid", "r", "session"]
+}
