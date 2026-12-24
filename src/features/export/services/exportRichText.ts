@@ -435,6 +435,7 @@ export function extractList(
         }
 
         const child = node as HTMLElement;
+        if (shouldSkipElement(child)) return;
         if (child.tagName === 'UL' || child.tagName === 'OL') {
           flushProse();
           const nestedResult = extractList(child, adapter, depth + 1, codeProfile);

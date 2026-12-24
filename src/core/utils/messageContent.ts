@@ -47,7 +47,8 @@ export function shouldSkipElement(element: Element): boolean {
     element.classList.contains('gv-diagram-panel') ||
     // Voyager's outline of the answer repeats its headings.
     element.classList.contains('gv-answer-outline') ||
-    (element.classList.contains('hide-from-message-actions') &&
+    ((element.classList.contains('hide-from-message-actions') ||
+      element.hasAttribute('data-hide-from-message-actions')) &&
       !element.matches('.image-container, single-image, generated-image') &&
       !element.querySelector('img.hero-image, img.spark-licensed-portrait, img.image'))
   ) {
@@ -80,6 +81,7 @@ export const MESSAGE_ARTIFACTS = [
   '.source-inline-chip-container',
   '.generated-image-controls',
   '.hide-from-message-actions',
+  '[data-hide-from-message-actions]',
   '.gv-diagram-panel',
   '.gv-answer-outline',
 ].join(',');

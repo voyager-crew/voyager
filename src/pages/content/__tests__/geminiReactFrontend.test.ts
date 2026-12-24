@@ -236,4 +236,34 @@ describe('Gemini React frontend', () => {
       '.pill { border-radius: 999px; }\n',
     );
   });
+
+  it('skips React list markers and action-hidden chrome during export', () => {
+    setPageUrl('https://gemini.google.com/app/abc');
+    document.body.innerHTML = `<div data-chat-scrollport><article><div>
+      <section data-test-id="model-response" data-turn-status="settled">
+        <div data-model-response-turn-id="r_1" data-inline-copy-host>
+          <div>
+            <p>Intro<span data-hide-from-message-actions=""><button aria-label="View source details">source.png</button></span></p>
+            <ol start="1">
+              <li><div data-hide-from-message-actions=""><span>1.</span></div><div><p><span>First step</span></p></div></li>
+              <li><div data-hide-from-message-actions=""><span>2.</span></div><div><p><span>Second step</span></p><ul><li><div aria-hidden="true" data-hide-from-message-actions=""><svg><circle cx="5" cy="5" r="4"></circle></svg></div><div><p><span>Sub-bullet</span></p></div></li></ul></div></li>
+            </ol>
+            <div data-hide-from-message-actions=""><span><button aria-label="More options" data-testid="table-more-options-button">more_horiz</button></span></div>
+          </div>
+        </div>
+      </section>
+    </div></article></div>`;
+
+    const response = document.querySelector<HTMLElement>('section[data-test-id="model-response"]')!;
+    const content =
+      createContentExtractor(resolveExportAdapter()).extractAssistantContent(response);
+
+    expect(content.text).toBe('Intro\n\n1. First step\n2. Second step\n  - Sub-bullet');
+    expect(content.text).not.toContain('1. 1.');
+    expect(content.text).not.toContain('2. 2.');
+    expect(content.text).not.toContain('source.png');
+    expect(content.text).not.toContain('more_horiz');
+    expect(content.html).not.toContain('data-hide-from-message-actions');
+    expect(content.html).not.toContain('<svg');
+  });
 });
