@@ -179,6 +179,13 @@ export function findExportCodeBlocks(
   });
 }
 
+/** A README in a code block holds fences of its own, so the outer fence must be longer. */
+export function fencedCode(language: string, code: string): string {
+  const inner = Math.max(0, ...Array.from(code.matchAll(/`{3,}/g), ([run]) => run.length));
+  const fence = '`'.repeat(Math.max(3, inner + 1));
+  return `${fence}${language}\n${code}\n${fence}`;
+}
+
 function readCodeBlockLanguage(element: HTMLElement): string {
   const langLabel = element.querySelector('.code-block-decoration');
   if (langLabel) {
@@ -207,7 +214,7 @@ export function extractCodeBlock(
 
   return {
     html: `<pre><code class="language-${escapeHtmlAttribute(language)}">${escapeHtml(code)}</code></pre>`,
-    text: `\`\`\`${language}\n${code}\n\`\`\``,
+    text: fencedCode(language, code),
   };
 }
 
@@ -231,7 +238,7 @@ export function extractCodeFromCodeElement(
   }
   return {
     html: `<pre><code class="language-${escapeHtmlAttribute(language)}">${escapeHtml(code)}</code></pre>`,
-    text: `\`\`\`${language}\n${code}\n\`\`\``,
+    text: fencedCode(language, code),
   };
 }
 

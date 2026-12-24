@@ -3,6 +3,7 @@
  * composer. The fixture keeps only the structure and the data attributes from the reporter's
  * Site check picks; the atomic `x…` classes are left out because they are build hashes.
  */
+import { marked } from 'marked';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { findOwnedGeminiMainInputs } from '@/core/gemini/composer/ownedInput';
@@ -265,5 +266,25 @@ describe('Gemini React frontend', () => {
     expect(content.text).not.toContain('more_horiz');
     expect(content.html).not.toContain('data-hide-from-message-actions');
     expect(content.html).not.toContain('<svg');
+  });
+
+  it('keeps a README with its own code fence in one exported block', () => {
+    setPageUrl('https://gemini.google.com/app/abc');
+    const readme = '# Demo\n\n```bash\nnpm i\n```\n\nDone';
+    document.body.innerHTML = `<section data-test-id="model-response">
+      <div data-model-response-turn-id="r_1">
+        <div data-testid="code-block"><div><span>Markdown</span></div>
+          <pre><code data-testid="code-content">${readme}</code></pre></div>
+        <p>Next steps</p><ol><li><p>Run it</p></li></ol>
+      </div>
+    </section>`;
+
+    const { text } = createContentExtractor(resolveExportAdapter()).extractAssistantContent(
+      document.querySelector<HTMLElement>('section')!,
+    );
+
+    const blocks = marked.lexer(text).filter((token) => token.type !== 'space');
+    expect(blocks.map((token) => token.type)).toEqual(['code', 'paragraph', 'list']);
+    expect(blocks[0]).toMatchObject({ lang: 'markdown', text: readme });
   });
 });

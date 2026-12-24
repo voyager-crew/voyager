@@ -36,6 +36,16 @@ beforeEach(() => {
 });
 
 describe('ChatGPT code block export', () => {
+  it('a ChatGPT README with its own code fence stays in one block', () => {
+    const exported = extractor.extractAssistantContent(
+      reply(codeBlockMarkup('markdown', ['# Demo', '```bash', 'npm i', '```'])),
+    );
+
+    expect(exported.text).toBe(
+      'Here it is:\n\n````markdown\n# Demo\n```bash\nnpm i\n```\n````\nDone.',
+    );
+  });
+
   it('a ChatGPT code block exports as a fenced block with its language', () => {
     const exported = extractor.extractAssistantContent(
       reply(codeBlockMarkup('python', ['def add(a, b):', '    return a + b'])),
