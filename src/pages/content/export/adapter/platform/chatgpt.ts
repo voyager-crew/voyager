@@ -9,6 +9,7 @@ import { isChatGptLoggedOutConversation } from '@/core/chatgpt/loggedOut';
 import { chatgptExportData } from '@/core/chatgpt/siteData';
 import { resolveVisibleConversationRoot } from '@/core/chatgpt/thread';
 import type { ExtractedContent } from '@/features/export/services/DOMContentExtractor';
+import { fencedCode } from '@/features/export/services/exportCodeBlocks';
 import { escapeHtml, escapeHtmlAttribute } from '@/features/export/services/exportDomPolicy';
 import type { SiteAdapter } from '@/features/plugins/types';
 
@@ -138,7 +139,7 @@ function extractCodeBlock(
   if (code.trim()) {
     flags.hasCode = true;
     htmlParts.push(`<pre><code class="language-${language}">${escapeHtml(code)}</code></pre>`);
-    textParts.push(`\n\`\`\`${language}\n${code}\n\`\`\`\n`);
+    textParts.push(`\n${fencedCode(language, code)}\n`);
     (child as Element & { processedByGV?: boolean }).processedByGV = true;
     if (codeElement !== child) {
       (codeElement as Element & { processedByGV?: boolean }).processedByGV = true;
