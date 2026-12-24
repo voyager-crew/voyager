@@ -14,6 +14,7 @@ import {
   selectorListMembers,
 } from './lib/locatorLiterals';
 import { hasHostLocatorFragment } from './lib/locatorVocabulary';
+import { scanRepositoryFiles } from './lib/repositoryFiles';
 import { inspectSiteFragmentOwnership } from './lib/siteFragmentOwnership';
 
 const ROOT = process.cwd();
@@ -117,10 +118,9 @@ export function inspectSiteLoaders(): LocatorViolation[] {
 export async function checkLocatorContracts(): Promise<readonly LocatorViolation[]> {
   const values = publishedLocatorValues();
   const failures = [...inspectSiteLoaders(), ...inspectSiteFragmentOwnership(ROOT)];
-  const glob = new Bun.Glob('src/**/*.{ts,tsx}');
   // Missing owner files must not hide their obsolete exception entries from the scan.
   const files = new Set([
-    ...glob.scanSync({ cwd: ROOT }),
+    ...scanRepositoryFiles(ROOT, 'src/**/*.{ts,tsx}'),
     ...LOCATOR_LITERAL_EXCEPTIONS.map((entry) => entry.file),
   ]);
   for (const file of [...files].sort()) {
