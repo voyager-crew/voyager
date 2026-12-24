@@ -175,6 +175,68 @@ describe('Gemini React frontend', () => {
     );
   });
 
+  it('exports React code blocks as single fenced blocks with their language and formatting', () => {
+    setPageUrl('https://gemini.google.com/app/abc');
+    const codeBlock = (
+      label: string,
+      innerHtml: string,
+      includeAriaLabel = true,
+    ): string => `<div data-testid="code-block" translate="no">
+      <div data-suppress-highlight-to-ask="">
+        <span>${label}</span>
+        <div>
+          <button aria-label="Download code" type="button" data-testid="download-code-button"><span>arrow_circle_down</span></button>
+          <button aria-label="Copy code" type="button" data-testid="gem-copy-button"><span>content_copy</span></button>
+        </div>
+      </div>
+      <div dir="ltr" role="presentation">
+        <div role="region"${includeAriaLabel ? ` aria-label="${label}"` : ''}>
+          <div role="presentation"><pre dir="ltr"><code data-testid="code-content">${innerHtml}</code></pre></div>
+        </div>
+      </div>
+    </div>`;
+
+    document.body.innerHTML = `<div data-chat-scrollport><article><div>
+      <section data-test-id="model-response" data-turn-status="settled">
+        <div data-model-response-turn-id="r_1" data-inline-copy-host>
+          <div>
+            <div><p><span>Before shader</span></p></div>
+            <div>${codeBlock('High-level shader language', 'Shader "Test"\n{\n    if (a &gt; 0) return 1;\n}\n')}</div>
+            <div><p><span>Between</span></p></div>
+            <div>${codeBlock('CSS', '<span>.card</span> {\n    <span>color</span>: red;\n}\n', false)}</div>
+            <ol start="1"><li><div><p><span>In list:</span></p></div><div>${codeBlock('CSS', '<span>.pill</span> { border-radius: 999px; }\n')}</div></li></ol>
+          </div>
+        </div>
+      </section>
+    </div></article></div>`;
+
+    const response = document.querySelector<HTMLElement>('section[data-test-id="model-response"]')!;
+    const content =
+      createContentExtractor(resolveExportAdapter()).extractAssistantContent(response);
+
+    expect(content.hasCode).toBe(true);
+    expect(content.text).toContain(
+      'Before shader\n\n```high-level shader language\nShader "Test"\n{\n    if (a > 0) return 1;\n}\n\n```\nBetween',
+    );
+    expect(content.text).toContain('```css\n.card {\n    color: red;\n}\n\n```');
+    expect(content.text).toContain('   ```css\n   .pill { border-radius: 999px; }\n   \n   ```');
+    expect(content.text).not.toContain('High-level shader languageShader');
+    expect(content.text).not.toContain('CSS.card');
+    expect(content.text).not.toContain('content_copy');
+    expect(content.text).not.toContain('arrow_circle_down');
+    expect(content.text.match(/```/g)).toHaveLength(6);
+
+    const rendered = document.createElement('div');
+    rendered.innerHTML = content.html;
+    expect(rendered.querySelectorAll('pre > code')).toHaveLength(3);
+    expect(rendered.querySelector('pre > code')?.className).toBe(
+      'language-high-level shader language',
+    );
+    expect(rendered.querySelector('li pre > code.language-css')?.textContent).toBe(
+      '.pill { border-radius: 999px; }\n',
+    );
+  });
+
   it('skips React list markers and action-hidden chrome during export', () => {
     setPageUrl('https://gemini.google.com/app/abc');
     document.body.innerHTML = `<div data-chat-scrollport><article><div>

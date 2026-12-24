@@ -42,8 +42,12 @@ if [ "${#dirty[@]}" -ne 0 ]; then
   exit 1
 fi
 
-bun x oxfmt --no-error-on-unmatched-pattern "${files[@]}"
-git add -- "${files[@]}"
+# Large upstream merges exceed the Windows process command-line limit.
+# Finish formatting every batch before updating the index.
+for ((offset = 0; offset < ${#files[@]}; offset += 64)); do
+  bun x oxfmt --no-error-on-unmatched-pattern "${files[@]:offset:64}"
+done
+printf '%s\0' "${files[@]}" | git --literal-pathspecs add --pathspec-from-file=- --pathspec-file-nul
 git diff --cached --check
 
 # Measured after formatting, which can change the staged size.

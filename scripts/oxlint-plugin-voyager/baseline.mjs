@@ -126,7 +126,7 @@ export function baselinedRule(
 }
 
 /** Only lower existing allowances. New pairs and increased counts require review. */
-export function tightenBaseline(previous, current) {
+export function tightenBaseline(previous, current, measured) {
   return {
     version: 1,
     rules: Object.fromEntries(
@@ -135,7 +135,12 @@ export function tightenBaseline(previous, current) {
         Object.fromEntries(
           Object.entries(previous.rules[rule] ?? {})
             .sort(([a], [b]) => a.localeCompare(b))
-            .map(([file, count]) => [file, Math.min(count, current.rules[rule]?.[file] ?? 0)])
+            .map(([file, count]) => [
+              file,
+              measured && !measured.has(file)
+                ? count
+                : Math.min(count, current.rules[rule]?.[file] ?? 0),
+            ])
             .filter(([, count]) => count > 0),
         ),
       ]),
