@@ -15,6 +15,22 @@ import {
   tightenBaseline,
 } from './baseline.mjs';
 
+/** Leave room in Windows' 32,767 UTF-16 unit command line for the executable and config. */
+function* fileBatches(files) {
+  let batch = [];
+  let length = 0;
+  for (const file of files) {
+    const cost = file.length + 3; // space and surrounding quotes
+    if (batch.length && length + cost > 24000) {
+      yield batch;
+      batch = [];
+      length = 0;
+    }
+    batch.push(file);
+    length += cost;
+  }
+  if (batch.length) yield batch;
+}
 /** Ask the real linter for unsuppressed counts, using the same rules as lint:check. */
 export function measureViolations(files) {
   if (!files) {
@@ -54,26 +70,28 @@ export function measureViolations(files) {
         rules: Object.fromEntries(RULE_IDS.map((rule) => [rule, ['error', { baseline: false }]])),
       }),
     );
-    const result = spawnSync(
-      path.join(REPOSITORY_ROOT, 'node_modules/.bin/oxlint'),
-      ['-c', configPath, '-f', 'json', ...files],
-      { cwd: REPOSITORY_ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
-    );
-    if (result.error) throw result.error;
-    if (result.status !== 0 && result.status !== 1) {
-      throw new Error(`Oxlint did not complete: ${result.stderr || result.stdout}`);
-    }
-    const payload = JSON.parse(result.stdout);
-    if (!Array.isArray(payload.diagnostics))
-      throw new Error('Oxlint returned no diagnostics array');
-    for (const diagnostic of payload.diagnostics) {
-      const rule = RULE_IDS.find((id) => diagnostic.code === id.replace('/', '(') + ')');
-      if (!rule) throw new Error(`Fix the linter error before measuring: ${diagnostic.message}`);
-      const relative = relativeFilename(diagnostic.filename);
-      current.rules[rule][relative] = (current.rules[rule][relative] ?? 0) + 1;
-    }
-    if (result.status !== 0 && payload.diagnostics.length === 0) {
-      throw new Error(`Oxlint failed without diagnostics: ${result.stderr}`);
+    for (const batch of fileBatches(new Set(files))) {
+      const result = spawnSync(
+        path.join(REPOSITORY_ROOT, 'node_modules/.bin/oxlint'),
+        ['-c', configPath, '-f', 'json', ...batch],
+        { cwd: REPOSITORY_ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
+      );
+      if (result.error) throw result.error;
+      if (result.status !== 0 && result.status !== 1) {
+        throw new Error(`Oxlint did not complete: ${result.stderr || result.stdout}`);
+      }
+      const payload = JSON.parse(result.stdout);
+      if (!Array.isArray(payload.diagnostics))
+        throw new Error('Oxlint returned no diagnostics array');
+      for (const diagnostic of payload.diagnostics) {
+        const rule = RULE_IDS.find((id) => diagnostic.code === id.replace('/', '(') + ')');
+        if (!rule) throw new Error(`Fix the linter error before measuring: ${diagnostic.message}`);
+        const relative = relativeFilename(diagnostic.filename);
+        current.rules[rule][relative] = (current.rules[rule][relative] ?? 0) + 1;
+      }
+      if (result.status !== 0 && payload.diagnostics.length === 0) {
+        throw new Error(`Oxlint failed without diagnostics: ${result.stderr}`);
+      }
     }
     return current;
   } finally {
@@ -81,7 +99,7 @@ export function measureViolations(files) {
   }
 }
 
-export function compareCounts(baseline, current) {
+export function compareCounts(baseline, current, measured) {
   const errors = [];
   const shrunk = [];
   for (const rule of RULE_IDS) {
@@ -90,6 +108,7 @@ export function compareCounts(baseline, current) {
       if (count > allowance) errors.push(`${file}: ${rule} grew from ${allowance} to ${count}`);
     }
     for (const [file, count] of Object.entries(baseline.rules[rule] ?? {})) {
+      if (measured && !measured.has(file)) continue;
       if ((current.rules[rule]?.[file] ?? 0) < count) shrunk.push(`${file}: ${rule}`);
     }
   }
@@ -99,9 +118,10 @@ export function compareCounts(baseline, current) {
 export function updateBaseline(filename = BASELINE_PATH, files) {
   const previous = readBaseline(filename);
   const current = measureViolations(files);
-  const next = tightenBaseline(previous, current);
+  const measured = files ? new Set(files.map(relativeFilename)) : undefined;
+  const next = tightenBaseline(previous, current, measured);
   writeFileSync(filename, `${JSON.stringify(next, null, 2)}\n`);
-  return compareCounts(next, current);
+  return compareCounts(next, current, measured);
 }
 
 function main() {
