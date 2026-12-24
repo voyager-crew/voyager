@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { expect, it } from 'vitest';
 
 const checker = resolve(__dirname, '../check-site-knowledge.ts');
@@ -29,6 +29,7 @@ it('reads fixture site ids through the CLI, fails on violations, and refuses arg
     );
   try {
     write('src/features/plugins/catalog/sites/unrelated-name/site.json', '{"id":"fixture-site"}');
+    write('src/__tests__/fixture.ts', 'const site = "fixture-site";');
     write('src/shared.ts', 'const oldName = "gemini";');
     const accepted = run();
     expect(accepted.status).toBe(0);
@@ -39,6 +40,16 @@ it('reads fixture site ids through the CLI, fails on violations, and refuses arg
     expect(violation.status).toBe(1);
     expect(violation.stderr).toContain('src/shared.ts:2: site id "fixture-site" (literal)');
     expect(violation.stdout).toBe('');
+
+    if (sep === '/') {
+      // This is a production filename, distinct from the excluded __tests__ directory.
+      const literal = 'src/__tests__\\fixture.ts';
+      write('src/shared.ts', 'export {};');
+      write(literal, 'const site = "fixture-site";');
+      const result = run();
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(`${literal}:1: site id "fixture-site" (literal)`);
+    }
 
     const argument = spawnSync('bun', [checker, '--update'], { cwd: root, encoding: 'utf8' });
     expect(argument.status).toBe(1);

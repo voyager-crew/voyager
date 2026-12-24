@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import { scanRepositoryFiles } from './lib/repositoryFiles';
 import { inspectSiteKnowledge, isSiteKnowledgeSourceFile } from './lib/siteKnowledge';
 import { siteKnowledgeIds } from './lib/siteKnowledgeCatalog';
 import { SITE_KNOWLEDGE_EXCEPTION_TABLES } from './lib/siteKnowledgeExceptions';
@@ -13,13 +14,11 @@ const DEFAULT_TABLES: SiteKnowledgeTables = {
 };
 
 export function checkSiteKnowledge(root = process.cwd(), tables = DEFAULT_TABLES) {
-  const manifests = [
-    ...new Bun.Glob('src/features/plugins/catalog/sites/*/site.json').scanSync({ cwd: root }),
-  ]
+  const manifests = scanRepositoryFiles(root, 'src/features/plugins/catalog/sites/*/site.json')
     .sort()
     .map((file) => ({ file, text: readFileSync(resolve(root, file), 'utf8') }));
   const siteIds = siteKnowledgeIds(manifests);
-  const sources = [...new Bun.Glob('src/**/*.{ts,tsx}').scanSync({ cwd: root })]
+  const sources = scanRepositoryFiles(root, 'src/**/*.{ts,tsx}')
     .sort()
     .filter(isSiteKnowledgeSourceFile)
     .map((file) => ({ file, text: readFileSync(resolve(root, file), 'utf8') }));
