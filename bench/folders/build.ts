@@ -70,7 +70,10 @@ function expandGlob(dir: string, patterns: string[], options: string, prefix: st
     if (imported === 'default') return `import ${name} from ${source};`;
     return `import { ${imported} as ${name} } from ${source};`;
   });
-  const keyOf = (file: string) => (file.startsWith('.') ? file : `./${file}`);
+  const keyOf = (file: string) => {
+    const key = file.replaceAll(path.sep, '/');
+    return key.startsWith('.') ? key : `./${key}`;
+  };
   const value = (index: number) =>
     eager ? `${prefix}${index}` : `() => Promise.resolve(${prefix}${index})`;
   const entries = files.map((file, index) => `${JSON.stringify(keyOf(file))}: ${value(index)}`);
