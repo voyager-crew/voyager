@@ -110,9 +110,11 @@ jobs:
           exit 1
       - run: bun run filesize:check
 
-  # ── Lint (oxlint) ────────────────────────────────────────────────────
-  lint:
-    name: Lint
+  # ── Static checks ────────────────────────────────────────────────────
+  # One job, since each check is shorter than or close to the setup it would repeat on a runner of
+  # its own. Every step runs even after another fails, so one push reports every problem.
+  static:
+    name: Static checks
     needs: changes
     if: needs.changes.outputs.app == 'true' || needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
@@ -125,30 +127,31 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: '1.3.12'
-      - run: bun install --frozen-lockfile
+      - id: install
+        run: bun install --frozen-lockfile
       - run: bun run lint:check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - run: bun run boundaries:check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
           # The merge commit's first parent, which the shallow clone holds. The event's base.sha is
           # whatever main was when the PR last synced, and is missing here once main moves on.
           VOYAGER_BOUNDARY_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
-
-  # ── TypeScript ─────────────────────────────────────────────────────────
-  typecheck:
-    name: Typecheck
-    needs: changes
-    if: needs.changes.outputs.app == 'true' || needs.changes.outputs.core == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version: '1.3.12'
-      - run: bun install --frozen-lockfile
       - run: bun run typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - run: bun run bench:check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      # The contributor-facing gate: every bundled plugin still passes the same rules
+      # `bun run plugin:check` reports locally, so a catalog PR fails here rather than at publish
+      # time, where the message never reaches the author.
+      - run: bun run plugin:check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      - run: bun run selectors:check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      - run: bun run site-knowledge:check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      - run: bun run i18n:check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
 
   # ── Tests ──────────────────────────────────────────────────────────────
   # On one runner this took 6-7 minutes and set the length of nearly every CI run.
@@ -173,27 +176,6 @@ jobs:
           bun-version: '1.3.12'
       - run: bun install --frozen-lockfile
       - run: bun run test --shard=${{ matrix.shard }}/4
-
-  # ── Plugin catalog check ──────────────────────────────────────────────
-  # The contributor-facing gate: every bundled plugin still passes the same
-  # rules `bun run plugin:check` reports locally, so a catalog PR fails here
-  # rather than at publish time, where the message never reaches the author.
-  plugin-check:
-    name: Plugin check
-    needs: changes
-    if: needs.changes.outputs.app == 'true' || needs.changes.outputs.core == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version: '1.3.12'
-      - run: bun install --frozen-lockfile
-      - run: bun run plugin:check
-      - run: bun run selectors:check
-      - run: bun run site-knowledge:check
 
   # ── Native Swift Tests + Xcode Build ─────────────────────────────────
   # app-only (src/public) changes skip both: the Safari web bundle is already
@@ -289,19 +271,6 @@ jobs:
           bun run test scripts/generate-sponsors.test.js scripts/update-readme-badges.test.js
       - run: bun run docs:build
 
-  # ── i18n consistency ──────────────────────────────────────────────────
-  i18n:
-    name: i18n
-    needs: changes
-    if: needs.changes.outputs.app == 'true' || needs.changes.outputs.core == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Check locale key consistency
-        run: node scripts/check-locale-keys.mjs
-
   # ── PR size label ─────────────────────────────────────────────────────
   # Keep optional size measurement off the path to required checks. Fetch the
   # history for stacked PRs, but materialize only the script and diff blobs.
@@ -384,20 +353,7 @@ jobs:
   ci-summary:
     name: CI Summary
     if: always()
-    needs:
-      [
-        changes,
-        format,
-        lint,
-        typecheck,
-        test,
-        plugin-check,
-        native-test,
-        native-build,
-        build,
-        docs-build,
-        i18n,
-      ]
+    needs: [changes, format, static, test, native-test, native-build, build, docs-build]
     runs-on: ubuntu-latest
     steps:
       - name: Verify job results
