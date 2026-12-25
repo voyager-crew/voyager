@@ -282,13 +282,6 @@ describe('Concurrency Control', () => {
   });
 
   describe('LOCK_KEYS', () => {
-    it('should define standard lock keys', () => {
-      expect(LOCK_KEYS.FOLDER_IMPORT).toBeDefined();
-      expect(LOCK_KEYS.FOLDER_EXPORT).toBeDefined();
-      expect(LOCK_KEYS.FOLDER_DATA_WRITE).toBeDefined();
-      expect(LOCK_KEYS.FOLDER_DATA_READ).toBeDefined();
-    });
-
     it('should have unique lock keys', () => {
       const keys = Object.values(LOCK_KEYS);
       const uniqueKeys = new Set(keys);

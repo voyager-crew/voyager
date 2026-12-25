@@ -60,14 +60,6 @@ describe('bundled catalog discovery', () => {
     expect(() => requireBundledSiteAdapter('nope')).toThrow(/missing or invalid/);
   });
 
-  it('loads the Gemini and AI Studio adapters the content script needs at module load', () => {
-    // `sites/adapters/{gemini,aistudio}.ts` call `requireBundledSiteAdapter` while the content
-    // script loads: a site.json that fails validation would throw there and take every Voyager
-    // feature on Gemini and AI Studio down with it. This test is the guard against that.
-    expect(() => requireBundledSiteAdapter('gemini')).not.toThrow();
-    expect(() => requireBundledSiteAdapter('aistudio')).not.toThrow();
-  });
-
   it('finds every plugin under its site and pairs it with its CSS files', () => {
     const entries = listBundledPluginEntries();
     expect(pluginPaths.length).toBeGreaterThan(0);

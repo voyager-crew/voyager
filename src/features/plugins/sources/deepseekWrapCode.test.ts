@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DeclarativeEngine } from '../runtime/declarativeEngine';
 import { deepseekAdapter } from '../sites/adapters/deepseek';
@@ -73,8 +73,9 @@ describe('DeepSeek code wrapping', () => {
       answer.innerHTML =
         '<div class="ds-assistant-message-main-content"><pre><code>x</code></pre></div>';
       document.body.append(answer);
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      expect(answer.classList.contains('gv-plugin-deepseek-wrap-code')).toBe(true);
+      await vi.waitFor(() =>
+        expect(answer.classList.contains('gv-plugin-deepseek-wrap-code')).toBe(true),
+      );
       expect(answer.getAttribute('data-gv-code-wrap')).toBe('true');
       engine.unmount(manifest.id);
       expect(answer.className).toBe('ds-message');

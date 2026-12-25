@@ -129,7 +129,9 @@ jobs:
       - run: bun run lint:check
       - run: bun run boundaries:check
         env:
-          VOYAGER_BOUNDARY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          # The merge commit's first parent, which the shallow clone holds. The event's base.sha is
+          # whatever main was when the PR last synced, and is missing here once main moves on.
+          VOYAGER_BOUNDARY_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
 
   # ── TypeScript ─────────────────────────────────────────────────────────
   typecheck:
@@ -149,11 +151,18 @@ jobs:
       - run: bun run bench:check
 
   # ── Tests ──────────────────────────────────────────────────────────────
+  # On one runner this took 6-7 minutes and set the length of nearly every CI run.
+  # Vitest splits the files evenly by path hash, so a new test file needs no upkeep here.
   test:
-    name: Test
+    name: Test (${{ matrix.shard }}/4)
     needs: changes
     if: needs.changes.outputs.app == 'true' || needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      # One red shard must not hide failures in the others.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -163,7 +172,7 @@ jobs:
         with:
           bun-version: '1.3.12'
       - run: bun install --frozen-lockfile
-      - run: bun run test
+      - run: bun run test --shard=${{ matrix.shard }}/4
 
   # ── Plugin catalog check ──────────────────────────────────────────────
   # The contributor-facing gate: every bundled plugin still passes the same
@@ -187,12 +196,26 @@ jobs:
       - run: bun run site-knowledge:check
 
   # ── Native Swift Tests + Xcode Build ─────────────────────────────────
-  # app-only (src/public) changes skip this: the Safari web bundle is already
-  # packaging-verified by the Build (safari) matrix job on ubuntu; this job's
-  # extra coverage (swift test + xcodebuild app assembly) only varies with
-  # native code or build configs.
+  # app-only (src/public) changes skip both: the Safari web bundle is already
+  # packaging-verified by the Build (safari) matrix job on ubuntu; the extra
+  # coverage here (swift test + xcodebuild app assembly) only varies with
+  # native code or build configs. The Swift package reads no web bundle, so its
+  # tests need neither Bun nor a Safari build and run beside the app build.
   native-test:
-    name: Native Swift Test & Xcode Build
+    name: Native Swift Test
+    needs: changes
+    if: >-
+      needs.changes.outputs.native == 'true' ||
+      needs.changes.outputs.core == 'true'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swift test --package-path "Voyager"
+
+  native-build:
+    name: Native Xcode Build
     needs: changes
     if: >-
       needs.changes.outputs.native == 'true' ||
@@ -208,7 +231,6 @@ jobs:
           bun-version: '1.3.12'
       - run: bun install --frozen-lockfile
       - run: bun run build:safari
-      - run: swift test --package-path "Voyager"
       - run: >-
           xcodebuild
           -project "Voyager/Voyager.xcodeproj"
@@ -357,7 +379,19 @@ jobs:
     name: CI Summary
     if: always()
     needs:
-      [changes, format, lint, typecheck, test, plugin-check, native-test, build, docs-build, i18n]
+      [
+        changes,
+        format,
+        lint,
+        typecheck,
+        test,
+        plugin-check,
+        native-test,
+        native-build,
+        build,
+        docs-build,
+        i18n,
+      ]
     runs-on: ubuntu-latest
     steps:
       - name: Verify job results

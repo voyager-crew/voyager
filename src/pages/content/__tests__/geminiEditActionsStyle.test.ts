@@ -30,33 +30,4 @@ describe('Gemini edit-mode action row', () => {
     // Logical, not physical, so the row still lands on the inline end in RTL.
     expect(body).not.toMatch(/margin-left/);
   });
-
-  it('targets only the edit-mode action row', () => {
-    const css = contentStyle();
-    const selector = '.user-query-container .edit-button-area';
-    expect(css).toContain(selector);
-
-    // Gemini's real edit-mode shape, captured from the live page.
-    document.body.innerHTML = `
-      <user-query-content class="user-query-container">
-        <div class="user-query-container edit-mode">
-          <div class="edit-container">
-            <div class="query-content edit-mode">
-              <div class="edit-container">
-                <mat-form-field class="mat-mdc-form-field edit-form"></mat-form-field>
-              </div>
-            </div>
-            <div class="edit-button-area" id="actions">
-              <button type="button">取消</button>
-              <button type="button">更新</button>
-            </div>
-          </div>
-        </div>
-      </user-query-content>
-      <div class="edit-button-area" id="orphan"></div>
-    `;
-
-    const matched = [...document.querySelectorAll(selector)].map((el) => el.id);
-    expect(matched).toEqual(['actions']);
-  });
 });

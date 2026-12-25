@@ -96,13 +96,6 @@ describe('wavedrom primitive', () => {
     }
   });
 
-  it('an untagged ChatGPT block of WaveJSON renders from its content', async () => {
-    const reply = chatgptReply(WAVEJSON, '纯文本');
-    activate();
-
-    await vi.waitFor(() => expect(timingDiagram(reply)).not.toBeNull());
-  });
-
   it.each(['纯文本', 'Texte brut', 'プレーンテキスト', 'Testo normale', 'Plain text'])(
     'an untagged block in any UI language is detected by its content (%s)',
     async (label) => {

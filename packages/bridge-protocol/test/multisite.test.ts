@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import {
   BRIDGE_SITES,
@@ -12,7 +12,7 @@ import {
   validateMessage,
   validateOpParams,
   validateOpResult,
-  type BridgeSite,
+  type PollRequest,
   type StatusResponse,
 } from '../src';
 
@@ -37,8 +37,6 @@ describe('multi-site protocol extensions', () => {
       for (const bad of ['claude', 'ChatGPT', '', null, undefined, 1]) {
         expect(isBridgeSite(bad)).toBe(false);
       }
-      const site: BridgeSite = 'flowmusic';
-      expect(site).toBe('flowmusic');
     });
   });
 
@@ -548,6 +546,10 @@ describe('multi-site protocol extensions', () => {
   });
 
   describe('PollRequest and StatusResponse sites', () => {
+    it('reports the polled sites in the status the CLI reads', () => {
+      expectTypeOf<StatusResponse['extension']['sites']>().toEqualTypeOf<PollRequest['sites']>();
+    });
+
     it('validates PollRequest.sites and skips unknown future sites or ops', () => {
       const checked = validateMessage('pollRequest', {
         capabilities: { ops: [{ name: 'conversation.ready', v: 1 }] },
@@ -641,25 +643,6 @@ describe('multi-site protocol extensions', () => {
       ]) {
         expect(validateMessage('pollRequest', { ...base, sites }).ok).toBe(false);
       }
-
-      const status: StatusResponse = {
-        extension: {
-          paired: true,
-          lastPollAt: 1,
-          version: '2.3.9',
-          browser: 'chrome',
-          policy: { revision: 1, state: 'allowed' },
-          sites: {
-            gemini: {
-              enabled: true,
-              policy: { revision: 1, state: 'allowed' },
-              ops: [{ name: 'tools.select', v: 1 }],
-            },
-          },
-        },
-        serverVersion: '0.5.0',
-      };
-      expect(status.extension.sites?.gemini?.enabled).toBe(true);
     });
   });
 });

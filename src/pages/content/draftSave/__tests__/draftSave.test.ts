@@ -199,7 +199,6 @@ describe('draftSave', () => {
   });
 
   it('restores draft on startup when input is empty', async () => {
-    vi.useRealTimers();
     setupMocks();
 
     // Pre-seed a draft
@@ -219,7 +218,7 @@ describe('draftSave', () => {
     const cleanup = await startDraftPlugin();
 
     // Wait for the async restore to complete (loadDraft + restore delay retries)
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await vi.advanceTimersByTimeAsync(1500);
 
     // execCommand should have been called with the draft content
     expect(document.execCommand).toHaveBeenCalledWith('insertText', false, 'My saved draft');
@@ -284,7 +283,6 @@ describe('draftSave', () => {
   });
 
   it('strips folder project instructions from an older stored draft on restore', async () => {
-    vi.useRealTimers();
     setupMocks();
 
     localStore['gvDraft_/app/test-conversation-123'] = {
@@ -298,7 +296,7 @@ describe('draftSave', () => {
 
     const cleanup = await startDraftPlugin();
 
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await vi.advanceTimersByTimeAsync(1500);
 
     expect(document.execCommand).toHaveBeenCalledWith('insertText', false, 'Recovered user text');
 
