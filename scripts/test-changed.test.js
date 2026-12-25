@@ -1,7 +1,8 @@
 import { globSync } from 'node:fs';
+import { sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { relatedSources, testsReadingPublicScripts } from './test-changed.mjs';
+import { relatedSources, testsReadingPublicScripts, vitestArguments } from './test-changed.mjs';
 
 describe('test:changed', () => {
   it('selects the tests that read a changed public script from disk', () => {
@@ -28,7 +29,7 @@ describe('test:changed', () => {
 
   it('follows a plugin stylesheet through the glob that loads it', () => {
     const [stylesheet] = globSync('src/features/plugins/catalog/sites/*/plugins/*/*.css');
-    expect(relatedSources([stylesheet])).toContain(
+    expect(relatedSources([stylesheet.replaceAll(sep, '/')])).toContain(
       'src/features/plugins/catalog/sites/bundledPlugins.ts',
     );
   });
@@ -43,5 +44,12 @@ describe('test:changed', () => {
   it('hands every other change to Vitest as it is', () => {
     const changed = ['src/core/utils/version.ts', 'vitest.config.ts', 'README.md'];
     expect(relatedSources(changed)).toEqual(changed);
+  });
+
+  it('runs everything when the file list would not fit a Windows command line', () => {
+    expect(vitestArguments(['a.ts'])).toEqual(['related', '--run', 'a.ts']);
+    expect(vitestArguments(Array(1_000).fill('src/core/utils/a-long-file-name.ts'))).toEqual([
+      'run',
+    ]);
   });
 });

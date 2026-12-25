@@ -102,11 +102,21 @@ export function relatedSources(changed) {
   ];
 }
 
+/** Windows refuses a longer command line; the margin leaves room for the launchers' own paths. */
+const MAX_ARGUMENTS = 30_000;
+
+/** The Vitest arguments for these files, or a full run when there are too many to name. */
+export function vitestArguments(related) {
+  const length = related.reduce((total, file) => total + file.length + 1, 0);
+  return length > MAX_ARGUMENTS ? ['run'] : ['related', '--run', ...related];
+}
+
 if (process.argv[1] && basename(process.argv[1]) === 'test-changed.mjs') {
   // From the merge base, so commits that reached main later do not count as changes here.
   const base = git('merge-base', 'main', 'HEAD').trim();
   const changed = [
-    ...git('diff', '--name-only', base).split('\n'),
+    // A renamed file counts under both names: a test may still read the old one.
+    ...git('diff', '--name-only', '--no-renames', base).split('\n'),
     ...git('ls-files', '--others', '--exclude-standard').split('\n'),
   ].filter(Boolean);
   const related = relatedSources(changed);
@@ -114,7 +124,7 @@ if (process.argv[1] && basename(process.argv[1]) === 'test-changed.mjs') {
     console.log('No changes since main.');
     process.exit(0);
   }
-  const { status } = spawnSync('bunx', ['vitest', 'related', '--run', ...related], {
+  const { status } = spawnSync('bunx', ['vitest', ...vitestArguments(related)], {
     cwd: root,
     stdio: 'inherit',
   });
