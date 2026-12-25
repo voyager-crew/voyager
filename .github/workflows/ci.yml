@@ -24,9 +24,12 @@ jobs:
     name: Changes
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
       pull-requests: read
     outputs:
+      # The green PR run of this exact tree, if any. The other outputs then stay empty.
+      tested: ${{ steps.tested.outputs.run }}
       docs: ${{ steps.filter.outputs.docs }}
       app: ${{ steps.filter.outputs.app }}
       native: ${{ steps.filter.outputs.native }}
@@ -35,7 +38,38 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # A squash merge of an up-to-date branch puts the exact tree that passed in the PR on main.
+      # Any doubt (a direct push, main moved on, no green run, an API error) runs everything.
+      - id: tested
+        name: Look for a green PR run of this tree
+        if: github.event_name == 'push'
+        continue-on-error: true
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const treeOf = async (ref) =>
+              (await github.rest.repos.getCommit({ owner, repo, ref })).data.commit.tree.sha;
+            const tree = await treeOf(context.sha);
+            const { data: pulls } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+              owner, repo, commit_sha: context.sha,
+            });
+            for (const pull of pulls) {
+              if (pull.merge_commit_sha !== context.sha || pull.base.ref !== 'main') continue;
+              if ((await treeOf(pull.head.sha)) !== tree) continue;
+              const { data } = await github.rest.actions.listWorkflowRuns({
+                owner, repo, workflow_id: 'ci.yml', event: 'pull_request',
+                head_sha: pull.head.sha, per_page: 1,
+              });
+              const [run] = data.workflow_runs;
+              if (run?.conclusion !== 'success') continue;
+              core.setOutput('run', run.html_url);
+              core.notice(`Tree ${tree} already passed in PR #${pull.number}: ${run.html_url}`);
+              return;
+            }
+            core.info(`No green PR run of tree ${tree}; running every job`);
       - id: filter
+        if: steps.tested.outputs.run == ''
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: |
@@ -61,6 +95,7 @@ jobs:
       # Everything not matched below forces the full CI (build configs,
       # workflows, scripts, dependencies, and any unclassified new file).
       - id: catchall
+        if: steps.tested.outputs.run == ''
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           predicate-quantifier: 'every'
@@ -89,6 +124,8 @@ jobs:
   # ── Format (oxfmt) ───────────────────────────────────────────────────
   format:
     name: Format
+    needs: changes
+    if: needs.changes.outputs.tested == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
