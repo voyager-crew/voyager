@@ -6,7 +6,7 @@ import type { ForkNode } from '@/core/types/fork';
 import { confirmDriver } from '@/tests/confirmDriver';
 import { watchFullPageLoads } from '@/tests/pageUrl';
 
-import { collectForkChatPairs } from '../chatPairs';
+import { collectForkTurns } from '../chatPairs';
 import { createForkIndicators } from '../forkIndicators';
 
 vi.mock('@/core/services/ForkNodesService', () => ({
@@ -16,7 +16,7 @@ vi.mock('@/core/services/ForkNodesService', () => ({
     removeForkNode: vi.fn(),
   },
 }));
-vi.mock('../chatPairs', () => ({ collectForkChatPairs: vi.fn() }));
+vi.mock('../chatPairs', () => ({ collectForkTurns: vi.fn() }));
 
 function appendNativeLink(href: string): HTMLAnchorElement {
   const sidebar = document.createElement('conversations-list');
@@ -70,9 +70,7 @@ describe('fork indicators', () => {
     };
     document.body.innerHTML = '<div id="user">A turn</div>';
     const userElement = document.querySelector<HTMLElement>('#user')!;
-    vi.mocked(collectForkChatPairs).mockReturnValue([
-      { turnId: source.turnId, user: 'A turn', assistant: '', userElement },
-    ]);
+    vi.mocked(collectForkTurns).mockReturnValue([{ turnId: source.turnId, userElement }]);
     vi.mocked(ForkNodesService.getForConversation).mockResolvedValue([source]);
     vi.mocked(ForkNodesService.getGroup).mockResolvedValue([source, branch]);
     vi.mocked(ForkNodesService.removeForkNode).mockResolvedValue(true);
