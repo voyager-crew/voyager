@@ -3,8 +3,8 @@
  * `bun run verify:pr`: every check a code PR needs, in order, stopping at the first failure.
  *
  * A step that passed is not repeated while nothing it could read has changed, so a run that failed
- * late or was interrupted continues where it stopped. Any edit, commit, install or tool upgrade
- * starts over. `bun run verify:pr --force` always runs everything.
+ * late or was interrupted continues where it stopped. Any edit, newly staged file, commit, install
+ * or tool upgrade starts over. `bun run verify:pr --force` always runs everything.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -77,6 +77,8 @@ export function inputKey(root) {
     .update(
       JSON.stringify([
         worktreeHash(root, git),
+        // Some checks list tracked files only, so staging a new file widens what they read.
+        git('ls-files'),
         // Commits, tags and main: the boundary check and the catalog revision read history.
         git('rev-parse', 'HEAD'),
         git('for-each-ref', '--format=%(objectname) %(refname)', 'refs/tags', '**/main'),

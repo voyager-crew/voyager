@@ -50,7 +50,7 @@ describe('verify:pr', () => {
     expect(verify('b').ran).toHaveLength(4);
   });
 
-  it('changes the key for an edit, an untracked file and a commit, and leaves the index alone', () => {
+  it('changes the key for an edit, an untracked file, staging it and a commit, and leaves the index alone', () => {
     initRepository();
     mkdirSync(join(root, 'src'));
     writeFileSync(join(root, 'src/a.ts'), '1');
@@ -65,9 +65,10 @@ describe('verify:pr', () => {
     keys.push(inputKey(root));
     expect(git('status', '--short')).toBe(' M src/a.ts\n?? src/new.ts\n');
     git('add', '.');
+    keys.push(inputKey(root));
     git('commit', '-qm', 'second');
     keys.push(inputKey(root));
-    expect(new Set(keys).size).toBe(4);
+    expect(new Set(keys).size).toBe(5);
   });
 
   it('changes the key for an install but not for a cache a tool leaves in node_modules', () => {
