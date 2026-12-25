@@ -105,6 +105,7 @@ export const BACKUPABLE_SYNC_SETTINGS_DEFAULTS = {
   [StorageKeys.FORK_ENABLED]: false,
   [StorageKeys.RESEARCH_PACK_ENABLED]: false,
   [StorageKeys.GEMINI_ANSWER_OUTLINE_ENABLED]: false,
+  [StorageKeys.GEMINI_ANSWER_OUTLINE_POSITION]: 'below',
   [StorageKeys.SITE_CHECK_ENABLED]: false,
   [StorageKeys.VOYAGER_PALETTE_ENABLED]: false,
   [StorageKeys.VOYAGER_PALETTE]: 'nord',

@@ -1,7 +1,7 @@
 .gv-answer-outline {
   box-sizing: border-box;
   inline-size: min(100%, 24rem);
-  margin-block: 8px 4px;
+  margin-block: 8px;
   border: 1px solid var(--gv-theme-border, color-mix(in srgb, currentColor 12%, transparent));
   border-radius: 10px;
   background: var(--gv-theme-surface, color-mix(in srgb, currentColor 3%, transparent));

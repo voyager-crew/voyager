@@ -14,7 +14,7 @@ export const contract: PrimitiveContract = {
       type: 'selector',
       required: false,
       description:
-        'Native answer action bar within the same turn. The directory is placed before it.',
+        'Native answer action bar within the same turn. The directory waits for it and, below the answer, is placed before it.',
     },
     versionAttribute: {
       type: 'string',
@@ -27,6 +27,12 @@ export const contract: PrimitiveContract = {
       required: false,
       description:
         'Regular expression for the whole path of a new, unsaved chat. Moving from it to the same path plus one segment keeps the directory; without it every path change resets it.',
+    },
+    position: {
+      type: 'string',
+      required: false,
+      sinceEngine: 'next',
+      description: 'Where the directory sits: `above` or `below` (default) the answer body.',
     },
   },
   description: 'Adds a collapsible directory of sections in an assistant answer.',
