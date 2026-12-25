@@ -2,6 +2,7 @@ import { buildKatexExportStyles } from './katexExportStyles';
 import { buildListExportStyles } from './listExportStyles';
 import { buildMermaidExportStyles } from './mermaidExportStyles';
 import { PDF_PRINT_CONTAINER_ID } from './pdfPrintDocument';
+import { buildTextWrapExportStyles } from './textWrapExportStyles';
 
 export const PDF_PRINT_STYLES_ID = 'gv-pdf-print-styles';
 export const PDF_PRINT_BODY_CLASS = 'gv-pdf-printing';
@@ -308,6 +309,8 @@ export function injectPDFPrintStyles(fontSize?: number): void {
         })}
 
         ${buildListExportStyles('.gv-print-turn-text', true)}
+
+        ${buildTextWrapExportStyles('.gv-print-cover-title', '.gv-print-turn-text')}
 
         .gv-print-turn-assistant .gv-print-turn-text {
           border-left-color: #93c5fd;
