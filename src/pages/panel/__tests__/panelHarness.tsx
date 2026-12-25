@@ -13,6 +13,7 @@ import {
   type PanelSessionId,
   type PanelShellMessage,
 } from '@/features/panel/protocol';
+import { trackDigests } from '@/tests/pendingDigests';
 import { setCachedLanguage } from '@/utils/i18n';
 import type { AppLanguage } from '@/utils/language';
 import { loadTranslations } from '@/utils/translations';
@@ -107,9 +108,13 @@ export async function updateContext(context: PanelContext): Promise<void> {
 export let posted: PanelShellMessage[] = [];
 export const postedKinds = () => posted.map((message) => message.kind);
 
+let settleDigests: ReturnType<typeof trackDigests>;
+
 export async function flush(): Promise<void> {
-  for (let index = 0; index < 6; index += 1) await Promise.resolve();
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await settleDigests(async () => {
+    for (let index = 0; index < 6; index += 1) await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
 }
 
 export let container: HTMLDivElement;
@@ -118,6 +123,7 @@ let root: Root;
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.clearAllMocks();
+  settleDigests = trackDigests();
   vi.stubGlobal('chrome', extensionApi);
   sync = { [StorageKeys.MERMAID_ENABLED]: false };
   local = {};

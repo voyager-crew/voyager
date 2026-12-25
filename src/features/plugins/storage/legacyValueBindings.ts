@@ -200,6 +200,14 @@ export const LEGACY_VALUE_BINDINGS: LegacyValueBindingTable = {
   [OFFICIAL_PLUGIN_IDS.geminiInputCollapse]: [
     trueOnlyBinding('collapseWhenNotEmpty', StorageKeys.INPUT_COLLAPSE_WHEN_NOT_EMPTY),
   ],
+  [OFFICIAL_PLUGIN_IDS.geminiAnswerOutline]: [
+    {
+      settingKey: 'position',
+      legacyKey: StorageKeys.GEMINI_ANSWER_OUTLINE_POSITION,
+      read: (stored) => (stored === 'above' ? 'above' : 'below'),
+      acceptsLiveChange: always,
+    },
+  ],
   [OFFICIAL_PLUGIN_IDS.geminiPalette]: [paletteBinding()],
   [OFFICIAL_PLUGIN_IDS.aistudioPalette]: [paletteBinding()],
   [OFFICIAL_PLUGIN_IDS.geminiTimeline]: geminiTimelineBindings(),

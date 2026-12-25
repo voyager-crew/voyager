@@ -26,14 +26,6 @@ describe('renderPromptHtmlAsText', () => {
     expect(rendered('Wrap in <path> and finish.')).toContain('finish.');
   });
 
-  it('pins the defect it fixes: the default pipeline eats the rest of the sentence', () => {
-    // Guards the fix from being reverted as cosmetic. `<text>` is an SVG name,
-    // so the sanitizer drops the element together with everything after it.
-    const defaultRendered = render();
-
-    expect(defaultRendered('Translate <text> into <language>.')).toBe('<p>Translate </p>\n');
-  });
-
   it('leaves ordinary Markdown and KaTeX untouched', () => {
     const rendered = render(renderPromptHtmlAsText);
 

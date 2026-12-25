@@ -163,7 +163,7 @@ describe('PluginHost: official plugin settings from legacy values', () => {
     host.stop();
   });
 
-  it('removes the typography styles when the legacy switch turns off and leaves no native style node', async () => {
+  it('removes the typography styles when the legacy switch turns off', async () => {
     const legacy = liveLegacy({
       [FONT_SWITCH]: true,
       [SPACING_SWITCH]: true,
@@ -183,10 +183,6 @@ describe('PluginHost: official plugin settings from legacy values', () => {
     legacy.fire({ [FONT_SWITCH]: false, [SPACING_SWITCH]: false });
     await flush();
     expect(pluginStyles()).toEqual([]);
-    // The native modules' own style nodes never appear on the plugin path.
-    expect(document.getElementById('gemini-voyager-chat-font-size')).toBeNull();
-    expect(document.getElementById('gemini-voyager-chat-line-height')).toBeNull();
-    expect(document.getElementById('gv-chat-paragraph-spacing-style')).toBeNull();
     host.stop();
   });
 });

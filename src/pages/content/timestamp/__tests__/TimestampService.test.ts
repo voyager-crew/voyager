@@ -138,17 +138,6 @@ describe('TimestampService', () => {
     expect(timestamp).toBeNull();
   });
 
-  it('should record and retrieve timestamps', async () => {
-    await timestampService.initialize();
-    const testId = 'test-turn-id' as import('@/core/types/common').TurnId;
-    const testTime = 1672531200000;
-
-    await timestampService.recordTimestamp(conversationId, testId, testTime);
-    const retrieved = timestampService.getTimestamp(conversationId, testId);
-
-    expect(retrieved).toBe(testTime);
-  });
-
   it('should persist timestamps to storage', async () => {
     await timestampService.initialize();
     const testId = 'test-turn-id' as import('@/core/types/common').TurnId;

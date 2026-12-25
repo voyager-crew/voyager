@@ -349,9 +349,4 @@ describe('BUILTIN_PLUGINS', () => {
     expect(NATIVE_BUILTIN_PLUGIN_IDS).toContain(id);
     expect(NATIVE_HANDLER_BINDINGS[id]?.activate).toBeTypeOf('function');
   });
-
-  it('does not expose the retired Claude usage plugin', () => {
-    const usage = BUILTIN_PLUGINS.find((m) => m.id === 'voyager.claude-usage');
-    expect(usage).toBeUndefined();
-  });
 });

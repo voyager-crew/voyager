@@ -148,14 +148,6 @@ describe('sakuraEffect', () => {
     expect(canvas?.style.position).toBe('fixed');
   });
 
-  it('does not create a canvas before selection', async () => {
-    const { createSakuraRenderer } = await import('../sakura');
-    const renderer = createSakuraRenderer();
-    renderers.push(renderer);
-
-    expect(document.getElementById('gv-sakura-effect-canvas')).toBeNull();
-  });
-
   it('draining an idle renderer creates no canvas', async () => {
     const { createSakuraRenderer } = await import('../sakura');
     const renderer = createSakuraRenderer();

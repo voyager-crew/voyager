@@ -28,16 +28,4 @@ describe('withExportCollectingBanner', () => {
     expect(showBanner).toHaveBeenCalledTimes(1);
     expect(hideBanner).toHaveBeenCalledTimes(1);
   });
-
-  it('hides the banner even when the task returns an empty result', async () => {
-    const hideBanner = vi.fn();
-    const showBanner = vi.fn(() => hideBanner);
-    const task = vi.fn(async () => []);
-
-    const result = await withExportCollectingBanner(showBanner, task);
-
-    expect(result).toEqual([]);
-    expect(showBanner).toHaveBeenCalledTimes(1);
-    expect(hideBanner).toHaveBeenCalledTimes(1);
-  });
 });

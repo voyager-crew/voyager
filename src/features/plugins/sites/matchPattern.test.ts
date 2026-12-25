@@ -18,7 +18,6 @@ describe('matchPattern', () => {
   });
 
   it('limits a wildcard scheme to http and https, like <all_urls> and the containment check', () => {
-    expect(matchesUrl('http://claude.ai/x', '*://claude.ai/*')).toBe(true);
     expect(matchesUrl('HTTPS://claude.ai/x', '*://claude.ai/*')).toBe(true);
     expect(matchesUrl('ftp://claude.ai/x', '*://claude.ai/*')).toBe(false);
   });

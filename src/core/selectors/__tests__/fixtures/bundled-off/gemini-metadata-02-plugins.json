@@ -11,12 +11,30 @@
               "actions": "message-actions, .message-actions, [data-testid=\"chat-response-action-bar\"], .actions-container-v2, .buttons-container-v2",
               "content": "message-content, .markdown, .markdown-main-panel, section[data-test-id=\"model-response\"] [data-highlight-to-ask-host]",
               "newChatPath": "(?:/u/\\d+)?/(?:app|gem/[^/]+)",
+              "position": "{{position}}",
               "versionAttribute": "data-message-id"
             }
           }
-        ]
+        ],
+        "settings": {
+          "position": {
+            "type": "select",
+            "label": "Outline position",
+            "default": "below",
+            "options": [
+              {
+                "value": "below",
+                "label": "Below the answer"
+              },
+              {
+                "value": "above",
+                "label": "Above the answer"
+              }
+            ]
+          }
+        }
       },
-      "engine": ">=2.4.4",
+      "engine": ">=next",
       "id": "voyager.gemini-answer-outline",
       "matches": ["https://gemini.google.com/*"],
       "requires": {

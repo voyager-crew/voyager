@@ -1,8 +1,5 @@
 import { StorageKeys } from '@/core/types/common';
 import { OFFICIAL_PLUGIN_IDS } from '@/features/plugins/sites/featureOwners';
-import { loadTranslations } from '@/utils/translations';
-
-const en = await loadTranslations('en');
 
 /**
  * Each moved switch, its old sync key, and whether a user who never touched it
@@ -167,45 +164,3 @@ export const MOVED_SWITCHES = [
   missing: boolean;
   control?: boolean;
 }[];
-
-/** The switches each old card used to hold; none may render twice. */
-export const RETIRED_SWITCH_IDS = [
-  'hide-input-halo',
-  'code-block-collapse-enabled',
-  'user-latex-enabled',
-  'mermaid-enabled',
-  'wavedrom-enabled',
-  'echarts-enabled',
-  'prompt-history-enabled',
-  'quote-reply-enabled',
-  'prevent-auto-scroll',
-  'fork-enabled',
-  'research-pack-enabled',
-  'default-model-auto-apply',
-  'usage-status-enabled',
-  'input-collapse-enabled',
-  'input-collapse-when-not-empty',
-  'input-vim-mode',
-  'ctrl-enter-send',
-  'aistudio-enter-send',
-  'safari-enter-fix',
-  'draft-auto-save',
-  'sidebar-auto-hide',
-  'sidebar-full-hide',
-  'formula-copy-enabled',
-  'highlights-enabled',
-  'highlight-timeline-markers-enabled',
-  'response-complete-notification',
-  'timeline-enabled',
-];
-
-/** The old layout cards' sliders and switches, labelled by their card title. */
-export const RETIRED_LAYOUT_LABELS = [
-  en.chatWidth,
-  en.chatFontSize,
-  en.chatLineHeight,
-  en.chatParagraphSpacing,
-  en.editInputWidth,
-  en.sidebarWidth,
-  en.gemsSidebarCount,
-];

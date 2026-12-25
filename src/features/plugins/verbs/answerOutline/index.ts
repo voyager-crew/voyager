@@ -21,9 +21,11 @@ interface Params {
   actions?: string;
   versionAttribute?: string;
   newChatPath?: string;
+  position?: string;
 }
 
 const OUTLINE = '.gv-answer-outline';
+const POSITIONS = ['above', 'below'];
 const TARGET = 'data-gv-answer-outline-target';
 const ACTIVATION = 'answer-outline';
 // Where account controls keep the signed-in email (AccountIsolationService).
@@ -57,7 +59,8 @@ export const answerOutlinePrimitive: Primitive<Params> = {
         !value.trim() ||
         value.length > 1000 ||
         (attribute && !/^[a-z][\w-]*$/i.test(value)) ||
-        (key === 'newChatPath' && !pathPattern(value))
+        (key === 'newChatPath' && !pathPattern(value)) ||
+        (key === 'position' && !POSITIONS.includes(value))
       )
         return {
           success: false,
@@ -68,7 +71,9 @@ export const answerOutlinePrimitive: Primitive<Params> = {
                 ? 'expected an attribute name'
                 : key === 'newChatPath'
                   ? 'expected a path pattern'
-                  : 'expected a selector',
+                  : key === 'position'
+                    ? `expected one of ${POSITIONS.join(', ')}`
+                    : 'expected a selector',
             },
           ],
         };
@@ -84,6 +89,7 @@ export const answerOutlinePrimitive: Primitive<Params> = {
     const content = params.content ?? '';
     if (!content) return;
     const actions = params.actions;
+    const above = params.position === 'above';
     const excluded = [adapter.selectors.codeBlock, adapter.selectors.thinkingBlock, actions]
       .filter(Boolean)
       .join(',');
@@ -300,8 +306,9 @@ export const answerOutlinePrimitive: Primitive<Params> = {
             discard(body);
             continue;
           }
+          const anchor = above ? body : point;
           if (!view) {
-            if (actions && point.parentElement?.querySelector(':scope > ' + OUTLINE)) continue;
+            if (actions && anchor.parentElement?.querySelector(':scope > ' + OUTLINE)) continue;
             const nextView = createOutlineView(doc, (entry) => {
               if (views.get(body) === nextView) jump(body, entry);
             });
@@ -309,8 +316,9 @@ export const answerOutlinePrimitive: Primitive<Params> = {
             views.set(body, view);
           }
           view.update(entries);
-          if (actions && view.root.nextElementSibling !== point) point.before(view.root);
-          if (!actions && point.nextElementSibling !== view.root) point.after(view.root);
+          if (above || actions) {
+            if (view.root.nextElementSibling !== anchor) anchor.before(view.root);
+          } else if (anchor.nextElementSibling !== view.root) anchor.after(view.root);
         }
         dirty.clear();
       }

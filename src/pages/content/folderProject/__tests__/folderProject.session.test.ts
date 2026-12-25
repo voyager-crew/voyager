@@ -58,7 +58,7 @@ let folderReads: number;
 
 async function pass(): Promise<void> {
   await settle(20);
-  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  await vi.advanceTimersByTimeAsync(0);
   await settle(20);
 }
 
@@ -95,6 +95,7 @@ async function openNewChat(): Promise<typeof import('../pendingFolder')> {
 const chip = () => document.querySelector<HTMLButtonElement>('.gv-fp-chip');
 
 beforeEach(() => {
+  vi.useFakeTimers();
   vi.resetModules();
   original = globalThis.chrome.storage;
   memory = createMemoryStorage();
@@ -130,6 +131,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
   document.body.innerHTML = '';
   localStorage.clear();
+  vi.useRealTimers();
 });
 
 it.each([
@@ -141,10 +143,10 @@ it.each([
   const { handOffNewChatFolder, pendingNewChatFolder } = await import('../pendingFolder');
   handOffNewChatFolder('gone');
   await openNewChat();
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  await vi.advanceTimersByTimeAsync(300);
   const settled = folderReads;
 
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  await vi.advanceTimersByTimeAsync(300);
   await pass();
 
   // Each load announced the folders ready, which must not start another load.
@@ -175,7 +177,7 @@ it("never puts one account's folder instructions into another account's chat", a
   input.textContent = 'hello';
   input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   window.history.pushState({}, '', '/u/1/app/abcdef0123456789');
-  await new Promise((resolve) => setTimeout(resolve, 700));
+  await vi.advanceTimersByTimeAsync(700);
   await pass();
 
   expect(input.textContent).toBe('hello');
@@ -199,7 +201,7 @@ async function send(input: HTMLElement, text: string): Promise<void> {
   input.textContent = text;
   input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   window.history.pushState({}, '', '/u/1/app/abcdef0123456789');
-  await new Promise((resolve) => setTimeout(resolve, 700));
+  await vi.advanceTimersByTimeAsync(700);
   await pass();
 }
 

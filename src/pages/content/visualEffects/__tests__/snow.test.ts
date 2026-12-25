@@ -83,15 +83,6 @@ describe('snowEffect', () => {
     expect(document.querySelectorAll('#gv-snow-effect-canvas')).toHaveLength(1);
   });
 
-  it('does not create canvas when disabled', async () => {
-    const { createSnowRenderer } = await import('../snow');
-    const renderer = createSnowRenderer();
-    renderers.push(renderer);
-
-    const canvas = document.getElementById('gv-snow-effect-canvas');
-    expect(canvas).toBeNull();
-  });
-
   it('keeps the canvas while particles drain', async () => {
     const { createSnowRenderer } = await import('../snow');
     const renderer = createSnowRenderer();

@@ -148,6 +148,38 @@ describe('highlight conversation DOM', () => {
     marks.clear();
   });
 
+  it.each(['yellow', '#12abef'] as const)(
+    'writes nothing to a %s mark that is already correct',
+    (color) => {
+      history.replaceState({}, '', '/app/test');
+      const response = installConversation();
+      const anchor = buildHighlightAnchor(response, selectText(response, 'target'));
+      if (!anchor) throw new Error('Expected anchor');
+      const record = { ...makeRecord(anchor), color, note: 'A note' };
+      const records = new Map([[record.id, record]]);
+      const marks = new HighlightMarks();
+      marks.render(records);
+      const observer = new MutationObserver(() => undefined);
+      observer.observe(document.body, {
+        attributes: true,
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+
+      marks.render(records);
+      expect(observer.takeRecords()).toEqual([]);
+
+      const mark = response.querySelector('mark')!;
+      marks.update({ ...record, color: 'green', note: '' });
+      expect(mark.className).toBe('gv-highlight-mark gv-highlight-mark-green');
+      expect(mark.style.backgroundColor).toBe('');
+      expect(mark.hasAttribute('title')).toBe(false);
+      observer.disconnect();
+      marks.clear();
+    },
+  );
+
   it('excludes Deep Research immersive nodes from turn pairing', () => {
     document.body.innerHTML = `
       <main>

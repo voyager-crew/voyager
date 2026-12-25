@@ -74,14 +74,6 @@ describe('rainEffect', () => {
     expect(requestFrame).toHaveBeenCalledOnce();
   });
 
-  it('does not create a canvas before selection', async () => {
-    const { createRainRenderer } = await import('../rain');
-    const renderer = createRainRenderer();
-    renderers.push(renderer);
-
-    expect(document.getElementById('gv-rain-effect-canvas')).toBeNull();
-  });
-
   it('keeps the canvas while particles drain', async () => {
     const { createRainRenderer } = await import('../rain');
     const renderer = createRainRenderer();

@@ -46,16 +46,22 @@ const NOTE_PREVIEW_MAX_CHARS = 280;
 
 type MarkState = Pick<HighlightRecordV1, 'color' | 'note'>;
 
+/**
+ * Writes only what differs. Renders repeat while a reply streams, and even a same-value write is a
+ * mutation: it makes the timeline drop its cached previews and the page recompute styles.
+ */
 function applyMarkColor(element: HTMLElement, color: HighlightColor): void {
-  HIGHLIGHT_COLORS.forEach((candidate) =>
-    element.classList.remove(`gv-highlight-mark-${candidate}`),
-  );
-  element.style.removeProperty('background-color');
-  element.style.setProperty(HIGHLIGHT_COLOR_PROPERTY, getHighlightColorHex(color));
-  if (isHighlightPresetColor(color)) {
-    element.classList.add(`gv-highlight-mark-${color}`);
-  } else {
-    element.style.backgroundColor = highlightColorBackground(color);
+  const preset = isHighlightPresetColor(color);
+  HIGHLIGHT_COLORS.forEach((candidate) => {
+    const name = `gv-highlight-mark-${candidate}`;
+    const wanted = candidate === color;
+    if (element.classList.contains(name) !== wanted) element.classList.toggle(name, wanted);
+  });
+  const background = preset ? '' : highlightColorBackground(color);
+  if (element.style.backgroundColor !== background) element.style.backgroundColor = background;
+  const solid = getHighlightColorHex(color);
+  if (element.style.getPropertyValue(HIGHLIGHT_COLOR_PROPERTY) !== solid) {
+    element.style.setProperty(HIGHLIGHT_COLOR_PROPERTY, solid);
   }
 }
 
@@ -71,8 +77,9 @@ function applyMarkState(element: HTMLElement, state: MarkState): void {
   applyMarkColor(element, state.color);
   const note = state.note?.trim() ?? '';
   element.classList.toggle(HIGHLIGHT_ANNOTATED_CLASS, note.length > 0);
-  if (note) element.title = notePreview(note);
-  else element.removeAttribute('title');
+  const title = notePreview(note);
+  if (!title) element.removeAttribute('title');
+  else if (element.title !== title) element.title = title;
 }
 
 function getRangeTextNodes(range: Range): Text[] {

@@ -24,18 +24,53 @@ jobs:
     name: Changes
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
       pull-requests: read
     outputs:
+      # The green PR run of this exact tree, if any. The other outputs then stay empty.
+      tested: ${{ steps.tested.outputs.run }}
       docs: ${{ steps.filter.outputs.docs }}
       app: ${{ steps.filter.outputs.app }}
       native: ${{ steps.filter.outputs.native }}
+      xcode: ${{ steps.filter.outputs.xcode }}
       core: ${{ steps.catchall.outputs.core }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # A squash merge of an up-to-date branch puts the exact tree that passed in the PR on main.
+      # Any doubt (a direct push, main moved on, no green run, an API error) runs everything.
+      - id: tested
+        name: Look for a green PR run of this tree
+        if: github.event_name == 'push'
+        continue-on-error: true
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const treeOf = async (ref) =>
+              (await github.rest.repos.getCommit({ owner, repo, ref })).data.commit.tree.sha;
+            const tree = await treeOf(context.sha);
+            const { data: pulls } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+              owner, repo, commit_sha: context.sha,
+            });
+            for (const pull of pulls) {
+              if (pull.merge_commit_sha !== context.sha || pull.base.ref !== 'main') continue;
+              if ((await treeOf(pull.head.sha)) !== tree) continue;
+              const { data } = await github.rest.actions.listWorkflowRuns({
+                owner, repo, workflow_id: 'ci.yml', event: 'pull_request',
+                head_sha: pull.head.sha, per_page: 1,
+              });
+              const [run] = data.workflow_runs;
+              if (run?.conclusion !== 'success') continue;
+              core.setOutput('run', run.html_url);
+              core.notice(`Tree ${tree} already passed in PR #${pull.number}: ${run.html_url}`);
+              return;
+            }
+            core.info(`No green PR run of tree ${tree}; running every job`);
       - id: filter
+        if: steps.tested.outputs.run == ''
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: |
@@ -58,9 +93,25 @@ jobs:
               - '.github/RELEASE_TEMPLATE.md'
             native:
               - 'Voyager/**'
+              - '.github/workflows/ci.yml'
+            # What the Safari web bundle is built from, apart from src and public, whose output
+            # the ubuntu Build job already checks against the Xcode project.
+            xcode:
+              - 'Voyager/**'
+              - '.github/workflows/ci.yml'
+              - 'vite.config.*'
+              - 'custom-vite-plugins.ts'
+              - 'manifest*.json'
+              - 'scripts/lib/**'
+              - 'scripts/*safari*'
+              - 'package.json'
+              - 'bun.lock'
+              - '.npmrc'
+              - 'tsconfig.json'
       # Everything not matched below forces the full CI (build configs,
       # workflows, scripts, dependencies, and any unclassified new file).
       - id: catchall
+        if: steps.tested.outputs.run == ''
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           predicate-quantifier: 'every'
@@ -89,6 +140,8 @@ jobs:
   # ── Format (oxfmt) ───────────────────────────────────────────────────
   format:
     name: Format
+    needs: changes
+    if: needs.changes.outputs.tested == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -110,9 +163,11 @@ jobs:
           exit 1
       - run: bun run filesize:check
 
-  # ── Lint (oxlint) ────────────────────────────────────────────────────
-  lint:
-    name: Lint
+  # ── Static checks ────────────────────────────────────────────────────
+  # One job, since each check is shorter than or close to the setup it would repeat on a runner of
+  # its own. Every step runs even after another fails, so one push reports every problem.
+  static:
+    name: Static checks
     needs: changes
     if: needs.changes.outputs.app == 'true' || needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
@@ -125,35 +180,45 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: '1.3.12'
-      - run: bun install --frozen-lockfile
+      - id: install
+        run: bun install --frozen-lockfile
       - run: bun run lint:check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - run: bun run boundaries:check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
-          VOYAGER_BOUNDARY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-
-  # ── TypeScript ─────────────────────────────────────────────────────────
-  typecheck:
-    name: Typecheck
-    needs: changes
-    if: needs.changes.outputs.app == 'true' || needs.changes.outputs.core == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version: '1.3.12'
-      - run: bun install --frozen-lockfile
+          # The merge commit's first parent, which the shallow clone holds. The event's base.sha is
+          # whatever main was when the PR last synced, and is missing here once main moves on.
+          VOYAGER_BOUNDARY_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
       - run: bun run typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - run: bun run bench:check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      # The contributor-facing gate: every bundled plugin still passes the same rules
+      # `bun run plugin:check` reports locally, so a catalog PR fails here rather than at publish
+      # time, where the message never reaches the author.
+      - run: bun run plugin:check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      - run: bun run selectors:check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      - run: bun run site-knowledge:check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      - run: bun run i18n:check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
 
   # ── Tests ──────────────────────────────────────────────────────────────
+  # On one runner this took 6-7 minutes and set the length of nearly every CI run.
+  # Vitest splits the files evenly by path hash, so a new test file needs no upkeep here.
   test:
-    name: Test
+    name: Test (${{ matrix.shard }}/4)
     needs: changes
     if: needs.changes.outputs.app == 'true' || needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      # One red shard must not hide failures in the others.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -163,40 +228,28 @@ jobs:
         with:
           bun-version: '1.3.12'
       - run: bun install --frozen-lockfile
-      - run: bun run test
+      - run: bun run test --shard=${{ matrix.shard }}/4
 
-  # ── Plugin catalog check ──────────────────────────────────────────────
-  # The contributor-facing gate: every bundled plugin still passes the same
-  # rules `bun run plugin:check` reports locally, so a catalog PR fails here
-  # rather than at publish time, where the message never reaches the author.
-  plugin-check:
-    name: Plugin check
+  # ── Native Swift Tests + Xcode Build ─────────────────────────────────
+  # Each job runs only for files it reads. The Swift package reads nothing outside Voyager/, so its
+  # tests need neither Bun nor a Safari build. The app build also takes dist_safari, so it follows
+  # the bundle's build inputs. app-only (src/public) changes skip both: the Safari web bundle is
+  # already packaging-verified by the Build (safari) matrix job on ubuntu.
+  native-test:
+    name: Native Swift Test
     needs: changes
-    if: needs.changes.outputs.app == 'true' || needs.changes.outputs.core == 'true'
-    runs-on: ubuntu-latest
+    if: needs.changes.outputs.native == 'true'
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version: '1.3.12'
-      - run: bun install --frozen-lockfile
-      - run: bun run plugin:check
-      - run: bun run selectors:check
-      - run: bun run site-knowledge:check
+      - run: swift test --package-path "Voyager"
 
-  # ── Native Swift Tests + Xcode Build ─────────────────────────────────
-  # app-only (src/public) changes skip this: the Safari web bundle is already
-  # packaging-verified by the Build (safari) matrix job on ubuntu; this job's
-  # extra coverage (swift test + xcodebuild app assembly) only varies with
-  # native code or build configs.
-  native-test:
-    name: Native Swift Test & Xcode Build
+  native-build:
+    name: Native Xcode Build
     needs: changes
-    if: >-
-      needs.changes.outputs.native == 'true' ||
-      needs.changes.outputs.core == 'true'
+    if: needs.changes.outputs.xcode == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -208,7 +261,6 @@ jobs:
           bun-version: '1.3.12'
       - run: bun install --frozen-lockfile
       - run: bun run build:safari
-      - run: swift test --package-path "Voyager"
       - run: >-
           xcodebuild
           -project "Voyager/Voyager.xcodeproj"
@@ -220,14 +272,13 @@ jobs:
           build
 
   # ── Build (all browsers) ──────────────────────────────────────────────
+  # One job: a third of each per-browser runner went to checkout and install. All four
+  # together still finish before the slowest test shard.
   build:
     name: Build
     needs: changes
     if: needs.changes.outputs.app == 'true' || needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        browser: [chrome, edge, firefox, safari]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -236,9 +287,16 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: '1.3.12'
-      - run: bun install --frozen-lockfile
-      - run: bun run build:${{ matrix.browser }}
-      - run: bun run bundle:check ${{ matrix.browser }}
+      - id: install
+        run: bun install --frozen-lockfile
+      # A failed browser must not hide the others.
+      - run: bun run build:chrome && bun run bundle:check chrome
+      - run: bun run build:edge && bun run bundle:check edge
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      - run: bun run build:firefox && bun run bundle:check firefox
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      - run: bun run build:safari && bun run bundle:check safari
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
 
   # ── Docs build ────────────────────────────────────────────────────────
   docs-build:
@@ -260,19 +318,6 @@ jobs:
           node scripts/update-readme-badges.mjs --self-test
           bun run test scripts/generate-sponsors.test.js scripts/update-readme-badges.test.js
       - run: bun run docs:build
-
-  # ── i18n consistency ──────────────────────────────────────────────────
-  i18n:
-    name: i18n
-    needs: changes
-    if: needs.changes.outputs.app == 'true' || needs.changes.outputs.core == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Check locale key consistency
-        run: node scripts/check-locale-keys.mjs
 
   # ── PR size label ─────────────────────────────────────────────────────
   # Keep optional size measurement off the path to required checks. Fetch the
@@ -356,8 +401,7 @@ jobs:
   ci-summary:
     name: CI Summary
     if: always()
-    needs:
-      [changes, format, lint, typecheck, test, plugin-check, native-test, build, docs-build, i18n]
+    needs: [changes, format, static, test, native-test, native-build, build, docs-build]
     runs-on: ubuntu-latest
     steps:
       - name: Verify job results

@@ -28,6 +28,9 @@ export default defineConfig({
     // A worker keeps every finished file's VM context until it is recycled, by
     // default at RAM / workers. At 2GB, three workers peak near 6.5GB, not 8.4GB.
     vmMemoryLimit: '2GB',
+    // A busy runner or laptop slows a 2-3 s test past Vitest's default 5 s, and that says
+    // nothing about the code. The limit is only here to end a test that hangs.
+    testTimeout: 15_000,
     projects: [
       { extends: true, test: { name: 'vm', exclude: FORKS_ONLY } },
       { extends: true, test: { name: 'forks', include: FORKS_ONLY, pool: 'forks' } },

@@ -29,7 +29,17 @@ function progressText(): string {
     .join(' | ');
 }
 
+/** Runs the fake clock until `work` settles, so a slow machine cannot outrun the crawl's waits. */
+async function finish<T>(work: Promise<T>): Promise<T> {
+  let settled = false;
+  const done = () => void (settled = true);
+  work.then(done, done);
+  while (!settled) await vi.advanceTimersByTimeAsync(1);
+  return work;
+}
+
 beforeEach(() => {
+  vi.useFakeTimers();
   document.body.replaceChildren();
   preparer = createChatGptTurnSource(buildChatGptAdapter(chatgptAdapter));
   observing = trackMutationObservers();
@@ -37,6 +47,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -48,12 +59,14 @@ describe('ChatGPT source crawl progress', () => {
     const exportProgress = showExportProgress({ title: 'Export...', message: 'Loading' });
     const shown: string[] = [];
 
-    const session = await preparer.prepare({
-      timing: FAST,
-      onProgress: () => {
-        shown.push(progressText());
-      },
-    });
+    const session = await finish(
+      preparer.prepare({
+        timing: FAST,
+        onProgress: () => {
+          shown.push(progressText());
+        },
+      }),
+    );
 
     expect(shown.at(-1)).toBe('Reading conversation… Turns read: 5');
     expect(progressText()).toBe('Export... Loading');
@@ -72,10 +85,10 @@ describe('ChatGPT source crawl progress', () => {
       if (count === 2) toastDriver.press(toastDriver.all()[0], 'Cancel');
     };
 
-    await expect(preparer.prepare({ timing: FAST, onProgress })).rejects.toMatchObject({
+    await expect(finish(preparer.prepare({ timing: FAST, onProgress }))).rejects.toMatchObject({
       name: 'AbortError',
     });
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await vi.advanceTimersByTimeAsync(10);
 
     expect(toastDriver.all()).toEqual([]);
     expect(fixture.range() - fixture.offset()).toBe(fromEnd);
@@ -90,11 +103,7 @@ describe('ChatGPT source crawl progress', () => {
     };
 
     await expect(
-      preparer.prepare({
-        signal: controller.signal,
-        timing: FAST,
-        onProgress,
-      }),
+      finish(preparer.prepare({ signal: controller.signal, timing: FAST, onProgress })),
     ).rejects.toMatchObject({ name: 'AbortError' });
     expect(toastDriver.all()).toEqual([]);
   });
@@ -102,7 +111,7 @@ describe('ChatGPT source crawl progress', () => {
   it('shows nothing on the earlier DOM, which has no crawl', async () => {
     document.body.innerHTML = '<main><div data-turn-id-container="a"></div></main>';
 
-    await expect(preparer.prepare({ timing: FAST })).resolves.toBeNull();
+    await expect(finish(preparer.prepare({ timing: FAST }))).resolves.toBeNull();
     expect(toastDriver.all()).toEqual([]);
   });
 });

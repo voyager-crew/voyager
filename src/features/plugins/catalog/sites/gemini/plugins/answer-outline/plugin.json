@@ -2,50 +2,141 @@
   "$schema": "https://voyager.nagi.fun/plugin.schema.json",
   "id": "voyager.gemini-answer-outline",
   "name": "Gemini · Answer outline",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Add a collapsible directory to structured Gemini answers.",
+  "changelog": "The outline can now sit above the answer.",
   "i18n": {
     "zh": {
       "name": "Gemini · 回答内目录",
-      "description": "为结构清晰的 Gemini 回答添加可折叠的内容目录。"
+      "description": "为结构清晰的 Gemini 回答添加可折叠的内容目录。",
+      "changelog": "可以选择把目录放在回答上方。",
+      "settings": {
+        "position": {
+          "label": "目录位置",
+          "options": {
+            "below": "回答下方",
+            "above": "回答上方"
+          }
+        }
+      }
     },
     "zh_TW": {
       "name": "Gemini · 回答內目錄",
-      "description": "為結構清楚的 Gemini 回答加入可摺疊的內容目錄。"
+      "description": "為結構清楚的 Gemini 回答加入可摺疊的內容目錄。",
+      "changelog": "可以選擇把目錄放在回答上方。",
+      "settings": {
+        "position": {
+          "label": "目錄位置",
+          "options": {
+            "below": "回答下方",
+            "above": "回答上方"
+          }
+        }
+      }
     },
     "ja": {
       "name": "Gemini · 回答内の目次",
-      "description": "構造化された Gemini の回答に折りたたみ可能な目次を追加します。"
+      "description": "構造化された Gemini の回答に折りたたみ可能な目次を追加します。",
+      "changelog": "目次を回答の上に表示できるようになりました。",
+      "settings": {
+        "position": {
+          "label": "目次の位置",
+          "options": {
+            "below": "回答の下",
+            "above": "回答の上"
+          }
+        }
+      }
     },
     "ko": {
       "name": "Gemini · 답변 목차",
-      "description": "구조화된 Gemini 답변에 접을 수 있는 목차를 추가합니다."
+      "description": "구조화된 Gemini 답변에 접을 수 있는 목차를 추가합니다.",
+      "changelog": "목차를 답변 위에 둘 수 있습니다.",
+      "settings": {
+        "position": {
+          "label": "목차 위치",
+          "options": {
+            "below": "답변 아래",
+            "above": "답변 위"
+          }
+        }
+      }
     },
     "fr": {
       "name": "Gemini · Sommaire des réponses",
-      "description": "Ajoute un sommaire repliable aux réponses structurées de Gemini."
+      "description": "Ajoute un sommaire repliable aux réponses structurées de Gemini.",
+      "changelog": "Le sommaire peut être placé au-dessus de la réponse.",
+      "settings": {
+        "position": {
+          "label": "Position du sommaire",
+          "options": {
+            "below": "Sous la réponse",
+            "above": "Au-dessus de la réponse"
+          }
+        }
+      }
     },
     "es": {
       "name": "Gemini · Índice de respuestas",
-      "description": "Añade un índice plegable a las respuestas estructuradas de Gemini."
+      "description": "Añade un índice plegable a las respuestas estructuradas de Gemini.",
+      "changelog": "El índice se puede colocar encima de la respuesta.",
+      "settings": {
+        "position": {
+          "label": "Posición del índice",
+          "options": {
+            "below": "Debajo de la respuesta",
+            "above": "Encima de la respuesta"
+          }
+        }
+      }
     },
     "pt": {
       "name": "Gemini · Índice de respostas",
-      "description": "Adiciona um índice recolhível às respostas estruturadas do Gemini."
+      "description": "Adiciona um índice recolhível às respostas estruturadas do Gemini.",
+      "changelog": "O índice pode ficar acima da resposta.",
+      "settings": {
+        "position": {
+          "label": "Posição do índice",
+          "options": {
+            "below": "Abaixo da resposta",
+            "above": "Acima da resposta"
+          }
+        }
+      }
     },
     "ru": {
       "name": "Gemini · Оглавление ответа",
-      "description": "Добавляет сворачиваемое оглавление к структурированным ответам Gemini."
+      "description": "Добавляет сворачиваемое оглавление к структурированным ответам Gemini.",
+      "changelog": "Оглавление можно разместить над ответом.",
+      "settings": {
+        "position": {
+          "label": "Расположение оглавления",
+          "options": {
+            "below": "Под ответом",
+            "above": "Над ответом"
+          }
+        }
+      }
     },
     "ar": {
       "name": "Gemini · فهرس الإجابة",
-      "description": "يضيف فهرسًا قابلًا للطي إلى إجابات Gemini المنظمة."
+      "description": "يضيف فهرسًا قابلًا للطي إلى إجابات Gemini المنظمة.",
+      "changelog": "يمكن وضع الفهرس أعلى الإجابة.",
+      "settings": {
+        "position": {
+          "label": "موضع الفهرس",
+          "options": {
+            "below": "أسفل الإجابة",
+            "above": "أعلى الإجابة"
+          }
+        }
+      }
     }
   },
   "author": "voyager-official",
   "category": "readability",
   "license": "GPL-3.0-or-later",
-  "engine": ">=2.4.4",
+  "engine": ">=next",
   "tier": "declarative",
   "matches": ["https://gemini.google.com/*"],
   "requires": {
@@ -53,6 +144,23 @@
     "semantic": ["assistantTurn"]
   },
   "contributes": {
+    "settings": {
+      "position": {
+        "type": "select",
+        "label": "Outline position",
+        "default": "below",
+        "options": [
+          {
+            "value": "below",
+            "label": "Below the answer"
+          },
+          {
+            "value": "above",
+            "label": "Above the answer"
+          }
+        ]
+      }
+    },
     "domOps": [
       {
         "op": "native",
@@ -61,7 +169,8 @@
           "content": "message-content, .markdown, .markdown-main-panel, section[data-test-id=\"model-response\"] [data-highlight-to-ask-host]",
           "actions": "message-actions, .message-actions, [data-testid=\"chat-response-action-bar\"], .actions-container-v2, .buttons-container-v2",
           "versionAttribute": "data-message-id",
-          "newChatPath": "(?:/u/\\d+)?/(?:app|gem/[^/]+)"
+          "newChatPath": "(?:/u/\\d+)?/(?:app|gem/[^/]+)",
+          "position": "{{position}}"
         }
       }
     ]

@@ -35,6 +35,7 @@ on:
   workflow_run:
     workflows: [Release]
     types: [completed]
+  # Refreshes the README badges and catalog on days without a deploy (see the fresh job).
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
@@ -47,12 +48,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The daily run exists to refresh what a deploy publishes. A push or release deploy in the last
+  # day did that already. Scheduled runs are not counted: one that skipped also ends in success.
+  fresh:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      skip: ${{ steps.recent.outputs.skip }}
+    steps:
+      - id: recent
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: repos/${{ github.repository }}/actions/workflows/deploy-docs.yml/runs
+        run: |
+          since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          recent=$(gh api -X GET "$RUNS" -f branch=main -f status=success -f created=">=$since" \
+            --jq '[.workflow_runs[] | select(.event != "schedule")][0].html_url // empty')
+          if [ -n "$recent" ]; then
+            echo "Already deployed by $recent"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
   # The docs and the public write-voyager-plugin skill tell users to run
   # `npx create-voyager-plugin@latest`, so a version bump reaches npm before the
   # docs deploy. npm Trusted Publishing authenticates this workflow file through
   # OIDC: no token or 2FA prompt, and npm attaches provenance.
   publish-cli:
-    if: github.ref == 'refs/heads/main'
+    needs: fresh
+    # Runs when the check was skipped (not a schedule) or failed; only a recent deploy stops it.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.fresh.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -120,7 +146,8 @@ jobs:
           npx -y "create-voyager-plugin@${VERSION}" check my-plugin
 
   build:
-    if: github.ref == 'refs/heads/main'
+    # A skipped `fresh` job would skip this one too without an explicit status check.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.publish-cli.result == 'success' }}
     needs: publish-cli
     runs-on: ubuntu-latest
     steps:
@@ -160,7 +187,7 @@ jobs:
           path: docs/.vitepress/dist
 
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.build.result == 'success' }}
     needs: build
     runs-on: ubuntu-latest
     name: Deploy

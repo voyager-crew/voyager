@@ -8,7 +8,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { shouldSkipElement, stripExportArtifacts } from '@/core/utils/messageContent';
 import { requireBundledSiteAdapter } from '@/features/plugins/catalog/sites';
 import plugin from '@/features/plugins/catalog/sites/gemini/plugins/answer-outline/plugin.json';
+import { renderNativeParams } from '@/features/plugins/manifest/nativeParamSettings';
 import { PluginScope } from '@/features/plugins/runtime/pluginScope';
+import type { SettingsSchema } from '@/features/plugins/types';
 import {
   chatArticle,
   mountConversation,
@@ -20,7 +22,13 @@ import { answerOutlinePrimitive } from '../index';
 /** The parameters the packaged Gemini plugin runs with. */
 function shippedParams(): Record<string, string> {
   const [operation] = plugin.contributes.domOps;
-  const validated = answerOutlinePrimitive.validateParams(operation.params);
+  const params = renderNativeParams(
+    operation.params,
+    plugin.contributes.settings as SettingsSchema,
+    {},
+  );
+  if (!params.success) throw new Error('The shipped answer outline settings are invalid');
+  const validated = answerOutlinePrimitive.validateParams(params.data);
   if (!validated.success) throw new Error('The shipped answer outline parameters are invalid');
   return validated.data as Record<string, string>;
 }

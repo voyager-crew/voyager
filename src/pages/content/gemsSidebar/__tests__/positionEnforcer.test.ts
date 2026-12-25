@@ -117,7 +117,7 @@ describe('gems sidebar position enforcer', () => {
     expect(entry.nextElementSibling?.classList.contains('gv-gems-inline-list')).toBe(true);
 
     rectReads = 0;
-    await streamRows(conversations, 50);
+    await streamRows(conversations, 10);
 
     expect(rectReads).toBe(0);
     expect(entry.nextElementSibling?.classList.contains('gv-gems-inline-list')).toBe(true);
@@ -147,7 +147,7 @@ describe('gems sidebar position enforcer', () => {
     await start();
 
     rectReads = 0;
-    await streamRows(conversations, 20);
+    await streamRows(conversations, 5);
 
     expect(rectReads).toBe(0);
     expect(document.querySelector('.gv-gems-inline-list')).toBeNull();

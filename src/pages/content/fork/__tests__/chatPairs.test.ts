@@ -1,6 +1,28 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { collectForkChatPairs } from '../chatPairs';
+import { collectForkChatPairs, collectForkTurns } from '../chatPairs';
+
+const extracted = vi.hoisted(() => ({ users: [] as Element[], replies: [] as Element[] }));
+vi.mock(import('@/features/export/services/DOMContentExtractor'), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
+    createContentExtractor: (dialect) => {
+      const extractor = original.createContentExtractor(dialect);
+      return {
+        ...extractor,
+        extractUserContent: (element) => {
+          extracted.users.push(element);
+          return extractor.extractUserContent(element);
+        },
+        extractAssistantContent: (element) => {
+          extracted.replies.push(element);
+          return extractor.extractAssistantContent(element);
+        },
+      };
+    },
+  };
+});
 
 describe('collectForkChatPairs', () => {
   it('should collect user and assistant pairs from chat DOM', () => {
@@ -94,5 +116,32 @@ describe('collectForkChatPairs', () => {
 
     expect(firstWindow).toEqual(['s-6060606060606060', 's-6161616161616161']);
     expect(remountedTail).toEqual(['s-6161616161616161']);
+  });
+
+  it('lists the same turns for buttons without extracting the conversation', () => {
+    // An attached image is the second prompt's only content, and the third turn is empty.
+    document.body.innerHTML = `
+      <main>
+        <div class="user-query-container">prompt</div>
+        <div class="response-container"><pre><code>answer</code></pre></div>
+        <div class="user-query-container"><img src="https://example.org/a.png" alt="" /></div>
+        <div class="response-container">about the image</div>
+        <div class="user-query-container"></div>
+        <div class="user-query-container">last prompt</div>
+        <div class="response-container">last answer</div>
+      </main>
+    `;
+    const pairs = collectForkChatPairs();
+    extracted.users.length = 0;
+    extracted.replies.length = 0;
+
+    const turns = collectForkTurns();
+
+    expect(turns).toEqual(pairs.map(({ turnId, userElement }) => ({ turnId, userElement })));
+    const users = [...document.querySelectorAll('.user-query-container')];
+    expect(turns.map(({ userElement }) => users.indexOf(userElement))).toEqual([0, 1, 3]);
+    // Only the two turns without plain text needed the full read.
+    expect(extracted.users.map((element) => users.indexOf(element))).toEqual([1, 2]);
+    expect(extracted.replies).toHaveLength(1);
   });
 });
