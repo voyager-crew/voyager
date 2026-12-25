@@ -3,7 +3,7 @@ import { createReactTurnReader } from '@/core/gemini/turnPairs';
 import { askConfirm } from '@/core/ui/confirm';
 
 import { getTranslationSync } from '../../../utils/i18n';
-import { collectForkChatPairs } from './chatPairs';
+import { collectForkTurns } from './chatPairs';
 
 const STYLE_ID = 'gemini-voyager-fork-style';
 const FORK_BTN_CLASS = 'gv-fork-btn';
@@ -229,7 +229,7 @@ export function createForkControls({
     for (const btn of ownButtons) {
       if (!btn.isConnected) ownButtons.delete(btn);
     }
-    const pairs = collectForkChatPairs();
+    const pairs = collectForkTurns();
     // One index of a long React chat serves the whole pass.
     const readReplies = createReactTurnReader();
 

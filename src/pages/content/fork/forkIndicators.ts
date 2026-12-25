@@ -5,7 +5,7 @@ import { isExtensionContextInvalidatedError } from '@/core/utils/extensionContex
 
 import { getTranslationSync } from '../../../utils/i18n';
 import { buildBranchDisplayNodes } from './branching';
-import { collectForkChatPairs } from './chatPairs';
+import { collectForkTurns } from './chatPairs';
 import { navigateToForkConversation } from './forkNavigation';
 import { getLegacyTurnIndex } from './turnId';
 
@@ -286,7 +286,7 @@ export function createForkIndicators({
       turnForkMap.get(normalizedTurnId)?.add(node.forkGroupId);
     }
 
-    const pairs = collectForkChatPairs();
+    const pairs = collectForkTurns();
     const sidebarConversationIds = collectSidebarConversationIds();
     if (conversationId) sidebarConversationIds.add(conversationId);
 
