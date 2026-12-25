@@ -30,6 +30,7 @@ jobs:
       docs: ${{ steps.filter.outputs.docs }}
       app: ${{ steps.filter.outputs.app }}
       native: ${{ steps.filter.outputs.native }}
+      xcode: ${{ steps.filter.outputs.xcode }}
       core: ${{ steps.catchall.outputs.core }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,6 +59,21 @@ jobs:
               - '.github/RELEASE_TEMPLATE.md'
             native:
               - 'Voyager/**'
+              - '.github/workflows/ci.yml'
+            # What the Safari web bundle is built from, apart from src and public, whose output
+            # the ubuntu Build job already checks against the Xcode project.
+            xcode:
+              - 'Voyager/**'
+              - '.github/workflows/ci.yml'
+              - 'vite.config.*'
+              - 'custom-vite-plugins.ts'
+              - 'manifest*.json'
+              - 'scripts/lib/**'
+              - 'scripts/*safari*'
+              - 'package.json'
+              - 'bun.lock'
+              - '.npmrc'
+              - 'tsconfig.json'
       # Everything not matched below forces the full CI (build configs,
       # workflows, scripts, dependencies, and any unclassified new file).
       - id: catchall
@@ -196,17 +212,14 @@ jobs:
       - run: bun run site-knowledge:check
 
   # ── Native Swift Tests + Xcode Build ─────────────────────────────────
-  # app-only (src/public) changes skip both: the Safari web bundle is already
-  # packaging-verified by the Build (safari) matrix job on ubuntu; the extra
-  # coverage here (swift test + xcodebuild app assembly) only varies with
-  # native code or build configs. The Swift package reads no web bundle, so its
-  # tests need neither Bun nor a Safari build and run beside the app build.
+  # Each job runs only for files it reads. The Swift package reads nothing outside Voyager/, so its
+  # tests need neither Bun nor a Safari build. The app build also takes dist_safari, so it follows
+  # the bundle's build inputs. app-only (src/public) changes skip both: the Safari web bundle is
+  # already packaging-verified by the Build (safari) matrix job on ubuntu.
   native-test:
     name: Native Swift Test
     needs: changes
-    if: >-
-      needs.changes.outputs.native == 'true' ||
-      needs.changes.outputs.core == 'true'
+    if: needs.changes.outputs.native == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -217,9 +230,7 @@ jobs:
   native-build:
     name: Native Xcode Build
     needs: changes
-    if: >-
-      needs.changes.outputs.native == 'true' ||
-      needs.changes.outputs.core == 'true'
+    if: needs.changes.outputs.xcode == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
