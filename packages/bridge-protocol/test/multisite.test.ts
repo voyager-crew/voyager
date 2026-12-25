@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import {
   BRIDGE_SITES,
@@ -12,6 +12,8 @@ import {
   validateMessage,
   validateOpParams,
   validateOpResult,
+  type PollRequest,
+  type StatusResponse,
 } from '../src';
 
 const SHA = '0'.repeat(64);
@@ -544,6 +546,10 @@ describe('multi-site protocol extensions', () => {
   });
 
   describe('PollRequest and StatusResponse sites', () => {
+    it('reports the polled sites in the status the CLI reads', () => {
+      expectTypeOf<StatusResponse['extension']['sites']>().toEqualTypeOf<PollRequest['sites']>();
+    });
+
     it('validates PollRequest.sites and skips unknown future sites or ops', () => {
       const checked = validateMessage('pollRequest', {
         capabilities: { ops: [{ name: 'conversation.ready', v: 1 }] },
