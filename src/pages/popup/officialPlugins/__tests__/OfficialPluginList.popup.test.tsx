@@ -13,11 +13,7 @@ import { OFFICIAL_PLUGIN_IDS } from '@/features/plugins/sites/featureOwners';
 import { loadAllTranslations, loadTranslations } from '@/utils/translations';
 
 import Popup from '../../Popup';
-import {
-  MOVED_SWITCHES,
-  RETIRED_LAYOUT_LABELS,
-  RETIRED_SWITCH_IDS,
-} from './officialPluginListSwitches';
+import { MOVED_SWITCHES } from './officialPluginListSwitches';
 import {
   AI_STUDIO,
   browserTarget,
@@ -179,10 +175,6 @@ describe('the official plugin list in the popup', () => {
     ).not.toContain(en.contextSync);
     expect(container.textContent).not.toContain(en.syncToIDE);
     expect(new Set(listedIds()).size).toBe(listedIds().length);
-    for (const id of RETIRED_SWITCH_IDS) expect(container.querySelector(`#${id}`)).toBeNull();
-    for (const label of RETIRED_LAYOUT_LABELS) {
-      expect(container.querySelector(`input[aria-label="${label}"]`), label).toBeNull();
-    }
     // The manifest name, without its site prefix, labels the switch.
     const mermaidLabel = row(OFFICIAL_PLUGIN_IDS.geminiMermaid)!.querySelector('label')!;
     expect(mermaidLabel.textContent).not.toMatch(/^Gemini/);

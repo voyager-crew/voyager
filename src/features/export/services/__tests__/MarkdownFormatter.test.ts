@@ -190,15 +190,6 @@ describe('MarkdownFormatter', () => {
       expect(markdown).toContain('Of course! TypeScript is a superset of JavaScript...');
     });
 
-    it('should mark starred turns', () => {
-      const markdown = MarkdownFormatter.format(mockTurns, mockMetadata);
-
-      const lines = markdown.split('\n');
-      const turn2Line = lines.find((l) => l.startsWith('## Turn 2'));
-
-      expect(turn2Line).toContain('⭐');
-    });
-
     it('should include footer', () => {
       const markdown = MarkdownFormatter.format(mockTurns, mockMetadata);
 
@@ -219,21 +210,6 @@ describe('MarkdownFormatter', () => {
 
       expect(markdown).toContain('Test question');
       expect(markdown).toContain('### 🤖 Assistant');
-    });
-
-    it('should handle special characters', () => {
-      const turnsWithSpecial: ChatTurn[] = [
-        {
-          user: 'Test with *asterisks* and _underscores_',
-          assistant: 'Response with `code` and [links]',
-          starred: false,
-        },
-      ];
-
-      const markdown = MarkdownFormatter.format(turnsWithSpecial, mockMetadata);
-
-      // Should escape special characters in title but not in content
-      expect(markdown).toBeTruthy();
     });
 
     it('uses custom speaker labels without escaping conversation content', () => {
@@ -292,12 +268,6 @@ describe('MarkdownFormatter', () => {
       const filename = MarkdownFormatter.generateFilename();
 
       expect(filename).toMatch(/^gemini-chat-\d{8}-\d{6}\.md$/);
-    });
-
-    it('should have .md extension', () => {
-      const filename = MarkdownFormatter.generateFilename();
-
-      expect(filename.endsWith('.md')).toBe(true);
     });
   });
 

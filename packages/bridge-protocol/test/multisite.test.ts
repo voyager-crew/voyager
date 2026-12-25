@@ -12,8 +12,6 @@ import {
   validateMessage,
   validateOpParams,
   validateOpResult,
-  type BridgeSite,
-  type StatusResponse,
 } from '../src';
 
 const SHA = '0'.repeat(64);
@@ -37,8 +35,6 @@ describe('multi-site protocol extensions', () => {
       for (const bad of ['claude', 'ChatGPT', '', null, undefined, 1]) {
         expect(isBridgeSite(bad)).toBe(false);
       }
-      const site: BridgeSite = 'flowmusic';
-      expect(site).toBe('flowmusic');
     });
   });
 
@@ -641,25 +637,6 @@ describe('multi-site protocol extensions', () => {
       ]) {
         expect(validateMessage('pollRequest', { ...base, sites }).ok).toBe(false);
       }
-
-      const status: StatusResponse = {
-        extension: {
-          paired: true,
-          lastPollAt: 1,
-          version: '2.3.9',
-          browser: 'chrome',
-          policy: { revision: 1, state: 'allowed' },
-          sites: {
-            gemini: {
-              enabled: true,
-              policy: { revision: 1, state: 'allowed' },
-              ops: [{ name: 'tools.select', v: 1 }],
-            },
-          },
-        },
-        serverVersion: '0.5.0',
-      };
-      expect(status.extension.sites?.gemini?.enabled).toBe(true);
     });
   });
 });

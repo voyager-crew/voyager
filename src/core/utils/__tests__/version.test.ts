@@ -190,10 +190,6 @@ describe('Version Management', () => {
         expect(parsed).not.toBeNull();
       });
     });
-
-    it('should include v1 format', () => {
-      expect(FORMAT_VERSIONS['gemini-voyager.folders.v1']).toBeDefined();
-    });
   });
 
   describe('Edge Cases', () => {

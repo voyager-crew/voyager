@@ -167,8 +167,10 @@ function searchBox(): HTMLInputElement {
 async function search(query: string): Promise<void> {
   const input = searchBox();
   input.value = query;
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   input.dispatchEvent(new Event('input', { bubbles: true }));
-  await new Promise((resolve) => setTimeout(resolve, SEARCH_PAUSE_MS));
+  await vi.advanceTimersByTimeAsync(SEARCH_PAUSE_MS);
+  vi.useRealTimers();
 }
 
 function collapseToggle(): HTMLButtonElement {

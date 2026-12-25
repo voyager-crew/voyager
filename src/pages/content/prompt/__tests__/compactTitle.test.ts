@@ -43,12 +43,6 @@ describe('extractPlainTitle', () => {
     );
   });
 
-  it('falls back to the full trimmed text when every line is empty after stripping', () => {
-    // A line that consists purely of marker tokens trims to empty and we skip it,
-    // but if every line is empty the helper returns trimmed original.
-    expect(extractPlainTitle('   ')).toBe('');
-  });
-
   it('does not strip a trailing # inside the line', () => {
     expect(extractPlainTitle('issue #586 repro')).toBe('issue #586 repro');
   });

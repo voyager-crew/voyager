@@ -142,8 +142,10 @@ function titleOf(row: HTMLElement): HTMLElement {
 /** Holds the pointer on a chat until multi-select starts, then lets go. */
 async function longPress(row: HTMLElement): Promise<MouseEvent> {
   const title = titleOf(row);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   mouse(title, 'mousedown');
-  await wait(LONG_PRESS_MS + 20);
+  await vi.advanceTimersByTimeAsync(LONG_PRESS_MS + 20);
+  vi.useRealTimers();
   mouse(title, 'mouseup');
   const click = mouse(title, 'click');
   // The outside-click watch starts a turn after the press.

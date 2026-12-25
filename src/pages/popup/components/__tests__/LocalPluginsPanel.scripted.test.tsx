@@ -6,6 +6,7 @@ import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vite
 import { StorageKeys } from '@/core/types/common';
 import type { FormFactor } from '@/core/utils/formFactor';
 import { readScriptedPlugin } from '@/features/plugins/scripted/state';
+import { trackDigests } from '@/tests/pendingDigests';
 
 import { fakeUserScripts } from '../../../background/scriptedCreations/__tests__/fakeUserScripts';
 import { LocalPluginsPanel } from '../LocalPluginsPanel';
@@ -42,11 +43,15 @@ function button(container: HTMLElement, text: string): HTMLButtonElement | null 
   );
 }
 
+let settleDigests: ReturnType<typeof trackDigests>;
+
 async function settle(): Promise<void> {
-  await act(async () => {
-    for (let round = 0; round < 6; round += 1)
-      await new Promise((resolve) => setTimeout(resolve, 0));
-  });
+  await act(() =>
+    settleDigests(async () => {
+      for (let round = 0; round < 6; round += 1)
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    }),
+  );
 }
 
 async function click(element: HTMLElement | null): Promise<void> {
@@ -87,6 +92,7 @@ describe('creations that run code in My creations', () => {
 
   beforeEach(() => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    settleDigests = trackDigests();
     memory = {};
     listeners = [];
     (chrome.storage.local.get as unknown as Mock).mockImplementation(
@@ -128,6 +134,7 @@ describe('creations that run code in My creations', () => {
     (chrome.storage.local.set as unknown as Mock).mockReset();
     (chrome.storage.onChanged.addListener as unknown as Mock).mockReset();
     (chrome.runtime.sendMessage as unknown as Mock).mockReset();
+    vi.mocked(crypto.subtle.digest).mockRestore();
   });
 
   it('reviews a pasted reply with its source and warning, then turns on exactly that', async () => {

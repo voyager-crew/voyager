@@ -327,7 +327,6 @@ describe('research pack on Gemini', () => {
 
     const host = turn('<p>Late.</p>');
     expect(host.querySelector(`.${ADD_BUTTON_CLASS}`)).toBeNull();
-    await new Promise((resolve) => setTimeout(resolve, 350));
-    expect(host.querySelectorAll(`.${ADD_BUTTON_CLASS}`)).toHaveLength(1);
+    await vi.waitFor(() => expect(host.querySelectorAll(`.${ADD_BUTTON_CLASS}`)).toHaveLength(1));
   });
 });

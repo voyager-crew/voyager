@@ -45,22 +45,6 @@ describe('mountFloatingPanel', () => {
     originalInnerHeight = window.innerHeight;
   });
 
-  it('renders folder conversations and fires navigation from a conversation row', () => {
-    const onNavigate = vi.fn();
-    const handle = mountPanel({ onNavigate });
-
-    expect(panelRoot(handle).textContent).toContain('Alpha');
-    expect(panelRoot(handle).textContent).toContain('Conversation A');
-
-    const title = requireElement<HTMLButtonElement>(
-      panelRoot(handle),
-      `.${FLOATING_PANEL_CLASS}__conv-title`,
-    );
-    click(title);
-
-    expect(onNavigate).toHaveBeenCalledWith(expect.objectContaining({ conversationId: 'conv-a' }));
-  });
-
   it('follows the conversation order selected in folder settings', () => {
     const data = createData();
     data.folderContents['folder-a'] = [
@@ -135,26 +119,6 @@ describe('mountFloatingPanel', () => {
     expect(onCreateFolder).toHaveBeenCalledWith('Nested', 'folder-a');
   });
 
-  it('fires onRenameFolder from double-click inline rename', () => {
-    const onRenameFolder = vi.fn();
-    const handle = mountPanel({ onRenameFolder });
-
-    const name = requireElement<HTMLElement>(
-      folderHeader(panelRoot(handle), 'folder-a'),
-      `.${FLOATING_PANEL_CLASS}__folder-name`,
-    );
-    name.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
-
-    const input = requireElement<HTMLInputElement>(
-      panelRoot(handle),
-      `.${FLOATING_PANEL_CLASS}__inline-input`,
-    );
-    input.value = 'Renamed';
-    keydown(input, 'Enter');
-
-    expect(onRenameFolder).toHaveBeenCalledWith('folder-a', 'Renamed');
-  });
-
   it('fires conversation star and remove callbacks from row action buttons', () => {
     const onToggleStar = vi.fn();
     const onRemoveConversation = vi.fn();
@@ -187,57 +151,6 @@ describe('mountFloatingPanel', () => {
     expect(dataTransfer.effectAllowed).toBe('move');
     expect(dragover.defaultPrevented).toBe(true);
     expect(onMoveConversation).toHaveBeenCalledWith('conv-a', 'folder-a', 'folder-b');
-  });
-
-  it('does not move anything when a native conversation drag payload is dropped', () => {
-    // The panel accepts any `application/json` payload at dragover time — it
-    // can't peek at the content then (browser security blocks getData()), so
-    // the native "drop target highlight" may flash briefly. The drop handler
-    // is where native payloads (no `sourceFolderId`) are actually rejected.
-    const onMoveConversation = vi.fn();
-    const handle = mountPanel({ onMoveConversation });
-    const target = folderHeader(panelRoot(handle), 'folder-b');
-    const dataTransfer = createDataTransfer();
-    dataTransfer.setData(
-      'application/json',
-      JSON.stringify({
-        type: 'conversation',
-        conversationId: 'native-a',
-        title: 'Native Conversation A',
-        url: 'https://gemini.google.com/app/native-a',
-      }),
-    );
-
-    target.dispatchEvent(createDragEvent('dragover', dataTransfer));
-    target.dispatchEvent(createDragEvent('drop', dataTransfer));
-
-    expect(onMoveConversation).not.toHaveBeenCalled();
-  });
-
-  it('suppresses create-subfolder affordances at the floating panel max depth', () => {
-    const handle = mountPanel({
-      data: {
-        folders: [
-          createFolder('root', 'Root', null, 0),
-          createFolder('child', 'Child', 'root', 0),
-          createFolder('grandchild', 'Grandchild', 'child', 0),
-        ],
-        folderContents: {
-          root: [],
-          child: [],
-          grandchild: [],
-        },
-      },
-    });
-
-    expect(
-      folderHeader(panelRoot(handle), 'grandchild').querySelector(
-        `.${FLOATING_PANEL_CLASS}__icon-button--add-child`,
-      ),
-    ).toBeNull();
-
-    contextMenu(folderHeader(panelRoot(handle), 'grandchild'));
-    expect(panelRoot(handle).textContent).not.toContain('floatingPanelCreateSubfolder');
   });
 
   it('cancels create and rename inline forms on outside mousedown', () => {

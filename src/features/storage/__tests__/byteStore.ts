@@ -24,6 +24,8 @@ export function createByteStore(
   options: ByteStoreOptions = {},
 ) {
   const items = new Map<string, unknown>(Object.entries(structuredClone(initial)));
+  // Sized once per write: these tests hold megabytes, and every quota check adds them all up.
+  const sizes = new Map([...items].map(([key, value]) => [key, itemBytes(key, value)]));
   let tail: Promise<unknown> = Promise.resolve();
   let gate: Promise<void> | null = null;
   let open: (() => void) | null = null;
@@ -36,10 +38,9 @@ export function createByteStore(
     }
   };
 
-  const used = (): number =>
-    [...items].reduce((sum, [key, value]) => sum + itemBytes(key, value), 0);
-  const bytesOf = (keys: readonly string[]): number =>
-    keys.reduce((sum, key) => sum + (items.has(key) ? itemBytes(key, items.get(key)) : 0), 0);
+  const bytesOf = (keys: Iterable<string>): number =>
+    [...keys].reduce((sum, key) => sum + (sizes.get(key) ?? 0), 0);
+  const used = (): number => bytesOf(sizes.keys());
 
   /** Queues `op` behind every earlier call; a held queue keeps it waiting. */
   function enqueue<T>(name: string, op: () => T): Promise<T> {
@@ -66,6 +67,7 @@ export function createByteStore(
         };
       }
       items.set(key, structuredClone(value));
+      sizes.set(key, itemBytes(key, value));
     };
     try {
       if (options.perKey) {
@@ -108,6 +110,7 @@ export function createByteStore(
         for (const key of [keys].flat()) {
           if (items.has(key)) changes[key] = { oldValue: structuredClone(items.get(key)) };
           items.delete(key);
+          sizes.delete(key);
         }
         emit(changes);
       }),

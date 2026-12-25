@@ -129,7 +129,15 @@ describe('TimelinePreviewPanel', () => {
   });
 
   describe('search filtering', () => {
-    it('filters by substring (case-insensitive)', async () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('filters by substring (case-insensitive)', () => {
       panel.updateMarkers(makeMarkers(10));
       panel.open();
 
@@ -138,37 +146,37 @@ describe('TimelinePreviewPanel', () => {
       input.dispatchEvent(new Event('input'));
 
       // Wait for debounce
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      vi.advanceTimersByTime(250);
 
       const items = document.querySelectorAll('.timeline-preview-item');
       expect(items.length).toBe(1);
       expect(items[0]?.querySelector('.timeline-preview-text')?.textContent).toContain('3');
     });
 
-    it('shows all items when search is cleared', async () => {
+    it('shows all items when search is cleared', () => {
       panel.updateMarkers(makeMarkers(5));
       panel.open();
 
       const input = document.querySelector('.timeline-preview-search input') as HTMLInputElement;
       input.value = 'number 1';
       input.dispatchEvent(new Event('input'));
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      vi.advanceTimersByTime(250);
       expect(document.querySelectorAll('.timeline-preview-item').length).toBe(1);
 
       input.value = '';
       input.dispatchEvent(new Event('input'));
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      vi.advanceTimersByTime(250);
       expect(document.querySelectorAll('.timeline-preview-item').length).toBe(5);
     });
 
-    it('shows "No results" when search has no match', async () => {
+    it('shows "No results" when search has no match', () => {
       panel.updateMarkers(makeMarkers(3));
       panel.open();
 
       const input = document.querySelector('.timeline-preview-search input') as HTMLInputElement;
       input.value = 'zzzznonexistent';
       input.dispatchEvent(new Event('input'));
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      vi.advanceTimersByTime(250);
 
       const empty = document.querySelector('.timeline-preview-empty');
       expect(empty?.textContent).toBe('No results');
