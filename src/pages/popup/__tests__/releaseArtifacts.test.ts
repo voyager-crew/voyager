@@ -110,7 +110,9 @@ describe('release artifacts', () => {
     const viteConfig = readFileSync(resolve(process.cwd(), 'vite.config.chrome.ts'), 'utf8');
     const edgeBuild = readFileSync(resolve(process.cwd(), 'scripts/build-edge.js'), 'utf8');
 
-    expect(ci).toContain('browser: [chrome, edge, firefox, safari]');
+    for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
+      expect(ci).toContain(`bun run build:${browser} && bun run bundle:check ${browser}`);
+    }
     expect(viteConfig).toContain("process.env.VOYAGER_BUILD_TARGET === 'edge'");
     expect(viteConfig).toContain("? 'dist_edge'");
     expect(viteConfig).toContain("? 'dist_chrome_dev'");
