@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 
 import { matchesAnyPattern } from '../../src/features/plugins/sites/matchPattern';
 import type { PluginManifest } from '../../src/features/plugins/types';
@@ -13,7 +13,7 @@ export function readSiteRevocations(
 ): readonly string[] {
   const path = join(catalogDir, 'sites', siteDir, 'revoked.json');
   if (!existsSync(path)) return [];
-  const displayPath = relative(catalogDir, path);
+  const displayPath = relative(catalogDir, path).split(sep).join('/');
   const raw: unknown = JSON.parse(readFileSync(path, 'utf8'));
   if (!Array.isArray(raw)) throw new Error(`${displayPath}: must be an array`);
   const ids = new Set<string>();
