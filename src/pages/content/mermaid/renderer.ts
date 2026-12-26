@@ -1,3 +1,4 @@
+import { isFirefox } from '@/core/utils/browser';
 import { createMermaidId } from '@/pages/mermaidRenderer/identifiers';
 import type { MermaidTheme } from '@/pages/mermaidRenderer/protocol';
 
@@ -37,6 +38,24 @@ const getMermaidTheme = (): MermaidTheme =>
     ? 'dark'
     : 'light';
 
+/**
+ * Firefox lays out no frame that opens in a background tab, so Mermaid measures every label
+ * as empty and draws a broken diagram or an error. Other browsers measure there normally.
+ */
+function untilMeasurable(signal: AbortSignal): Promise<void> | null {
+  if (!isFirefox() || !document.hidden || signal.aborted) return null;
+  return new Promise((resolve) => {
+    const settle = () => {
+      if (document.hidden && !signal.aborted) return;
+      document.removeEventListener('visibilitychange', settle);
+      signal.removeEventListener('abort', settle);
+      resolve();
+    };
+    document.addEventListener('visibilitychange', settle);
+    signal.addEventListener('abort', settle);
+  });
+}
+
 /** Owns the selected theme and the lifetime of this activation's isolated render requests. */
 export class MermaidRenderer {
   private loadFailed = false;
@@ -52,6 +71,8 @@ export class MermaidRenderer {
 
   /** Only sanitized SVG crosses back from the extension document. */
   async render(code: string, { lightExport = true }: { lightExport?: boolean } = {}) {
+    const shown = untilMeasurable(this.lifetime.signal);
+    if (shown) await shown;
     if (this.loadFailed || this.lifetime.signal.aborted) return null;
     const outcome = await renderInIsolatedDocument(
       {
