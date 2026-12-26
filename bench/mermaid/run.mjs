@@ -17,7 +17,6 @@ await mkdir(out, { recursive: true });
 
 const engines = {
   mermaid11: {},
-  mermaid9: { mermaid: 'mermaid-legacy' },
   pele: {
     '@/pages/mermaidRenderer/render': './bench/mermaid/pele.ts',
     'pele/lazy': deps.resolve('pele/lazy'),
@@ -97,7 +96,6 @@ try {
   const report = {
     chromium: context.browser().version(),
     mermaid11: project('mermaid/package.json').version,
-    mermaid9: project('mermaid-legacy/package.json').version,
     pele: deps('pele/package.json').version,
     results: {},
   };

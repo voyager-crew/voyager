@@ -1,12 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { modelOutputSamples } from '@/pages/content/mermaid/__tests__/modelOutputSamples';
 import { normalizeMermaidCode } from '@/pages/content/mermaid/source';
 
 import { renderMermaidDocument } from '../render';
-
-// Match the Firefox build alias while exercising the same document renderer.
-vi.mock('mermaid', async () => ({ default: (await import('mermaid-legacy')).default }));
 
 beforeEach(() => {
   Object.defineProperty(SVGElement.prototype, 'getBBox', {
@@ -25,7 +22,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-describe('Firefox Mermaid 9 renderer document', () => {
+describe('renderer document output', () => {
   it.each(modelOutputSamples)('keeps a light export for dark model output %#', async (source) => {
     const result = await renderMermaidDocument({
       id: 'mermaid-model-output',
@@ -52,7 +49,7 @@ describe('Firefox Mermaid 9 renderer document', () => {
     'returns sanitized SVG and a light export in %s',
     async (theme) => {
       const result = await renderMermaidDocument({
-        id: 'mermaid-firefox',
+        id: 'mermaid-export',
         code: 'flowchart TD\n  Start --> Middle\n  Middle --> Done',
         theme,
         lightExport: true,

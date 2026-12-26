@@ -37,7 +37,6 @@ Le rendu Mermaid est activé par défaut sur Gemini. Pour le désactiver, ouvrez
 
 ::: warning Note
 
-- **Limitation Firefox** : En raison de restrictions environnementales, Firefox embarque Mermaid 9.2.2, qui ne prend pas en charge les nouvelles fonctionnalités comme **Timeline** ou **Sankey**.
 - **Erreurs de syntaxe** : Les échecs de rendu sont souvent dus à des erreurs de syntaxe dans la sortie de Gemini. Nous collectons les "bad cases" pour implémenter des correctifs automatiques dans les futures mises à jour.
   :::
 

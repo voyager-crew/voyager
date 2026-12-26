@@ -12,6 +12,8 @@ Chrome for Testing 156.0.8078.4 on macOS arm64 ran all three engines in separate
 | Mermaid 9.2.2 with the export fix |   3.4 ms |    6.5 ms |                    8/12 |               8/12 |
 | Pele 1.13.0, lazy                 |   0.4 ms |    0.5 ms |                   12/12 |              12/12 |
 
+Firefox shipped Mermaid 9.2.2 when these figures were taken. It now bundles the same Mermaid 11 as Chrome, so the runner no longer includes version 9.
+
 Both real examples kept the Chinese labels and arrows. The other ten samples are controls. Mermaid 9 rejected the timeline, image node, styled class diagram and mind map. On the unmodified base, the second model sample also lost its light export in Mermaid 9. A comment before the final theme directive separates it from the closing `end`. The diagram source the user sees stays unchanged.
 
 The full extension ZIP sizes below come from `bundle:check` on `7df35a898` and a second build with only the renderer implementation replaced by [pele.ts](pele.ts). The prototype has no math resolver. The figures include the split chunks.

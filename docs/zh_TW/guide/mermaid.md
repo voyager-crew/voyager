@@ -37,7 +37,6 @@ Gemini 上的 Mermaid 圖表渲染預設開啟。如需關閉，打開 Voyager �
 
 ::: warning 說明
 
-- **Firefox 限制**：由於環境限制，Firefox 內建 Mermaid 9.2.2 版本，暫不支援 **Timeline**、**Sankey** 等新特性。
 - **語法錯誤**：渲染失敗通常是因為 Gemini 生成的代碼有語法錯誤。我們正在收集 Bad Case，後續將透過補丁自動修復常見的生成錯誤。
   :::
 

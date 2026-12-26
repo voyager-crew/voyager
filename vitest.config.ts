@@ -44,10 +44,10 @@ export default defineConfig({
     css: { include: [/src\/features\/plugins\/catalog\/.*\.css(?:\?raw)?$/] },
     // khroma imports `.//index.js`. The VM pools' loader joins that as a URL
     // and keeps the `//`, so the module's own `../` imports miss; Vite's
-    // resolver does not. Both Mermaid builds import khroma, so Vite loads all three.
+    // resolver does not. Mermaid imports khroma, so Vite loads both.
     server: {
       deps: {
-        inline: [/\/node_modules\/(?:mermaid|mermaid-legacy)\/dist\//, /\/node_modules\/khroma\//],
+        inline: [/\/node_modules\/mermaid\/dist\//, /\/node_modules\/khroma\//],
       },
     },
     // `--changed` follows imports only. Tests read stylesheets and locale files

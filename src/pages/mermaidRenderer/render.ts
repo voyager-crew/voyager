@@ -4,8 +4,7 @@ import { installMermaidImageFallback } from './imageFallback';
 import type { MermaidRenderRequest, MermaidRenderResult } from './protocol';
 import { MERMAID_FONT_FAMILY, sanitizeMermaidSvg } from './sanitize';
 
-// Mermaid 9 folds the newline before a directive into a trailing subgraph "end".
-// A comment keeps the tokens separate and the export theme after any source directives.
+// The comment line keeps the export theme apart from the source and after its directives.
 const MERMAID_LIGHT_THEME_DIRECTIVE = '%% Light export\n%%{init: {"theme":"default"}}%%';
 
 /** Runs only in the extension renderer document, never against the host DOM or its fonts. */
@@ -16,7 +15,7 @@ export async function renderMermaidDocument(
   mermaid.initialize({
     startOnLoad: false,
     theme: request.theme === 'dark' ? 'dark' : 'default',
-    // SVG labels preserve text across sanitization in both Mermaid versions.
+    // SVG labels preserve text across sanitization.
     htmlLabels: false,
     flowchart: { htmlLabels: false },
     securityLevel: 'strict',
@@ -25,9 +24,8 @@ export async function renderMermaidDocument(
   });
 
   const draw = async (id: string, source: string): Promise<string> => {
-    // Firefox bundles v9; Chrome and Safari bundle v11.
     const output = await mermaid.render(id, source);
-    return sanitizeMermaidSvg(typeof output === 'string' ? output : output.svg);
+    return sanitizeMermaidSvg(output.svg);
   };
 
   let svg: string;
