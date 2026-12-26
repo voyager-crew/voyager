@@ -4,7 +4,8 @@ const SELECTION_WRAPPER = /^#[ \t]+Selected text:[ \t]*\r?\n\s*##[ \t]+Selection
 const RESPONSE_ANNOTATIONS = /^(?:#[ \t]+)?Response annotations:[ \t]*(?:\r?\n|$)/i;
 const REQUEST_HEADING = /^##[ \t]+My request:[ \t]*/im;
 const ANNOTATION_COMMENT = /^(?:[-*][ \t]+)?(?:\*\*)?(?:Comment|Note)(?:\*\*)?:[ \t]*(\S.*)$/im;
-const ANNOTATION_HEADER = /^(?:#+[ \t]+Annotation[ \t]+\d+\b|(?:\*\*)?(?:Selected text|Quote)(?:\*\*)?:)/i;
+const ANNOTATION_HEADER =
+  /^(?:#+[ \t]+Annotation[ \t]+\d+\b|(?:\*\*)?(?:Selected text|Quote)(?:\*\*)?:)/i;
 
 function firstAnnotationText(section: string): string | null {
   const comment = ANNOTATION_COMMENT.exec(section);
