@@ -21,4 +21,26 @@ describe('ChatGPT history previews', () => {
     const heading = '## My request:\nCheck this';
     expect(chatGptPromptPreview(heading)).toBe(heading);
   });
+
+  it('shows the request body when response annotations accompany a non-empty prompt', () => {
+    const raw =
+      'Response annotations:\n\n## Annotation 1\nSelected text: excerpt\nComment: First note\n\n## My request:\nFollow up';
+    expect(chatGptPromptPreview(raw).trim()).toBe('Follow up');
+  });
+
+  it('uses the first annotation comment when response annotations have an empty body', () => {
+    const raw =
+      'Response annotations:\n\n## Annotation 1\nSelected text: excerpt\nComment: First note\n\n## Annotation 2\nComment: Second note\n\n## My request:\n';
+    expect(chatGptPromptPreview(raw)).toBe('First note');
+  });
+
+  it('falls back to the first annotation line when no explicit comment label is present', () => {
+    const raw = '# Response annotations:\n- First note\n- Second note';
+    expect(chatGptPromptPreview(raw)).toBe('First note');
+  });
+
+  it('keeps the raw text when response annotations have no extractable text', () => {
+    const raw = 'Response annotations:\n\n## Annotation 1\nSelected text: excerpt';
+    expect(chatGptPromptPreview(raw)).toBe(raw);
+  });
 });
