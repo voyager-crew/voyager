@@ -262,7 +262,21 @@ describe('commit message lint', () => {
     try {
       const file = join(dir, 'COMMIT_EDITMSG');
       writeFileSync(file, message);
-      return spawnSync('.githooks/commit-msg', [file], { encoding: 'utf8' }).status;
+      // Windows cannot spawn a shebang script directly. Git for Windows supplies Bash.
+      const result =
+        process.platform === 'win32'
+          ? spawnSync('git', [
+              '-c',
+              'core.hooksPath=.githooks',
+              'hook',
+              'run',
+              'commit-msg',
+              '--',
+              file,
+            ])
+          : spawnSync('.githooks/commit-msg', [file]);
+      if (result.error) throw result.error;
+      return result.status;
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
