@@ -2,7 +2,7 @@
   "$schema": "https://voyager.nagi.fun/plugin.schema.json",
   "id": "voyager.gemini-enterprise-chat-font-size",
   "name": "Gemini Enterprise · Chat Font Size",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Set the text size of Gemini Enterprise's chat messages, code blocks included.",
   "i18n": {
     "zh": {
@@ -127,9 +127,33 @@
     "domOps": [
       {
         "op": "setStyle",
-        "target": ".markdown-document, .markdown-document :is(p, li, td, th, pre, code)",
+        "target": ".markdown-document, .markdown-document :is(p, li, td, th, pre, code, h3, h4, h5, h6)",
         "styles": {
           "font-size": "calc(0.15px * {{fontSize}}) !important"
+        }
+      },
+      {
+        "op": "setStyle",
+        "target": ".markdown-document h1",
+        "styles": {
+          "font-size": "calc(0.2px * {{fontSize}}) !important",
+          "line-height": "1.2 !important"
+        }
+      },
+      {
+        "op": "setStyle",
+        "target": ".markdown-document h2",
+        "styles": {
+          "font-size": "calc(0.16px * {{fontSize}}) !important",
+          "line-height": "1.5 !important"
+        }
+      },
+      {
+        "op": "setStyle",
+        "target": ".markdown-document :is(strong, b, em, i):not(.katex *, [aria-hidden='true'])",
+        "styles": {
+          "font-size": "inherit !important",
+          "line-height": "inherit !important"
         }
       }
     ]
