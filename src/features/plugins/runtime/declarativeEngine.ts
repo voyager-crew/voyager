@@ -43,6 +43,7 @@ import { DomEffectLedger } from './domEffectLedger';
 import { type HealthMonitorOptions, type HealthSample, HealthMonitor } from './healthMonitor';
 import { type NativeHandler, getNativeHandler } from './nativeHandlers';
 import { diagnoseOps } from './opDiagnostics';
+import { openShadowRoots, querySiteElements } from './openShadowRoots';
 import { PluginScope } from './pluginScope';
 import {
   type PrimitiveEnv,
@@ -223,7 +224,7 @@ export class DeclarativeEngine {
     const selector = this.adapter?.selectors.userTurn;
     if (!selector) return 0;
     try {
-      return this.doc.querySelectorAll(selector).length;
+      return querySiteElements(this.doc, this.adapter, selector).length;
     } catch {
       return 0;
     }
@@ -353,6 +354,10 @@ export class DeclarativeEngine {
   /** Re-apply all active plugins' dom ops immediately (exposed for tests + the
    *  rAF scheduler). Idempotent. */
   reapplyNow(): void {
+    if (this.observer && this.targetAdapter?.openShadowHost) {
+      this.disconnectObserver();
+      this.syncObserver();
+    }
     this.ledger.restoreDetached();
     for (const entry of this.active.values()) this.applyDomOps(entry);
   }
@@ -428,7 +433,7 @@ export class DeclarativeEngine {
     const selector = this.resolveSelector(ref);
     if (!selector) return [];
     try {
-      return Array.from(this.doc.querySelectorAll(selector));
+      return Array.from(querySiteElements(this.doc, this.targetAdapter, selector));
     } catch {
       logger.warn('Invalid selector', { selector });
       return [];
@@ -478,7 +483,10 @@ export class DeclarativeEngine {
       this.health.noteMutation();
       if (this.hasActiveDomOps()) this.scheduleReapply();
     });
-    this.observer.observe(target, { childList: true, subtree: true });
+    const options = { childList: true, subtree: true };
+    this.observer.observe(target, options);
+    for (const root of openShadowRoots(this.doc, this.targetAdapter))
+      this.observer.observe(root, options);
   }
 
   private disconnectObserver(): void {

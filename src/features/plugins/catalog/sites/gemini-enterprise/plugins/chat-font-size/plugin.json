@@ -1,0 +1,137 @@
+{
+  "$schema": "https://voyager.nagi.fun/plugin.schema.json",
+  "id": "voyager.gemini-enterprise-chat-font-size",
+  "name": "Gemini Enterprise · Chat Font Size",
+  "version": "1.0.0",
+  "description": "Set the text size of Gemini Enterprise's chat messages, code blocks included.",
+  "i18n": {
+    "zh": {
+      "name": "Gemini Enterprise · 对话字体大小",
+      "description": "调整 Gemini Enterprise 对话消息的文字大小，代码块也随之缩放。",
+      "settings": {
+        "fontSize": {
+          "label": "对话字体大小（%）",
+          "minLabel": "小",
+          "maxLabel": "大"
+        }
+      }
+    },
+    "zh_TW": {
+      "name": "Gemini Enterprise · 對話字體大小",
+      "description": "調整 Gemini Enterprise 對話訊息的文字大小，程式碼區塊也隨之縮放。",
+      "settings": {
+        "fontSize": {
+          "label": "對話字體大小（%）",
+          "minLabel": "小",
+          "maxLabel": "大"
+        }
+      }
+    },
+    "ja": {
+      "name": "Gemini Enterprise · チャットのフォントサイズ",
+      "description": "Gemini Enterprise のチャットメッセージの文字サイズを調整します。コードブロックも合わせて変わります。",
+      "settings": {
+        "fontSize": {
+          "label": "チャットのフォントサイズ（%）",
+          "minLabel": "小",
+          "maxLabel": "大"
+        }
+      }
+    },
+    "ko": {
+      "name": "Gemini Enterprise · 대화 글꼴 크기",
+      "description": "Gemini Enterprise 대화 메시지의 글자 크기를 조절합니다. 코드 블록도 함께 바뀝니다.",
+      "settings": {
+        "fontSize": {
+          "label": "대화 글꼴 크기(%)",
+          "minLabel": "작게",
+          "maxLabel": "크게"
+        }
+      }
+    },
+    "fr": {
+      "name": "Gemini Enterprise · Taille de police du chat",
+      "description": "Règle la taille du texte des messages du chat Gemini Enterprise, blocs de code compris.",
+      "settings": {
+        "fontSize": {
+          "label": "Taille de police du chat (%)",
+          "minLabel": "Petit",
+          "maxLabel": "Grand"
+        }
+      }
+    },
+    "es": {
+      "name": "Gemini Enterprise · Tamaño de fuente del chat",
+      "description": "Ajusta el tamaño del texto de los mensajes del chat de Gemini Enterprise, incluidos los bloques de código.",
+      "settings": {
+        "fontSize": {
+          "label": "Tamaño de fuente del chat (%)",
+          "minLabel": "Pequeño",
+          "maxLabel": "Grande"
+        }
+      }
+    },
+    "pt": {
+      "name": "Gemini Enterprise · Tamanho da fonte do chat",
+      "description": "Ajusta o tamanho do texto das mensagens do chat do Gemini Enterprise, incluindo os blocos de código.",
+      "settings": {
+        "fontSize": {
+          "label": "Tamanho da fonte do chat (%)",
+          "minLabel": "Pequeno",
+          "maxLabel": "Grande"
+        }
+      }
+    },
+    "ru": {
+      "name": "Gemini Enterprise · Размер шрифта чата",
+      "description": "Задаёт размер текста сообщений чата Gemini Enterprise, включая блоки кода.",
+      "settings": {
+        "fontSize": {
+          "label": "Размер шрифта чата (%)",
+          "minLabel": "Мелкий",
+          "maxLabel": "Крупный"
+        }
+      }
+    },
+    "ar": {
+      "name": "Gemini Enterprise · حجم خط الدردشة",
+      "description": "يضبط حجم نص رسائل دردشة Gemini Enterprise، بما في ذلك كتل التعليمات البرمجية.",
+      "settings": {
+        "fontSize": {
+          "label": "حجم خط الدردشة (%)",
+          "minLabel": "صغير",
+          "maxLabel": "كبير"
+        }
+      }
+    }
+  },
+  "author": "voyager-official",
+  "category": "readability",
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/voyager-crew/voyager",
+  "engine": ">=2.4.4",
+  "tier": "declarative",
+  "matches": ["https://vertexaisearch.cloud.google.com/*"],
+  "contributes": {
+    "settings": {
+      "fontSize": {
+        "type": "number",
+        "label": "Chat font size (%)",
+        "minLabel": "Small",
+        "maxLabel": "Large",
+        "default": 100,
+        "min": 80,
+        "max": 150
+      }
+    },
+    "domOps": [
+      {
+        "op": "setStyle",
+        "target": ".markdown-document, .markdown-document :is(p, li, td, th, pre, code)",
+        "styles": {
+          "font-size": "calc(0.15px * {{fontSize}}) !important"
+        }
+      }
+    ]
+  }
+}

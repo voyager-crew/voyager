@@ -19,6 +19,7 @@ const SITE_RUNTIME_FIELDS = {
   conversationIdPattern: true,
   routeWords: true,
   accountSlots: true,
+  openShadowHost: true,
   conversationRoutes: true,
   prompt: true,
   turnKeyAttributes: true,

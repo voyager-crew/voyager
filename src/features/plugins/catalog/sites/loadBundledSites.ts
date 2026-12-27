@@ -22,18 +22,18 @@ export interface LoadBundledSitesOptions {
   readonly onInvalid: (message: string, details: Record<string, unknown>) => void;
 }
 
-function byPath(a: BundledSiteEntry, b: BundledSiteEntry): number {
-  if (a.path === b.path) return 0;
-  return a.path < b.path ? -1 : 1;
+export function compareSiteDirs(a: BundledSiteEntry, b: BundledSiteEntry): number {
+  if (a.siteDir === b.siteDir) return 0;
+  return a.siteDir < b.siteDir ? -1 : 1;
 }
 
-/** Validated adapters in `path` order; an invalid entry is reported and skipped. */
+/** Validated adapters in site directory order; an invalid entry is reported and skipped. */
 export function loadBundledSiteAdapters(
   entries: readonly BundledSiteEntry[],
   options: LoadBundledSitesOptions,
 ): readonly SiteAdapter[] {
   const adapters: SiteAdapter[] = [];
-  for (const entry of [...entries].sort(byPath)) {
+  for (const entry of [...entries].sort(compareSiteDirs)) {
     let parsed: unknown;
     try {
       parsed = JSON.parse(entry.siteJson) as unknown;

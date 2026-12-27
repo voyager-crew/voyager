@@ -108,7 +108,7 @@ export class DomEffectLedger {
    *  reversibility if a framework later reattaches the same element. */
   restoreDetached(): void {
     for (const [el, perEl] of this.classOwners) {
-      if (this.doc.contains(el)) continue;
+      if (el.getRootNode({ composed: true }) === this.doc) continue;
       for (const className of perEl.keys()) {
         if (this.trackNativeDecorations) nativeDomDecorations.release(el, className, this);
         el.classList.remove(className);
@@ -117,7 +117,7 @@ export class DomEffectLedger {
     }
 
     for (const [el, perEl] of this.attrLayers) {
-      if (this.doc.contains(el)) continue;
+      if (el.getRootNode({ composed: true }) === this.doc) continue;
       for (const [name, layer] of perEl) {
         if (layer.original === null) el.removeAttribute(name);
         else el.setAttribute(name, layer.original);
@@ -126,7 +126,7 @@ export class DomEffectLedger {
     }
 
     for (const [el, ledger] of this.styleLayers) {
-      if (this.doc.contains(el)) continue;
+      if (el.getRootNode({ composed: true }) === this.doc) continue;
       ledger.restore();
       this.styleLayers.delete(el);
     }
