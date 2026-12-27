@@ -35,10 +35,15 @@ export function observeSiteRoots(
   return roots;
 }
 
-export function querySiteElements(doc: Document, adapter: SiteAdapter | null, selector: string) {
+export function querySiteElements(
+  doc: Document,
+  adapter: SiteAdapter | null,
+  selector: string,
+  roots?: readonly ShadowRoot[],
+) {
   if (!adapter?.openShadowHost) return doc.querySelectorAll(selector);
   const matches: Element[] = [];
-  for (const root of openShadowRoots(doc, adapter))
+  for (const root of roots ?? openShadowRoots(doc, adapter))
     matches.push(...root.querySelectorAll(selector));
   return matches;
 }

@@ -32,18 +32,12 @@ import {
   PLUGIN_STYLE_ID_PREFIX,
 } from '../constants';
 import { renderSettingTemplate, styleSheetIssue } from '../manifest/sinkGuards';
-import type {
-  DomOperation,
-  PluginManifest,
-  PluginSettings,
-  SelectorRef,
-  SiteAdapter,
-} from '../types';
+import type { PluginManifest, PluginSettings, SelectorRef, SiteAdapter } from '../types';
 import { DomEffectLedger } from './domEffectLedger';
 import { type HealthMonitorOptions, type HealthSample, HealthMonitor } from './healthMonitor';
 import { type NativeHandler, getNativeHandler } from './nativeHandlers';
 import { diagnoseOps } from './opDiagnostics';
-import { observeSiteRoots, querySiteElements } from './openShadowRoots';
+import { observeSiteRoots, openShadowRoots, querySiteElements } from './openShadowRoots';
 import { PluginScope } from './pluginScope';
 import {
   type PrimitiveEnv,
@@ -424,7 +418,7 @@ export class DeclarativeEngine {
     return selector;
   }
 
-  private queryAll(ref: SelectorRef): Element[] {
+  private queryAll(ref: SelectorRef, roots?: readonly ShadowRoot[]): Element[] {
     if (ref.kind === 'semantic') {
       const elements = resolveSemanticElements(this.doc, this.targetAdapter, ref.key);
       if (elements) return [...elements];
@@ -432,7 +426,7 @@ export class DeclarativeEngine {
     const selector = this.resolveSelector(ref);
     if (!selector) return [];
     try {
-      return Array.from(querySiteElements(this.doc, this.targetAdapter, selector));
+      return Array.from(querySiteElements(this.doc, this.targetAdapter, selector, roots));
     } catch {
       logger.warn('Invalid selector', { selector });
       return [];
@@ -442,14 +436,15 @@ export class DeclarativeEngine {
   private applyDomOps(entry: ActivePlugin): void {
     const ops = entry.manifest.contributes.domOps;
     if (!ops) return;
-    for (const op of ops) this.applyOp(entry, op);
-  }
-
-  private applyOp(entry: ActivePlugin, op: DomOperation): void {
-    if (!isTargetedOp(op)) return; // primitives run through activatePrimitives
+    const roots = this.targetAdapter?.openShadowHost
+      ? [...openShadowRoots(this.doc, this.targetAdapter)]
+      : undefined;
     const render = (value: string): string => this.renderTemplate(entry, value);
-    for (const el of this.queryAll(op.target)) {
-      if (!applyOpToElement(this.ledger, entry.manifest.id, el, op, render)) return;
+    for (const op of ops) {
+      if (!isTargetedOp(op)) continue;
+      for (const el of this.queryAll(op.target, roots)) {
+        if (!applyOpToElement(this.ledger, entry.manifest.id, el, op, render)) break;
+      }
     }
   }
 
