@@ -17,6 +17,24 @@ export function* openShadowRoots(
   }
 }
 
+/** Queries, observation and cleanup must agree on which roots belong to this site. */
+export function observeSiteRoots(
+  doc: Document,
+  adapter: SiteAdapter | null,
+  observer: MutationObserver,
+): WeakSet<Node> | undefined {
+  const options = { childList: true, subtree: true };
+  observer.disconnect();
+  observer.observe(doc.body ?? doc.documentElement, options);
+  if (!adapter?.openShadowHost) return;
+  const roots = new WeakSet<Node>();
+  for (const root of openShadowRoots(doc, adapter)) {
+    roots.add(root);
+    observer.observe(root, options);
+  }
+  return roots;
+}
+
 export function querySiteElements(doc: Document, adapter: SiteAdapter | null, selector: string) {
   if (!adapter?.openShadowHost) return doc.querySelectorAll(selector);
   const matches: Element[] = [];

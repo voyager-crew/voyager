@@ -88,6 +88,15 @@ it('styles nested Enterprise answers, follows new turns and releases the origina
     code.remove();
     await vi.waitFor(() => expect(code.style.fontSize).toBe(''));
     expect(diagnoseOps(document, adapter, plugin)[0]?.count).toBe(2);
+    // A framework can move a styled node out of the app without detaching
+    // it from the document between observer callbacks.
+    const parent = next.parentNode!;
+    outside.append(next);
+    engine.reapplyNow();
+    expect(next.style.fontSize).toBe('13px');
+    parent.appendChild(next);
+    engine.reapplyNow();
+    expect(next.style.fontSize).toContain('18px');
     engine.updateSettings(plugin.id, { fontSize: 100 });
     expect(first.style.fontSize).toContain('15px');
     await engine.unmount(plugin.id);

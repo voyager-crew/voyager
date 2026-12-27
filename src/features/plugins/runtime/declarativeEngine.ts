@@ -43,7 +43,7 @@ import { DomEffectLedger } from './domEffectLedger';
 import { type HealthMonitorOptions, type HealthSample, HealthMonitor } from './healthMonitor';
 import { type NativeHandler, getNativeHandler } from './nativeHandlers';
 import { diagnoseOps } from './opDiagnostics';
-import { openShadowRoots, querySiteElements } from './openShadowRoots';
+import { observeSiteRoots, querySiteElements } from './openShadowRoots';
 import { PluginScope } from './pluginScope';
 import {
   type PrimitiveEnv,
@@ -110,6 +110,7 @@ export class DeclarativeEngine {
   private readonly primitiveEnv: PrimitiveEnv;
 
   private observer: MutationObserver | null = null;
+  private observedRoots?: WeakSet<Node>;
   private reapplyScheduled = false;
 
   constructor(options: DeclarativeEngineOptions = {}) {
@@ -354,11 +355,9 @@ export class DeclarativeEngine {
   /** Re-apply all active plugins' dom ops immediately (exposed for tests + the
    *  rAF scheduler). Idempotent. */
   reapplyNow(): void {
-    if (this.observer && this.targetAdapter?.openShadowHost) {
-      this.disconnectObserver();
-      this.syncObserver();
-    }
-    this.ledger.restoreDetached();
+    if (this.observer && this.observedRoots)
+      this.observedRoots = observeSiteRoots(this.doc, this.targetAdapter, this.observer);
+    this.ledger.restoreDetached(this.observedRoots);
     for (const entry of this.active.values()) this.applyDomOps(entry);
   }
 
@@ -477,21 +476,18 @@ export class DeclarativeEngine {
 
   private ensureObserver(): void {
     if (this.observer) return;
-    const target = this.doc.body ?? this.doc.documentElement;
-    if (!target) return;
+    if (!this.doc.documentElement) return;
     this.observer = new MutationObserver(() => {
       this.health.noteMutation();
       if (this.hasActiveDomOps()) this.scheduleReapply();
     });
-    const options = { childList: true, subtree: true };
-    this.observer.observe(target, options);
-    for (const root of openShadowRoots(this.doc, this.targetAdapter))
-      this.observer.observe(root, options);
+    this.observedRoots = observeSiteRoots(this.doc, this.targetAdapter, this.observer);
   }
 
   private disconnectObserver(): void {
     this.observer?.disconnect();
     this.observer = null;
+    this.observedRoots = undefined;
   }
 
   private scheduleReapply(): void {
