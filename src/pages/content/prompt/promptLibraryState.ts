@@ -356,9 +356,7 @@ export function createPromptLibraryState(deps: PromptLibraryStateDeps): PromptLi
       const result = await send({ kind: 'update', id, changes });
       if (!result) return 'failed';
       // Another tab may have deleted it meanwhile.
-      return result.items.some((item) => (item as PromptItem | null)?.id === id)
-        ? 'saved'
-        : 'missing';
+      return result.applied ? 'saved' : 'missing';
     },
     async remove(id) {
       if (refused()) return false;
