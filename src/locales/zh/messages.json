@@ -3604,6 +3604,9 @@
   "highlightCustomColor": {
     "message": "自定义高亮颜色"
   },
+  "highlightAccountUnknown": {
+    "message": "没有保存。Voyager 无法确认当前登录的账号，请刷新页面后重试。"
+  },
   "highlightTooLong": {
     "message": "选中内容过长，请缩小范围。"
   },
@@ -4160,7 +4163,7 @@
     "message": "无法打开这段对话"
   },
   "savedLibraryChatGptSwitchAccount": {
-    "message": "这条星标保存在 {account}。请在 ChatGPT 中切换到该账号，然后重新打开。"
+    "message": "这条内容保存在 {account}。请在 ChatGPT 中切换到该账号，然后重新打开。"
   },
   "savedLibraryChatGptSwitchHint": {
     "message": "无法打开这段对话？请在 ChatGPT 中切换到保存时使用的账号，然后重新打开。"

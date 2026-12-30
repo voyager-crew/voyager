@@ -115,7 +115,7 @@ With **Enable Hard Isolation** on, current Voyager names each account's Drive fi
 ## How It Works
 
 1. **Provider**: Google Drive uses the limited `drive.file` permission, so Voyager can only access files it created. On Safari, iCloud uses the app's private CloudKit database and does not expose an Apple ID token to Voyager.
-2. **Upload**: When you click **Upload**, Voyager writes separate backup files for folders, prompts, stars, forks, timeline hierarchy, personalization settings, and plugin configuration to the selected provider. Highlight data is included when highlight cloud sync is enabled.
+2. **Upload**: When you click **Upload**, Voyager writes separate backup files for folders, prompts, stars, forks, timeline hierarchy, personalization settings, and plugin configuration to the selected provider. Highlight data is included when highlight cloud sync is enabled. ChatGPT highlights stay on this device and are not uploaded.
 3. **Download & Merge**: When you click **Download & Merge** on another device, Voyager reads those files and merges them by data type. New folders and prompts are added without duplication, cloud preferences are restored, and plugin entries are merged by plugin ID.
 4. **No background sync**: Sync is manual and on-demand. Voyager never syncs without your explicit action.
 

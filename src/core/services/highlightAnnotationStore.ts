@@ -10,6 +10,8 @@ import {
   HIGHLIGHT_DEVICE_ID_KEY,
   HIGHLIGHT_BUCKET_KEY_PREFIX,
   HIGHLIGHT_INDEX_KEY_PREFIX,
+  HIGHLIGHT_PLATFORMS,
+  isHighlightPlatform,
 } from '@/core/types/highlight';
 
 import type {
@@ -292,7 +294,7 @@ export class HighlightAnnotationStore {
       const accountHash = key.slice(HIGHLIGHT_INDEX_KEY_PREFIX.length);
       try {
         const index = parseIndex(value, accountHash, this.now);
-        for (const platform of ['gemini', 'aistudio'] as const) {
+        for (const platform of HIGHLIGHT_PLATFORMS) {
           const marker = index.clearMarkers?.[platform];
           if (marker) clearMarkers.set(`${accountHash}:${platform}`, marker);
         }
@@ -304,7 +306,7 @@ export class HighlightAnnotationStore {
     for (const [key, value] of Object.entries(all)) {
       if (!key.startsWith(HIGHLIGHT_BUCKET_KEY_PREFIX) || !isObject(value)) continue;
       if (
-        (value.platform !== 'gemini' && value.platform !== 'aistudio') ||
+        !isHighlightPlatform(value.platform) ||
         typeof value.accountHash !== 'string' ||
         typeof value.conversationId !== 'string'
       ) {
@@ -356,7 +358,7 @@ export class HighlightAnnotationStore {
         const index = parseIndex(value, accountHash, now);
         const platforms = new Set<HighlightStoredAccountScope['platform']>();
         Object.values(index.conversations).forEach((entry) => platforms.add(entry.platform));
-        for (const platform of ['gemini', 'aistudio'] as const) {
+        for (const platform of HIGHLIGHT_PLATFORMS) {
           if (index.clearMarkers?.[platform]) platforms.add(platform);
         }
         accountStates.set(accountHash, { index, platforms, records: [] });
@@ -370,7 +372,7 @@ export class HighlightAnnotationStore {
     for (const [key, value] of Object.entries(all)) {
       if (!key.startsWith(HIGHLIGHT_BUCKET_KEY_PREFIX) || !isObject(value)) continue;
       if (
-        (value.platform !== 'gemini' && value.platform !== 'aistudio') ||
+        !isHighlightPlatform(value.platform) ||
         typeof value.accountHash !== 'string' ||
         typeof value.conversationId !== 'string'
       ) {

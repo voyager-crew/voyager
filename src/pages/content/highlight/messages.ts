@@ -18,7 +18,16 @@ export function translateWith(
   return output;
 }
 
+/** Nothing was saved because the page did not say whose highlight it would be. */
+export class HighlightAccountUnknownError extends Error {}
+
 export function getSaveFailureMessage(error: unknown): string {
+  if (error instanceof HighlightAccountUnknownError) {
+    return translate(
+      'highlightAccountUnknown',
+      'Nothing was saved because the current account could not be identified.',
+    );
+  }
   const fallback = translate('highlightSaveFailed', 'Could not save the highlight.');
   if (!(error instanceof Error)) return fallback;
   const detail = error.message.trim();

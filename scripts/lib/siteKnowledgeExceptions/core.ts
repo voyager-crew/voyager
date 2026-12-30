@@ -98,6 +98,15 @@ export const CORE_SITE_KNOWLEDGE_EXCEPTIONS: readonly SiteKnowledgeException[] =
     reason: 'Gemini scope for local highlight merges and snapshots during Drive sync.',
   },
   {
+    file: 'src/core/services/HighlightAnnotationService.ts',
+    kind: 'platform-branch',
+    values: {
+      chatgpt: 1,
+    },
+    reason:
+      'ChatGPT never stored highlights without an account, so there is no legacy bucket to claim.',
+  },
+  {
     file: 'src/core/services/composer/chatgptRootProof.ts',
     kind: 'site-owned-module',
     values: {
@@ -131,30 +140,22 @@ export const CORE_SITE_KNOWLEDGE_EXCEPTIONS: readonly SiteKnowledgeException[] =
   },
   {
     file: 'src/core/services/highlightAnnotationData.ts',
-    kind: 'serialized-value',
+    kind: 'platform-branch',
     values: {
-      gemini: 2,
-      aistudio: 2,
+      chatgpt: 1,
     },
-    reason: 'existing highlight index platform tags and clear-marker keys.',
-  },
-  {
-    file: 'src/core/services/highlightAnnotationStore.ts',
-    kind: 'serialized-value',
-    values: {
-      gemini: 4,
-      aistudio: 4,
-    },
-    reason: 'read and clear both existing highlight platform namespaces.',
+    reason: 'ChatGPT account keys are already anonymous hashes and are stored unshortened.',
   },
   {
     file: 'src/core/types/highlight.ts',
     kind: 'serialized-value',
     values: {
-      gemini: 1,
-      aistudio: 1,
+      gemini: 2,
+      aistudio: 2,
+      chatgpt: 3,
     },
-    reason: 'existing highlight platform list owns the derived type and runtime parser.',
+    reason:
+      'The highlight platform list, its cloud subset and ChatGPT record identity own the stored format.',
   },
   {
     file: 'src/core/types/sync.ts',

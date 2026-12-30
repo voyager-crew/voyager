@@ -7,13 +7,9 @@ import {
 } from '@/core/types/highlight';
 
 import { resolveHighlightAnchorInRoots } from './anchor';
-import {
-  collectHighlightTurns,
-  resolveMountedHighlightTurnId,
-  resolveStoredHighlightTurnId,
-  type HighlightTurnDom,
-} from './dom';
+import { geminiHighlightTurns } from './geminiPage';
 import { translateWith } from './messages';
+import type { HighlightTurnDom, HighlightTurns } from './page';
 
 function unwrapMark(mark: HTMLElement): void {
   const parent = mark.parentNode;
@@ -143,12 +139,15 @@ function setRecordState(elements: readonly HTMLElement[], state: MarkState): voi
 export class HighlightMarks {
   private readonly marks = new Map<string, HTMLElement[]>();
 
+  constructor(private readonly page: HighlightTurns = geminiHighlightTurns) {}
+
   get elements(): ReadonlyMap<string, readonly HTMLElement[]> {
     return this.marks;
   }
 
   render(records: ReadonlyMap<string, HighlightRecordV1>): void {
     let turns: Map<string, HighlightTurnDom> | undefined;
+    let mountedIds: ReadonlySet<string> | undefined;
     for (const [id, record] of records) {
       const tracked = this.marks.get(id) ?? [];
       // Unwrap marks the host detached before forgetting them: the turn may come back later,
@@ -165,19 +164,21 @@ export class HighlightMarks {
       existing.reverse().forEach(unwrapMark);
 
       this.marks.delete(id);
-      const normalizedTurnId = resolveStoredHighlightTurnId(record.turnId);
+      const normalizedTurnId = this.page.resolveStoredId(record.turnId);
       if (!normalizedTurnId) continue;
+      mountedIds ??= this.page.mountedIds?.();
+      if (mountedIds && !mountedIds.has(normalizedTurnId)) continue;
       // Streaming elsewhere need not rediscover turns when all marks survived.
       // Rebuild from the current, verified transcript on the first missing mark.
       if (!turns) {
         turns = new Map();
-        for (const candidate of collectHighlightTurns()) {
-          const resolved = resolveMountedHighlightTurnId(candidate.turnId);
+        for (const candidate of this.page.collect()) {
+          const resolved = this.page.resolveMountedId(candidate.turnId);
           if (resolved) turns.set(resolved, candidate);
         }
       }
       const turn = turns.get(normalizedTurnId);
-      if (!turn) continue;
+      if (!turn || turn.streaming) continue;
       const range = resolveHighlightAnchorInRoots(turn.assistantRoots, record.anchor);
       if (!range) continue;
       const label = translateWith('highlightAriaLabel', 'Highlight: {text}', {

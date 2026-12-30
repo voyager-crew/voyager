@@ -43,7 +43,7 @@
  * Usage: bun scripts/build-plugin-catalog.ts [--out <dir>] [--now <ISO>]
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { resolveManifestEngine } from '../../src/features/plugins/engineVersion';
@@ -136,7 +136,7 @@ interface CatalogSite {
  */
 function readSiteAdapter(catalogDir: string, siteDir: string): SiteAdapter {
   const sitePath = join(catalogDir, 'sites', siteDir, 'site.json');
-  const displayPath = relative(catalogDir, sitePath);
+  const displayPath = relative(catalogDir, sitePath).split(sep).join('/');
   const load = loadSiteAdapter(sitePath, siteDir, displayPath);
   if (!load.adapter) throw new Error(load.issues.join('\n'));
   const { sectionIssues } = readSiteAdapterData(JSON.parse(readFileSync(sitePath, 'utf8')));
@@ -161,9 +161,10 @@ async function readSitePlugins(
     const dir = join(pluginsRoot, pluginDir);
     const manifestPath = join(dir, 'plugin.json');
     if (!existsSync(manifestPath)) {
-      throw new Error(`${relative(catalogDir, dir)}: missing plugin.json`);
+      const label = relative(catalogDir, dir).split(sep).join('/');
+      throw new Error(`${label}: missing plugin.json`);
     }
-    const relPath = relative(catalogDir, manifestPath);
+    const relPath = relative(catalogDir, manifestPath).split(sep).join('/');
 
     const parsed: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'));
     const resolved = await resolveStyleFileContributions(parsed, relPath, async (file) =>

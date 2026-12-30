@@ -12,7 +12,9 @@ import {
   registerSelectionAction,
   restoreSelectionToolbarRange,
 } from '../selectionToolbar/host';
+import { geminiHighlightPage } from './geminiPage';
 import { HighlightManager } from './manager';
+import type { HighlightPage } from './page';
 
 /**
  * Sub-settings the caller already read; omitted, the action reads the colors
@@ -46,8 +48,11 @@ export function setHighlightTimelineMarkersEnabled(enabled: boolean): void {
  * Run saved highlights and the toolbar's Highlight action. Stop is synchronous: it unregisters the
  * action and destroys the manager even while its first load is still pending.
  */
-export function startHighlightAction(options?: HighlightActionOptions): StopNativeFeature {
-  const manager = new HighlightManager();
+export function startHighlightAction(
+  options?: HighlightActionOptions,
+  page: HighlightPage = geminiHighlightPage,
+): StopNativeFeature {
+  const manager = new HighlightManager(undefined, page);
   const picker = createHighlightColorPicker(
     {
       highlightDefaultColor: options?.defaultColor,

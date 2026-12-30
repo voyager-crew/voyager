@@ -3604,6 +3604,9 @@
   "highlightCustomColor": {
     "message": "Choisir une couleur personnalisée"
   },
+  "highlightAccountUnknown": {
+    "message": "Non enregistré. Voyager n’a pas pu identifier le compte ouvert. Actualisez la page, puis réessayez."
+  },
   "highlightTooLong": {
     "message": "La sélection est trop longue. Sélectionnez un passage plus court."
   },
@@ -4160,7 +4163,7 @@
     "message": "Impossible d’ouvrir cette conversation"
   },
   "savedLibraryChatGptSwitchAccount": {
-    "message": "Cette étoile a été enregistrée dans {account}. Passez à ce compte dans ChatGPT, puis réessayez de l’ouvrir."
+    "message": "Cet élément a été enregistré dans {account}. Passez à ce compte dans ChatGPT, puis réessayez de l’ouvrir."
   },
   "savedLibraryChatGptSwitchHint": {
     "message": "Impossible d’ouvrir cette conversation ? Passez au compte que vous utilisiez dans ChatGPT, puis réessayez de l’ouvrir."
