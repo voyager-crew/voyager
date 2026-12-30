@@ -283,7 +283,9 @@ describe('voyager.chatgpt-highlight', () => {
 
   it('never reads a selection still settling when the account changes', async () => {
     await start();
-    window.getSelection()!.addRange(selectText(replyText('a'), 'target'));
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(selectText(replyText('a'), 'target'));
     document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift' }));
     signIn(TEAM);
     await settle();
