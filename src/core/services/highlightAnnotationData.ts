@@ -1,3 +1,4 @@
+import { isChatGptAccountKey } from '@/core/chatgpt/accountScope';
 import type { HighlightAccountScope } from '@/core/types/highlight';
 import type {
   HighlightClearMarkerV1,
@@ -11,8 +12,10 @@ import {
   HIGHLIGHT_BUCKET_KEY_PREFIX,
   HIGHLIGHT_INDEX_KEY_PREFIX,
   HIGHLIGHT_LIMITS,
+  HIGHLIGHT_PLATFORMS,
   HIGHLIGHT_SCHEMA_VERSION,
   isHighlightClearMarkerV1,
+  isHighlightPlatform,
   isHighlightRecordV1,
 } from '@/core/types/highlight';
 import { hashString } from '@/core/utils/hash';
@@ -140,6 +143,12 @@ export function createHighlightSourceTextHash(sourceText: string): string {
 }
 
 export function getHighlightAccountHash(scope: HighlightScope): string {
+  if (scope.platform === 'chatgpt') {
+    // Already an anonymous SHA-256. Hashing it again to 32 bits could merge two accounts.
+    const key = 'accountHash' in scope ? scope.accountHash : scope.accountKey;
+    if (isChatGptAccountKey(key)) return key;
+    throw new HighlightAnnotationError('INVALID_SCOPE', 'The ChatGPT account is unknown');
+  }
   if ('accountHash' in scope) {
     if (!scope.accountHash.trim()) {
       throw new HighlightAnnotationError('INVALID_SCOPE', 'Highlight account hash is required');
@@ -219,7 +228,7 @@ export function parseIndex(value: unknown, accountHash: string, now: number): Hi
   for (const [key, rawEntry] of Object.entries(value.conversations)) {
     if (
       !isObject(rawEntry) ||
-      (rawEntry.platform !== 'gemini' && rawEntry.platform !== 'aistudio') ||
+      !isHighlightPlatform(rawEntry.platform) ||
       typeof rawEntry.conversationId !== 'string' ||
       typeof rawEntry.conversationKey !== 'string' ||
       rawEntry.conversationKey !== key ||
@@ -245,7 +254,7 @@ export function parseIndex(value: unknown, accountHash: string, now: number): Hi
     if (!isObject(value.clearMarkers)) {
       throw new HighlightAnnotationError('CORRUPT_DATA', 'Highlight clear markers are invalid');
     }
-    for (const platform of ['gemini', 'aistudio'] as const) {
+    for (const platform of HIGHLIGHT_PLATFORMS) {
       const marker = value.clearMarkers[platform];
       if (marker === undefined) continue;
       if (!isHighlightClearMarkerV1(marker)) {

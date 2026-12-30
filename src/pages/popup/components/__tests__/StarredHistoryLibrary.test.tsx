@@ -200,7 +200,7 @@ it.each([true, false])(
     if (readable) {
       expect(chrome.tabs.update).not.toHaveBeenCalled();
       const host = document.querySelector<HTMLElement>('[data-gv-layer="popover"]')!;
-      expect(host.shadowRoot!.textContent).toContain('This star was saved in Account 1.');
+      expect(host.shadowRoot!.textContent).toContain('This item was saved in Account 1.');
       const button = [...host.shadowRoot!.querySelectorAll('button')].find(
         (candidate) => candidate.textContent === 'Open anyway',
       )!;
@@ -398,4 +398,20 @@ it('reports an accurate library-open failure without hiding readable stars', asy
   );
   expect(container.querySelector('[role="alert"]')?.textContent).toBe(en.savedLibraryOpenFailed);
   expect(container.textContent).toContain('Saved answer');
+});
+
+it('asks the source ChatGPT tab whose highlights to list', async () => {
+  pageUrl = 'https://chatgpt.com/c/current';
+  const account = `chatgpt:${'a'.repeat(64)}`;
+  vi.mocked(chrome.tabs.sendMessage).mockImplementation(async () => ({ ok: true, account }));
+  await mount();
+  expect(chrome.tabs.sendMessage).toHaveBeenCalledWith(7, { type: 'gv.chatgpt.getJumpAccount' });
+  expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: 'gv.highlight.list',
+      payload: expect.objectContaining({
+        scope: { platform: 'chatgpt', accountKey: account, accountId: 0, routeUserId: null },
+      }),
+    }),
+  );
 });

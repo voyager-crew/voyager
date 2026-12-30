@@ -117,6 +117,11 @@ export const NATIVE_HANDLER_BINDINGS: Readonly<Record<string, NativeHandler>> = 
       activate: m.activateChatGptResponseNotification,
     })),
   ),
+  'voyager.chatgpt-highlight': lazyNativeHandler(() =>
+    import('./highlight/chatgptPluginHandler').then((m) => ({
+      activate: m.activateChatGptHighlight,
+    })),
+  ),
   'voyager.chatgpt-local-bridge': lazyNativeHandler(() =>
     import('@/features/plugins/builtin/chatgptLocalBridge').then((m) => ({
       activate: m.activateChatGptLocalBridge,

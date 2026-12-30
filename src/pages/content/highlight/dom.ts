@@ -10,24 +10,10 @@ import { renderedCheck } from '@/core/utils/renderedElements';
 
 import { getLegacyTurnIndex, makeTurnId, normalizeTurnId } from '../fork/turnId';
 import { historyTimestampStore } from '../timestamp/historyTimestamps';
+import type { HighlightSelectionContext, HighlightTurnDom } from './page';
 
 const ASSISTANT_CONTENT_SELECTORS = GEMINI_PACKAGED_CONTENT['content.highlightRoot'];
 const ROOTS = ASSISTANT_CONTENT_SELECTORS.join(',');
-
-export interface HighlightTurnDom {
-  turnId: string;
-  userElement: HTMLElement;
-  assistantHost: HTMLElement;
-  assistantRoot: HTMLElement;
-  /** Every content root in the reply, `assistantRoot` first; a highlight may live in any of them. */
-  assistantRoots: HTMLElement[];
-}
-
-export interface HighlightSelectionContext extends HighlightTurnDom {
-  conversationId: string;
-  conversationUrl: string;
-  conversationTitle?: string;
-}
 
 /** The reply's content roots in selector priority, then page order; the host when none match. */
 function listAssistantRoots(host: HTMLElement): HTMLElement[] {

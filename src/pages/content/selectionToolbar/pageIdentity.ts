@@ -6,6 +6,11 @@ export interface AccountHints {
   /** As the URL names it (`null` on `/app`); compare through `isDifferentAccount`. */
   readonly routeUserId: string | null;
   readonly email: string | null;
+  /**
+   * The complete anonymous account ids on a site that states them instead (ChatGPT), or null while
+   * it states none. Absent on Gemini and AI Studio.
+   */
+  readonly accountIds?: readonly string[] | null;
 }
 
 /** The chat and signed-in account a user action started from. */
@@ -51,6 +56,10 @@ export function capturePageIdentity(): PageIdentity {
  * An email that only appeared since capture fills in the same account; no slot means slot 0.
  */
 export function isDifferentAccount(captured: AccountHints, current: AccountHints): boolean {
+  // Stated ids are complete or absent: losing them is as much a change as naming another account.
+  if (captured.accountIds !== undefined || current.accountIds !== undefined) {
+    return JSON.stringify(captured.accountIds) !== JSON.stringify(current.accountIds);
+  }
   if (accountSlotOf(captured.routeUserId) !== accountSlotOf(current.routeUserId)) return true;
   return captured.email !== null && current.email !== null && captured.email !== current.email;
 }

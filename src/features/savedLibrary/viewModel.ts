@@ -46,6 +46,10 @@ function itemSite(item: SavedLibraryItem, registry: SiteRegistry): string {
 }
 
 function itemAccount(item: SavedLibraryItem, site: string): string {
+  // ChatGPT stars and highlights carry the same account key, so they share one account row.
+  if (site === 'chatgpt' && item.accountHash) {
+    return JSON.stringify([site, 'star', item.accountHash]);
+  }
   if (item.accountHash) return JSON.stringify([site, 'hash', item.accountHash]);
   if (!item.account) return UNASSIGNED_ACCOUNT;
   // Gemini stars capture accountKey; highlightAnnotationData hashes that same key.

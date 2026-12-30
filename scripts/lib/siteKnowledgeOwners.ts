@@ -348,6 +348,18 @@ export const SITE_KNOWLEDGE_OWNERS: readonly SiteKnowledgeOwner[] = [
     reason: 'Gemini native draft persistence policy.',
   },
   {
+    kind: 'file',
+    path: 'src/pages/content/highlight/chatgptPage.ts',
+    site: 'chatgpt',
+    reason: 'ChatGPT highlight turns, chat identity and account scope.',
+  },
+  {
+    kind: 'file',
+    path: 'src/pages/content/highlight/geminiPage.ts',
+    site: 'gemini',
+    reason: 'Gemini highlight turns, chat identity and account scope.',
+  },
+  {
     kind: 'table',
     path: 'src/pages/content/export/adapter/platformAdapters.ts',
     sites: ['gemini', 'chatgpt'],

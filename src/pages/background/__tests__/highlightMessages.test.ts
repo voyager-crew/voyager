@@ -8,7 +8,8 @@ import type {
   HighlightRecordV1,
 } from '@/core/types/highlight';
 
-import { handleHighlightRuntimeMessage } from '../highlightMessages';
+import { migrateOptionalHighlightSetting } from '../backgroundSettings';
+import { handleHighlightRuntimeMessage, isHighlightCloudSyncRequested } from '../highlightMessages';
 
 const storage = vi.hoisted(() => ({ items: {} as Record<string, unknown> }));
 vi.mock('@/core/services/HighlightAnnotationService', async (importOriginal) => {
@@ -222,5 +223,122 @@ describe('highlight runtime operations', () => {
     release();
     await operation;
     expect(settled).toBe(true);
+  });
+});
+
+describe('ChatGPT highlights', () => {
+  const personal: HighlightAccountScope = {
+    platform: 'chatgpt',
+    accountKey: `chatgpt:${'a'.repeat(64)}`,
+    accountId: 0,
+    routeUserId: null,
+  };
+  const team: HighlightAccountScope = { ...personal, accountKey: `chatgpt:${'b'.repeat(64)}` };
+  const chatInput: HighlightCreateInput = {
+    ...input,
+    conversationId: 'chatgpt:conv:abc',
+    conversationUrl: 'https://chatgpt.com/c/abc',
+  };
+  const chatSender: chrome.runtime.MessageSender = {
+    id: 'test-extension-id',
+    tab: { id: 9, url: chatInput.conversationUrl } as chrome.tabs.Tab,
+  };
+  const send = (type: string, payload: unknown, sender = chatSender) =>
+    handleHighlightRuntimeMessage({ type, payload }, sender)!;
+  const quotes = (response: Record<string, unknown>) =>
+    (response.records as HighlightRecordV1[]).map(({ note }) => note);
+
+  async function seed(): Promise<void> {
+    for (const [scope, note] of [
+      [personal, 'Personal note'],
+      [team, 'Team note'],
+    ] as const) {
+      const response = await send('gv.highlight.create', { scope, input: { ...chatInput, note } });
+      expect(response).toMatchObject({ ok: true, record: { accountHash: scope.accountKey } });
+    }
+  }
+
+  it('lists, exports and clears one account without touching the other', async () => {
+    await seed();
+    expect(quotes(await send('gv.highlight.list', { scope: personal }))).toEqual(['Personal note']);
+    const exported = await send('gv.highlight.export', { scope: personal, format: 'json' });
+    expect(exported.data).toContain('Personal note');
+    expect(exported.data).not.toContain('Team note');
+    // Another account cannot take the exported file in.
+    expect(await send('gv.highlight.import', { scope: team, data: exported.data })).toMatchObject({
+      ok: false,
+      code: 'ACCOUNT_MISMATCH',
+    });
+    await send('gv.highlight.clearAll', { scope: personal });
+    expect(quotes(await send('gv.highlight.list', { scope: personal }))).toEqual([]);
+    expect(quotes(await send('gv.highlight.list', { scope: team }))).toEqual(['Team note']);
+  });
+
+  it.each([
+    ['no scope', undefined],
+    ['the unscoped default account', { ...personal, accountKey: 'default' }],
+    ['an empty account', { ...personal, accountKey: '' }],
+  ])('refuses every request with %s', async (_name, scope) => {
+    for (const type of ['list', 'create', 'export', 'clearAll', 'import']) {
+      const response = await send(`gv.highlight.${type}`, { scope, input: chatInput, data: '{}' });
+      expect(response).toMatchObject({ ok: false, code: 'INVALID_SCOPE' });
+    }
+    expect(storage.items).toEqual({});
+  });
+
+  it('keeps Gemini and ChatGPT pages out of each other', async () => {
+    await seed();
+    await create(accountA);
+    for (const [scope, sender] of [
+      [personal, contentSender],
+      [accountA, chatSender],
+    ] as const) {
+      expect(await send('gv.highlight.list', { scope }, sender)).toMatchObject({
+        ok: false,
+        code: 'INVALID_SCOPE',
+      });
+    }
+  });
+
+  it('rejects a record whose link opens another chat', async () => {
+    for (const conversationUrl of [
+      'https://chatgpt.com/c/other',
+      'https://chatgpt.com/',
+      'https://gemini.google.com/app/abc',
+    ]) {
+      expect(
+        await send('gv.highlight.create', {
+          scope: personal,
+          input: { ...chatInput, conversationUrl },
+        }),
+      ).toMatchObject({ ok: false, code: 'VALIDATION_FAILED' });
+    }
+  });
+
+  it('never asks for cloud sync, even when it is requested explicitly', async () => {
+    expect(await isHighlightCloudSyncRequested('chatgpt', true)).toBe(false);
+  });
+
+  it('tells only ChatGPT tabs about a change', async () => {
+    (
+      chrome.tabs.query as unknown as Mock<
+        (query: chrome.tabs.QueryInfo) => Promise<chrome.tabs.Tab[]>
+      >
+    ).mockResolvedValue([
+      { id: 7, url: input.conversationUrl },
+      { id: 9, url: chatInput.conversationUrl },
+    ] as chrome.tabs.Tab[]);
+    const told: number[] = [];
+    vi.mocked(chrome.tabs.sendMessage).mockImplementation(async (id) => void told.push(id));
+    await send('gv.highlight.create', { scope: personal, input: chatInput });
+    expect(told).toEqual([9]);
+  });
+
+  it('leaves an unset Gemini highlight switch off for someone with only ChatGPT highlights', async () => {
+    await seed();
+    vi.mocked(chrome.storage.sync.get).mockImplementation((async () => ({})) as never);
+    const set = vi.mocked(chrome.storage.sync.set).mockResolvedValue(undefined as never);
+    await migrateOptionalHighlightSetting();
+    expect(set).toHaveBeenCalledWith({ gvHighlightEnabled: false });
   });
 });

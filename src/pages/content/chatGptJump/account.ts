@@ -1,4 +1,4 @@
-import { hashValue } from '@/core/utils/canonicalHash';
+import { chatGptAccountKey } from '@/core/chatgpt/accountScope';
 import {
   CHATGPT_JUMP_ACCOUNT_MESSAGE,
   CHATGPT_JUMP_ACCOUNT_TIMEOUT_MS,
@@ -52,7 +52,7 @@ async function readAccount(signal: AbortSignal): Promise<AccountResponse> {
   // The session includes credentials: only the two opaque IDs survive this read.
   const ids = sessionIds(await response.json());
   if (!ids) return { ok: false };
-  return { ok: true, account: `chatgpt:${await hashValue(ids)}` };
+  return { ok: true, account: await chatGptAccountKey(ids) };
 }
 
 /** Only extension UI may request identity; the token-bearing response stays in this script. */

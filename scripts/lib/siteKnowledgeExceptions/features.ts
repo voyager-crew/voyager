@@ -98,9 +98,10 @@ export const FEATURES_SITE_KNOWLEDGE_EXCEPTIONS: readonly SiteKnowledgeException
     kind: 'platform-branch',
     values: {
       gemini: 1,
-      chatgpt: 2,
+      chatgpt: 3,
     },
-    reason: 'legacy Gemini account hashing and ChatGPT assigned-account grouping.',
+    reason:
+      'legacy Gemini account hashing, and one ChatGPT account row for its stars and highlights.',
   },
   {
     file: 'src/features/timeline/timelineSettings.ts',
