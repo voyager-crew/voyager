@@ -12,6 +12,15 @@ export function isLexicalComposer(field: HTMLElement): boolean {
 }
 
 /**
+ * Firefox lets only the code that filled a `DataTransfer` read it: the page got an empty string
+ * for one a content script made, and the prompt came out blank. Its page-side window makes one
+ * the page can read. Other browsers have no such window and need none.
+ */
+function pageWindow(view: Window & typeof globalThis): Window & typeof globalThis {
+  return (view as { wrappedJSObject?: Window & typeof globalThis }).wrappedJSObject ?? view;
+}
+
+/**
  * Asks Lexical to insert `text` at the field's current selection: a
  * `beforeinput` whose text rides on a `DataTransfer`, which Lexical inserts
  * itself (`insertRawText`, with its own line breaks) and cancels. Returns
@@ -23,7 +32,7 @@ export function insertLexicalText(field: HTMLElement, text: string): boolean {
     return false;
   }
   try {
-    const transfer = new view.DataTransfer();
+    const transfer = new (pageWindow(view).DataTransfer)();
     transfer.setData('text/plain', text);
     // The text must ride in the init dictionary: a property defined afterwards
     // lives only on the content script's isolated-world wrapper, so the page's
