@@ -149,7 +149,16 @@ export const SITE_KNOWLEDGE_OWNERS: readonly SiteKnowledgeOwner[] = [
   {
     kind: 'table',
     path: 'src/core/selectors/trust/index.ts',
-    sites: ['gemini', 'aistudio', 'chatgpt', 'claude', 'deepseek', 'kimi', 'grok'],
+    sites: [
+      'gemini',
+      'gemini-enterprise',
+      'aistudio',
+      'chatgpt',
+      'claude',
+      'deepseek',
+      'kimi',
+      'grok',
+    ],
     reason: 'Per-site packaged selector trust tiers.',
   },
   {
