@@ -207,7 +207,12 @@ class CatalogTimelineTurnSource implements TimelineTurnSource {
       }
       assistantByElement.set(message.prompt, summary);
     }
-    const mounted = mountedTurnsWithLaterReplies(runs, !!replySelector);
+    const bubbleless = new Set<string>();
+    const mounted = mountedTurnsWithLaterReplies(runs, !!replySelector, (reply) => {
+      const prompt = this.bindings.bubblelessPrompt(reply);
+      if (prompt) bubbleless.add(prompt.key);
+      return prompt?.element ?? null;
+    });
     this.bindings.bind(mounted);
     const viewport = root === container ? this.viewport(mounted[0]?.element ?? container) : root;
     const viewportTop =
@@ -231,7 +236,9 @@ class CatalogTimelineTurnSource implements TimelineTurnSource {
     if (history && this.historyMerge) {
       const composed = this.historyMerge.compose(history, mounted, centerOf, previous);
       this.known = composed.markers;
-      if (composed.unknownKey) this.history?.reportUnknown();
+      // Such a prompt is listed by the history alone, so one just sent needs a fresh read too.
+      for (const turn of history) bubbleless.delete(turn.key);
+      if (composed.unknownKey || bubbleless.size) this.history?.reportUnknown();
     } else {
       // Shared navigation remeasures returned markers; carry its frame back into the merge owner.
       for (const marker of this.known) {

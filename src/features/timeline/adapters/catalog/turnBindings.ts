@@ -26,6 +26,21 @@ export class TurnBindings {
     return null;
   }
 
+  /** The prompt of a reply whose exchange renders no text bubble, and the key they share. */
+  bubblelessPrompt(reply: HTMLElement): { element: HTMLElement; key: string } | null {
+    const { history, turnSelector } = this.config;
+    for (const attribute of history?.keyAttributes ?? []) {
+      const holder = reply.closest(`[${attribute}]`);
+      const key = holder?.getAttribute(attribute)?.trim();
+      if (!holder || !key) continue;
+      const element = holder.querySelector(turnSelector)
+        ? null
+        : history?.attachmentAnchor?.(holder);
+      return element ? { element, key } : null;
+    }
+    return null;
+  }
+
   keyOf(element: HTMLElement): string | null {
     return this.keys.get(element) ?? null;
   }

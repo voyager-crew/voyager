@@ -28,7 +28,7 @@ export interface HistoryTurn {
 export interface CatalogTimelineHistory {
   readonly keyAttributes: readonly string[];
   load(conversationId: string, signal: AbortSignal): Promise<readonly HistoryTurn[]>;
-  /** The prompt's geometry when an attachment renders without a text bubble. */
+  /** The prompt when it renders without a text bubble: an attachment, or only a comment. */
   attachmentAnchor?(keyedTurn: Element): HTMLElement | null;
 }
 

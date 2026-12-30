@@ -67,4 +67,44 @@ describe('ChatGPT timeline history', () => {
     expect(reread).toHaveBeenCalled();
     expect(labels()).toEqual([...PROMPTS.slice(0, 2), 'Follow-up']);
   });
+
+  function answered(prompt: string): HTMLElement {
+    const item = exchange(prompt);
+    const reply = item.querySelector('[data-chatgpt-selection-message-id]')!;
+    reply.innerHTML = `<div data-dil-source-message-id="r-${prompt}">Answer to ${prompt}</div>`;
+    return item;
+  }
+
+  /** ChatGPT renders a prompt that is only a comment as a card, without a text bubble. */
+  function commentOnly(prompt: string): HTMLElement {
+    const item = answered(prompt);
+    const unit = document.createElement('div');
+    unit.setAttribute('data-chatgpt-search-unit-key', `${item.dataset.turnKey}:0:user`);
+    unit.innerHTML = '<button data-annotation-attachment="true">1 annotation</button>';
+    bubble(item).replaceWith(unit);
+    return item;
+  }
+
+  it('lists a prompt that is only a comment once, not its reply as well', async () => {
+    serveConversation(PROMPTS.slice(0, 3));
+    answered(PROMPTS[0]);
+    commentOnly(PROMPTS[1]);
+    answered(PROMPTS[2]);
+    await mount();
+
+    expect(labels()).toEqual(PROMPTS.slice(0, 3));
+  });
+
+  it('reads the conversation again for a comment-only prompt just sent', async () => {
+    serveConversation(PROMPTS.slice(0, 1));
+    answered(PROMPTS[0]);
+    await mount();
+    commentOnly(PROMPTS[1]);
+    serveConversation(PROMPTS.slice(0, 2));
+    await settle();
+    expect(labels()).toEqual(PROMPTS.slice(0, 1));
+
+    await settle(3_500);
+    expect(labels()).toEqual(PROMPTS.slice(0, 2));
+  });
 });

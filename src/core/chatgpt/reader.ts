@@ -36,6 +36,21 @@ import {
   TURN_ITEM_SELECTOR,
 } from './thread';
 
+const DRAFT_CONVERSATION_PREFIX = 'local-chatgpt:';
+/** Draft id to the conversation it became, for the life of the page. */
+const settledDrafts = new Map<string, string>();
+
+/**
+ * Until a reload, the replies of a chat started on this page keep naming its draft id while the
+ * URL names the settled one. A draft belongs to the first settled conversation it is read under.
+ */
+function settledOwner(declared: string, id: string): string {
+  if (!declared.startsWith(DRAFT_CONVERSATION_PREFIX)) return declared;
+  const settled = settledDrafts.get(declared) ?? id;
+  settledDrafts.set(declared, settled);
+  return settled;
+}
+
 /** An in-app route can change before the old conversation unmounts. */
 function belongsToPage(item: HTMLElement, id: string | null, rendered: typeof isRendered): boolean {
   if (!id) return true;
@@ -46,7 +61,8 @@ function belongsToPage(item: HTMLElement, id: string | null, rendered: typeof is
       declared &&
       declared !== id &&
       owner.closest(TURN_ITEM_SELECTOR) === item &&
-      rendered(owner)
+      rendered(owner) &&
+      settledOwner(declared, id) !== id
     )
       return false;
   }
