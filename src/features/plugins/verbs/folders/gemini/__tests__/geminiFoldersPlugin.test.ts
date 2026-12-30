@@ -180,7 +180,8 @@ describe('Gemini folders as an official plugin', () => {
   it('shows what the folder manager stored, on by default, without rewriting it', async () => {
     await openPage();
 
-    await vi.waitFor(() => expect(panel()).not.toBeNull());
+    // The first page loads the sidebar's code, which takes a busy machine over the default second.
+    await vi.waitFor(() => expect(panel()).not.toBeNull(), 10_000);
     expect(status()).toBe('mounted');
     expect(outline()).toEqual(['Thesis', '  · Chat aa']);
     expect(folderWrites()).toEqual([]);
