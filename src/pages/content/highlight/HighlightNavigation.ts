@@ -1,6 +1,7 @@
 import type { HighlightRecordV1 } from '@/core/types/highlight';
 
-import { createHighlightVisibilityRead, findHighlightTurn } from './dom';
+import { createHighlightVisibilityRead } from './dom';
+import type { HighlightTurnDom } from './page';
 
 const HIGHLIGHT_HASH_PREFIX = '#gv-highlight-';
 export type HighlightNavigationResult = 'highlight' | 'turn' | 'missing';
@@ -17,6 +18,7 @@ export class HighlightNavigation {
     private readonly marks: ReadonlyMap<string, readonly HTMLElement[]>,
     private readonly records: ReadonlyMap<string, HighlightRecordV1>,
     private readonly isDestroyed: () => boolean,
+    private readonly findTurn: (turnId: string) => HighlightTurnDom | null,
   ) {}
 
   navigate(
@@ -42,7 +44,7 @@ export class HighlightNavigation {
 
     if (!allowTurnFallback) return 'missing';
     const record = this.records.get(id);
-    const turn = record ? findHighlightTurn(record.turnId) : null;
+    const turn = record ? this.findTurn(record.turnId) : null;
     if (turn) {
       turn.userElement.scrollIntoView({ behavior, block: 'center', inline: 'nearest' });
       return 'turn';
@@ -95,7 +97,7 @@ export class HighlightNavigation {
       this.pendingTurnFallbackDone = false;
       return;
     }
-    // The turn can exist before Gemini mounts its response. Keep a bounded
+    // The turn can exist before the site mounts its response. Keep a bounded
     // precise-navigation retry even after the one-time turn fallback.
     this.hashRetryTimer = window.setTimeout(() => {
       this.hashRetryTimer = null;

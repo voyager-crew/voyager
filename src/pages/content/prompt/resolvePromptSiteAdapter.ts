@@ -70,6 +70,7 @@ export function resolvePromptSiteAdapter(url: string): PromptSiteAdapter {
     insert: prompt?.expandCollapsedComposer ? insertIntoCollapsedComposer : insertTextIntoChatInput,
     scheme: prompt?.scheme === 'page' ? detectPageScheme : getScheme,
     defaultTriggerSpot: prompt?.triggerSpot === 'fab' ? besideMaterialFab : besidePublishedFab,
-    highlightPlatform: prompt?.highlightScope ?? 'gemini',
+    // Not in site.json: released versions reject a scope name they do not know.
+    highlightPlatform: adapter.id === 'chatgpt' ? 'chatgpt' : (prompt?.highlightScope ?? 'gemini'),
   };
 }

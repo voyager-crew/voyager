@@ -16,6 +16,8 @@ const KEYBOARD_SELECTION_DEBOUNCE_MS = 250;
 const MIN_EDGE_OFFSET_PX = 10;
 const BUTTON_SELECTION_GAP_PX = 16;
 const BELOW_SELECTION_GAP_PX = 12;
+/** A site's own selection popup can animate in after the toolbar was placed. */
+const PLACE_RECHECK_MS = 250;
 const CSS_CLASSES = {
   TOOLBAR: 'gv-selection-toolbar',
   ACTION: 'gv-selection-action',
@@ -50,6 +52,14 @@ export interface SelectionAction {
   readonly controls?: SelectionActionControls;
 }
 
+/** What a site decides for the shared toolbar: which selections count and where it may sit. */
+export interface SelectionToolbarPage {
+  /** The selection's range when it lies in a conversation turn, outside nav and the composer. */
+  readRange(selection: Selection): Range | null;
+  /** The toolbar's corner, when the default place would cover the site's own selection UI. */
+  place?(range: Range, toolbar: HTMLElement): { top: number; left: number };
+}
+
 interface Registration {
   readonly action: SelectionAction;
 }
@@ -82,7 +92,53 @@ function sortedRegistrations(): Registration[] {
   );
 }
 
-function createHost(): SelectionToolbarHost {
+/** The selection's range when it lies in a conversation turn, outside nav and the composer. */
+function readConversationRange(selection: Selection): Range | null {
+  const anchor = selection.anchorNode;
+  const element =
+    anchor?.nodeType === Node.TEXT_NODE ? anchor.parentElement : (anchor as HTMLElement | null);
+  const remoteTurns = [...getGeminiSelectorView().remoteKeys].some((key) =>
+    key.startsWith('turn.'),
+  );
+  const mainContent = document.querySelector('main');
+  if (!remoteTurns && mainContent && !mainContent.contains(element)) return null;
+  if (
+    (remoteTurns
+      ? element &&
+        (!isOriginalGeminiTranscriptElement(element) ||
+          hasGeminiBoundaryConflict(
+            element,
+            element.closest('chat-window, .conversation-container'),
+            'nav, [role="navigation"], .sidebar, .mat-drawer',
+          ))
+      : element?.closest('nav') ||
+        element?.closest('[role="navigation"]') ||
+        element?.closest('.sidebar') ||
+        element?.closest('.mat-drawer')) ||
+    element?.closest('[contenteditable="true"]')
+  ) {
+    return null;
+  }
+  // Gemini's new-chat greeting and suggestions also sit in <main>; only turns are messages.
+  const candidate = selection.getRangeAt(0);
+  const commonAncestor =
+    candidate.commonAncestorContainer instanceof Element
+      ? candidate.commonAncestorContainer
+      : candidate.commonAncestorContainer.parentElement;
+  const { value: insideMessage } = resolveGeminiTurnOperation(
+    (view) => {
+      const quoteable = getQuoteableMessageSelector(view);
+      return !!element?.closest(quoteable) && !!commonAncestor?.closest(quoteable);
+    },
+    (inside) => inside,
+  );
+  if (!insideMessage) return null;
+  return candidate;
+}
+
+const geminiSelectionPage: SelectionToolbarPage = { readRange: readConversationRange };
+
+function createHost(page: SelectionToolbarPage): SelectionToolbarHost {
   const style = createSelectionToolbarStyle();
   document.head.appendChild(style);
   const mounted = new Map<Registration, MountedAction>();
@@ -94,6 +150,7 @@ function createHost(): SelectionToolbarHost {
   let stopped = false;
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   let scrollRafId: number | null = null;
+  let recheckTimer: ReturnType<typeof setTimeout> | null = null;
 
   const controls = (): SelectionActionControls[] =>
     Array.from(mounted.keys()).flatMap(({ action }) => (action.controls ? [action.controls] : []));
@@ -106,6 +163,13 @@ function createHost(): SelectionToolbarHost {
       return;
     }
     toolbar.classList.remove(CSS_CLASSES.HIDDEN);
+    if (page.place) {
+      const { top, left } = page.place(range, toolbar);
+      toolbar.style.top = `${top}px`;
+      toolbar.style.left = `${left}px`;
+      controls().forEach((control) => control.position());
+      return;
+    }
     const toolbarRect = toolbar.getBoundingClientRect();
     // The first line keeps multi-line selections from pushing the toolbar down.
     const firstLineRect =
@@ -215,14 +279,27 @@ function createHost(): SelectionToolbarHost {
     return anyAvailable;
   }
 
+  function stopRecheck(): void {
+    if (recheckTimer) clearTimeout(recheckTimer);
+    recheckTimer = null;
+  }
+
   function showToolbar(): void {
     ensureToolbar();
     updatePosition();
+    if (page.place) {
+      stopRecheck();
+      recheckTimer = setTimeout(() => {
+        recheckTimer = null;
+        updatePosition();
+      }, PLACE_RECHECK_MS);
+    }
     window.addEventListener('scroll', onScrollOrResize, { capture: true, passive: true });
     window.addEventListener('resize', onScrollOrResize, { passive: true });
   }
 
   function hideToolbar(): void {
+    stopRecheck();
     controls().forEach((control) => control.hide());
     toolbar?.classList.add(CSS_CLASSES.HIDDEN);
     window.removeEventListener('scroll', onScrollOrResize, { capture: true });
@@ -288,50 +365,6 @@ function createHost(): SelectionToolbarHost {
     );
   }
 
-  /** The selection's range when it lies in a conversation turn, outside nav and the composer. */
-  function readConversationRange(selection: Selection): Range | null {
-    const anchor = selection.anchorNode;
-    const element =
-      anchor?.nodeType === Node.TEXT_NODE ? anchor.parentElement : (anchor as HTMLElement | null);
-    const remoteTurns = [...getGeminiSelectorView().remoteKeys].some((key) =>
-      key.startsWith('turn.'),
-    );
-    const mainContent = document.querySelector('main');
-    if (!remoteTurns && mainContent && !mainContent.contains(element)) return null;
-    if (
-      (remoteTurns
-        ? element &&
-          (!isOriginalGeminiTranscriptElement(element) ||
-            hasGeminiBoundaryConflict(
-              element,
-              element.closest('chat-window, .conversation-container'),
-              'nav, [role="navigation"], .sidebar, .mat-drawer',
-            ))
-        : element?.closest('nav') ||
-          element?.closest('[role="navigation"]') ||
-          element?.closest('.sidebar') ||
-          element?.closest('.mat-drawer')) ||
-      element?.closest('[contenteditable="true"]')
-    ) {
-      return null;
-    }
-    // Gemini's new-chat greeting and suggestions also sit in <main>; only turns are messages.
-    const candidate = selection.getRangeAt(0);
-    const commonAncestor =
-      candidate.commonAncestorContainer instanceof Element
-        ? candidate.commonAncestorContainer
-        : candidate.commonAncestorContainer.parentElement;
-    const { value: insideMessage } = resolveGeminiTurnOperation(
-      (view) => {
-        const quoteable = getQuoteableMessageSelector(view);
-        return !!element?.closest(quoteable) && !!commonAncestor?.closest(quoteable);
-      },
-      (inside) => inside,
-    );
-    if (!insideMessage) return null;
-    return candidate;
-  }
-
   function evaluateSelection(): void {
     const selection = window.getSelection();
     if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
@@ -343,7 +376,7 @@ function createHost(): SelectionToolbarHost {
       return;
     }
     if (!selection.anchorNode) return;
-    const candidate = readConversationRange(selection);
+    const candidate = page.readRange(selection);
     if (!candidate || !sortedRegistrations().some(({ action }) => action.isAvailable(candidate))) {
       dropSelection();
       return;
@@ -449,9 +482,11 @@ function createHost(): SelectionToolbarHost {
  * Start the page's one selection toolbar. Actions registered before or after it appear in it.
  * A second start retires the first; each stop only removes the nodes its own host created.
  */
-export function startSelectionToolbarHost(): StopNativeFeature {
+export function startSelectionToolbarHost(
+  page: SelectionToolbarPage = geminiSelectionPage,
+): StopNativeFeature {
   activeHost?.stop();
-  const host = createHost();
+  const host = createHost(page);
   activeHost = host;
   return () => {
     host.stop();

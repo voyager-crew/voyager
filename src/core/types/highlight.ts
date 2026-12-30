@@ -1,3 +1,5 @@
+import { isChatGptAccountKey, isChatGptUrl } from '@/core/chatgpt/accountScope';
+import { settledConversationId } from '@/core/chatgpt/identity';
 import { packagedSiteForUrl } from '@/core/runtime/packagedHosts';
 /**
  * Canonical, versioned highlight/annotation data contracts.
@@ -25,8 +27,20 @@ export const HIGHLIGHT_LIMITS = {
   recordBytes: 32 * 1024,
 } as const;
 
-export const HIGHLIGHT_PLATFORMS = ['gemini', 'aistudio'] as const;
+export const HIGHLIGHT_PLATFORMS = ['gemini', 'aistudio', 'chatgpt'] as const;
 export type HighlightPlatform = (typeof HIGHLIGHT_PLATFORMS)[number];
+/** Platforms a cloud restore can touch. ChatGPT highlights stay on this device. */
+export const HIGHLIGHT_CLOUD_PLATFORMS = [
+  'gemini',
+  'aistudio',
+] as const satisfies readonly HighlightPlatform[];
+
+export function isHighlightCloudPlatform(
+  value: unknown,
+): value is (typeof HIGHLIGHT_CLOUD_PLATFORMS)[number] {
+  return (HIGHLIGHT_CLOUD_PLATFORMS as readonly unknown[]).includes(value);
+}
+
 export type HighlightRole = 'assistant' | 'user';
 export const HIGHLIGHT_COLORS = ['yellow', 'green', 'blue', 'pink'] as const;
 export type HighlightPresetColor = (typeof HIGHLIGHT_COLORS)[number];
@@ -346,10 +360,27 @@ export function isHighlightColor(value: unknown): value is HighlightColor {
   return isColor(value);
 }
 
+export function chatGptHighlightConversationId(id: string): string {
+  return `chatgpt:conv:${id}`;
+}
+
+/** A ChatGPT record must name its account and the very chat its link opens. */
+function isChatGptRecordIdentity(record: Record<string, unknown>): boolean {
+  const id = settledConversationId(new URL(record.conversationUrl as string).pathname);
+  return (
+    isChatGptAccountKey(record.accountHash) &&
+    id !== null &&
+    record.conversationId === chatGptHighlightConversationId(id)
+  );
+}
+
 export function isHighlightConversationUrl(value: string, platform: HighlightPlatform): boolean {
   try {
     const url = new URL(value);
     if (url.protocol !== 'https:') return false;
+    if (platform === 'chatgpt') {
+      return isChatGptUrl(url.href) && settledConversationId(url.pathname) !== null;
+    }
     return packagedSiteForUrl(url.href) === platform;
   } catch {
     return false;
@@ -416,6 +447,7 @@ export function isHighlightRecordV1(value: unknown): value is HighlightRecordV1 
     value.conversationId.length === 0 ||
     typeof value.conversationUrl !== 'string' ||
     !isHighlightConversationUrl(value.conversationUrl, value.platform) ||
+    (value.platform === 'chatgpt' && !isChatGptRecordIdentity(value)) ||
     !optionalTitleIsValid ||
     typeof value.turnId !== 'string' ||
     value.turnId.length === 0 ||

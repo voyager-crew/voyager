@@ -3604,6 +3604,9 @@
   "highlightCustomColor": {
     "message": "自訂醒目標示顏色"
   },
+  "highlightAccountUnknown": {
+    "message": "沒有儲存。Voyager 無法確認目前登入的帳號，請重新整理頁面後再試。"
+  },
   "highlightTooLong": {
     "message": "選取內容太長，請縮小範圍。"
   },
@@ -4160,7 +4163,7 @@
     "message": "無法開啟這段對話"
   },
   "savedLibraryChatGptSwitchAccount": {
-    "message": "這則星號儲存在 {account}。請在 ChatGPT 中切換至該帳號，然後重新開啟。"
+    "message": "這項內容儲存在 {account}。請在 ChatGPT 中切換至該帳號，然後重新開啟。"
   },
   "savedLibraryChatGptSwitchHint": {
     "message": "無法開啟這段對話？請在 ChatGPT 中切換至儲存時使用的帳號，然後重新開啟。"

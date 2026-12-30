@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { chatGptAccountKey } from '@/core/chatgpt/accountScope';
 import { accountIsolationService } from '@/core/services/AccountIsolationService';
 import { StarredMessagesService } from '@/features/savedLibrary/StarredMessagesService';
 import { makeRecord } from '@/pages/content/highlight/__tests__/fixtures';
@@ -116,4 +117,64 @@ it('keeps a highlight row and reports highlight removal failure when the request
   expect(notice.dataset.kind).toBe('err');
   expect(list.textContent).toContain('Highlighted answer');
   expect(button.isConnected).toBe(true);
+});
+
+it("drops one ChatGPT account's highlights at once when the page names another", async () => {
+  const root = document.documentElement;
+  root.setAttribute('data-theme-user-id', 'user');
+  root.setAttribute('data-theme-account-id', 'personal');
+  vi.spyOn(StarredMessagesService, 'getAllStarredMessagesSorted').mockResolvedValue([]);
+  const personal = await chatGptAccountKey(['user', 'personal']);
+  const record = makeRecord(
+    {
+      quote: { exact: 'Private passage', prefix: '', suffix: '' },
+      position: { start: 0, end: 15 },
+      sourceTextHash: 'hash',
+    },
+    {
+      platform: 'chatgpt',
+      accountHash: personal,
+      conversationId: 'chatgpt:conv:one',
+      conversationUrl: 'https://chatgpt.com/c/one',
+    },
+  );
+  const asked: string[] = [];
+  vi.mocked(chrome.runtime.sendMessage).mockImplementation(((message: {
+    payload: { scope: { accountKey: string } };
+  }) => {
+    const { accountKey } = message.payload.scope;
+    asked.push(accountKey);
+    return Promise.resolve({ ok: true, records: accountKey === personal ? [record] : [] });
+  }) as typeof chrome.runtime.sendMessage);
+  const list = document.createElement('div');
+  document.body.append(list);
+  const view = createSavedLibraryView({
+    list,
+    t: (key) => en[key],
+    getQuery: () => '',
+    isActive: () => true,
+    setNotice: () => {},
+    beforeRender: () => {},
+    onBack: () => {},
+    rememberView: async () => {},
+    onNavigated: () => {},
+    highlightPlatform: 'chatgpt',
+  });
+  try {
+    await view.load();
+    expect(list.textContent).toContain('Private passage');
+    root.setAttribute('data-theme-account-id', 'team');
+    await Promise.resolve();
+    expect(list.textContent).not.toContain('Private passage');
+    await vi.waitFor(() => expect(asked).toHaveLength(2));
+    expect(asked[1]).not.toBe(personal);
+    root.removeAttribute('data-theme-account-id');
+    await vi.waitFor(() => expect(list.textContent).toContain(en.savedLibraryEmpty));
+    // Without an account there is nothing to ask for.
+    expect(asked).toHaveLength(2);
+  } finally {
+    view.destroy();
+    root.removeAttribute('data-theme-user-id');
+    root.removeAttribute('data-theme-account-id');
+  }
 });

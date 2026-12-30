@@ -115,7 +115,7 @@ Con **Enable Hard Isolation** activado, Voyager nombra ahora los archivos de Dri
 ## Cómo funciona
 
 1. **Proveedor**: Google Drive usa el permiso limitado `drive.file`, así que Voyager solo puede acceder a los archivos que ha creado. En Safari, iCloud usa la base de datos privada CloudKit de la aplicación y no expone a Voyager ningún token de Apple ID.
-2. **Subida**: Al hacer clic en **Subir**, Voyager escribe en el proveedor seleccionado archivos de copia separados para las carpetas, los prompts, los destacados, los forks, la jerarquía de la línea de tiempo, los ajustes de personalización y la configuración de plugins. Los datos de resaltado se incluyen cuando la sincronización de resaltados está activada.
+2. **Subida**: Al hacer clic en **Subir**, Voyager escribe en el proveedor seleccionado archivos de copia separados para las carpetas, los prompts, los destacados, los forks, la jerarquía de la línea de tiempo, los ajustes de personalización y la configuración de plugins. Los datos de resaltado se incluyen cuando la sincronización de resaltados está activada. Los resaltados de ChatGPT permanecen en este dispositivo y no se suben.
 3. **Descarga y fusión**: Al hacer clic en **Fusionar** en otro dispositivo, Voyager lee esos archivos y los fusiona por tipo de dato. Las carpetas y los prompts nuevos se añaden sin duplicarse, se restauran las preferencias de la nube y las entradas de plugins se fusionan por ID de plugin.
 4. **Sin sincronización en segundo plano**: La sincronización es manual y bajo demanda. Voyager nunca sincroniza sin tu acción explícita.
 

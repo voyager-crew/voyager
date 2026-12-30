@@ -1,8 +1,3 @@
-import { REACT_TURN_ID_ATTRIBUTE } from '@/core/gemini/turnPairs';
-import {
-  accountIsolationService,
-  detectAccountContextFromDocument,
-} from '@/core/services/AccountIsolationService';
 import {
   DEFAULT_HIGHLIGHT_COLOR_PALETTE,
   type HighlightAccountScope,
@@ -12,46 +7,35 @@ import {
   type HighlightUpdatePatch,
   normalizeHighlightColorPalette,
 } from '@/core/types/highlight';
-import { buildConversationIdFromUrl } from '@/core/utils/conversationIdentity';
+import { createToaster } from '@/core/ui/toast/toaster';
+import type { Toaster } from '@/core/ui/toast/types';
 
 import {
   type AccountHints,
   type PageIdentity,
-  capturePageIdentity,
   isDifferentAccount,
-  routeKeyOf,
 } from '../selectionToolbar/pageIdentity';
 import { HighlightEditor } from './HighlightEditor';
 import { HighlightMarks } from './HighlightMarks';
 import { HighlightNavigation, type HighlightNavigationResult } from './HighlightNavigation';
 import { HIGHLIGHT_EXACT_MAX_BYTES, buildHighlightAnchor } from './anchor';
 import { HighlightClient, highlightClient } from './client';
-import { getHighlightSelectionContext } from './dom';
+import { geminiHighlightPage } from './geminiPage';
 import { HighlightTimelineAnnotations } from './highlightTimelineAnnotations';
-import { getSaveFailureMessage, translate } from './messages';
+import { HighlightAccountUnknownError, getSaveFailureMessage, translate } from './messages';
 import { type MutationIdentity, isAccountSwitch, isSameMutationPage } from './mutationIdentity';
-import { followPageAccount, readPageAccountHints } from './pageAccount';
+import type { HighlightPage } from './page';
+import { followPageAccount } from './pageAccount';
 import { injectHighlightStyles, removeHighlightStyles } from './pageStyles';
 
 const RENDER_DEBOUNCE_MS = 120;
 
-/** A React reply that had a turn id now carries another one, or none. */
-function changesReplyId({ type, oldValue, target }: MutationRecord): boolean {
-  return (
-    type === 'attributes' &&
-    !!oldValue &&
-    (target as Element).getAttribute(REACT_TURN_ID_ATTRIBUTE) !== oldValue
-  );
-}
+const FAILURE_TOAST_MS = 8000;
 
 export class HighlightManager {
   private readonly records = new Map<string, HighlightRecordV1>();
-  private readonly marks = new HighlightMarks();
-  private readonly navigation = new HighlightNavigation(
-    this.marks.elements,
-    this.records,
-    () => this.destroyed,
-  );
+  private readonly marks: HighlightMarks;
+  private readonly navigation: HighlightNavigation;
   private destroyed = false;
   private observer: MutationObserver | null = null;
   private observingCharacterData = false;
@@ -114,20 +98,36 @@ export class HighlightManager {
     delete: (record) => this.deleteHighlight(record),
     announce: (message) => this.announce(message),
   });
-  private readonly timelineAnnotations = new HighlightTimelineAnnotations(
-    this.records,
-    this.marks.elements,
-    (id) => void this.navigateToHighlight(id),
-  );
+  private readonly timelineAnnotations: HighlightTimelineAnnotations;
+  private readonly toaster: Toaster | null;
+  private stopWatchingAccount: (() => void) | null = null;
 
-  constructor(private readonly client: HighlightClient = highlightClient) {}
+  constructor(
+    private readonly client: HighlightClient = highlightClient,
+    private readonly page: HighlightPage = geminiHighlightPage,
+  ) {
+    this.marks = new HighlightMarks(page.turns);
+    this.navigation = new HighlightNavigation(
+      this.marks.elements,
+      this.records,
+      () => this.destroyed,
+      page.turns.find,
+    );
+    this.timelineAnnotations = new HighlightTimelineAnnotations(
+      this.records,
+      this.marks.elements,
+      (id) => void this.navigateToHighlight(id),
+    );
+    this.toaster = page.showsFailures ? createToaster() : null;
+    if (!page.timelineMarkers) this.timelineAnnotations.setEnabled(false);
+  }
 
   setColorPalette(colors: readonly HighlightColor[]): void {
     this.colorPalette = normalizeHighlightColorPalette(colors);
   }
 
   setTimelineMarkersEnabled(enabled: boolean): void {
-    this.timelineAnnotations.setEnabled(enabled);
+    this.timelineAnnotations.setEnabled(enabled && this.page.timelineMarkers);
   }
 
   async init(): Promise<void> {
@@ -144,9 +144,11 @@ export class HighlightManager {
     window.addEventListener('popstate', this.onRouteEvent);
     chrome.runtime.onMessage.addListener(this.onRuntimeMessage);
 
+    this.stopWatchingAccount = this.page.watchAccount?.(this.onRouteEvent) ?? null;
     this.observer = new MutationObserver((records) => {
+      if (!records.some(this.page.isRelevant)) return;
       // React can reuse a reply's nodes for another response, marks and all: place them again.
-      if (records.some(changesReplyId)) this.clearRenderedMarks();
+      if (records.some(this.page.replacesReply)) this.clearRenderedMarks();
       this.scheduleRender();
     });
     this.observeDocument();
@@ -154,20 +156,22 @@ export class HighlightManager {
   }
 
   canCreateFromRange(range: Range): boolean {
-    const context = getHighlightSelectionContext(range);
+    const context = this.page.selectionContext(range);
     return Boolean(context && !range.collapsed && range.toString().trim());
   }
 
   async createFromRange(range: Range, color: HighlightColor = 'yellow'): Promise<boolean> {
     if (this.destroyed) return false;
-    const context = getHighlightSelectionContext(range);
+    const context = this.page.selectionContext(range);
     if (!context) return false;
     const anchor = buildHighlightAnchor(context.assistantRoot, range);
     if (!anchor) {
       if (new TextEncoder().encode(range.toString()).byteLength > HIGHLIGHT_EXACT_MAX_BYTES) {
-        this.announce(translate('highlightTooLong', 'The selected text is too long to highlight.'));
+        this.announceFailure(
+          translate('highlightTooLong', 'The selected text is too long to highlight.'),
+        );
       } else {
-        this.announce(translate('highlightSaveFailed', 'Could not save the highlight.'));
+        this.announceFailure(translate('highlightSaveFailed', 'Could not save the highlight.'));
       }
       return false;
     }
@@ -184,8 +188,7 @@ export class HighlightManager {
 
     const identity = this.captureMutation();
     try {
-      const selectedUrl = new URL(context.conversationUrl);
-      if (routeKeyOf(selectedUrl.pathname, selectedUrl.search) !== identity.page.routeKey) {
+      if (context.conversationId !== this.page.conversationId()) {
         throw new Error('The conversation changed before the highlight could be saved');
       }
       const scope = await this.resolveMutationScope(identity);
@@ -197,7 +200,7 @@ export class HighlightManager {
       this.announce(translate('highlightSaved', 'Highlight saved.'));
       return true;
     } catch (error) {
-      if (this.isCurrentMutation(identity)) this.announce(getSaveFailureMessage(error));
+      if (this.isCurrentMutation(identity)) this.announceFailure(getSaveFailureMessage(error));
       return false;
     }
   }
@@ -210,14 +213,9 @@ export class HighlightManager {
     return this.navigation.navigate(id, behavior, allowTurnFallback);
   }
 
-  /** A rewrite of `/app/x` into `/u/0/app/x` stays the same route: nothing reloads or goes stale. */
-  private getRouteKey(): string {
-    return routeKeyOf(location.pathname, location.search);
-  }
-
   private checkRoute(): void {
     if (this.destroyed) return;
-    const nextRoute = this.getRouteKey();
+    const nextRoute = this.page.routeKey();
     if (nextRoute === this.currentRoute) {
       this.checkAccount();
       return;
@@ -229,7 +227,7 @@ export class HighlightManager {
   /** Same path, another signed-in account: drop A's records and load B's. True when it switched. */
   private checkAccount(): boolean {
     if (this.destroyed || !this.accountHints) return false;
-    const followed = followPageAccount(this.accountHints);
+    const followed = followPageAccount(this.accountHints, this.page.identity());
     if (followed !== 'switched') {
       const emailAppeared = this.accountHints.email === null && followed.email !== null;
       this.accountHints = followed;
@@ -254,7 +252,7 @@ export class HighlightManager {
 
   /** Forget everything shown for the previous chat or account and load the current one. */
   private leavePage(): void {
-    this.currentConversationId = buildConversationIdFromUrl(location.href);
+    this.currentConversationId = this.page.conversationId();
     this.accountScope = null;
     this.accountHints = null;
     this.editor.close();
@@ -275,20 +273,9 @@ export class HighlightManager {
     this.currentRoute = route;
   }
 
-  private async resolveAccountScope(page?: PageIdentity): Promise<HighlightAccountScope | null> {
+  private async resolveAccountScope(page: PageIdentity): Promise<HighlightAccountScope | null> {
     try {
-      const hints = page ?? detectAccountContextFromDocument(location.href, document);
-      const resolved = await accountIsolationService.resolveAccountScope({
-        pageUrl: page?.href ?? location.href,
-        routeUserId: hints.routeUserId,
-        email: hints.email,
-      });
-      return {
-        platform: 'gemini',
-        accountKey: resolved.accountKey,
-        accountId: resolved.accountId,
-        routeUserId: resolved.routeUserId,
-      };
+      return await this.page.resolveScope(page);
     } catch {
       return null;
     }
@@ -301,16 +288,16 @@ export class HighlightManager {
   private async refreshScopeForCurrentRoute(): Promise<boolean> {
     while (!this.destroyed) {
       const generation = ++this.scopeGeneration;
-      const route = this.getRouteKey();
-      const hints = readPageAccountHints();
-      const scope = await this.resolveAccountScope();
+      const route = this.page.routeKey();
+      const hints = this.page.identity();
+      const scope = await this.resolveAccountScope(hints);
       if (this.destroyed || generation !== this.scopeGeneration) return false;
       // A scope resolved for account A must not list highlights onto B's page.
-      if (route !== this.getRouteKey() || isDifferentAccount(hints, readPageAccountHints())) {
+      if (route !== this.page.routeKey() || isDifferentAccount(hints, this.page.identity())) {
         continue;
       }
       this.enterRoute(route);
-      this.currentConversationId = buildConversationIdFromUrl(location.href);
+      this.currentConversationId = this.page.conversationId();
       this.accountScope = scope;
       this.accountHints = hints;
       return scope !== null;
@@ -319,12 +306,16 @@ export class HighlightManager {
   }
 
   private captureMutation(): MutationIdentity {
-    return { page: capturePageIdentity(), epoch: this.routeEpoch, scope: this.accountScope };
+    return { page: this.page.identity(), epoch: this.routeEpoch, scope: this.accountScope };
   }
 
   /** Whether a mutation's result may still change this page's records, marks or messages. */
   private isCurrentMutation(identity: MutationIdentity): boolean {
-    return !this.destroyed && identity.epoch === this.routeEpoch && isSameMutationPage(identity);
+    return (
+      !this.destroyed &&
+      identity.epoch === this.routeEpoch &&
+      isSameMutationPage(identity, this.page.identity())
+    );
   }
 
   /**
@@ -333,9 +324,9 @@ export class HighlightManager {
    */
   private async resolveMutationScope(identity: MutationIdentity): Promise<HighlightAccountScope> {
     const scope = await this.resolveAccountScope(identity.page);
-    if (!scope) throw new Error('Highlight account scope is unavailable');
+    if (!scope) throw new HighlightAccountUnknownError('Highlight account scope is unavailable');
     // Never write an action into the account the user switched to while it waited.
-    if (isAccountSwitch(identity, scope)) {
+    if (isAccountSwitch(identity, scope, this.page.identity())) {
       throw new Error('The account changed before the highlight could be saved');
     }
     const captured = identity.scope;
@@ -344,7 +335,7 @@ export class HighlightManager {
       // `default` bucket before the write continues.
       this.accountScope = scope;
       await this.reload();
-      if (isAccountSwitch(identity, scope)) {
+      if (isAccountSwitch(identity, scope, this.page.identity())) {
         throw new Error('The account changed before the highlight could be saved');
       }
     }
@@ -362,7 +353,7 @@ export class HighlightManager {
       if (this.destroyed || generation !== this.loadGeneration) return;
       // A pushState without popstate, or an account switch on the same path, with no DOM change
       // yet: this list belongs to the old chat or account.
-      if (this.getRouteKey() !== route) {
+      if (this.page.routeKey() !== route) {
         this.checkRoute();
         return;
       }
@@ -375,7 +366,7 @@ export class HighlightManager {
       this.renderAll();
       this.navigation.handleHash();
     } catch {
-      // A disabled/reloaded extension should leave Gemini untouched.
+      // A disabled/reloaded extension should leave the page untouched.
     }
   }
 
@@ -391,7 +382,7 @@ export class HighlightManager {
     if (this.destroyed || this.renderTimer !== null) return;
     this.renderTimer = window.setTimeout(() => {
       this.renderTimer = null;
-      if (this.getRouteKey() !== this.currentRoute) {
+      if (this.page.routeKey() !== this.currentRoute) {
         this.checkRoute();
         return;
       }
@@ -409,8 +400,7 @@ export class HighlightManager {
       childList: true,
       subtree: true,
       characterData: needCharacterData,
-      // A React reply can get its id after its text, and only then can its highlights be placed.
-      attributeFilter: [REACT_TURN_ID_ATTRIBUTE],
+      attributeFilter: [...this.page.observedAttributes],
       attributeOldValue: true,
     });
   }
@@ -481,6 +471,18 @@ export class HighlightManager {
     this.liveRegion = live;
   }
 
+  /** Tell the user nothing was saved, visibly where the site has a toast for it. */
+  private announceFailure(message: string): void {
+    if (this.destroyed) return;
+    if (!this.toaster) return this.announce(message);
+    this.toaster.show({
+      message,
+      tone: 'error',
+      durationMs: FAILURE_TOAST_MS,
+      channel: 'highlight',
+    });
+  }
+
   private announce(message: string): void {
     // A late result after stop must not put a live region back on the page.
     if (this.destroyed) return;
@@ -501,6 +503,9 @@ export class HighlightManager {
     this.scopeGeneration++;
     this.observer?.disconnect();
     this.observer = null;
+    this.stopWatchingAccount?.();
+    this.stopWatchingAccount = null;
+    this.toaster?.destroy();
     this.timelineAnnotations.destroy();
     document.removeEventListener('click', this.onDocumentClick, true);
     document.removeEventListener('keydown', this.onDocumentKeydown, true);

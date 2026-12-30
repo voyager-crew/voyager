@@ -3604,6 +3604,9 @@
   "highlightCustomColor": {
     "message": "カスタム色を選択"
   },
+  "highlightAccountUnknown": {
+    "message": "保存されませんでした。Voyager は現在のアカウントを確認できません。ページを再読み込みしてもう一度お試しください。"
+  },
   "highlightTooLong": {
     "message": "選択範囲が長すぎます。短く選択してください。"
   },
@@ -4160,7 +4163,7 @@
     "message": "この会話を開けませんでした"
   },
   "savedLibraryChatGptSwitchAccount": {
-    "message": "このスターは {account} で保存されました。ChatGPT でそのアカウントに切り替えてから、もう一度開いてください。"
+    "message": "この項目は {account} で保存されました。ChatGPT でそのアカウントに切り替えてから、もう一度開いてください。"
   },
   "savedLibraryChatGptSwitchHint": {
     "message": "この会話を開けませんか？ChatGPT で保存時に使っていたアカウントに切り替えてから、もう一度開いてください。"

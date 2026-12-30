@@ -4,6 +4,7 @@ import { Download, ExternalLink, FileUp, Highlighter, Search, X } from 'lucide-r
 
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { chatGptHighlightScope, isChatGptUrl } from '@/core/chatgpt/accountScope';
 import {
   accountIsolationService,
   detectAccountPlatformFromUrl,
@@ -11,6 +12,7 @@ import {
 } from '@/core/services/AccountIsolationService';
 import { type HighlightAccountScope } from '@/core/types/highlight';
 import { SavedLibraryItemCard } from '@/features/savedLibrary/SavedLibraryItemCard';
+import { readChatGptTabAccount } from '@/features/savedLibrary/chatGptAccount';
 import {
   type SavedLibraryItem,
   buildSavedLibraryItemUrl,
@@ -69,6 +71,10 @@ export function StarredHistory({ onClose, sourceTabId }: StarredHistoryProps) {
           ? await chrome.tabs.get(sourceTabId).catch(() => undefined)
           : (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
       const pageUrl = tab?.url ?? '';
+      if (isChatGptUrl(pageUrl)) {
+        const accountKey = await readChatGptTabAccount(async () => tab?.id);
+        return accountKey ? chatGptHighlightScope(accountKey) : null;
+      }
       const platform = detectAccountPlatformFromUrl(pageUrl);
       // Sites without their own highlight bucket must not open Gemini's for the same account.
       if (!platform) return null;

@@ -8,6 +8,7 @@
  */
 import browser from 'webextension-polyfill';
 
+import { watchChatGptAccount } from '@/core/chatgpt/accountScope';
 import { createChevronDownIcon, createStarIcon } from '@/core/icons/folderIcons';
 import {
   createArrowLeftIcon,
@@ -15,14 +16,9 @@ import {
   createDownloadIcon,
   createFileTextIcon,
 } from '@/core/icons/promptManagerIcons';
-import {
-  accountIsolationService,
-  detectAccountContextFromDocument,
-} from '@/core/services/AccountIsolationService';
 import { logger } from '@/core/services/LoggerService';
 import type { StarredMessage } from '@/core/stars/starTypes';
 import {
-  type HighlightAccountScope,
   type HighlightPlatform,
   type HighlightRecordV1,
   getHighlightColorHex,
@@ -41,6 +37,11 @@ import { ALL_FILTER } from '@/features/savedLibrary/viewModel';
 import type { TranslationKey } from '@/utils/translations';
 
 import { downloadPromptFile } from './promptDownload';
+import {
+  loadCurrentAccountHighlightRecords,
+  removeStoredHighlight,
+  resolveCurrentHighlightScope,
+} from './savedLibraryHighlights';
 import { formatStarredMessageTime } from './starredLibrary';
 
 const EXPORT_WRAP_CLASS = 'gv-pm-saved-export-wrap';
@@ -104,6 +105,16 @@ export function createSavedLibraryView({
   let loadError = false;
   let exportMenuOpen = false;
   const downloadLifetime = new AbortController();
+  let loadGeneration = 0;
+  // Another account's highlights must leave the list at once, before its own have loaded.
+  const stopWatchingAccount =
+    highlightPlatform === 'chatgpt'
+      ? watchChatGptAccount(() => {
+          loadGeneration++;
+          highlightRecords = [];
+          if (isActive()) void load();
+        })
+      : null;
 
   const toolbar = createEl('div', 'gv-pm-saved-toolbar gv-hidden');
   const filterGroup = createEl('div', 'gv-pm-saved-filters');
@@ -195,31 +206,37 @@ export function createSavedLibraryView({
   }
 
   async function load(): Promise<void> {
+    const generation = ++loadGeneration;
     loading = true;
     loadError = false;
     render();
     try {
-      [starredMessages, highlightRecords] = await Promise.all([
+      const [stars, highlights] = await Promise.all([
         StarredMessagesService.getAllStarredMessagesSorted(),
         loadCurrentAccountHighlightRecords(highlightPlatform),
       ]);
+      if (generation !== loadGeneration) return;
+      starredMessages = stars;
+      highlightRecords = highlights;
     } catch (error) {
+      if (generation !== loadGeneration) return;
       console.warn('[PromptManager] Failed to load saved library:', error);
       loadError = true;
       starredMessages = [];
       highlightRecords = [];
       setNotice(t('pm_starred_load_error'), 'err');
-    } finally {
-      loading = false;
-      render();
     }
+    loading = false;
+    render();
   }
 
   async function exportHighlights(format: 'json' | 'markdown'): Promise<void> {
     try {
+      const scope = await resolveCurrentHighlightScope(highlightPlatform);
+      if (!scope) throw new Error('Highlight account scope is unavailable');
       const response = (await browser.runtime.sendMessage({
         type: 'gv.highlight.export',
-        payload: { format, scope: await resolveCurrentHighlightScope(highlightPlatform) },
+        payload: { format, scope },
       })) as { ok?: boolean; data?: string; filename?: string; error?: string } | undefined;
       if (!response?.ok || typeof response.data !== 'string') {
         throw new Error(response?.error || 'Highlight export failed');
@@ -416,64 +433,12 @@ export function createSavedLibraryView({
         void load();
       }
     },
-    destroy: () => downloadLifetime.abort(),
+    destroy: () => {
+      stopWatchingAccount?.();
+      loadGeneration++;
+      downloadLifetime.abort();
+    },
   };
-}
-
-async function resolveCurrentHighlightScope(
-  platform: HighlightPlatform,
-): Promise<HighlightAccountScope> {
-  const context = detectAccountContextFromDocument(window.location.href, document);
-  const resolved = await accountIsolationService.resolveAccountScope({
-    pageUrl: window.location.href,
-    routeUserId: context.routeUserId,
-    email: context.email,
-  });
-  return {
-    platform,
-    accountKey: resolved.accountKey,
-    accountId: resolved.accountId,
-    routeUserId: resolved.routeUserId,
-  };
-}
-
-async function loadCurrentAccountHighlightRecords(
-  platform: HighlightPlatform,
-): Promise<HighlightRecordV1[]> {
-  try {
-    const scope = await resolveCurrentHighlightScope(platform);
-    const response = (await browser.runtime.sendMessage({
-      type: 'gv.highlight.list',
-      payload: { scope, includeDeleted: false },
-    })) as { ok?: boolean; records?: HighlightRecordV1[]; error?: string } | undefined;
-    if (!response?.ok) throw new Error(response?.error || 'Failed to load highlights');
-    return Array.isArray(response.records) ? response.records : [];
-  } catch (error) {
-    logger.warn('[PromptManager] Failed to load highlights', { error: String(error) });
-    throw error;
-  }
-}
-
-async function removeStoredHighlight(
-  item: SavedLibraryItem,
-  platform: HighlightPlatform,
-): Promise<boolean> {
-  if (item.kind !== 'highlight' || !item.accountHash || !item.platform) return false;
-  try {
-    const scope = await resolveCurrentHighlightScope(platform);
-    const response = (await browser.runtime.sendMessage({
-      type: 'gv.highlight.delete',
-      payload: {
-        scope,
-        conversationId: item.conversationId,
-        id: item.id,
-      },
-    })) as { ok?: boolean } | undefined;
-    return response?.ok === true;
-  } catch (error) {
-    logger.warn('[PromptManager] Failed to remove highlight', { error: String(error) });
-    return false;
-  }
 }
 
 /**
