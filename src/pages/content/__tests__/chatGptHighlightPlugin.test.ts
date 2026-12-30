@@ -79,11 +79,16 @@ const annotationKeys = (): string[] =>
 const highlightButton = (): HTMLButtonElement | null =>
   document.querySelector('.gv-highlight-action:not(.gv-hidden)');
 
-/** Hashing and storage settle on real microtasks and platform callbacks between fake timers. */
+const realTurn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+const digest = crypto.subtle.digest.bind(crypto.subtle);
+let hashing = 0;
+
+/** Storage settles between fake timers. Hashing runs on another thread, so a busy machine is waited for. */
 async function settle(): Promise<void> {
   for (let round = 0; round < 6; round++) {
     await vi.advanceTimersByTimeAsync(60);
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    do await realTurn();
+    while (hashing > 0);
   }
 }
 
@@ -122,6 +127,15 @@ function goTo(path: string): void {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   harness = installLifecycleHarness();
+  hashing = 0;
+  vi.spyOn(crypto.subtle, 'digest').mockImplementation(async (...args) => {
+    hashing++;
+    try {
+      return await digest(...args);
+    } finally {
+      hashing--;
+    }
+  });
   toasts.show.mockClear();
   history.replaceState(null, '', '/c/chat-one');
   signIn(PERSONAL);
@@ -143,6 +157,7 @@ afterEach(async () => {
   await scope?.dispose();
   scope = null;
   harness.restore();
+  vi.restoreAllMocks();
   signIn(null);
   document.body.replaceChildren();
   vi.useRealTimers();
