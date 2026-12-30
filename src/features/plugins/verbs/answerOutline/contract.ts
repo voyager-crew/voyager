@@ -31,7 +31,7 @@ export const contract: PrimitiveContract = {
     position: {
       type: 'string',
       required: false,
-      sinceEngine: 'next',
+      sinceEngine: '2.5.0',
       description: 'Where the directory sits: `above` or `below` (default) the answer body.',
     },
   },
