@@ -106,7 +106,8 @@ export const chatGptHighlightPage: HighlightPage = {
     const holds = (root: HTMLElement): boolean =>
       root.contains(range.startContainer) && root.contains(range.endContainer);
     const turn = collect().find(({ assistantHost }) => holds(assistantHost));
-    if (!turn) return null;
+    // A reply still being written can change under the quote, which would then never be found.
+    if (!turn || turn.streaming) return null;
     const title = document.title.replace(/\s*[-|–]\s*ChatGPT\s*$/i, '').trim();
     return {
       ...turn,

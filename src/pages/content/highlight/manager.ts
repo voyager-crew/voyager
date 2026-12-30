@@ -7,14 +7,14 @@ import {
   type HighlightUpdatePatch,
   normalizeHighlightColorPalette,
 } from '@/core/types/highlight';
-import { createToaster } from '@/core/ui/toast/toaster';
-import type { Toaster } from '@/core/ui/toast/types';
 
+import { dropSelectionToolbarRange } from '../selectionToolbar/host';
 import {
   type AccountHints,
   type PageIdentity,
   isDifferentAccount,
 } from '../selectionToolbar/pageIdentity';
+import { HighlightAnnouncer } from './HighlightAnnouncer';
 import { HighlightEditor } from './HighlightEditor';
 import { HighlightMarks } from './HighlightMarks';
 import { HighlightNavigation, type HighlightNavigationResult } from './HighlightNavigation';
@@ -29,8 +29,6 @@ import { followPageAccount } from './pageAccount';
 import { injectHighlightStyles, removeHighlightStyles } from './pageStyles';
 
 const RENDER_DEBOUNCE_MS = 120;
-
-const FAILURE_TOAST_MS = 8000;
 
 export class HighlightManager {
   private readonly records = new Map<string, HighlightRecordV1>();
@@ -49,8 +47,6 @@ export class HighlightManager {
   private scopeGeneration = 0;
   private loadGeneration = 0;
   private routeEpoch = 0;
-  private liveRegion: HTMLElement | null = null;
-  private announceTimer: number | null = null;
   private colorPalette = [...DEFAULT_HIGHLIGHT_COLOR_PALETTE];
   private readonly onDocumentClick = (event: MouseEvent): void => {
     const target = event.target instanceof Element ? event.target : null;
@@ -76,8 +72,15 @@ export class HighlightManager {
   private readonly onHashChange = (): void => {
     this.navigation.handleHash();
   };
-  private readonly onRouteEvent = (): void => {
+  private readonly onAccountChange = (): void => {
     this.checkRoute();
+  };
+  private readonly onPopState = (): void => {
+    const sameRoute = this.page.routeKey() === this.currentRoute;
+    this.checkRoute();
+    // The saved library opens a highlight through pushState, which fires no hashchange. Another
+    // chat reads the hash once its records load.
+    if (sameRoute) this.navigation.handleHash();
   };
   private readonly onRuntimeMessage = (message: unknown): void => {
     if (!message || typeof message !== 'object') return;
@@ -96,10 +99,10 @@ export class HighlightManager {
   private readonly editor = new HighlightEditor({
     save: (record, patch) => this.saveHighlight(record, patch),
     delete: (record) => this.deleteHighlight(record),
-    announce: (message) => this.announce(message),
+    announce: (message) => this.announcer.announce(message),
   });
   private readonly timelineAnnotations: HighlightTimelineAnnotations;
-  private readonly toaster: Toaster | null;
+  private readonly announcer: HighlightAnnouncer;
   private stopWatchingAccount: (() => void) | null = null;
 
   constructor(
@@ -118,7 +121,7 @@ export class HighlightManager {
       this.marks.elements,
       (id) => void this.navigateToHighlight(id),
     );
-    this.toaster = page.showsFailures ? createToaster() : null;
+    this.announcer = new HighlightAnnouncer(page.showsFailures);
     if (!page.timelineMarkers) this.timelineAnnotations.setEnabled(false);
   }
 
@@ -133,7 +136,7 @@ export class HighlightManager {
   async init(): Promise<void> {
     if (this.destroyed) return;
     injectHighlightStyles();
-    this.ensureLiveRegion();
+    this.announcer.mount();
     // Without a scope yet, still watch the page: an account named later loads its records.
     await this.refreshScopeForCurrentRoute();
     if (this.destroyed) return;
@@ -141,10 +144,10 @@ export class HighlightManager {
     document.addEventListener('click', this.onDocumentClick, true);
     document.addEventListener('keydown', this.onDocumentKeydown, true);
     window.addEventListener('hashchange', this.onHashChange);
-    window.addEventListener('popstate', this.onRouteEvent);
+    window.addEventListener('popstate', this.onPopState);
     chrome.runtime.onMessage.addListener(this.onRuntimeMessage);
 
-    this.stopWatchingAccount = this.page.watchAccount?.(this.onRouteEvent) ?? null;
+    this.stopWatchingAccount = this.page.watchAccount?.(this.onAccountChange) ?? null;
     this.observer = new MutationObserver((records) => {
       if (!records.some(this.page.isRelevant)) return;
       // React can reuse a reply's nodes for another response, marks and all: place them again.
@@ -167,11 +170,13 @@ export class HighlightManager {
     const anchor = buildHighlightAnchor(context.assistantRoot, range);
     if (!anchor) {
       if (new TextEncoder().encode(range.toString()).byteLength > HIGHLIGHT_EXACT_MAX_BYTES) {
-        this.announceFailure(
+        this.announcer.announceFailure(
           translate('highlightTooLong', 'The selected text is too long to highlight.'),
         );
       } else {
-        this.announceFailure(translate('highlightSaveFailed', 'Could not save the highlight.'));
+        this.announcer.announceFailure(
+          translate('highlightSaveFailed', 'Could not save the highlight.'),
+        );
       }
       return false;
     }
@@ -197,10 +202,11 @@ export class HighlightManager {
       if (!this.isCurrentMutation(identity)) return false;
       this.records.set(record.id, record);
       this.renderAll();
-      this.announce(translate('highlightSaved', 'Highlight saved.'));
+      this.announcer.announce(translate('highlightSaved', 'Highlight saved.'));
       return true;
     } catch (error) {
-      if (this.isCurrentMutation(identity)) this.announceFailure(getSaveFailureMessage(error));
+      if (this.isCurrentMutation(identity))
+        this.announcer.announceFailure(getSaveFailureMessage(error));
       return false;
     }
   }
@@ -256,6 +262,7 @@ export class HighlightManager {
     this.accountScope = null;
     this.accountHints = null;
     this.editor.close();
+    dropSelectionToolbarRange();
     this.clearRenderedMarks();
     this.records.clear();
     void this.refreshScopeAndReload();
@@ -461,41 +468,6 @@ export class HighlightManager {
     this.timelineAnnotations.render();
   }
 
-  private ensureLiveRegion(): void {
-    if (this.destroyed || this.liveRegion?.isConnected) return;
-    const live = document.createElement('div');
-    live.className = 'gv-highlight-live';
-    live.setAttribute('role', 'status');
-    live.setAttribute('aria-live', 'polite');
-    document.body.appendChild(live);
-    this.liveRegion = live;
-  }
-
-  /** Tell the user nothing was saved, visibly where the site has a toast for it. */
-  private announceFailure(message: string): void {
-    if (this.destroyed) return;
-    if (!this.toaster) return this.announce(message);
-    this.toaster.show({
-      message,
-      tone: 'error',
-      durationMs: FAILURE_TOAST_MS,
-      channel: 'highlight',
-    });
-  }
-
-  private announce(message: string): void {
-    // A late result after stop must not put a live region back on the page.
-    if (this.destroyed) return;
-    this.ensureLiveRegion();
-    if (!this.liveRegion) return;
-    this.liveRegion.textContent = '';
-    if (this.announceTimer !== null) window.clearTimeout(this.announceTimer);
-    this.announceTimer = window.setTimeout(() => {
-      this.announceTimer = null;
-      if (this.liveRegion) this.liveRegion.textContent = message;
-    }, 0);
-  }
-
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
@@ -505,20 +477,17 @@ export class HighlightManager {
     this.observer = null;
     this.stopWatchingAccount?.();
     this.stopWatchingAccount = null;
-    this.toaster?.destroy();
+    this.announcer.destroy();
     this.timelineAnnotations.destroy();
     document.removeEventListener('click', this.onDocumentClick, true);
     document.removeEventListener('keydown', this.onDocumentKeydown, true);
     window.removeEventListener('hashchange', this.onHashChange);
-    window.removeEventListener('popstate', this.onRouteEvent);
+    window.removeEventListener('popstate', this.onPopState);
     if (this.renderTimer !== null) window.clearTimeout(this.renderTimer);
     if (this.reloadTimer !== null) window.clearTimeout(this.reloadTimer);
     this.navigation.destroy();
-    if (this.announceTimer !== null) window.clearTimeout(this.announceTimer);
     this.editor.close();
     this.clearRenderedMarks();
-    this.liveRegion?.remove();
-    this.liveRegion = null;
     removeHighlightStyles();
     // Last: after an extension update this context is invalidated and the call can throw, which
     // must not leave the old marks, editor and listeners on the page.

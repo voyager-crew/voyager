@@ -253,17 +253,45 @@ describe('voyager.chatgpt-highlight', () => {
     expect(markTexts()).toEqual(['target']);
   });
 
-  it('waits for a streaming reply to finish before marking it', async () => {
-    showChat(turnHtml('a', 'Alpha target Omega', 'chat-one', 'in_progress'));
+  it('offers no highlight on a reply still being written, and marks it once finished', async () => {
     await start();
     await highlight('a', 'target');
-    expect(await stored(PERSONAL)).toHaveLength(1);
+    showChat(turnHtml('a', 'Alpha target Omega', 'chat-one', 'in_progress'));
+    await select('a', 'Omega');
+    expect(highlightButton()).toBeNull();
     expect(markTexts()).toEqual([]);
     document
       .querySelector('[data-turn-key="a"]')!
       .setAttribute('data-talvt-turn-state', 'complete');
     await settle();
     expect(markTexts()).toEqual(['target']);
+    await select('a', 'Alpha');
+    expect(highlightButton()).not.toBeNull();
+  });
+
+  it('forgets a selection made under another account', async () => {
+    await start();
+    await select('a', 'target');
+    const button = highlightButton()!;
+    signIn(TEAM);
+    await settle();
+    expect(document.querySelector('.gv-highlight-action')!.closest('.gv-hidden')).not.toBeNull();
+    button.click();
+    await settle();
+    expect(annotationKeys()).toEqual([]);
+  });
+
+  it('goes to a highlight opened from the library in the chat already on screen', async () => {
+    await start();
+    await highlight('a', 'target');
+    const [record] = await stored(PERSONAL);
+    const scroll = vi.fn();
+    document.querySelector<HTMLElement>(MARK)!.scrollIntoView = scroll;
+    for (const times of [1, 2]) {
+      goTo(`/c/chat-one#gv-highlight-${record.id}`);
+      await settle();
+      expect(scroll).toHaveBeenCalledTimes(times);
+    }
   });
 
   it('follows chats, including one ChatGPT only unhides', async () => {

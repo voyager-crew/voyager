@@ -406,7 +406,12 @@ export function createSavedLibraryView({
     setActive: (active) => {
       toolbar.classList.toggle('gv-hidden', !active);
       footerActions.classList.toggle('gv-hidden', !active);
-      if (!active) setExportMenuOpen(false);
+      if (!active) {
+        setExportMenuOpen(false);
+        // The panel shares one list: a load finishing now would draw saved items into another view.
+        loadGeneration++;
+        loading = false;
+      }
       applyTexts();
     },
     load,

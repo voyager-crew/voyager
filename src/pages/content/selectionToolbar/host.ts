@@ -73,6 +73,7 @@ interface SelectionToolbarHost {
   refresh(): void;
   markInternalClick(): void;
   restoreSelection(): void;
+  dropSelection(): void;
   stop(): void;
 }
 
@@ -460,6 +461,7 @@ function createHost(page: SelectionToolbarPage): SelectionToolbarHost {
       selection.removeAllRanges();
       selection.addRange(range.cloneRange());
     },
+    dropSelection,
     stop() {
       if (stopped) return;
       stopped = true;
@@ -521,4 +523,9 @@ export function markSelectionToolbarInternalClick(): void {
 /** Put the toolbar's saved range back after a control (a native color input) took focus. */
 export function restoreSelectionToolbarRange(): void {
   activeHost?.restoreSelection();
+}
+
+/** Forget the saved range and hide the toolbar: it belongs to a chat or account the page left. */
+export function dropSelectionToolbarRange(): void {
+  activeHost?.dropSelection();
 }

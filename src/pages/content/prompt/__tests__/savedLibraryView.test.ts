@@ -178,3 +178,33 @@ it("drops one ChatGPT account's highlights at once when the page names another",
     root.removeAttribute('data-theme-account-id');
   }
 });
+
+it('does not draw saved items into the shared list once the view was left', async () => {
+  let finish!: (stars: []) => void;
+  vi.spyOn(StarredMessagesService, 'getAllStarredMessagesSorted').mockReturnValue(
+    new Promise((resolve) => (finish = resolve)),
+  );
+  const list = document.createElement('div');
+  document.body.append(list);
+  let active = true;
+  const view = createSavedLibraryView({
+    list,
+    t: (key) => en[key],
+    getQuery: () => '',
+    isActive: () => active,
+    setNotice: () => {},
+    beforeRender: () => {},
+    onBack: () => {},
+    rememberView: async () => {},
+    onNavigated: () => {},
+    highlightPlatform: 'chatgpt',
+  });
+  const loading = view.load();
+  active = false;
+  view.setActive(false);
+  list.textContent = 'Prompts';
+  finish([]);
+  await loading;
+  expect(list.textContent).toBe('Prompts');
+  view.destroy();
+});
