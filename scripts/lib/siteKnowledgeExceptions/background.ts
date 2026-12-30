@@ -2,6 +2,14 @@ import type { SiteKnowledgeException } from '../siteKnowledgeTypes';
 
 export const BACKGROUND_SITE_KNOWLEDGE_EXCEPTIONS: readonly SiteKnowledgeException[] = [
   {
+    file: 'src/pages/background/backgroundSettings.ts',
+    kind: 'platform-branch',
+    values: {
+      chatgpt: 1,
+    },
+    reason: 'ChatGPT highlights must not switch on the separate Gemini highlight setting.',
+  },
+  {
     file: 'src/pages/background/cloudSyncMessages.ts',
     kind: 'platform-branch',
     values: {
@@ -14,11 +22,11 @@ export const BACKGROUND_SITE_KNOWLEDGE_EXCEPTIONS: readonly SiteKnowledgeExcepti
     file: 'src/pages/background/highlightMessages.ts',
     kind: 'platform-branch',
     values: {
-      gemini: 4,
-      aistudio: 1,
+      gemini: 3,
+      chatgpt: 3,
     },
     reason:
-      'Validate highlight platforms, keep the Gemini scope fallback, and select its tombstone and Drive-sync handling.',
+      'Keep ChatGPT highlight requests and notices on ChatGPT pages, and select the Gemini scope fallback, tombstones and Drive sync.',
   },
   {
     file: 'src/pages/background/notificationSiteIcon.ts',

@@ -1,7 +1,7 @@
 import {
   HIGHLIGHT_BUCKET_KEY_PREFIX,
   HIGHLIGHT_INDEX_KEY_PREFIX,
-  HIGHLIGHT_PLATFORMS,
+  HIGHLIGHT_CLOUD_PLATFORMS,
   isHighlightPlatform,
   type HighlightConversationBucketV1,
 } from '@/core/types/highlight';
@@ -79,7 +79,7 @@ export async function prepareHighlightSnapshotUndo(
     );
     const indexEdited =
       indexHash !== originalIndexHash && !indexReceipts.some(({ hash }) => hash === indexHash);
-    for (const platform of HIGHLIGHT_PLATFORMS) {
+    for (const platform of HIGHLIGHT_CLOUD_PLATFORMS) {
       const targets = local.filter((entry) => {
         const value = bucket(entry.existed ? entry.value : stored[entry.key]);
         return value?.accountHash === accountHash && value.platform === platform;

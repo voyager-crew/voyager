@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CHATGPT_ACCOUNT_ID_ATTRIBUTES } from '@/core/chatgpt/account';
 import { StorageKeys } from '@/core/types/common';
 import { SiteRegistry } from '@/features/plugins/sites/registry';
 import { resetPageUrl, setPageUrl } from '@/tests/pageUrl';
@@ -390,7 +391,14 @@ describe('Saved Library highlight scope', () => {
     return (call[0] as { payload: { scope: { platform: unknown } } }).payload.scope.platform;
   }
 
+  beforeEach(() => {
+    for (const name of CHATGPT_ACCOUNT_ID_ATTRIBUTES)
+      document.documentElement.setAttribute(name, 'id');
+  });
+
   afterEach(() => {
+    for (const name of CHATGPT_ACCOUNT_ID_ATTRIBUTES)
+      document.documentElement.removeAttribute(name);
     resetPageUrl();
   });
 
@@ -399,7 +407,7 @@ describe('Saved Library highlight scope', () => {
     ['https://gemini.google.com/u/1/app', 'gemini'],
     ['https://aistudio.google.com/prompts/new_chat', 'aistudio'],
     ['https://aistudio.google.cn/prompts/new_chat', 'aistudio'],
-    ['https://chatgpt.com/', 'gemini'],
+    ['https://chatgpt.com/', 'chatgpt'],
     ['https://chat.deepseek.com/', 'gemini'],
   ])('asks for highlights of %s under platform %s', async (url, platform) => {
     expect(await requestedHighlightPlatform(url)).toBe(platform);

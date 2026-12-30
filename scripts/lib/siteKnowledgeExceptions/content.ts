@@ -171,14 +171,6 @@ export const CONTENT_SITE_KNOWLEDGE_EXCEPTIONS: readonly SiteKnowledgeException[
       'existing Gemini page-feature admission, including the native selection-menu hider, and folder spacing.',
   },
   {
-    file: 'src/pages/content/highlight/manager.ts',
-    kind: 'platform-branch',
-    values: {
-      gemini: 1,
-    },
-    reason: 'Gemini account scope for native highlight storage operations.',
-  },
-  {
     file: 'src/pages/content/index.tsx',
     kind: 'platform-branch',
     values: {
@@ -225,8 +217,26 @@ export const CONTENT_SITE_KNOWLEDGE_EXCEPTIONS: readonly SiteKnowledgeException[
     kind: 'platform-branch',
     values: {
       gemini: 2,
+      chatgpt: 2,
     },
-    reason: 'Custom-page and catalog prompt adapters default to the Gemini highlight scope.',
+    reason:
+      'Prompt adapters default to the Gemini highlight scope; ChatGPT is named here because released catalog readers reject it.',
+  },
+  {
+    file: 'src/pages/content/prompt/savedLibraryHighlights.ts',
+    kind: 'platform-branch',
+    values: {
+      chatgpt: 1,
+    },
+    reason: 'ChatGPT names its highlight account from page ids instead of the account route.',
+  },
+  {
+    file: 'src/pages/content/prompt/savedLibraryView.ts',
+    kind: 'platform-branch',
+    values: {
+      chatgpt: 1,
+    },
+    reason: 'ChatGPT switches accounts in place, so its library rows are dropped at once.',
   },
   {
     file: 'src/pages/content/prompt/selectorInput.ts',

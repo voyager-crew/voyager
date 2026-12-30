@@ -149,7 +149,16 @@ export const SITE_KNOWLEDGE_OWNERS: readonly SiteKnowledgeOwner[] = [
   {
     kind: 'table',
     path: 'src/core/selectors/trust/index.ts',
-    sites: ['gemini', 'aistudio', 'chatgpt', 'claude', 'deepseek', 'kimi', 'grok'],
+    sites: [
+      'gemini',
+      'gemini-enterprise',
+      'aistudio',
+      'chatgpt',
+      'claude',
+      'deepseek',
+      'kimi',
+      'grok',
+    ],
     reason: 'Per-site packaged selector trust tiers.',
   },
   {
@@ -337,6 +346,18 @@ export const SITE_KNOWLEDGE_OWNERS: readonly SiteKnowledgeOwner[] = [
     path: 'src/pages/content/draftSave/geminiDraftPolicy.ts',
     site: 'gemini',
     reason: 'Gemini native draft persistence policy.',
+  },
+  {
+    kind: 'file',
+    path: 'src/pages/content/highlight/chatgptPage.ts',
+    site: 'chatgpt',
+    reason: 'ChatGPT highlight turns, chat identity and account scope.',
+  },
+  {
+    kind: 'file',
+    path: 'src/pages/content/highlight/geminiPage.ts',
+    site: 'gemini',
+    reason: 'Gemini highlight turns, chat identity and account scope.',
   },
   {
     kind: 'table',

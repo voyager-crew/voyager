@@ -182,7 +182,8 @@ export class HighlightAnnotationService {
    * account, then clear only the matching platform from the legacy bucket.
    */
   async claimLegacyDefaultHighlights(scope: HighlightAccountScope): Promise<number> {
-    if (scope.accountKey === 'default') return 0;
+    // ChatGPT never stored a highlight without its account, so nothing there is unclaimed.
+    if (scope.accountKey === 'default' || scope.platform === 'chatgpt') return 0;
 
     const legacyScope: HighlightAccountScope = {
       platform: scope.platform,

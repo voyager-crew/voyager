@@ -69,6 +69,8 @@ export interface SiteThemeDescriptor {
  * URL and hands it to the engine so `semantic` selector refs can be resolved.
  */
 export interface SiteAdapter {
+  /** Restrict declarative DOM queries to open roots under this custom element. */
+  readonly openShadowHost?: string;
   /** Ordered, site-scoped page locators; query logic and safety guards stay packaged. */
   readonly locators?: import('./sites/sections/locatorData').SiteLocatorProfiles;
   /** Catalog source revision, stamped by the shared bundle/publishing pipeline. */

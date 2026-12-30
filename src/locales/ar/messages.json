@@ -3604,6 +3604,9 @@
   "highlightCustomColor": {
     "message": "اختيار لون مخصص"
   },
+  "highlightAccountUnknown": {
+    "message": "لم يُحفظ. تعذّر على Voyager تحديد الحساب المفتوح. أعد تحميل الصفحة وحاول مرة أخرى."
+  },
   "highlightTooLong": {
     "message": "التحديد طويل جدًا. حدد مقطعًا أقصر."
   },
@@ -4160,7 +4163,7 @@
     "message": "تعذّر فتح هذه المحادثة"
   },
   "savedLibraryChatGptSwitchAccount": {
-    "message": "حُفظت هذه النجمة في {account}. بدّل إلى ذلك الحساب في ChatGPT، ثم حاول فتحها مرة أخرى."
+    "message": "حُفظ هذا العنصر في {account}. بدّل إلى ذلك الحساب في ChatGPT، ثم حاول فتحه مرة أخرى."
   },
   "savedLibraryChatGptSwitchHint": {
     "message": "لا يمكنك فتح هذه المحادثة؟ بدّل إلى الحساب الذي استخدمته في ChatGPT، ثم حاول فتحها مرة أخرى."

@@ -15,7 +15,7 @@ const pages = [
   ['https://business.gemini.google/', true, 'gemini', 'dark', 'light', true],
   ['https://aistudio.google.com/prompts/new_chat', false, 'aistudio', 'light', 'dark', true],
   ['https://aistudio.google.cn/prompts/new_chat', false, 'aistudio', 'light', 'dark', true],
-  ['https://chatgpt.com/', false, 'gemini', 'light', 'dark', false],
+  ['https://chatgpt.com/', false, 'chatgpt', 'light', 'dark', false],
   ['https://claude.ai/new', false, 'gemini', 'light', 'dark', false],
   ['https://chat.deepseek.com/', false, 'gemini', 'light', 'dark', false],
   ['https://www.kimi.com/', false, 'gemini', 'light', 'dark', false],

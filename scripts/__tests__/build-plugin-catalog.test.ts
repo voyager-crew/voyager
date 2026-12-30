@@ -47,6 +47,7 @@ describe('build-plugin-catalog', () => {
         'claude.ai',
         'gemini.google.com',
         'grok.com',
+        'vertexaisearch.cloud.google.com',
         'www.kimi.com',
       ].map((host) => `${host}.json`),
     );

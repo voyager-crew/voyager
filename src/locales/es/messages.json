@@ -3604,6 +3604,9 @@
   "highlightCustomColor": {
     "message": "Elegir un color personalizado"
   },
+  "highlightAccountUnknown": {
+    "message": "No se guardó. Voyager no pudo identificar la cuenta abierta. Recarga la página e inténtalo de nuevo."
+  },
   "highlightTooLong": {
     "message": "La selección es demasiado larga. Selecciona un fragmento más corto."
   },
@@ -4160,7 +4163,7 @@
     "message": "No se pudo abrir esta conversación"
   },
   "savedLibraryChatGptSwitchAccount": {
-    "message": "Esta estrella se guardó en {account}. Cambia a esa cuenta en ChatGPT y vuelve a abrirla."
+    "message": "Este elemento se guardó en {account}. Cambia a esa cuenta en ChatGPT y vuelve a abrirlo."
   },
   "savedLibraryChatGptSwitchHint": {
     "message": "¿No puedes abrir esta conversación? Cambia a la cuenta que usaste en ChatGPT y vuelve a abrirla."

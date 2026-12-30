@@ -32,17 +32,12 @@ import {
   PLUGIN_STYLE_ID_PREFIX,
 } from '../constants';
 import { renderSettingTemplate, styleSheetIssue } from '../manifest/sinkGuards';
-import type {
-  DomOperation,
-  PluginManifest,
-  PluginSettings,
-  SelectorRef,
-  SiteAdapter,
-} from '../types';
+import type { PluginManifest, PluginSettings, SelectorRef, SiteAdapter } from '../types';
 import { DomEffectLedger } from './domEffectLedger';
 import { type HealthMonitorOptions, type HealthSample, HealthMonitor } from './healthMonitor';
 import { type NativeHandler, getNativeHandler } from './nativeHandlers';
 import { diagnoseOps } from './opDiagnostics';
+import { observeSiteRoots, openShadowRoots, querySiteElements } from './openShadowRoots';
 import { PluginScope } from './pluginScope';
 import {
   type PrimitiveEnv,
@@ -109,6 +104,7 @@ export class DeclarativeEngine {
   private readonly primitiveEnv: PrimitiveEnv;
 
   private observer: MutationObserver | null = null;
+  private observedRoots?: WeakSet<Node>;
   private reapplyScheduled = false;
 
   constructor(options: DeclarativeEngineOptions = {}) {
@@ -223,7 +219,7 @@ export class DeclarativeEngine {
     const selector = this.adapter?.selectors.userTurn;
     if (!selector) return 0;
     try {
-      return this.doc.querySelectorAll(selector).length;
+      return querySiteElements(this.doc, this.adapter, selector).length;
     } catch {
       return 0;
     }
@@ -353,7 +349,9 @@ export class DeclarativeEngine {
   /** Re-apply all active plugins' dom ops immediately (exposed for tests + the
    *  rAF scheduler). Idempotent. */
   reapplyNow(): void {
-    this.ledger.restoreDetached();
+    if (this.observer && this.observedRoots)
+      this.observedRoots = observeSiteRoots(this.doc, this.targetAdapter, this.observer);
+    this.ledger.restoreDetached(this.observedRoots);
     for (const entry of this.active.values()) this.applyDomOps(entry);
   }
 
@@ -420,7 +418,7 @@ export class DeclarativeEngine {
     return selector;
   }
 
-  private queryAll(ref: SelectorRef): Element[] {
+  private queryAll(ref: SelectorRef, roots?: readonly ShadowRoot[]): Element[] {
     if (ref.kind === 'semantic') {
       const elements = resolveSemanticElements(this.doc, this.targetAdapter, ref.key);
       if (elements) return [...elements];
@@ -428,7 +426,7 @@ export class DeclarativeEngine {
     const selector = this.resolveSelector(ref);
     if (!selector) return [];
     try {
-      return Array.from(this.doc.querySelectorAll(selector));
+      return Array.from(querySiteElements(this.doc, this.targetAdapter, selector, roots));
     } catch {
       logger.warn('Invalid selector', { selector });
       return [];
@@ -438,14 +436,15 @@ export class DeclarativeEngine {
   private applyDomOps(entry: ActivePlugin): void {
     const ops = entry.manifest.contributes.domOps;
     if (!ops) return;
-    for (const op of ops) this.applyOp(entry, op);
-  }
-
-  private applyOp(entry: ActivePlugin, op: DomOperation): void {
-    if (!isTargetedOp(op)) return; // primitives run through activatePrimitives
+    const roots = this.targetAdapter?.openShadowHost
+      ? [...openShadowRoots(this.doc, this.targetAdapter)]
+      : undefined;
     const render = (value: string): string => this.renderTemplate(entry, value);
-    for (const el of this.queryAll(op.target)) {
-      if (!applyOpToElement(this.ledger, entry.manifest.id, el, op, render)) return;
+    for (const op of ops) {
+      if (!isTargetedOp(op)) continue;
+      for (const el of this.queryAll(op.target, roots)) {
+        if (!applyOpToElement(this.ledger, entry.manifest.id, el, op, render)) break;
+      }
     }
   }
 
@@ -472,18 +471,18 @@ export class DeclarativeEngine {
 
   private ensureObserver(): void {
     if (this.observer) return;
-    const target = this.doc.body ?? this.doc.documentElement;
-    if (!target) return;
+    if (!this.doc.documentElement) return;
     this.observer = new MutationObserver(() => {
       this.health.noteMutation();
       if (this.hasActiveDomOps()) this.scheduleReapply();
     });
-    this.observer.observe(target, { childList: true, subtree: true });
+    this.observedRoots = observeSiteRoots(this.doc, this.targetAdapter, this.observer);
   }
 
   private disconnectObserver(): void {
     this.observer?.disconnect();
     this.observer = null;
+    this.observedRoots = undefined;
   }
 
   private scheduleReapply(): void {
