@@ -155,6 +155,7 @@ export class HighlightManager {
       this.scheduleRender();
     });
     this.observeDocument();
+    this.page.onPageChange?.();
     await this.reload();
   }
 
@@ -389,6 +390,7 @@ export class HighlightManager {
     if (this.destroyed || this.renderTimer !== null) return;
     this.renderTimer = window.setTimeout(() => {
       this.renderTimer = null;
+      this.page.onPageChange?.();
       if (this.page.routeKey() !== this.currentRoute) {
         this.checkRoute();
         return;

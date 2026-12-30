@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { initializeSiteSelectors, type SiteSelectorLifetime } from '@/core/selectors';
 
 import { CHATGPT_ACCOUNT_ID_ATTRIBUTES, settledConversationId } from '../identity';
-import { createChatGptConversationReader } from '../reader';
+import { createChatGptConversationReader, settleDraftReplies } from '../reader';
 import {
   findReply,
   generatedImagesOf,
@@ -100,9 +100,12 @@ it('reads a chat started on this page, whose replies keep its draft id until a r
   const reader = createChatGptConversationReader();
   const keys = () => reader.read().messages.map(({ key }) => key);
   history.replaceState(null, '', '/c/started');
+  expect(keys()).toEqual([]);
+  settleDraftReplies();
   expect(keys()).toEqual(['q', 'a']);
   // Another chat opens before this one unmounts.
   history.replaceState(null, '', '/c/another');
+  settleDraftReplies();
   expect(keys()).toEqual([]);
   history.replaceState(null, '', '/c/started');
   expect(keys()).toEqual(['q', 'a']);

@@ -42,13 +42,17 @@ const settledDrafts = new Map<string, string>();
 
 /**
  * Until a reload, the replies of a chat started on this page keep naming its draft id while the
- * URL names the settled one. A draft belongs to the first settled conversation it is read under.
+ * URL names the settled one. Call on page changes, so that each draft is tied to its own chat
+ * before the next one opens; a draft not tied yet belongs to no chat.
  */
-function settledOwner(declared: string, id: string): string {
-  if (!declared.startsWith(DRAFT_CONVERSATION_PREFIX)) return declared;
-  const settled = settledDrafts.get(declared) ?? id;
-  settledDrafts.set(declared, settled);
-  return settled;
+export function settleDraftReplies(doc: Document = document): void {
+  const { conversationId } = readChatGptIdentity(doc);
+  if (!conversationId) return;
+  const drafts = `[${CHATGPT_CONVERSATION_ID_ATTRIBUTE}^="${DRAFT_CONVERSATION_PREFIX}"]`;
+  for (const reply of doc.querySelectorAll(drafts)) {
+    const draft = reply.getAttribute(CHATGPT_CONVERSATION_ID_ATTRIBUTE)?.trim() ?? '';
+    if (!settledDrafts.has(draft) && isRendered(reply)) settledDrafts.set(draft, conversationId);
+  }
 }
 
 /** An in-app route can change before the old conversation unmounts. */
@@ -62,7 +66,7 @@ function belongsToPage(item: HTMLElement, id: string | null, rendered: typeof is
       declared !== id &&
       owner.closest(TURN_ITEM_SELECTOR) === item &&
       rendered(owner) &&
-      settledOwner(declared, id) !== id
+      settledDrafts.get(declared) !== id
     )
       return false;
   }
