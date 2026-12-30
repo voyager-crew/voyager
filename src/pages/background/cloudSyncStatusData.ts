@@ -27,6 +27,7 @@ import {
   isCatalogSiteId,
 } from '@/core/sync/catalogHierarchySync';
 import { StorageKeys } from '@/core/types/common';
+import { isHighlightCloudPlatform } from '@/core/types/highlight';
 import type { SyncAccountScope, SyncPlatform } from '@/core/types/sync';
 import { FOLDER_PLATFORMS } from '@/features/folder/platforms';
 import { NATIVE_SITE_IDS } from '@/features/plugins/sites/registry';
@@ -46,7 +47,7 @@ import {
 } from './cloudSyncStatusValidation';
 import type { CloudSyncReaders } from './cloudSyncUpload';
 import { createForkMessagesOwner } from './forkMessages';
-import { isHighlightCloudSyncRequested, isHighlightPlatform } from './highlightMessages';
+import { isHighlightCloudSyncRequested } from './highlightMessages';
 import { normalizeLocalPromptsForSync } from './localPromptSyncData';
 
 /** Completion checks and hashes the same captured storage view. */
@@ -128,7 +129,7 @@ export async function readSyncStatusRow(input: {
     );
     if (
       highlightScope &&
-      isHighlightPlatform(platform) &&
+      isHighlightCloudPlatform(platform) &&
       (captured
         ? captured.local[StorageKeys.HIGHLIGHT_CLOUD_SYNC_ENABLED] !== false
         : await isHighlightCloudSyncRequested(platform, false))

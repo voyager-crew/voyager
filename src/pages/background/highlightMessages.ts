@@ -1,3 +1,4 @@
+import { isChatGptUrl } from '@/core/chatgpt/accountScope';
 import {
   accountIsolationService,
   detectAccountPlatformFromUrl,
@@ -15,6 +16,7 @@ import type {
   HighlightStoredAccountScope,
   HighlightUpdatePatch,
 } from '@/core/types/highlight';
+import { isHighlightPlatform } from '@/core/types/highlight';
 import type { SyncPlatform } from '@/core/types/sync';
 import {
   HighlightImportExportService,
@@ -22,11 +24,7 @@ import {
 } from '@/features/backup/services/HighlightImportExportService';
 import { nativeStartPointSiteForHost } from '@/features/plugins/sites/hostPolicy';
 
-import { isTrustedExtensionPageSender } from './runtimeMessageRouting';
-
-export function isHighlightPlatform(value: unknown): value is HighlightPlatform {
-  return value === 'gemini' || value === 'aistudio';
-}
+import { getSenderPageUrl, isTrustedExtensionPageSender } from './runtimeMessageRouting';
 
 function isHighlightAccountScope(value: unknown): value is HighlightAccountScope {
   if (typeof value !== 'object' || value === null) return false;
@@ -46,11 +44,29 @@ function isHighlightStoredAccountScope(value: unknown): value is HighlightStored
   return isHighlightPlatform(scope.platform) && typeof scope.accountHash === 'string';
 }
 
+/** A page reaches its own site's highlights only; ChatGPT ones never cross in either direction. */
+function assertPageOwnsPlatform(
+  sender: chrome.runtime.MessageSender,
+  platform: HighlightPlatform,
+): void {
+  if (isTrustedExtensionPageSender(sender)) return;
+  if (isChatGptUrl(getSenderPageUrl(sender)) === (platform === 'chatgpt')) return;
+  throw new HighlightAnnotationError(
+    'INVALID_SCOPE',
+    'This page cannot access highlights of another site',
+  );
+}
+
 async function resolveHighlightAccountScope(
   sender: chrome.runtime.MessageSender,
   payload: Record<string, unknown> | undefined,
 ): Promise<HighlightAccountScope> {
-  if (isHighlightAccountScope(payload?.scope)) return payload.scope;
+  if (isHighlightAccountScope(payload?.scope)) {
+    assertPageOwnsPlatform(sender, payload.scope.platform);
+    // Rejects an unnamed ChatGPT account before any handler reads or writes.
+    getHighlightAccountHash(payload.scope);
+    return payload.scope;
+  }
 
   const pageUrl =
     (typeof payload?.pageUrl === 'string' && payload.pageUrl) ||
@@ -61,6 +77,10 @@ async function resolveHighlightAccountScope(
   const platform = isHighlightPlatform(payload?.platform)
     ? payload.platform
     : (detectAccountPlatformFromUrl(pageUrl) ?? 'gemini');
+  // Only the page can name a ChatGPT account, so its scope is never inferred here.
+  if (platform === 'chatgpt' || isChatGptUrl(pageUrl ?? undefined)) {
+    throw new HighlightAnnotationError('INVALID_SCOPE', 'The ChatGPT account is unknown');
+  }
   const scope = await accountIsolationService.resolveAccountScope({ pageUrl });
   return {
     platform,
@@ -73,7 +93,7 @@ async function resolveHighlightAccountScope(
 function shouldKeepHighlightTombstones(platform: HighlightPlatform): boolean {
   // Gemini records may already exist in Drive even when the user temporarily
   // turns sync off. A compact tombstone prevents a later pull from reviving a
-  // deletion. AI Studio has no highlight Drive sync, so it can hard-delete.
+  // deletion. AI Studio and ChatGPT have no highlight Drive sync, so they can hard-delete.
   return platform === 'gemini';
 }
 
@@ -95,7 +115,9 @@ export async function notifyHighlightChanged(
     const targets = tabs.filter((tab) => {
       if (typeof tab.id !== 'number' || !tab.url) return false;
       try {
-        return nativeStartPointSiteForHost(new URL(tab.url).hostname) !== null;
+        return scope.platform === 'chatgpt'
+          ? isChatGptUrl(tab.url)
+          : nativeStartPointSiteForHost(new URL(tab.url).hostname) !== null;
       } catch {
         return false;
       }

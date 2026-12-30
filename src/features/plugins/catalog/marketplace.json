@@ -189,6 +189,11 @@
       "official": true
     },
     {
+      "name": "gemini-enterprise-chat-font-size",
+      "source": "sites/gemini-enterprise/plugins/chat-font-size/plugin.json",
+      "official": true
+    },
+    {
       "name": "kimi-reading-width",
       "source": "sites/kimi/plugins/reading-width/plugin.json",
       "official": true

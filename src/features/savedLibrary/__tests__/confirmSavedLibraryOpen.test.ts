@@ -56,7 +56,7 @@ it('a star from another ChatGPT account asks to switch instead of opening', asyn
   const pending = confirm();
   await settle();
   expect(dialog()?.textContent).toContain(
-    'This star was saved in Account 1. Switch to that account in ChatGPT, then open again.',
+    'This item was saved in Account 1. Switch to that account in ChatGPT, then open again.',
   );
   answer('Cancel');
   expect(await pending).toBe(false);
@@ -119,4 +119,25 @@ it('an unmounted library cannot open a star after its delayed account check', as
   release({ ok: true, account });
   expect(await pending).toBe(false);
   expect(dialog()).toBeUndefined();
+});
+
+it('a highlight from another ChatGPT account asks to switch too', async () => {
+  const highlight: SavedLibraryItem = {
+    ...item,
+    id: 'highlight-1',
+    kind: 'highlight',
+    platform: 'chatgpt',
+    account: undefined,
+    accountHash: account,
+  };
+  expect(await confirmSavedLibraryOpen(highlight, [highlight], t)).toBe(true);
+  vi.mocked(chrome.tabs.sendMessage).mockImplementation(async () => ({
+    ok: true,
+    account: `chatgpt:${'b'.repeat(64)}`,
+  }));
+  const pending = confirmSavedLibraryOpen(highlight, [highlight], t);
+  await settle();
+  expect(dialog()?.textContent).toContain('This item was saved in Account 1.');
+  answer('Cancel');
+  expect(await pending).toBe(false);
 });

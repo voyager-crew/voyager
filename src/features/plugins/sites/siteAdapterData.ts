@@ -60,6 +60,7 @@ export interface SiteAdapterData {
   readonly conversationIdPattern?: string;
   readonly routeWords?: readonly string[];
   readonly accountSlots?: boolean;
+  readonly openShadowHost?: string;
   readonly conversationRoutes?: readonly string[];
   readonly prompt?: PromptSection;
   readonly turnKeyAttributes?: readonly string[];
@@ -287,6 +288,14 @@ function parseSiteAdapterData(input: unknown, tolerateSemantic = false): SiteAda
 
   // Newly added route fields stay bundled and must not discard locator repairs.
   const routeIssues = tolerateSemantic ? sectionIssues : issues;
+  if (
+    input.openShadowHost !== undefined &&
+    (typeof input.openShadowHost !== 'string' ||
+      !/^[a-z][a-z0-9]*-[a-z0-9-]+$/.test(input.openShadowHost) ||
+      input.openShadowHost.length > 128)
+  ) {
+    issues.push({ path: 'openShadowHost', message: 'expected a custom element tag name' });
+  }
   if (input.accountSlots !== undefined && typeof input.accountSlots !== 'boolean') {
     routeIssues.push({ path: 'accountSlots', message: 'must be a boolean' });
   }
@@ -348,6 +357,9 @@ function parseSiteAdapterData(input: unknown, tolerateSemantic = false): SiteAda
           ? { routeWords: (input.routeWords as string[]).slice() }
           : {}),
         ...(typeof input.accountSlots === 'boolean' ? { accountSlots: input.accountSlots } : {}),
+        ...(typeof input.openShadowHost === 'string'
+          ? { openShadowHost: input.openShadowHost }
+          : {}),
         ...(conversationRoutes ? { conversationRoutes } : {}),
         ...(promptRead.prompt ? { prompt: promptRead.prompt } : {}),
         ...(Array.isArray(input.turnKeyAttributes)
@@ -385,6 +397,7 @@ export function siteAdapterToData(adapter: SiteAdapter): SiteAdapterData {
       : {}),
     ...(adapter.routeWords ? { routeWords: [...adapter.routeWords] } : {}),
     ...(adapter.accountSlots !== undefined ? { accountSlots: adapter.accountSlots } : {}),
+    ...(adapter.openShadowHost ? { openShadowHost: adapter.openShadowHost } : {}),
     ...(adapter.conversationRoutes ? { conversationRoutes: [...adapter.conversationRoutes] } : {}),
     ...(adapter.prompt ? { prompt: { ...adapter.prompt } } : {}),
     ...(adapter.turnKeyAttributes ? { turnKeyAttributes: [...adapter.turnKeyAttributes] } : {}),

@@ -3604,6 +3604,9 @@
   "highlightCustomColor": {
     "message": "Choose a custom highlight color"
   },
+  "highlightAccountUnknown": {
+    "message": "Not saved. Voyager could not tell which account is open. Reload the page and try again."
+  },
   "highlightTooLong": {
     "message": "This selection is too long. Select a smaller passage."
   },
@@ -4160,7 +4163,7 @@
     "message": "Couldn’t open this conversation"
   },
   "savedLibraryChatGptSwitchAccount": {
-    "message": "This star was saved in {account}. Switch to that account in ChatGPT, then open again."
+    "message": "This item was saved in {account}. Switch to that account in ChatGPT, then open again."
   },
   "savedLibraryChatGptSwitchHint": {
     "message": "Can’t open this conversation? Switch to the account you used in ChatGPT, then open again."

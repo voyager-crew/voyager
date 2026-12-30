@@ -28,7 +28,10 @@ export async function migrateOptionalHighlightSetting(): Promise<void> {
     const storedValue = stored[StorageKeys.HIGHLIGHT_ENABLED];
     if (typeof storedValue === 'boolean') return;
 
-    const hasExistingHighlights = (await highlightAnnotationService.getAllAccounts()).length > 0;
+    // ChatGPT highlights have their own plugin switch and say nothing about this one.
+    const hasExistingHighlights = (await highlightAnnotationService.getAllAccounts()).some(
+      (record) => record.platform !== 'chatgpt',
+    );
     const resolution = resolveOptionalHighlightSetting(storedValue, hasExistingHighlights);
     if (!resolution.shouldPersist) return;
     await chrome.storage.sync.set({

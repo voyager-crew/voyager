@@ -3,6 +3,7 @@ import type { PluginManifest } from '../types';
 
 const FONT_SIZE_PLUGIN_IDS = new Set([
   OFFICIAL_PLUGIN_IDS.geminiChatFontSize,
+  'voyager.gemini-enterprise-chat-font-size',
   'voyager.chatgpt-reading-typography',
   'voyager.claude-reading-typography',
   'voyager.deepseek-reading-typography',

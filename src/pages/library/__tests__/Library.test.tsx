@@ -349,7 +349,7 @@ describe('Saved Library page', () => {
     );
     expect(chrome.tabs.create).not.toHaveBeenCalled();
     const host = document.querySelector<HTMLElement>('[data-gv-layer="popover"]')!;
-    expect(host.shadowRoot!.textContent).toContain('This star was saved in Account 1.');
+    expect(host.shadowRoot!.textContent).toContain('This item was saved in Account 1.');
     await answerConfirmation('Open anyway');
     expect(chrome.tabs.create).toHaveBeenCalledWith({
       url: 'https://chatgpt.com/c/one#gv-turn-turn-1',

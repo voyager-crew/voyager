@@ -122,6 +122,12 @@
       "description": "Static router segments site-check reports may retain. Every other path segment is redacted; queries and hashes are always omitted. Only lower-case letters, digits, underscores and hyphens are allowed; never put conversation or account identifiers here.",
       "examples": [["chat", "new", "library"]]
     },
+    "openShadowHost": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*-[a-z0-9-]+$",
+      "maxLength": 128,
+      "description": "Limit declarative DOM queries to the open shadow roots of this custom element and its nested hosts."
+    },
     "accountSlots": {
       "type": "boolean",
       "default": false,

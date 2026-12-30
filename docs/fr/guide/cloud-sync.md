@@ -115,7 +115,7 @@ Avec **Enable Hard Isolation** activé, Voyager nomme désormais les fichiers Dr
 ## Fonctionnement
 
 1. **Fournisseur** : Google Drive utilise l'autorisation limitée `drive.file`, de sorte que Voyager ne peut accéder qu'aux fichiers qu'il a créés. Sur Safari, iCloud utilise la base CloudKit privée de l'application et ne transmet aucun jeton d'identifiant Apple à Voyager.
-2. **Envoi** : quand vous cliquez sur **Envoyer**, Voyager écrit séparément, chez le fournisseur choisi, les fichiers de sauvegarde des dossiers, des prompts, des favoris, des bifurcations, de la hiérarchie de la chronologie, des réglages de personnalisation et de la configuration des extensions. Les données de surlignage sont incluses lorsque leur synchronisation cloud est activée.
+2. **Envoi** : quand vous cliquez sur **Envoyer**, Voyager écrit séparément, chez le fournisseur choisi, les fichiers de sauvegarde des dossiers, des prompts, des favoris, des bifurcations, de la hiérarchie de la chronologie, des réglages de personnalisation et de la configuration des extensions. Les données de surlignage sont incluses lorsque leur synchronisation cloud est activée. Les surlignages de ChatGPT restent sur cet appareil et ne sont pas envoyés.
 3. **Récupération et fusion** : quand vous cliquez sur **Récupérer** sur un autre appareil, Voyager lit ces fichiers et les fusionne par type de données. Les nouveaux dossiers et prompts sont ajoutés sans doublons, les préférences du cloud sont restaurées, et les entrées d'extensions sont fusionnées selon leur identifiant.
 4. **Pas de synchronisation en arrière-plan** : la synchronisation est manuelle et à la demande. Voyager ne synchronise jamais sans votre action explicite.
 
