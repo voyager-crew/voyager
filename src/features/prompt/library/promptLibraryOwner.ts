@@ -59,6 +59,8 @@ export type PromptLibraryOp =
   | { kind: 'seed'; items: unknown[] };
 
 export interface PromptLibraryResult {
+  /** Whether the op changed the stored library. */
+  applied: boolean;
   /** Prompts the op added. */
   added: number;
   /** Prompts the op skipped (add) or merged into stored ones (import). */
@@ -67,8 +69,6 @@ export interface PromptLibraryResult {
   total: number;
   /** Prompts whose name another prompt also uses, after the op. */
   nameConflicts: number;
-  /** The library as stored after the op, for a writer to adopt as its state. */
-  items: unknown[];
 }
 
 export interface PromptLibraryOwner {
@@ -118,13 +118,18 @@ function namedPrompts(items: unknown[]): Array<{ id: string; name?: string }> {
   );
 }
 
-function summarize(items: unknown[], added: number, skipped: number): PromptLibraryResult {
+function summarize(
+  items: unknown[],
+  added: number,
+  skipped: number,
+  applied: boolean,
+): PromptLibraryResult {
   return {
+    applied,
     added,
     skipped,
     total: items.length,
     nameConflicts: getPromptNameConflictIds(namedPrompts(items)).size,
-    items,
   };
 }
 
@@ -151,28 +156,33 @@ function addPrompts(stored: unknown[], incoming: PromptItem[]) {
     if (name !== null) names.add(name);
     added.push(item);
   }
-  if (added.length === 0) return { items: null, result: summarize(stored, 0, incoming.length) };
+  if (added.length === 0)
+    return { items: null, result: summarize(stored, 0, incoming.length, false) };
   // Ahead of the library, as Prompt Manager adds a prompt, in the order given.
   const items = [...added, ...stored];
-  return { items, result: summarize(items, added.length, incoming.length - added.length) };
+  return {
+    items,
+    result: summarize(items, added.length, incoming.length - added.length, true),
+  };
 }
 
 function updatePrompt(stored: unknown[], id: string, changes: PromptChanges) {
   const index = stored.findIndex((item) => isRecord(item) && item.id === id);
-  if (index < 0) return { items: null, result: summarize(stored, 0, 0) };
+  if (index < 0) return { items: null, result: summarize(stored, 0, 0, false) };
   const next: Record<string, unknown> = { ...(stored[index] as Record<string, unknown>) };
   for (const [field, value] of Object.entries(changes)) {
     if (value !== undefined) next[field] = value;
   }
   const items = stored.slice();
   items[index] = next;
-  return { items, result: summarize(items, 0, 0) };
+  return { items, result: summarize(items, 0, 0, true) };
 }
 
 function deletePrompt(stored: unknown[], id: string) {
   const items = stored.filter((item) => !(isRecord(item) && item.id === id));
-  if (items.length === stored.length) return { items: null, result: summarize(stored, 0, 0) };
-  return { items, result: summarize(items, 0, 0) };
+  if (items.length === stored.length)
+    return { items: null, result: summarize(stored, 0, 0, false) };
+  return { items, result: summarize(items, 0, 0, true) };
 }
 
 function reorderPrompts(stored: unknown[], ids: string[]) {
@@ -186,7 +196,7 @@ function reorderPrompts(stored: unknown[], ids: string[]) {
     items[slot] = listed[position];
   });
   const changed = items.some((item, index) => item !== stored[index]);
-  return { items: changed ? items : null, result: summarize(items, 0, 0) };
+  return { items: changed ? items : null, result: summarize(items, 0, 0, changed) };
 }
 
 function importPrompts(stored: unknown[], incoming: PromptItem[]) {
@@ -198,24 +208,24 @@ function importPrompts(stored: unknown[], incoming: PromptItem[]) {
   return {
     items: merged.items,
     result: {
+      applied: true,
       added: merged.imported,
       skipped: merged.duplicates,
       total: merged.total,
       nameConflicts: merged.nameConflicts,
-      items: merged.items,
     },
   };
 }
 
 function restorePrompts(stored: unknown[], mode: 'merge' | 'overwrite', incoming: PromptItem[]) {
   if (mode === 'overwrite') {
-    return { items: incoming, result: summarize(incoming, incoming.length, 0) };
+    return { items: incoming, result: summarize(incoming, incoming.length, 0, true) };
   }
   // Merging into an unreadable base would drop it; refuse rather than treat it as empty.
   if (!isPromptItemArray(stored)) throw new Error('The prompt library holds an invalid prompt');
   const { items } = mergePromptsWithStats(stored, incoming);
   const added = items.length - stored.length;
-  return { items, result: summarize(items, added, incoming.length - added) };
+  return { items, result: summarize(items, added, incoming.length - added, true) };
 }
 
 /** Applies an op to a library. Pure: every time an op stores travels in the op. */
@@ -239,8 +249,8 @@ export function applyPromptLibraryOp(
     case 'seed':
       // Only reached for an empty library; the owner checks the raw value first.
       return stored.length === 0
-        ? { items: op.items, result: summarize(op.items, op.items.length, 0) }
-        : { items: null, result: summarize(stored, 0, op.items.length) };
+        ? { items: op.items, result: summarize(op.items, op.items.length, 0, true) }
+        : { items: null, result: summarize(stored, 0, op.items.length, false) };
   }
 }
 
@@ -266,10 +276,10 @@ export function createPromptLibraryOwner(options: {
     serialize(async () => {
       const stored = await readRaw();
       if (stored !== undefined) {
-        return summarize(Array.isArray(stored) ? stored : [], 0, items.length);
+        return summarize(Array.isArray(stored) ? stored : [], 0, items.length, false);
       }
       await options.area.set({ [PROMPT_LIBRARY_KEY]: items });
-      return summarize(items, items.length, 0);
+      return summarize(items, items.length, 0, true);
     }, [PROMPT_LIBRARY_KEY]);
 
   /** A restore overwrite replaces whatever was read, a corrupt value included; a failed read refuses it. */

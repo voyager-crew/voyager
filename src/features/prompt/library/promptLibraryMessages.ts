@@ -201,11 +201,11 @@ export async function handlePromptLibraryApplyMessage(
 function isResult(value: unknown): value is PromptLibraryResult {
   return (
     isRecord(value) &&
+    typeof value.applied === 'boolean' &&
     isFiniteNumber(value.added) &&
     isFiniteNumber(value.skipped) &&
     isFiniteNumber(value.total) &&
-    isFiniteNumber(value.nameConflicts) &&
-    Array.isArray(value.items)
+    isFiniteNumber(value.nameConflicts)
   );
 }
 
