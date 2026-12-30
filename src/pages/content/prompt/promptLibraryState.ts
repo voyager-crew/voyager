@@ -279,8 +279,9 @@ export function createPromptLibraryState(deps: PromptLibraryStateDeps): PromptLi
     let result: PromptLibraryResult | null = null;
     try {
       result = await request(op);
-    } catch {
-      // Rolled back below by dropping it from `pending`.
+    } catch (error) {
+      // Rolled back below by dropping it from `pending`. The panel names no cause, so log it.
+      console.warn('[PromptManager] A prompt change was not saved:', error);
     }
     pending = pending.filter((other) => other !== op);
     // The reply's list may be older than `base`, so the panel never shows it;
