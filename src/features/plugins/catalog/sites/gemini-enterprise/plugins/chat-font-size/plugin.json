@@ -109,7 +109,7 @@
   "category": "readability",
   "license": "GPL-3.0-or-later",
   "homepage": "https://github.com/voyager-crew/voyager",
-  "engine": ">=2.4.4",
+  "engine": ">=next",
   "tier": "declarative",
   "matches": ["https://vertexaisearch.cloud.google.com/*"],
   "contributes": {
