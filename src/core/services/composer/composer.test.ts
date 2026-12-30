@@ -325,56 +325,6 @@ describe('insertIntoComposer on ProseMirror', () => {
   });
 });
 
-describe('insertIntoComposer on a Lexical composer', () => {
-  it('falls back to a clipboard-free paste when beforeinput is canceled with no text landing', async () => {
-    installEditingCommands();
-    const hadDataTransfer = 'DataTransfer' in window;
-    class Transfer {
-      private readonly data = new Map<string, string>();
-      setData(type: string, value: string): void {
-        this.data.set(type, value);
-      }
-      getData(type: string): string {
-        return this.data.get(type) ?? '';
-      }
-      get types(): string[] {
-        return [...this.data.keys()];
-      }
-    }
-    Object.defineProperty(window, 'DataTransfer', {
-      configurable: true,
-      writable: true,
-      value: Transfer,
-    });
-    const field = editable();
-    field.setAttribute('data-lexical-editor', 'true');
-
-    field.addEventListener('beforeinput', (event) => event.preventDefault());
-    const pasted: string[] = [];
-    field.addEventListener('paste', (event) => {
-      const clipboard = event as ClipboardEvent;
-      pasted.push(clipboard.clipboardData?.getData('text/plain') ?? '');
-      event.preventDefault();
-      const selection = window.getSelection();
-      const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
-      if (!range) return;
-      range.deleteContents();
-      const node = document.createTextNode(pasted.at(-1)!);
-      range.insertNode(node);
-      range.setStartAfter(node);
-      range.collapse(true);
-      selection?.removeAllRanges();
-      selection?.addRange(range);
-    });
-
-    expect(insertIntoComposer(field, 'prompt body', 'insertAtCursor')).toBe(true);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(pasted).toEqual(['prompt body']);
-    expect(readComposer(field)).toBe('prompt body');
-    if (!hadDataTransfer) Reflect.deleteProperty(window, 'DataTransfer');
-  });
-});
-
 describe('insertIntoComposer preserves Quill editing behavior', () => {
   it('keeps per-line paragraph insertion for append and cursor insertion', () => {
     const command = installEditingCommands();

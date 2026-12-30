@@ -11,51 +11,13 @@ export function isLexicalComposer(field: HTMLElement): boolean {
   return field.matches('[data-lexical-editor="true"]');
 }
 
-function compactText(value: string): string {
-  return value.replace(/\s+/g, '');
-}
-
-/** Whether the editor gained `text`; a blank placeholder does not match. */
-function editorGainedText(field: HTMLElement, text: string, before: string): boolean {
-  const after = compactText(field.textContent ?? '');
-  const expected = compactText(text);
-  return after !== before && after.length >= expected.length && after.includes(expected);
-}
-
 /**
- * Clipboard-free paste fallback for a Lexical editor that cancels `beforeinput`
- * without taking the text. `execCommand('insertText')` fires no paste event,
- * so it cannot replace this path when the host only listens to paste.
+ * Firefox lets only the code that filled a `DataTransfer` read it: the page got an empty string
+ * for one a content script made, and the prompt came out blank. Its page-side window makes one
+ * the page can read. Other browsers have no such window and need none.
  */
-export function pasteLexicalText(field: HTMLElement, text: string): boolean {
-  const view = field.ownerDocument.defaultView;
-  if (!view) return false;
-  try {
-    const init = { bubbles: true, cancelable: true, composed: true };
-    let event: Event;
-    let transfer: { setData(type: string, value: string): void; getData(type: string): string };
-    if (typeof view.DataTransfer === 'function') {
-      transfer = new view.DataTransfer();
-    } else {
-      const data = new Map([['text/plain', text]]);
-      transfer = {
-        setData: (type, value) => data.set(type, value),
-        getData: (type) => data.get(type) ?? '',
-      };
-    }
-    transfer.setData('text/plain', text);
-    event =
-      typeof view.ClipboardEvent === 'function'
-        ? new view.ClipboardEvent('paste', { ...init, clipboardData: transfer as DataTransfer })
-        : new view.Event('paste', init);
-    if ((event as ClipboardEvent).clipboardData?.getData('text/plain') !== text) {
-      Object.defineProperty(event, 'clipboardData', { value: transfer });
-    }
-    field.dispatchEvent(event);
-    return true;
-  } catch {
-    return false;
-  }
+function pageWindow(view: Window & typeof globalThis): Window & typeof globalThis {
+  return (view as { wrappedJSObject?: Window & typeof globalThis }).wrappedJSObject ?? view;
 }
 
 /**
@@ -70,7 +32,7 @@ export function insertLexicalText(field: HTMLElement, text: string): boolean {
     return false;
   }
   try {
-    const transfer = new view.DataTransfer();
+    const transfer = new (pageWindow(view).DataTransfer)();
     transfer.setData('text/plain', text);
     // The text must ride in the init dictionary: a property defined afterwards
     // lives only on the content script's isolated-world wrapper, so the page's
@@ -87,19 +49,8 @@ export function insertLexicalText(field: HTMLElement, text: string): boolean {
     if (event.dataTransfer?.getData('text/plain') !== text) {
       Object.defineProperty(event, 'dataTransfer', { value: transfer });
     }
-    const before = compactText(field.textContent ?? '');
     field.dispatchEvent(event);
-    if (!event.defaultPrevented) return false;
-    if (editorGainedText(field, text, before)) return true;
-    // Lexical commits on a later microtask; re-check before treating the
-    // canceled `beforeinput` as a success. Firefox Gemini leaves a blank
-    // placeholder here, so a paste may be the only insertion the host takes.
-    queueMicrotask(() => {
-      if (field.isConnected && !editorGainedText(field, text, before)) {
-        pasteLexicalText(field, text);
-      }
-    });
-    return true;
+    return event.defaultPrevented;
   } catch {
     return false;
   }

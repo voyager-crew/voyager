@@ -253,28 +253,6 @@ describe('slash prompts in a Lexical composer', () => {
     expect(editor.text()).toBe('Translate the following text into Chinese.');
   });
 
-  it('places a clicked prompt when Firefox cancels beforeinput before Lexical commits', async () => {
-    openMenu('/trans');
-    // Firefox Gemini: the synthetic beforeinput is canceled, and no text lands.
-    const blocker = (event: Event) => {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    };
-    input.addEventListener('beforeinput', blocker, true);
-    input.addEventListener('paste', (event) => {
-      event.preventDefault();
-      const text = (event as ClipboardEvent).clipboardData?.getData('text/plain') ?? '';
-      input.removeEventListener('beforeinput', blocker, true);
-      insertLexicalText(input, text);
-    });
-    document
-      .querySelector('.gv-pm-slash-option')!
-      .dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }));
-    await flush();
-    expect(editor.text()).toContain('Translate the following text into Chinese.');
-    expect(input.textContent).toContain('Translate the following text into Chinese.');
-  });
-
   it('opens no template for an account that changed meanwhile', async () => {
     openMenu('/fill');
     press('Enter');
