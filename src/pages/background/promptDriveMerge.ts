@@ -48,15 +48,17 @@ export async function mergeCloudPrompts(
   if (!payload) return { ok: false, imported: 0, duplicates: 0, nameConflicts: 0 };
   if (payload.items.length === 0) return { ok: true, empty: true };
   try {
+    let appliedItems: unknown[] = [];
     const result = await owner.transact((stored) => {
       const original = canonicalJson(stored);
       const merged = applyPromptLibraryOp(stored, { kind: 'import', items: payload.items });
+      appliedItems = merged.items ?? stored;
       return {
         ...merged,
         items: canonicalJson(merged.items) === original ? null : merged.items,
       };
     }, beforeWrite);
-    await onApplied?.(normalizeLocalPromptsForSync(result.items));
+    await onApplied?.(normalizeLocalPromptsForSync(appliedItems));
     return {
       ok: true,
       imported: result.added,
