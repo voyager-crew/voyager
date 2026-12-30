@@ -59,7 +59,7 @@ const DANGER = cls('menu-item--danger');
  * Right-click menu for one folder, or for a filed conversation (rename). The
  * folder menu's groups, each left out when it has nothing to offer: the open
  * and new conversation; rename, pin, subfolder and the site's own actions;
- * color; delete.
+ * color; collapse all; delete.
  */
 export function ContextMenu(tree: TreeProps) {
   const { contextMenu, data } = tree;
@@ -226,6 +226,20 @@ function FolderMenu({ tree, menu: contextMenu, folder }: FolderMenuProps) {
       ]
     : [];
 
+  const collapseGroup: ComponentChildren[] =
+    !tree.site?.expandAll && data.folders.some(tree.isExpanded)
+      ? [
+          <MenuButton
+            key="collapse-all"
+            labelKey="folder_collapse_all"
+            onClick={(e) => {
+              e.stopPropagation();
+              apply({ contextMenu: null, collapseAll: true });
+            }}
+          />,
+        ]
+      : [];
+
   const deleteGroup: ComponentChildren[] = confirmRemoval
     ? [
         <MenuButton
@@ -246,7 +260,7 @@ function FolderMenu({ tree, menu: contextMenu, folder }: FolderMenuProps) {
 
   return (
     <div ref={ref} class={cls('context-menu')} style={position} role="menu">
-      <Groups groups={[conversationGroup, folderGroup, colorGroup, deleteGroup]} />
+      <Groups groups={[conversationGroup, folderGroup, colorGroup, collapseGroup, deleteGroup]} />
     </div>
   );
 }

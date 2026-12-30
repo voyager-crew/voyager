@@ -190,6 +190,10 @@ export function mountFolderTree({
     if (change.inlineEditor !== undefined) inlineEditor = change.inlineEditor;
     if (change.contextMenu !== undefined) contextMenu = change.contextMenu;
     if (change.expand) setExpanded(change.expand.folderId, change.expand.expanded);
+    // Listed first: a store may replace the data as each folder is saved.
+    if (change.collapseAll) {
+      for (const { id } of [...currentData.folders]) setExpanded(id, false);
+    }
     // The effect may change the data in place; lay it out again.
     if (effect) {
       effect();

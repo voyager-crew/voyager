@@ -434,6 +434,10 @@
     "message": "このフォルダとその中身をすべて削除しますか？",
     "description": "Delete folder confirmation"
   },
+  "folder_collapse_all": {
+    "message": "すべてのフォルダを折りたたむ",
+    "description": "Folder menu: collapse every folder"
+  },
   "folder_rename": {
     "message": "名前を変更",
     "description": "Rename folder menu item"

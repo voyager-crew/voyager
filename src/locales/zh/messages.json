@@ -434,6 +434,10 @@
     "message": "确定删除此文件夹及其所有内容吗？",
     "description": "删除文件夹确认"
   },
+  "folder_collapse_all": {
+    "message": "折叠全部文件夹",
+    "description": "Folder menu: collapse every folder"
+  },
   "folder_rename": {
     "message": "重命名",
     "description": "重命名文件夹菜单项"

@@ -51,6 +51,8 @@ describe.each(CONSUMERS)('$name: the folder menu', ({ consumer }) => {
       DIVIDER,
       COLORS,
       DIVIDER,
+      label('folder_collapse_all'),
+      DIVIDER,
       label('floatingPanelDeleteFolder'),
     ]);
     const roles = menuItems()
@@ -94,12 +96,28 @@ describe.each(CONSUMERS)('$name: the folder menu', ({ consumer }) => {
       DIVIDER,
       COLORS,
       DIVIDER,
+      label('folder_collapse_all'),
+      DIVIDER,
       label('floatingPanelDeleteFolder'),
     ]);
 
     menuItem(label('folder_new_chat_in_folder')).click();
     expect(run).toHaveBeenCalledTimes(1);
     expect(openMenu()).toBeNull();
+  });
+
+  it('collapses every open folder, nested ones included, and offers it only while one is open', () => {
+    const { view, actions, tree, stored } = mount(consumer);
+    view.openMenuByRightClick('Beta');
+    menuItem(label('folder_collapse_all')).click();
+    expect(openMenu()).toBeNull();
+    const toggled = actions.onToggleFolderExpanded.mock.calls.map(([id]) => id);
+    expect(toggled.sort()).toEqual(['a', 'b', 'i']);
+
+    for (const folder of stored.folders) folder.isExpanded = false;
+    tree.update(stored);
+    view.openMenuByRightClick('Beta');
+    expect(menuItemLabels()).not.toContain(label('folder_collapse_all'));
   });
 
   it('leaves out a group the site has nothing for, with no divider of its own', () => {
@@ -115,6 +133,8 @@ describe.each(CONSUMERS)('$name: the folder menu', ({ consumer }) => {
       label('floatingPanelRenameFolder'),
       label('floatingPanelPinFolder'),
       label('floatingPanelCreateSubfolder'),
+      DIVIDER,
+      label('folder_collapse_all'),
     ]);
 
     // Only the new conversation in the top group, and no color: one divider before Delete.
@@ -135,6 +155,8 @@ describe.each(CONSUMERS)('$name: the folder menu', ({ consumer }) => {
       label('floatingPanelRenameFolder'),
       label('floatingPanelPinFolder'),
       label('floatingPanelCreateSubfolder'),
+      DIVIDER,
+      label('folder_collapse_all'),
       DIVIDER,
       label('floatingPanelDeleteFolder'),
     ]);
