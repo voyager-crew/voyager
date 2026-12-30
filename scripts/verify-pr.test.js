@@ -59,7 +59,8 @@ describe('verify:pr', () => {
     const keys = [inputKey(root)];
     expect(inputKey(root)).toBe(keys[0]);
 
-    writeFileSync(join(root, 'src/a.ts'), '2');
+    // Another length: Git can miss a same-size edit made in the instant the file was staged.
+    writeFileSync(join(root, 'src/a.ts'), 'edited');
     keys.push(inputKey(root));
     writeFileSync(join(root, 'src/new.ts'), '3');
     keys.push(inputKey(root));
