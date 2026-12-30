@@ -369,6 +369,13 @@ export function promptOf(item: HTMLElement, read?: TurnRead): HTMLElement | null
   );
 }
 
+/** The block a prompt renders in, which holds no text bubble for a file or a comment alone. */
+export function findUserUnit(item: Element): HTMLElement | null {
+  return item.querySelector<HTMLElement>(
+    `h4[data-conversation-role="user"] + [data-chatgpt-search-unit-key]:has(img), ${USER_UNIT_SELECTOR}`,
+  );
+}
+
 function textReplyOf(item: HTMLElement, read?: TurnRead): HTMLElement | null {
   return (
     findAssistantReply(item, read) ?? turnMember(item, ASSISTANT_UNIT_SELECTOR, read?.rendered)

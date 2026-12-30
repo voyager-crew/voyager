@@ -4,6 +4,7 @@
  * the paths and key attributes come from site data, so a host rename ships
  * through the online catalog.
  */
+import { findUserUnit } from '@/core/chatgpt/thread';
 import { hashString } from '@/core/utils/hash';
 import { type ChatGptApiTurn, ChatGptHistoryReader } from '@/features/conversation/chatgpt/history';
 import type { SiteAdapter } from '@/features/plugins/types';
@@ -49,10 +50,7 @@ export function catalogTimelineHistory(
       });
       return {
         keyAttributes,
-        attachmentAnchor: (keyedTurn) =>
-          keyedTurn.querySelector<HTMLElement>(
-            'h4[data-conversation-role="user"] + [data-chatgpt-search-unit-key]:has(img)',
-          ),
+        attachmentAnchor: findUserUnit,
         load: async (conversationId, signal) =>
           chatGptHistoryTurns(await reader.branchOf(conversationId, signal)),
       };

@@ -5,7 +5,7 @@ import {
   watchChatGptAccount,
 } from '@/core/chatgpt/accountScope';
 import { settledConversationId } from '@/core/chatgpt/identity';
-import { createChatGptConversationReader } from '@/core/chatgpt/reader';
+import { createChatGptConversationReader, settleDraftReplies } from '@/core/chatgpt/reader';
 import { resolveChatgptReplyBody } from '@/core/chatgpt/replyContent';
 import { chatgptPageData } from '@/core/chatgpt/siteData';
 import { REPLY_ID_ATTRIBUTE, TURN_VERSION_ATTRIBUTES, replyIdOf } from '@/core/chatgpt/thread';
@@ -89,6 +89,7 @@ export const chatGptHighlightPage: HighlightPage = {
     attributeName === REPLY_ID_ATTRIBUTE &&
     !!oldValue &&
     (target as Element).getAttribute(REPLY_ID_ATTRIBUTE) !== oldValue,
+  onPageChange: () => settleDraftReplies(),
   // ChatGPT keeps earlier chats hidden, so showing one again may change no node at all.
   isRelevant: (record) =>
     record.type !== 'attributes' ||

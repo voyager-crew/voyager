@@ -336,6 +336,25 @@ describe('voyager.chatgpt-highlight', () => {
     expect(markTexts()).toEqual(['target']);
   });
 
+  it('highlights in a chat just started, and never files its reply under the next chat', async () => {
+    history.replaceState(null, '', '/');
+    showChat();
+    await start();
+    history.pushState(null, '', '/c/chat-new');
+    showChat(turnHtml('a', 'Alpha target Omega', 'local-chatgpt:draft'));
+    await settle();
+    // The next chat's route comes first, with the reply still on screen.
+    history.pushState(null, '', '/c/chat-two');
+    await select('a', 'target');
+    expect(highlightButton()).toBeNull();
+
+    history.pushState(null, '', '/c/chat-new');
+    await highlight('a', 'target');
+    expect((await stored(PERSONAL)).map((record) => record.conversationId)).toEqual([
+      'chatgpt:conv:chat-new',
+    ]);
+  });
+
   it('offers nothing in a new chat, a prompt or across replies', async () => {
     await start();
     const selection = window.getSelection()!;

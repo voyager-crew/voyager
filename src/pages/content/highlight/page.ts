@@ -46,6 +46,8 @@ export interface HighlightPage {
   readonly observedAttributes: readonly string[];
   /** A reply's nodes now belong to another reply, so its marks must be placed again. */
   replacesReply(record: MutationRecord): boolean;
+  /** Runs when a chat is entered and after its relevant mutations, with or without highlights. */
+  onPageChange?(): void;
   /** Whether a mutation can change where highlights go. */
   isRelevant(record: MutationRecord): boolean;
   /** The route highlights reload on. Read on every page change, so it never touches the DOM. */

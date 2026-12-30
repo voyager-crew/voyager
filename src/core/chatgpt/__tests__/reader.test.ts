@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { initializeSiteSelectors, type SiteSelectorLifetime } from '@/core/selectors';
 
 import { CHATGPT_ACCOUNT_ID_ATTRIBUTES, settledConversationId } from '../identity';
-import { createChatGptConversationReader } from '../reader';
+import { createChatGptConversationReader, settleDraftReplies } from '../reader';
 import {
   findReply,
   generatedImagesOf,
@@ -90,6 +90,25 @@ it('pairs only within the same live turn and re-reads regenerated replies and ro
   expect(reader.read().messages[1].key).toBe('new');
   history.replaceState(null, '', '/c/another');
   expect(reader.read().messages.map(({ key }) => key)).not.toContain('q');
+});
+
+it('reads a chat started on this page, whose replies keep its draft id until a reload', () => {
+  document.body.innerHTML = `<main><section data-turn-key="q">
+    <p data-user-message-bubble>Prompt</p>
+    <div data-chatgpt-selection-conversation-id="local-chatgpt:draft" data-chatgpt-selection-message-id="a">Answer</div>
+  </section></main>`;
+  const reader = createChatGptConversationReader();
+  const keys = () => reader.read().messages.map(({ key }) => key);
+  history.replaceState(null, '', '/c/started');
+  expect(keys()).toEqual([]);
+  settleDraftReplies();
+  expect(keys()).toEqual(['q', 'a']);
+  // Another chat opens before this one unmounts.
+  history.replaceState(null, '', '/c/another');
+  settleDraftReplies();
+  expect(keys()).toEqual([]);
+  history.replaceState(null, '', '/c/started');
+  expect(keys()).toEqual(['q', 'a']);
 });
 
 it('preserves multiline text, file cards, original uploads and generated images without editing the page', () => {
