@@ -1,5 +1,5 @@
 import fs from 'fs';
-import { basename, resolve } from 'path';
+import { basename, resolve, sep } from 'path';
 import type { NormalizedInputOptions, NormalizedOutputOptions, OutputChunk } from 'rollup';
 import type { Plugin, PluginOption } from 'vite';
 
@@ -157,7 +157,8 @@ export function crxI18n(options: {
     const source = options.stripDescriptions
       ? JSON.stringify(stripDescriptions(raw))
       : JSON.stringify(raw);
-    return { id: '', fileName: file, source };
+    // Rollup asset names use forward slashes, unlike recursive readdir on Windows.
+    return { id: '', fileName: file.split(sep).join('/'), source };
   });
   return {
     name: 'crx-i18n',
