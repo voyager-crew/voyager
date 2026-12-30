@@ -106,9 +106,12 @@ export class DomEffectLedger {
   /** Restore detached elements before dropping their ledger entries. This
    *  prevents the ledgers from pinning replaced SPA subtrees while preserving
    *  reversibility if a framework later reattaches the same element. */
-  restoreDetached(): void {
+  restoreDetached(shadowRoots?: WeakSet<Node>): void {
+    // A connected element can leave the site's shadow tree without leaving the page.
+    const inScope = (el: Element) =>
+      shadowRoots ? shadowRoots.has(el.getRootNode()) : this.doc.contains(el);
     for (const [el, perEl] of this.classOwners) {
-      if (this.doc.contains(el)) continue;
+      if (inScope(el)) continue;
       for (const className of perEl.keys()) {
         if (this.trackNativeDecorations) nativeDomDecorations.release(el, className, this);
         el.classList.remove(className);
@@ -117,7 +120,7 @@ export class DomEffectLedger {
     }
 
     for (const [el, perEl] of this.attrLayers) {
-      if (this.doc.contains(el)) continue;
+      if (inScope(el)) continue;
       for (const [name, layer] of perEl) {
         if (layer.original === null) el.removeAttribute(name);
         else el.setAttribute(name, layer.original);
@@ -126,7 +129,7 @@ export class DomEffectLedger {
     }
 
     for (const [el, ledger] of this.styleLayers) {
-      if (this.doc.contains(el)) continue;
+      if (inScope(el)) continue;
       ledger.restore();
       this.styleLayers.delete(el);
     }

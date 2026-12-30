@@ -12,13 +12,23 @@ vi.mock('webextension-polyfill', async () => ({
 }));
 
 describe('font size in the floating panel', () => {
-  it.each(['gemini', 'chatgpt', 'claude', 'deepseek', 'kimi'] as const)(
+  it.each([
+    'gemini',
+    'gemini-enterprise',
+    'chatgpt',
+    'claude',
+    'deepseek',
+    'kimi',
+    'grok',
+  ] as const)(
     '%s saves the typed percentage in its own storage and resets to 100%',
     async (site) => {
       const id =
         site === 'gemini'
           ? OFFICIAL_PLUGIN_IDS.geminiChatFontSize
-          : `voyager.${site}-reading-typography`;
+          : site === 'gemini-enterprise'
+            ? 'voyager.gemini-enterprise-chat-font-size'
+            : `voyager.${site}-reading-typography`;
       if (site === 'gemini') {
         sync[StorageKeys.CHAT_FONT_SIZE_ENABLED] = true;
         sync[StorageKeys.CHAT_FONT_SIZE] = 102;
@@ -33,6 +43,8 @@ describe('font size in the floating panel', () => {
       }
       const urls = {
         gemini: GEMINI.pageUrl,
+        'gemini-enterprise': 'https://vertexaisearch.cloud.google.com/u/1/us/home/cid/demo',
+        grok: 'https://grok.com/',
         chatgpt: 'https://chatgpt.com/',
         claude: 'https://claude.ai/new',
         deepseek: 'https://chat.deepseek.com/',
@@ -66,6 +78,7 @@ describe('font size in the floating panel', () => {
         row.querySelector<HTMLButtonElement>(`button[aria-label="${en.themeColorReset} (100%)"]`)!,
       );
       expect(read()).toBe(100);
+      if (site === 'gemini-enterprise') expect(sync[StorageKeys.CHAT_FONT_SIZE]).toBeUndefined();
       expect(input.value).toBe('100');
     },
   );

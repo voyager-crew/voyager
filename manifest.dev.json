@@ -84,6 +84,7 @@
     "https://claude.ai/*",
     "https://*.frame.claudeusercontent.com/*",
     "https://chat.deepseek.com/*",
+    "https://vertexaisearch.cloud.google.com/*",
     "https://www.kimi.com/*",
     "https://grok.com/*"
   ],

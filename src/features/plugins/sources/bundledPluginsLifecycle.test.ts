@@ -189,12 +189,22 @@ describe('bundled plugin lifecycle (parametric)', async () => {
         '<table><thead><tr><th>Head</th></tr></thead><tbody><tr><td>Cell</td></tr></tbody></table>' +
         '</div></div>' +
         '<textarea class="ds-scroll-area">composer</textarea>';
+      const shadow = adapter.openShadowHost
+        ? document.body
+            .appendChild(document.createElement(adapter.openShadowHost))
+            .attachShadow({ mode: 'open' })
+        : null;
+      if (shadow) shadow.innerHTML = '<div class="markdown-document">Answer</div>';
+      const markup = () => document.body.outerHTML + (shadow?.innerHTML ?? '');
       const before = {
         head: headWithoutBaseStyle(),
-        body: document.body.outerHTML,
+        body: markup(),
         root: rootAttributes(),
       };
-      const engine = new DeclarativeEngine({ doc: document, adapter });
+      const engine = new DeclarativeEngine({
+        doc: document,
+        adapter: shadow ? { ...adapter, matches: ['<all_urls>'] } : adapter,
+      });
       const tracked = trackListeners();
       listeners = tracked;
 
@@ -213,7 +223,7 @@ describe('bundled plugin lifecycle (parametric)', async () => {
       // Only ops that address page elements change the host markup (the body,
       // or the root's attributes); a primitive-only plugin (`native` op) runs code instead.
       if (manifest.contributes.domOps?.some((op) => op.op !== 'native')) {
-        expect({ body: document.body.outerHTML, root: rootAttributes() }).not.toEqual({
+        expect({ body: markup(), root: rootAttributes() }).not.toEqual({
           body: before.body,
           root: before.root,
         });
@@ -229,7 +239,7 @@ describe('bundled plugin lifecycle (parametric)', async () => {
       // language listener is process-wide by design.
       if (startsPageRuntime(manifest)) expect(tracked.storage()).toBe(0);
       expect(headWithoutBaseStyle()).toBe(before.head);
-      expect(document.body.outerHTML).toBe(before.body);
+      expect(markup()).toBe(before.body);
       expect(rootAttributes()).toEqual(before.root);
     });
   }
