@@ -434,6 +434,10 @@
     "message": "Удалить эту папку и все её содержимое?",
     "description": "Delete folder confirmation"
   },
+  "folder_collapse_all": {
+    "message": "Свернуть все папки",
+    "description": "Folder menu: collapse every folder"
+  },
   "folder_rename": {
     "message": "Переименовать",
     "description": "Rename folder menu item"

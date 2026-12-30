@@ -434,6 +434,10 @@
     "message": "確定刪除此資料夾及其所有內容嗎？",
     "description": "刪除資料夾確認"
   },
+  "folder_collapse_all": {
+    "message": "摺疊全部資料夾",
+    "description": "Folder menu: collapse every folder"
+  },
   "folder_rename": {
     "message": "重新命名",
     "description": "重新命名資料夾選單項目"

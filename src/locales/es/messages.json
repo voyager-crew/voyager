@@ -434,6 +434,10 @@
     "message": "¿Eliminar esta carpeta y todo su contenido?",
     "description": "Delete folder confirmation"
   },
+  "folder_collapse_all": {
+    "message": "Contraer todas las carpetas",
+    "description": "Folder menu: collapse every folder"
+  },
   "folder_rename": {
     "message": "Renombrar",
     "description": "Rename folder menu item"

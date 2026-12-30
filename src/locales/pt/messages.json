@@ -434,6 +434,10 @@
     "message": "Excluir esta pasta e todo o seu conteúdo?",
     "description": "Delete folder confirmation"
   },
+  "folder_collapse_all": {
+    "message": "Recolher todas as pastas",
+    "description": "Folder menu: collapse every folder"
+  },
   "folder_rename": {
     "message": "Renomear",
     "description": "Rename folder menu item"

@@ -434,6 +434,10 @@
     "message": "هل تريد حذف هذا المجلد وجميع محتوياته؟",
     "description": "Delete folder confirmation"
   },
+  "folder_collapse_all": {
+    "message": "طي جميع المجلدات",
+    "description": "Folder menu: collapse every folder"
+  },
   "folder_rename": {
     "message": "إعادة تسمية",
     "description": "Rename folder menu item"

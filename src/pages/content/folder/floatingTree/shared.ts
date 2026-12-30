@@ -231,6 +231,8 @@ export type TreeChange = {
   inlineEditor?: InlineEditorState | null;
   contextMenu?: ContextMenuState | null;
   expand?: { folderId: string; expanded: boolean };
+  /** Collapses every folder, nested ones included. */
+  collapseAll?: true;
 };
 
 export type TreeProps = {

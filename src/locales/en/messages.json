@@ -434,6 +434,10 @@
     "message": "Delete this folder and all its contents?",
     "description": "Delete folder confirmation"
   },
+  "folder_collapse_all": {
+    "message": "Collapse all folders",
+    "description": "Folder menu: collapse every folder"
+  },
   "folder_rename": {
     "message": "Rename",
     "description": "Rename folder menu item"

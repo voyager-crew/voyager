@@ -434,6 +434,10 @@
     "message": "이 폴더와 모든 내용을 삭제하시겠습니까?",
     "description": "Delete folder confirmation"
   },
+  "folder_collapse_all": {
+    "message": "모든 폴더 접기",
+    "description": "Folder menu: collapse every folder"
+  },
   "folder_rename": {
     "message": "이름 바꾸기",
     "description": "Rename folder menu item"
