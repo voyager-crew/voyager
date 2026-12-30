@@ -312,6 +312,9 @@ function createHost(page: SelectionToolbarPage): SelectionToolbarHost {
   }
 
   function dropSelection(): void {
+    // A selection still waiting to be read belongs to what is being dropped.
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = null;
     hideToolbar();
     range = null;
     token = null;
@@ -466,8 +469,6 @@ function createHost(page: SelectionToolbarPage): SelectionToolbarHost {
       if (stopped) return;
       stopped = true;
       dropSelection();
-      if (debounceTimer) clearTimeout(debounceTimer);
-      debounceTimer = null;
       document.removeEventListener('mouseup', onMouseUp);
       document.removeEventListener('keyup', onKeyUp);
       document.removeEventListener('keydown', onKeyDown);

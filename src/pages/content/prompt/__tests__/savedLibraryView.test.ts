@@ -208,3 +208,46 @@ it('does not draw saved items into the shared list once the view was left', asyn
   expect(list.textContent).toBe('Prompts');
   view.destroy();
 });
+
+it('does not redraw the list when a removal finishes after the view was left', async () => {
+  const saved = (turnId: string, content: string) => ({
+    conversationId: 'gemini:conv:saved',
+    conversationUrl: 'https://gemini.google.com/app/saved',
+    turnId,
+    content,
+    starredAt: 100,
+  });
+  vi.spyOn(StarredMessagesService, 'getAllStarredMessagesSorted').mockResolvedValue([
+    saved('s-aaaaaaaaaaaaaaaa', 'First'),
+    saved('s-bbbbbbbbbbbbbbbb', 'Second'),
+  ]);
+  vi.mocked(chrome.runtime.sendMessage).mockImplementation((() =>
+    Promise.resolve({ ok: true, records: [] })) as typeof chrome.runtime.sendMessage);
+  let finish!: () => void;
+  const removal = new Promise<void>((resolve) => (finish = resolve));
+  vi.spyOn(StarredMessagesService, 'removeStarredMessage').mockReturnValue(removal);
+  const list = document.createElement('div');
+  document.body.append(list);
+  let active = true;
+  const view = createSavedLibraryView({
+    list,
+    t: (key) => en[key],
+    getQuery: () => '',
+    isActive: () => active,
+    setNotice: () => {},
+    beforeRender: () => {},
+    onBack: () => {},
+    rememberView: async () => {},
+    onNavigated: () => {},
+    highlightPlatform: 'chatgpt',
+  });
+  await view.load();
+  list.querySelector<HTMLButtonElement>('.gv-pm-starred-remove')!.click();
+  active = false;
+  view.setActive(false);
+  list.textContent = 'Prompts';
+  finish();
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(list.textContent).toBe('Prompts');
+  view.destroy();
+});

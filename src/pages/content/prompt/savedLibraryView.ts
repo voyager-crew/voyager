@@ -360,6 +360,8 @@ export function createSavedLibraryView({
         setNotice(t('highlightDeleteFailed'), 'err');
         return;
       }
+      // Another view owns the list now; coming back loads it again.
+      if (!isActive()) return;
       if (item.kind === 'starred') {
         starredMessages = starredMessages.filter(
           (message) =>

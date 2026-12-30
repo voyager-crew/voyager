@@ -281,6 +281,15 @@ describe('voyager.chatgpt-highlight', () => {
     expect(annotationKeys()).toEqual([]);
   });
 
+  it('never reads a selection still settling when the account changes', async () => {
+    await start();
+    window.getSelection()!.addRange(selectText(replyText('a'), 'target'));
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift' }));
+    signIn(TEAM);
+    await settle();
+    expect(highlightButton()).toBeNull();
+  });
+
   it('goes to a highlight opened from the library in the chat already on screen', async () => {
     await start();
     await highlight('a', 'target');
