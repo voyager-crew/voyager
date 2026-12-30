@@ -88,13 +88,13 @@ describe('prompt library owner', () => {
     });
 
     expect(result).toEqual({
+      applied: true,
       added: 1,
       skipped: 4,
       total: 3,
       nameConflicts: 0,
-      items: [prompt('d', 'Fresh one', { name: 'Fresh' }), ...original],
     });
-    expect(stored()).toEqual(result.items);
+    expect(stored()).toEqual([prompt('d', 'Fresh one', { name: 'Fresh' }), ...original]);
     expect(writes()).toBe(1);
 
     await owner.apply({ kind: 'add', items: [prompt('z', 'alpha')] });
@@ -134,11 +134,11 @@ describe('prompt library owner', () => {
 
     expect(stored()).toEqual(expected.items);
     expect(result).toEqual({
+      applied: true,
       added: 1,
       skipped: 1,
       total: 3,
       nameConflicts: 0,
-      items: expected.items,
     });
   });
 
@@ -172,8 +172,8 @@ describe('prompt library owner', () => {
     const owner = createPromptLibraryOwner({ area: empty.area });
 
     await expect(owner.apply({ kind: 'seed', items: legacy })).resolves.toMatchObject({
+      applied: true,
       added: 1,
-      items: legacy,
     });
     await owner.apply({ kind: 'seed', items: [{ id: 'other', text: 'Other' }] });
     expect(empty.stored()).toEqual(legacy);
@@ -234,7 +234,7 @@ describe('prompt library owner', () => {
     ];
 
     await expect(Promise.all(pending)).resolves.toEqual([
-      { added: 1, skipped: 0, total: 1, nameConflicts: 0, items: [prompt('t', 'Template')] },
+      { applied: true, added: 1, skipped: 0, total: 1, nameConflicts: 0 },
       1,
     ]);
     expect(stored()).toEqual([prompt('t', 'Template'), prompt('d', 'From Drive')]);
@@ -305,11 +305,11 @@ describe('prompt library messages', () => {
     );
 
     await expect(client.apply({ kind: 'add', items: [prompt('a', 'A')] })).resolves.toEqual({
+      applied: true,
       added: 1,
       skipped: 0,
       total: 1,
       nameConflicts: 0,
-      items: [prompt('a', 'A')],
     });
     expect(stored()).toEqual([prompt('a', 'A')]);
 
@@ -318,5 +318,53 @@ describe('prompt library messages', () => {
     await expect(
       handlePromptLibraryApplyMessage({ type: 'gv.promptLibrary.apply', op: { kind: 'x' } }, owner),
     ).resolves.toEqual({ ok: false, error: 'invalid_op' });
+  });
+
+  it('keeps a large library out of the reply sent to a writer', async () => {
+    const text = 'x'.repeat(4 * 1024 * 1024);
+    const { area, stored } = memoryArea([prompt('big', text)]);
+    const owner = createPromptLibraryOwner({ area });
+
+    const response = await handlePromptLibraryApplyMessage(
+      {
+        type: 'gv.promptLibrary.apply',
+        op: { kind: 'add', items: [prompt('a', 'A')] },
+      },
+      owner,
+    );
+
+    expect(response).toEqual({
+      ok: true,
+      result: { applied: true, added: 1, skipped: 0, total: 2, nameConflicts: 0 },
+    });
+    // The reply only carries counts: serializing it never walks the library.
+    expect(JSON.stringify(response).length).toBeLessThan(512);
+    expect((stored() as PromptItem[]).map((item) => item.id)).toEqual(['a', 'big']);
+
+    await expect(
+      handlePromptLibraryApplyMessage(
+        {
+          type: 'gv.promptLibrary.apply',
+          op: { kind: 'update', id: 'big', changes: { text: 'y' } },
+        },
+        owner,
+      ),
+    ).resolves.toEqual({
+      ok: true,
+      result: { applied: true, added: 0, skipped: 0, total: 2, nameConflicts: 0 },
+    });
+
+    await expect(
+      handlePromptLibraryApplyMessage(
+        {
+          type: 'gv.promptLibrary.apply',
+          op: { kind: 'update', id: 'gone', changes: { text: 'z' } },
+        },
+        owner,
+      ),
+    ).resolves.toEqual({
+      ok: true,
+      result: { applied: false, added: 0, skipped: 0, total: 2, nameConflicts: 0 },
+    });
   });
 });

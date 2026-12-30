@@ -493,7 +493,7 @@ describe('Prompt Manager library state', () => {
     expect(sent.map((op) => op.kind)).toEqual(['update']);
     expect(state.items).toEqual([prompt('a', 'A', { pinnedAt: 100, updatedAt: 100 })]);
 
-    const result = { added: 0, skipped: 0, total: 0, nameConflicts: 0, items: [] };
+    const result = { applied: true, added: 0, skipped: 0, total: 0, nameConflicts: 0 };
     replies[0](result);
     await vi.advanceTimersByTimeAsync(0);
     expect(state.unavailable).toBe(false);
@@ -645,7 +645,7 @@ describe('Prompt Manager library state', () => {
     state.dispose();
     await vi.advanceTimersByTimeAsync(PROMPT_LIBRARY_WATCHDOG_MS);
     expect(state.unavailable).toBe(false);
-    reply({ added: 0, skipped: 0, total: 1, nameConflicts: 0, items: [prompt('b', 'B')] });
+    reply({ applied: true, added: 0, skipped: 0, total: 1, nameConflicts: 0 });
 
     await expect(removing).resolves.toBe(false);
     for (const callback of Object.values(callbacks)) expect(callback).not.toHaveBeenCalled();
@@ -665,7 +665,7 @@ describe('Prompt Manager library state', () => {
     void state.remove('b');
     await vi.advanceTimersByTimeAsync(0);
     state.dispose();
-    replies[0]({ added: 0, skipped: 0, total: 1, nameConflicts: 0, items: [prompt('b', 'B')] });
+    replies[0]({ applied: true, added: 0, skipped: 0, total: 1, nameConflicts: 0 });
     await vi.advanceTimersByTimeAsync(0);
 
     expect(apply).toHaveBeenCalledTimes(2);
