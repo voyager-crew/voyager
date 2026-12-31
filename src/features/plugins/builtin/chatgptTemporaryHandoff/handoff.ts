@@ -132,7 +132,10 @@ export async function leaveTemporaryChat(scope: PluginScope): Promise<HTMLElemen
     if (composer) return composer;
   }
 
-  const newChat = document.querySelector<HTMLElement>(chatgptActionSelector('actions.newChat'));
+  // The collapsed sidebar rail keeps its own New chat under `inert`, where a click does nothing.
+  const newChat = Array.from(
+    document.querySelectorAll<HTMLElement>(chatgptActionSelector('actions.newChat')),
+  ).find((control) => !control.closest('[inert]'));
   const newChatPath = getChatGptNewChatPath();
   if (newChat && newChatPath === '/') clickForHandoffNavigation(newChat);
   else location.assign(newChatPath);

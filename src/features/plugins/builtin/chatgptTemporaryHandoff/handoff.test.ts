@@ -303,16 +303,16 @@ describe('temporary chat handoff', () => {
     history.replaceState({}, '', '/?temporary-chat=true');
     const temporaryComposer = addComposer('Unsent follow-up');
     let normalComposer: HTMLElement | null = null;
-    const newChat = document.createElement('a');
-    newChat.dataset.testid = 'create-new-chat-button';
-    newChat.href = '/';
-    newChat.addEventListener('click', (event) => {
-      event.preventDefault();
+    // Live ChatGPT, December 2026: a button, with a second copy in the hidden rail.
+    const sidebar = document.createElement('nav');
+    sidebar.innerHTML = `<div inert><button data-initial-home-action="new-chat"></button></div>
+      <button data-initial-home-action="new-chat"></button>`;
+    sidebar.lastElementChild!.addEventListener('click', () => {
       history.replaceState({}, '', '/');
       temporaryComposer.remove();
       normalComposer = addComposer();
     });
-    document.body.appendChild(newChat);
+    document.body.appendChild(sidebar);
 
     const handoff = handoffTemporaryChat(scope, {
       mode: 'inline',
