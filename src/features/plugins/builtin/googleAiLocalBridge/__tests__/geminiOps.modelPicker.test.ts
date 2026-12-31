@@ -150,3 +150,79 @@ describe('Gemini bridge model.select: picker trigger identification', () => {
     }
   });
 });
+
+describe('Gemini bridge model.select: thinking-level submenu rows (#1263)', () => {
+  it('selects 高 from gem-menu-item[role="menuitem"] submenu rows, not radio items', async () => {
+    const page = mountGeminiPage({ activeModel: '4 Neon', activeThinking: '中' });
+    let picked = '';
+    // Reshape the fixture's inline radio levels into the reporter's zh-CN
+    // shape: a 思考等级 submenu opener in the model menu, and a separate
+    // overlay pane whose 低/中/高 rows are plain gem-menu-item[role="menuitem"]
+    // with the current level marked by a `selected` class, no aria-checked.
+    page.modelTrigger.addEventListener('click', () => {
+      const menu = page.overlay.querySelector('[role="menu"]');
+      if (!menu || menu.querySelector('[value="thinking_level"]')) return;
+      menu.querySelector('gem-menu-item:not([data-test-id])')?.parentElement?.remove();
+      const opener = document.createElement('gem-menu-item');
+      opener.setAttribute('role', 'menuitem');
+      opener.setAttribute('value', 'thinking_level');
+      opener.setAttribute('aria-haspopup', 'true');
+      opener.setAttribute('aria-expanded', 'false');
+      opener.setAttribute('aria-controls', 'thinking-menu');
+      opener.innerHTML =
+        '<gem-menu-item-content><div class="label-container">' +
+        '<span class="label">思考等级</span><span class="sublabel">中</span>' +
+        '</div></gem-menu-item-content>';
+      opener.addEventListener('click', () => {
+        if (document.getElementById('thinking-menu')) return;
+        opener.setAttribute('aria-expanded', 'true');
+        const pane = document.createElement('div');
+        pane.className = 'cdk-overlay-pane';
+        const submenu = document.createElement('div');
+        submenu.id = 'thinking-menu';
+        submenu.setAttribute('role', 'menu');
+        for (const level of ['低', '中', '高']) {
+          const row = document.createElement('gem-menu-item');
+          row.setAttribute('role', 'menuitem');
+          if (level === '中') row.classList.add('selected');
+          row.innerHTML =
+            '<gem-menu-item-content><div class="label-container">' +
+            `<span class="label">${level}</span>` +
+            '</div></gem-menu-item-content>';
+          row.addEventListener('click', () => {
+            picked = level;
+            for (const sibling of submenu.querySelectorAll('gem-menu-item')) {
+              sibling.classList.toggle('selected', sibling === row);
+            }
+          });
+          submenu.appendChild(row);
+        }
+        pane.appendChild(submenu);
+        page.overlay.appendChild(pane);
+      });
+      menu.appendChild(opener);
+    });
+
+    bridge = createGeminiHarness();
+    bridge.start('model.select', {
+      target: { mode: 'chat', model: '4 Neon', thinking: 'high' },
+      capturePrevious: true,
+    });
+    await vi.advanceTimersByTimeAsync(2_000);
+
+    expect(bridge.outcome()).toMatchObject({
+      ok: true,
+      data: {
+        changed: true,
+        observed: {
+          modelId: 'bard-mode-option-4-neon',
+          modelLabel: '4 Neon',
+          effortIndex: 2,
+          effortMax: 2,
+        },
+      },
+    });
+    expect(picked).toBe('高');
+    expect(page.overlay.querySelector('[role="menu"]')).toBeNull();
+  });
+});

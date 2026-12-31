@@ -1,7 +1,9 @@
 /**
  * `model.inspect` & `model.select` for Gemini Web (`gemini.google.com`).
  * Grounded on `bard-mode-switcher` / `button[data-test-id="bard-mode-menu-button"]`
- * and `gem-menu-item[role="menuitemradio"]` (models + `思考等级` / `Thinking level`).
+ * and `gem-menu-item[role="menuitemradio"]` models. Thinking-level rows are
+ * not always radio items: the `思考等级` / `Thinking level` submenu can render
+ * them as plain `gem-menu-item[role="menuitem"]` rows (#1263).
  */
 import { getBundledGeminiSelectorView, getGeminiSelectorView } from '@/core/gemini/selectors';
 import type {
@@ -111,6 +113,42 @@ function visibleMenuItems(
   return readMenu('[role="menuitemradio"]', trigger);
 }
 
+/**
+ * Thinking-level rows through the `modelPicker.thinkingItems` selector
+ * profile — the same profile the default-model star reads — unioned with the
+ * radio read and deduped by element. Reading only `[role="menuitemradio"]`
+ * missed the submenu's `gem-menu-item[role="menuitem"]` rows, so
+ * `model.select --thinking` timed out with `effort-unavailable` (#1263).
+ * Model rows keep the radio read above; the profile also matches them, so
+ * only rows labelled as a thinking level survive the filter.
+ */
+function visibleThinkingItems(
+  readMenu: GeminiOverlayMenuReader,
+  trigger = findPickerTrigger(),
+): HTMLElement[] {
+  const profile = getGeminiSelectorView().profiles['modelPicker.thinkingItems'].join(', ');
+  const seen = new Set<HTMLElement>();
+  const items: HTMLElement[] = [];
+  for (const item of [
+    ...(profile ? readMenu(profile, trigger) : []),
+    ...readMenu('[role="menuitemradio"]', trigger),
+  ]) {
+    if (seen.has(item)) continue;
+    seen.add(item);
+    items.push(item);
+  }
+  // A row and a nested element can both match the profile; keep the row.
+  return items.filter(
+    (item) =>
+      isThinkingItem(item) && !items.some((other) => other !== item && other.contains(item)),
+  );
+}
+
+/** Radio rows carry `aria-checked`; plain `gem-menu-item` rows mark the pick with a class. */
+function isItemSelected(item: HTMLElement): boolean {
+  return item.getAttribute('aria-checked') === 'true' || item.classList.contains('selected');
+}
+
 function itemLabel(item: Element): string {
   const labelSelector = [
     ...getGeminiSelectorView().profiles['modelPicker.modelLabel'],
@@ -130,9 +168,8 @@ function splitMenuItems(readMenu: GeminiOverlayMenuReader): {
   models: HTMLElement[];
   thinking: HTMLElement[];
 } {
-  const all = visibleMenuItems(readMenu);
-  const thinking = all.filter(isThinkingItem);
-  const models = all.filter(
+  const thinking = visibleThinkingItems(readMenu);
+  const models = visibleMenuItems(readMenu).filter(
     (item) =>
       !isThinkingItem(item) &&
       (item.getAttribute('data-test-id')?.startsWith('bard-mode-option-') ||
@@ -142,7 +179,7 @@ function splitMenuItems(readMenu: GeminiOverlayMenuReader): {
 }
 
 function readCheckedIndex(items: readonly HTMLElement[]): number | null {
-  const idx = items.findIndex((item) => item.getAttribute('aria-checked') === 'true');
+  const idx = items.findIndex(isItemSelected);
   return idx >= 0 ? idx : null;
 }
 
@@ -383,15 +420,12 @@ export async function runGeminiModelSelect(
         },
       );
     }
-    if (thinkingItem.getAttribute('aria-checked') !== 'true') {
+    if (!isItemSelected(thinkingItem)) {
       ctx.click(thinkingItem);
       changed = true;
       await ctx.waitFor(
         () =>
-          visibleMenuItems(readMenu).length === 0 ||
-          thinkingItem.getAttribute('aria-checked') === 'true'
-            ? true
-            : null,
+          visibleMenuItems(readMenu).length === 0 || isItemSelected(thinkingItem) ? true : null,
         { timeoutMs: budgetRemaining(ctx, MENU_TIMEOUT_MS) },
       );
     }
