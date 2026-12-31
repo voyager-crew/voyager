@@ -1,4 +1,4 @@
-import { chatgptActionSelector, chatgptNewChatPath } from '@/core/chatgpt/actions';
+import { chatgptActionSelector, chatgptHomePath, chatgptNewChatPath } from '@/core/chatgpt/actions';
 /**
  * Where each site's new chat lives and how Voyager gets there without a page
  * load: the site's own in-app control first, then, only where the router is
@@ -12,6 +12,8 @@ import { findGeminiNewChat } from '@/core/gemini/sidebar/actions';
 export interface NewChatTarget {
   /** The new-chat path for the account the page (or a URL) is on. */
   path(location: Pick<Location, 'pathname'>): string;
+  /** Where `link` leads from `location`, when that is not `path`. */
+  opens?(location: Pick<Location, 'pathname'>): string;
   /** The site's own control that opens a new chat, or null. */
   link(doc: Document): HTMLElement | null;
   /** The router follows pushState plus popstate, so the History API may stand in for the control. */
@@ -51,6 +53,7 @@ export const NEW_CHAT_TARGETS = {
   },
   chatgpt: {
     path: chatgptNewChatPath,
+    opens: chatgptHomePath,
     link: (doc) => nativeLink(doc, chatgptActionSelector('actions.newChat', doc)),
     history: false,
   },

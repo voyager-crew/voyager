@@ -12,7 +12,7 @@
   [
     "actions.json/actions.newChat",
     [
-      "a[data-testid=\"create-new-chat-button\"], a[href=\"/\"], a[href^=\"/u/\"][href$=\"/\"], nav button[data-sidebar-destination=\"builtin:home\"]"
+      "a[data-testid=\"create-new-chat-button\"], a[href=\"/\"], a[href^=\"/u/\"][href$=\"/\"], nav button[data-sidebar-destination=\"builtin:home\"], nav button[data-initial-home-action=\"new-chat\"]"
     ]
   ],
   [

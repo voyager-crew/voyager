@@ -34,7 +34,8 @@ export function startCreationFill(message: string, deps: CreationFillDeps): () =
   const insert = deps.insert ?? ((composer, text) => insertIntoComposer(composer, text, 'append'));
   // Bound to the account and route the request started on: any other move is the user's own.
   const from = location.pathname;
-  const to = target.path(location);
+  const here = target.path(location);
+  const to = samePath(from, here) ? here : (target.opens?.(location) ?? here);
   const where = (): FillPlace => {
     if (document !== startDocument) return 'elsewhere';
     if (samePath(location.pathname, to)) return 'new-chat';

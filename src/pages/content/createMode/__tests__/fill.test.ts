@@ -188,6 +188,28 @@ describe('filling a new chat with the creation message', () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['/g/g-abc-helper/c/chat-one', '/'],
+    ['/u/2/g/g-abc-helper/c/chat-one', '/u/2/'],
+  ])("follows ChatGPT's New chat from a custom GPT chat at %s to %s", async (from, home) => {
+    const { composer } = page();
+    history.replaceState({}, '', from);
+    const nav = document.createElement('nav');
+    nav.innerHTML = '<button type="button" data-initial-home-action="new-chat"></button>';
+    nav.firstElementChild!.addEventListener('click', () => history.pushState({}, '', home));
+    document.body.append(nav);
+    stop = startCreationFill(MESSAGE, {
+      target: NEW_CHAT_TARGETS.chatgpt,
+      find: () => composer,
+      notify,
+    });
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+
+    expect(location.pathname).toBe(home);
+    expect(composerText(composer)).toBe(MESSAGE);
+    expect(notify).toHaveBeenCalledWith('filled');
+  });
+
   it('stays on the page and says so where the site offers no way to a new chat', async () => {
     const { composer } = page();
     const pushState = vi.spyOn(history, 'pushState');

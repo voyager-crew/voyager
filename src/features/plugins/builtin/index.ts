@@ -12,6 +12,7 @@ import { AISTUDIO_BATCH_DELETE_MANIFEST } from './aistudioBatchDeleteManifest';
 import { AISTUDIO_SIDEBAR_WIDTH_MANIFEST } from './aistudioSidebarWidthManifest';
 import { CHATGPT_HIGHLIGHT_MANIFEST } from './chatgptHighlightManifest';
 import { CHATGPT_LOCAL_BRIDGE_MANIFEST } from './chatgptLocalBridge/manifest';
+import { CHATGPT_NEW_CHAT_TAB_MANIFEST } from './chatgptNewChatTab/manifest';
 import { CHATGPT_PRO_USAGE_MANIFEST, isChatGptProUsageSupported } from './chatgptProUsage/manifest';
 import { CHATGPT_RESPONSE_NOTIFICATION_MANIFEST } from './chatgptResponseNotification/manifest';
 import { CHATGPT_TIMELINE_TABLE_STYLE } from './chatgptTimelineTableStyle';
@@ -327,6 +328,7 @@ export const BUILTIN_PLUGINS: readonly PluginManifest[] = [
   },
   CHATGPT_RESPONSE_NOTIFICATION_MANIFEST,
   CHATGPT_HIGHLIGHT_MANIFEST,
+  CHATGPT_NEW_CHAT_TAB_MANIFEST,
   CHATGPT_LOCAL_BRIDGE_MANIFEST,
   ...GOOGLE_AI_LOCAL_BRIDGE_MANIFESTS,
   // Not listed where it cannot run (Firefox, Safari), so no switch does nothing.
