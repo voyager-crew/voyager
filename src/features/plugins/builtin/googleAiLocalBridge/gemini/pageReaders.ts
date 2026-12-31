@@ -346,8 +346,19 @@ export function createGeminiOverlayMenuReader(): GeminiOverlayMenuReader {
       if (trigger.getAttribute('aria-expanded') === 'false') return null;
       // Material panels can wrap a native list, and popovers can wrap gem-menu.
       // A single chain is one popup. Two branches have no unique owner.
+      // Live Gemini (Chrome 159) nests an open submenu inside the menu that holds its opener.
+      // Only a submenu we opened, and still own, is left out of the chain.
+      const nested =
+        scope === main
+          ? [...submenus].flatMap(([opener, submenuScope]) => {
+              if (!owner.contains(opener)) return [];
+              const submenu = resolve(opener, submenuScope);
+              return submenu && submenu !== owner && owner.contains(submenu) ? [submenu] : [];
+            })
+          : [];
       const panels = queryAll<HTMLElement>(owner, panelSelector).filter(
-        (panel) => isPanel(panel) && visible(panel),
+        (panel) =>
+          isPanel(panel) && visible(panel) && !nested.some((submenu) => submenu.contains(panel)),
       );
       if (owner.matches(panelSelector) && isPanel(owner) && visible(owner)) panels.unshift(owner);
       const inner = panels.at(-1);

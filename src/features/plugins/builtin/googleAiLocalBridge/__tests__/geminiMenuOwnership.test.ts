@@ -204,3 +204,30 @@ it('rechecks wrapper labels when a claimed popup is reused', () => {
   document.querySelector('.cdk-overlay-pane')!.setAttribute('aria-labelledby', 'other');
   expect(read('[role="menuitemradio"]', trigger)).toEqual([]);
 });
+
+it('keeps reading a menu whose own item opens a submenu inside it (#1263)', () => {
+  document.body.innerHTML = `<button id="picker" aria-controls="models" aria-expanded="true"></button>
+    <button id="other"></button>
+    <gem-menu id="models" role="menu">
+      <gem-menu-item role="menuitemradio">Neon</gem-menu-item>
+      <gem-menu-item role="menuitem" aria-controls="levels" aria-expanded="false">Thinking level</gem-menu-item>
+    </gem-menu>`;
+  const picker = document.getElementById('picker');
+  const opener = document.querySelector<HTMLElement>('[aria-controls="levels"]')!;
+  const read = createGeminiOverlayMenuReader();
+  const labels = () => read('[role="menuitemradio"]', picker).map((item) => item.textContent);
+  expect(labels()).toEqual(['Neon']);
+  read.captureSubmenu(opener);
+  opener.setAttribute('aria-expanded', 'true');
+  document.getElementById('models')!.insertAdjacentHTML(
+    'beforeend',
+    `<div class="cdk-overlay-popover"><div class="cdk-overlay-pane"><gem-menu id="levels" role="menu">
+      <gem-menu-item role="menuitemradio">Low</gem-menu-item>
+      <gem-menu-item role="menuitemradio">High</gem-menu-item>
+    </gem-menu></div></div>`,
+  );
+  expect(labels()).toEqual(['Neon', 'Low', 'High']);
+  // A submenu that another control also claims stays off limits.
+  document.getElementById('other')!.setAttribute('aria-owns', 'levels');
+  expect(labels()).toEqual([]);
+});
