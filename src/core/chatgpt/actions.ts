@@ -11,10 +11,14 @@ export type ChatgptActionKey =
   | 'actions.shareButton'
   | 'actions.homeLink';
 
+/** Where the sidebar's New chat goes, also from a custom GPT: the account's home page. */
+export function chatgptHomePath({ pathname }: Pick<Location, 'pathname'>): string {
+  return `${/^\/u\/[^/]+/.exec(pathname)?.[0] ?? ''}/`;
+}
+
 export function chatgptNewChatPath({ pathname }: Pick<Location, 'pathname'>): string {
-  const prefix = /^\/u\/[^/]+/.exec(pathname)?.[0] ?? '';
   const custom = /^(?:\/u\/[^/]+)?\/g\/[^/]+/.exec(pathname)?.[0];
-  return custom ? `${custom}/` : `${prefix}/`;
+  return custom ? `${custom}/` : chatgptHomePath({ pathname });
 }
 
 function provesAction(element: Element, key: ChatgptActionKey, doc: Document): boolean {

@@ -1,5 +1,4 @@
-import { routeAccount } from '@/core/chatgpt/account';
-import { chatgptActionSelector } from '@/core/chatgpt/actions';
+import { chatgptActionSelector, chatgptHomePath } from '@/core/chatgpt/actions';
 import { isUserEvent } from '@/core/utils/userEvent';
 import type { PluginScope } from '@/features/plugins/runtime/pluginScope';
 
@@ -11,12 +10,6 @@ function isMiddleClickOnNewChat(event: MouseEvent): boolean {
   if (!(event.target instanceof Element)) return false;
   const control = event.target.closest(chatgptActionSelector('actions.newChat'));
   return control instanceof HTMLButtonElement && !control.disabled;
-}
-
-/** Where the sidebar button itself goes, also from a custom GPT: the account's home page. */
-function newChatUrl(): string {
-  const account = routeAccount(location.pathname);
-  return `${location.origin}${account ? `/u/${account}` : ''}/`;
 }
 
 export function activateChatGptNewChatTab(scope: PluginScope): void {
@@ -35,7 +28,7 @@ export function activateChatGptNewChatTab(scope: PluginScope): void {
     (event) => {
       if (!isMiddleClickOnNewChat(event)) return;
       event.preventDefault();
-      window.open(newChatUrl(), '_blank', 'noopener');
+      window.open(location.origin + chatgptHomePath(location), '_blank', 'noopener');
     },
     { capture: true },
   );
