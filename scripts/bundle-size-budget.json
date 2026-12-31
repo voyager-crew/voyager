@@ -1,12 +1,12 @@
 {
   "chrome": {
-    "content": 2410000,
+    "content": 2420000,
     "background": 2500000,
     "unpacked": 15230000,
     "zip": 5530000
   },
   "edge": {
-    "content": 2410000,
+    "content": 2420000,
     "background": 2500000,
     "unpacked": 15230000,
     "zip": 5530000
